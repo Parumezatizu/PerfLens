@@ -83,7 +83,10 @@ def _capture(
     presentmon_path: Path | None,
     session_root: Path,
 ) -> int:
-    candidates = provider.list_candidates()
+    # An explicit PID is an intentional user choice, so include low-score
+    # candidates for that lookup while keeping automatic selection restricted
+    # to the normal game-candidate threshold.
+    candidates = provider.list_candidates(include_low_confidence=pid is not None)
     candidate = _select_candidate(candidates, pid)
     if candidate is None:
         raise SessionError("指定PIDに一致するプロセスが見つかりません")
@@ -116,6 +119,7 @@ def _capture(
     for warning in result.warnings:
         print(f"警告: {warning}", file=sys.stderr)
     print(f"元CSV: {result.paths.capture_path}")
+    print(f"AI詳細分析文: {result.paths.ai_prompt_path}")
     return 0
 
 

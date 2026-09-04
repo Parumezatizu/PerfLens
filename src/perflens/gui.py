@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import queue
 import threading
 from pathlib import Path
 from typing import Any
@@ -42,6 +43,7 @@ class PerfLensApp:
         self._candidates: dict[str, ProcessCandidate] = {}
         self._orchestrator: SessionOrchestrator | None = None
         self._handle: SessionHandle | None = None
+        self._worker_events: queue.Queue[tuple[str, SessionResult | BaseException]] = queue.Queue()
 
         root.title("PerfLens")
         root.geometry("980x600")
@@ -49,6 +51,9 @@ class PerfLensApp:
         root.protocol("WM_DELETE_WINDOW", self._close)
         self._build_widgets()
         self._initialize_provider()
+        # Keep all Tk calls on the main thread.  Worker threads only place
+        # completed capture results on the queue below.
+        root.after(50, self._poll_worker_events)
 
     def _build_widgets(self) -> None:
         top = self._ttk.Frame(self.root, padding=12)
@@ -189,9 +194,25 @@ class PerfLensApp:
         try:
             result = orchestrator.stop(handle)
         except Exception as exc:
-            self.root.after(0, self._finish_failed, exc)
+            self._worker_events.put(("failed", exc))
         else:
-            self.root.after(0, self._finish_succeeded, result)
+            self._worker_events.put(("succeeded", result))
+
+    def _poll_worker_events(self) -> None:
+        """Deliver worker results from Tk's event loop thread."""
+
+        while True:
+            try:
+                event, value = self._worker_events.get_nowait()
+            except queue.Empty:
+                break
+            if event == "succeeded" and isinstance(value, SessionResult):
+                self._finish_succeeded(value)
+            elif event == "failed" and isinstance(value, BaseException):
+                self._finish_failed(value)
+            else:
+                self._finish_failed(RuntimeError("GUI worker returned an invalid result"))
+        self.root.after(50, self._poll_worker_events)
 
     def _finish_succeeded(self, result: SessionResult) -> None:
         summary = result.analysis.summary
@@ -206,7 +227,8 @@ class PerfLensApp:
             f"スタッター候補: {len(result.analysis.stutter_candidates)}件\n\n"
             f"根拠:\n{evidence}\n\n"
             f"{warning_block}"
-            f"CSV: {result.paths.capture_path}"
+            f"CSV: {result.paths.capture_path}\n"
+            f"AI詳細分析文: {result.paths.ai_prompt_path}"
         )
         self._set_status("解析完了")
         self._handle = None

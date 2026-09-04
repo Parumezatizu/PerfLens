@@ -1,6 +1,16 @@
 """PerfLens ingestion and analysis primitives."""
 
 from .analysis import AnalysisPipeline, AnalysisResult, AnalysisSummary, StutterCandidate
+from .ai_export import (
+    AiAnalysisPromptBuilder,
+    AiExportOptions,
+    AiPromptError,
+    AiPromptOptions,
+    build_ai_export_payload,
+    build_ai_prompt,
+    generate_ai_prompt,
+    generate_prompt,
+)
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import (
     CaptureArtifact,
@@ -42,9 +52,15 @@ __all__ = [
     "AnalysisPipeline",
     "AnalysisResult",
     "AnalysisSummary",
+    "AiAnalysisPromptBuilder",
+    "AiExportOptions",
+    "AiPromptError",
+    "AiPromptOptions",
     "BottleneckAnalyzer",
     "BottleneckDiagnostic",
     "BundleError",
+    "build_ai_export_payload",
+    "build_ai_prompt",
     "CaptureData",
     "CaptureArtifact",
     "CaptureBackend",
@@ -58,6 +74,8 @@ __all__ = [
     "DiagnosticKind",
     "DetectedColumns",
     "FrameSample",
+    "generate_ai_prompt",
+    "generate_prompt",
     "PresentMonCliCollector",
     "PresentMonBundle",
     "ProcessCandidate",

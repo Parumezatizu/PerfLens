@@ -11,6 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Literal
 
+from .ai_export import AiAnalysisPromptBuilder
 from .analysis import AnalysisPipeline, AnalysisResult
 from .collector import (
     CaptureArtifact,
@@ -23,6 +24,7 @@ from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
+from .status_reader import StatusReadError, StatusReader
 
 
 SessionState = Literal[
@@ -49,6 +51,7 @@ class SessionPaths:
     status_path: Path
     capture_path: Path
     analysis_path: Path
+    ai_prompt_path: Path
 
 
 @dataclass(slots=True)
@@ -107,6 +110,7 @@ class SessionStore:
                 status_path=directory / "status.json",
                 capture_path=directory / "capture.csv",
                 analysis_path=directory / "analysis.json",
+                ai_prompt_path=directory / "ai_analysis_prompt.md",
             )
         raise SessionError("一意なセッションIDを作成できません")
 
@@ -141,6 +145,32 @@ class SessionStore:
                 pass
             raise SessionError(f"セッションJSONを書き込めません: {resolved}: {exc}") from exc
 
+    def write_text(self, path: Path, value: str) -> None:
+        """Write UTF-8 text beside its final path, then replace it atomically."""
+
+        resolved = path.resolve()
+        if not resolved.is_relative_to(self.root_directory):
+            raise SessionError(f"セッション外への書き込みは禁止されています: {path}")
+        if not resolved.parent.is_relative_to(self.root_directory):
+            raise SessionError(f"セッション外への書き込みは禁止されています: {path}")
+        if not isinstance(value, str):
+            raise TypeError("セッションテキストは文字列である必要があります")
+        temporary = resolved.with_name(f".{resolved.name}.{uuid.uuid4().hex}.tmp")
+        try:
+            with temporary.open("x", encoding="utf-8", newline="\n") as stream:
+                stream.write(value)
+                if not value.endswith("\n"):
+                    stream.write("\n")
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, resolved)
+        except (OSError, TypeError, ValueError) as exc:
+            try:
+                temporary.unlink(missing_ok=True)
+            except OSError:
+                pass
+            raise SessionError(f"セッションテキストを書き込めません: {resolved}: {exc}") from exc
+
 
 class SessionOrchestrator:
     """Coordinate process validation, capture, and post-capture analysis."""
@@ -154,6 +184,8 @@ class SessionOrchestrator:
         csv_reader: CsvReader | None = None,
         analysis_pipeline: AnalysisPipeline | None = None,
         bottleneck_analyzer: BottleneckAnalyzer | None = None,
+        ai_prompt_builder: AiAnalysisPromptBuilder | None = None,
+        status_reader: StatusReader | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -161,6 +193,8 @@ class SessionOrchestrator:
         self.csv_reader = csv_reader or CsvReader()
         self.analysis_pipeline = analysis_pipeline or AnalysisPipeline()
         self.bottleneck_analyzer = bottleneck_analyzer or BottleneckAnalyzer()
+        self.ai_prompt_builder = ai_prompt_builder or AiAnalysisPromptBuilder()
+        self.status_reader = status_reader or StatusReader(self.store.root_directory)
         self._active: SessionHandle | None = None
 
     @property
@@ -250,6 +284,7 @@ class SessionOrchestrator:
         if handle.state != "capturing":
             raise SessionError(f"セッションは停止できない状態です: {handle.state}")
         handle.state = "stopping"
+        artifact: CaptureArtifact | None = None
         try:
             self._write_status(
                 handle.paths,
@@ -269,6 +304,7 @@ class SessionOrchestrator:
                 datetime.now(timezone.utc),
                 artifact=artifact,
             )
+            status_values = self._read_status_values(handle.paths)
             capture = self._read_capture(handle.paths, artifact)
             analysis = self.analysis_pipeline.run(capture)
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
@@ -277,6 +313,7 @@ class SessionOrchestrator:
                 handle.paths.analysis_path,
                 {
                     "schema_version": 1,
+                    "ai_prompt_path": handle.paths.ai_prompt_path.name,
                     "capture": _artifact_json(artifact),
                     "warnings": list(warnings),
                     "summary": asdict(analysis.summary),
@@ -285,6 +322,20 @@ class SessionOrchestrator:
                     "diagnostic": asdict(diagnostic),
                 },
             )
+            # Keep the local diagnosis durable before the optional manual-AI
+            # handoff. A prompt formatting or disk error must not erase the
+            # result that PerfLens itself already computed.
+            ai_prompt = self.ai_prompt_builder.build(
+                capture,
+                analysis,
+                diagnostic,
+                session_id=handle.paths.session_id,
+                process_name=handle.request.process_identity.name,
+                pid=handle.request.process_identity.pid,
+                artifact=artifact,
+                status_values=status_values,
+            )
+            self.store.write_text(handle.paths.ai_prompt_path, ai_prompt)
             handle.state = "completed"
             completed_at = datetime.now(timezone.utc)
             self._write_manifest(
@@ -307,18 +358,42 @@ class SessionOrchestrator:
             return SessionResult(handle.paths, artifact, capture, analysis, diagnostic, warnings)
         except Exception as exc:
             handle.state = "failed"
+            failed_at = datetime.now(timezone.utc)
+            failed_artifact = artifact if isinstance(artifact, CaptureArtifact) else None
+            manifest_error: Exception | None = None
+            status_error: Exception | None = None
+            try:
+                self._write_manifest(
+                    handle.paths,
+                    handle.request.process_identity,
+                    handle.request,
+                    "failed",
+                    handle.started_at,
+                    failed_at,
+                    artifact=failed_artifact,
+                )
+            except Exception as write_error:
+                manifest_error = write_error
             try:
                 self._write_status(
                     handle.paths,
                     handle.request.process_identity,
                     "failed",
                     handle.started_at,
-                    datetime.now(timezone.utc),
+                    failed_at,
                     exc,
+                    artifact=failed_artifact,
                 )
-            except Exception as status_error:
+            except Exception as write_error:
+                status_error = write_error
+            if manifest_error is not None or status_error is not None:
+                state_errors = []
+                if manifest_error is not None:
+                    state_errors.append(f"manifest: {manifest_error}")
+                if status_error is not None:
+                    state_errors.append(f"status: {status_error}")
                 raise SessionError(
-                    f"計測失敗状態を保存できません: {status_error}（元の原因: {exc}）"
+                    f"計測失敗状態を保存できません: {'; '.join(state_errors)}（元の原因: {exc}）"
                 ) from exc
             if isinstance(exc, SessionError):
                 raise
@@ -338,6 +413,14 @@ class SessionOrchestrator:
         except OSError as exc:
             raise SessionError(f"PresentMonのCSVを確認できません: {exc}") from exc
         return self.csv_reader.read(actual)
+
+    def _read_status_values(self, paths: SessionPaths) -> dict[str, Any]:
+        """Read the just-written session status for the offline AI handoff."""
+
+        try:
+            return self.status_reader.read(f"{paths.session_id}/status.json").values
+        except StatusReadError as exc:
+            raise SessionError(f"セッションstatusを読み取れません: {exc}") from exc
 
     @staticmethod
     def _validate_artifact(artifact: object) -> None:
@@ -372,6 +455,10 @@ class SessionOrchestrator:
                     "v2_metrics": request.v2_metrics,
                     "terminate_on_process_exit": request.terminate_on_process_exit,
                     "collector": _collector_json(self.collector),
+                },
+                "analysis": {
+                    "output_path": paths.analysis_path.name,
+                    "ai_prompt_path": paths.ai_prompt_path.name,
                 },
                 "artifact": _artifact_json(artifact) if artifact else None,
             },

@@ -77,11 +77,13 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     assert capturing_status["session_id"] == handle.paths.session_id
     manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
     assert manifest["capture"]["session_name"] == handle.paths.session_id
+    assert manifest["analysis"]["ai_prompt_path"] == "ai_analysis_prompt.md"
 
     result = orchestrator.stop(handle)
 
     assert result.paths.capture_path.is_file()
     assert result.paths.analysis_path.is_file()
+    assert result.paths.ai_prompt_path.is_file()
     assert result.paths.manifest_path.is_file()
     assert result.paths.status_path.is_file()
     assert result.analysis.summary.frame_count == len(result.capture.samples)
@@ -96,8 +98,15 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     assert status_document.values["state"] == "completed"
     analysis_document = json.loads(result.paths.analysis_path.read_text(encoding="utf-8"))
     assert analysis_document["schema_version"] == 1
+    assert analysis_document["ai_prompt_path"] == "ai_analysis_prompt.md"
     assert analysis_document["diagnostic"]["kind"] == "GPU"
     assert analysis_document["warnings"] == []
+    ai_prompt = result.paths.ai_prompt_path.read_text(encoding="utf-8")
+    assert "## 結論" in ai_prompt
+    assert "## 制約・欠損" in ai_prompt
+    assert str(tmp_path) not in ai_prompt
+    ai_payload = json.loads(ai_prompt.split("```json\n", 1)[1].split("\n```", 1)[0])
+    assert ai_payload["status_values"]["state"] == "analyzing"
 
 
 def test_session_revalidates_process_before_creating_capture(tmp_path: Path) -> None:
@@ -187,6 +196,34 @@ def test_session_rejects_invalid_collector_artifact_and_records_failure(
     status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
     assert status["state"] == "failed"
     assert status["error"]["type"] == "SessionError"
+
+
+def test_session_marks_manifest_failed_when_ai_prompt_generation_fails(
+    tmp_path: Path,
+) -> None:
+    class FailingPromptBuilder:
+        def build(self, *args: object, **kwargs: object) -> str:
+            raise RuntimeError("prompt generation failed")
+
+    collector = FakeCollector()
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        collector,
+        ai_prompt_builder=FailingPromptBuilder(),  # type: ignore[arg-type]
+    )
+    handle = orchestrator.start(identity())
+
+    with pytest.raises(SessionError, match="解析"):
+        orchestrator.stop(handle)
+
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
+    assert manifest["state"] == "failed"
+    assert status["state"] == "failed"
+    assert manifest["artifact"]["output_path"] == "capture.csv"
+    assert handle.paths.analysis_path.is_file()
+    assert not handle.paths.ai_prompt_path.exists()
 
 
 def test_session_keeps_warnings_for_nonzero_or_forced_capture(tmp_path: Path) -> None:

@@ -43,7 +43,7 @@ PIDを指定して計測する場合は次の形式です。`--presentmon`は開
 perflens capture --pid 1234 --presentmon path/to/PresentMon.exe
 ```
 
-PIDを省略すると候補を表示して選択します。計測中はゲームを操作し、EnterまたはCtrl+Cで計測を終了してください。PerfLensはその後にだけCSVを読み込み、解析結果を出力します。
+PIDを省略すると通常スコアの候補を表示して選択します。`--pid`を明示した場合は低スコア候補も再確認対象に含めますが、プロセス名だけでゲームと断定はしません。計測中はゲームを操作し、EnterまたはCtrl+Cで計測を終了してください。PerfLensはその後にだけCSVを読み込み、解析結果を出力します。
 
 セッションは次のように保存されます。
 
@@ -53,9 +53,12 @@ sessions/<session-id>/
   status.json
   capture.csv
   analysis.json
+  ai_analysis_prompt.md
 ```
 
 `capture.csv`は元データとして残るため、解析ルールを改善した後に再解析できます。
+`ai_analysis_prompt.md`は、計測結果を各種AIへ手動で貼り付けるための詳細分析依頼文です。PerfLensは外部AIへ自動送信せず、実行ファイルのフルパスなど個人情報になり得る値も既定では出力しません。
+プロンプトには貼り付けやすいよう生CSV全文を含めず、統計と上位の異常フレームを上限付きで含めます。`status.json`も読み取り、プロンプト内のstatus情報はサイズ上限を超えた場合に省略したことを明示します。より細かな確認が必要な場合は、同じセッションの`capture.csv`をユーザーの判断で追加添付してください。
 
 CSVは `MsBetweenPresents`、`MsBetweenDisplayChange`、`FrameTime` のいずれかをフレームタイムとして認識します。PresentMon Capture Application/v2の`CPUBusy`、`GPUBusy`、`GPUWait`と、それぞれの`Ms*`表記はミリ秒の時間値です。`CPU Busy [%]`、`GPU Busy [%]`、`CPUBusyPercent`、`GPUBusyPercent`など、percentをヘッダーで明示した列だけを使用率として別に取り込みます。範囲外または非有限なテレメトリは欠損扱いとし、`CaptureData.invalid_telemetry_counts`に項目別の件数を記録します。
 
@@ -86,6 +89,7 @@ error=null
 `StatusDocument.values`は解析・型変換後の値です。`raw_mapping`は、`key=value`では変換前の文字列、JSONではJSONパーサーが生成したmappingの浅いコピーです。`raw_text`はBOM除去後のファイル本文を保持します。JSONのNaN/Infinityを含む非有限floatは拒否します。
 
 `key=value` の値はboolean、null、整数、有限小数だけ安全に型変換し、それ以外は文字列として保持します。ファイル内容をコードやシェルとして実行しません。
+StatusReaderは、過大な入力による負荷を避けるため、既定でstatusファイルを8 MiBまでに制限します。
 
 ## 現在実装中・未確認
 
@@ -94,6 +98,7 @@ error=null
 - デスクトップUIとグラフ表示
 - より詳細なハードウェアテレメトリ（温度、電力、VRAMなど）
 - Service/SDKを利用した高度な収集
+- AI向け詳細分析文の内容・回答フォーマットの継続改善
 
 現在の計測コアは、Linux上ではFakeプロセス・Fake collectorでテストできます。実際のPresentMon収集はWindows実機またはWindows CIで検証します。
 

@@ -19,6 +19,7 @@ UI / CLI
        -> CaptureBackend (PresentMon CLI first)
        -> SessionStore
        -> CsvReader -> AnalysisPipeline -> BottleneckAnalyzer
+       -> StatusReader -> offline AI prompt export
 ```
 
 `ProcessProvider` discovers processes and returns explainable game candidates.
@@ -31,8 +32,9 @@ version-pinned, bundled PresentMon standalone CLI as a child process. A
 PresentMon Service/SDK backend is a future option, not a v0.2 dependency.
 
 `SessionStore` keeps the raw `capture.csv` as the source of truth and writes
-`manifest.json`, `status.json`, and `analysis.json` beside it. JSON writes are
-atomic and all paths are confined to the session directory.
+`manifest.json`, `status.json`, `analysis.json`, and `ai_analysis_prompt.md`
+beside it. JSON and text writes are atomic and all paths are confined to the
+session directory.
 
 ## Analysis contract
 
@@ -40,6 +42,14 @@ The report must distinguish measured facts from interpretation. It should
 show frame-time percentiles, low-FPS metrics, stutter candidates, available
 CPU/GPU busy and wait values, the diagnostic kind and confidence, and any
 missing-data limitations. A CPU/GPU label is never a substitute for evidence.
+
+PerfLens only displays a concise in-app diagnosis. After capture it generates a
+deterministic `ai_analysis_prompt.md` containing bounded statistics and a fixed
+answer format for manual submission to any user-selected AI. No AI endpoint or
+API key is required. File paths and other potentially identifying values are
+redacted by default, and captured text is marked as untrusted data. The
+session's just-written `status.json` is read through `StatusReader`; status
+content and the final prompt have explicit size limits and report omissions.
 
 ## Platform boundary
 

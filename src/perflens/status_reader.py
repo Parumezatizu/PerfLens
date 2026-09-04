@@ -12,6 +12,7 @@ from typing import Any, Literal
 
 StatusFormat = Literal["json", "key_value"]
 Scalar = str | bool | int | float | None
+DEFAULT_MAX_STATUS_BYTES = 8 * 1024 * 1024
 
 
 class StatusReadError(ValueError):
@@ -31,11 +32,19 @@ class StatusDocument:
 class StatusReader:
     """Read status documents confined to a configured directory."""
 
-    def __init__(self, base_directory: str | Path) -> None:
+    def __init__(
+        self,
+        base_directory: str | Path,
+        *,
+        max_bytes: int = DEFAULT_MAX_STATUS_BYTES,
+    ) -> None:
         try:
             self._base_directory = Path(base_directory).expanduser().resolve()
         except (OSError, RuntimeError, ValueError) as exc:
             raise StatusReadError(f"status基準ディレクトリが不正です: {exc}") from exc
+        if not isinstance(max_bytes, int) or isinstance(max_bytes, bool) or max_bytes <= 0:
+            raise StatusReadError("statusファイルの最大サイズは1以上の整数である必要があります")
+        self._max_bytes = max_bytes
 
     def read(self, relative_path: str | Path) -> StatusDocument:
         try:
@@ -51,7 +60,13 @@ class StatusReader:
         if not source_path.is_relative_to(self._base_directory):
             raise StatusReadError("statusファイルが許可ディレクトリ外を指しています")
         try:
+            if source_path.stat().st_size > self._max_bytes:
+                raise StatusReadError(
+                    f"statusファイルが大きすぎます（上限: {self._max_bytes} bytes）"
+                )
             content = source_path.read_text(encoding="utf-8-sig")
+        except StatusReadError:
+            raise
         except (OSError, UnicodeError) as exc:
             raise StatusReadError(f"statusファイルを読み取れません: {source_path}: {exc}") from exc
         if not content.strip():
@@ -76,9 +91,15 @@ class StatusReader:
             )
         except (json.JSONDecodeError, ValueError) as exc:
             raise StatusReadError(f"JSON statusが不正です: {exc}") from exc
+        except RecursionError as exc:
+            raise StatusReadError("JSON statusの入れ子が深すぎます") from exc
         if not isinstance(value, dict):
             raise StatusReadError("JSON statusの最上位はobjectである必要があります")
-        if not StatusReader._all_numbers_finite(value):
+        try:
+            finite = StatusReader._all_numbers_finite(value)
+        except RecursionError as exc:
+            raise StatusReadError("JSON statusの入れ子が深すぎます") from exc
+        if not finite:
             raise StatusReadError("JSON statusに非有限値は使用できません")
         return value
 

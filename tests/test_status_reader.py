@@ -72,6 +72,25 @@ def test_rejects_nul_path_with_status_error() -> None:
         StatusReader(FIXTURES).read("status\0.json")
 
 
+def test_rejects_status_file_over_configured_size_limit(tmp_path: Path) -> None:
+    path = tmp_path / "status.txt"
+    path.write_text("key=" + "x" * 32, encoding="utf-8")
+
+    with pytest.raises(StatusReadError, match="大きすぎます"):
+        StatusReader(tmp_path, max_bytes=16).read("status.txt")
+
+
+def test_rejects_deep_json_status_without_recursion_error(tmp_path: Path) -> None:
+    path = tmp_path / "status.json"
+    path.write_text(
+        "{" + '"nested":{' * 1000 + '"value": null' + "}" * 1001,
+        encoding="utf-8",
+    )
+
+    with pytest.raises(StatusReadError, match="深すぎます"):
+        StatusReader(tmp_path).read("status.json")
+
+
 def test_rejects_symlink_loop_with_status_error(tmp_path: Path) -> None:
     loop = tmp_path / "loop"
     loop.symlink_to("loop")
