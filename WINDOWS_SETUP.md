@@ -1,9 +1,21 @@
 # Windows導入・配布ビルド手順
 
-この手順は、PerfLens開発プレビューをWindows x64で動かし、必要に応じてexe/Installerをビルドするためのものです。
-PresentMonはPerfLensのパッケージ内に含まれるため、別途インストールする必要はありません。
+## 利用者向け: インストーラーから導入（コマンド不要）
 
-## 1. 前提
+配布された`PerfLens-Setup-*.exe`（Setup.exe）があれば、Python、PowerShell、PresentMonを別途インストールする必要はありません。
+
+1. `Setup.exe`をダブルクリックします。
+2. インストーラーで保存先（インストール先）を選択します。既定の保存先をそのまま使うことも、任意のユーザー書き込み可能なフォルダーへ変更することもできます。
+3. 画面の案内に従って「完了」まで進めます。デスクトップにPerfLensのショートカットが必ず作成されます。
+4. デスクトップのPerfLensショートカットをダブルクリックして起動します。
+
+インストール後は、ショートカットからGUIを起動してゲームを選択し、計測・解析を行います。PresentMonはPerfLensに内包されているため、利用者が別途用意する必要はありません。この節の手順だけで利用を開始できます。
+
+## 開発者向け・検証者向け
+
+以下はソースコードから実行する場合、またはWindows配布物を作成する場合だけ必要です。通常の利用者は実行する必要がありません。
+
+### 1. 前提
 
 - Windows x64
 - Python 3.12 x64
@@ -12,7 +24,7 @@ PresentMonはPerfLensのパッケージ内に含まれるため、別途イン�
 
 Pythonはpython.orgのWindows x64版を使用し、インストール時に`pip`、`python.exeをPATHへ追加`、Python Launcher（`py.exe`）、Tcl/Tkを有効にしてください。Launcherを入れない構成でも、以下の手順は`python`コマンドで実行できます。
 
-## 2. PerfLensをWindowsへ配置
+### 2. PerfLensをWindowsへ配置
 
 現在はGitHubリモートを設定していないため、Linux側の`PerfLens`ディレクトリをzip、USB、共有フォルダーなどでWindowsへコピーします。
 
@@ -33,7 +45,7 @@ Test-Path .\src\perflens\components\presentmon\THIRD_PARTY.txt
 Test-Path .\src\perflens\components\presentmon\manifest.json
 ```
 
-## 3. Python環境を作成
+### 3. Python環境を作成
 
 PowerShellの実行ポリシーに左右されないよう、仮想環境のPythonを直接呼び出します。
 
@@ -60,7 +72,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pytest -q
 ```
 
-## 4. 内包PresentMonの確認
+### 4. 内包PresentMonの確認
 
 次のコマンドで、PerfLensが内包ファイルを検出し、ハッシュ・通知ファイルを検証できることを確認できます。
 
@@ -70,9 +82,9 @@ py -3.12 -m venv .venv
 
 `PresentMon.exe`のパスと`2.5.1`が表示されれば、内包コンポーネントの検出は成功です。
 
-## 5. 計測と解析
+### 5. 計測と解析
 
-### CLIで候補を選ぶ
+#### CLIで候補を選ぶ
 
 ```powershell
 .\.venv\Scripts\python.exe -m perflens processes
@@ -92,7 +104,7 @@ py -3.12 -m venv .venv
 
 計測中にゲームを操作し、EnterまたはCtrl+Cで計測を終了します。終了後、PerfLensがCSVを読み込み、簡易診断とAI向け詳細分析文を生成します。
 
-### GUIを使う
+#### GUIを使う
 
 ```powershell
 .\.venv\Scripts\python.exe -m perflens gui
@@ -102,7 +114,7 @@ py -3.12 -m venv .venv
 
 開始ボタンを押すと、PerfLensは先に画面を隠してゲームへフォーカスを戻し、安定待ちの後に計測を始めます。計測中はゲームを操作し、ゲームにフォーカスしたまま`Ctrl+Shift+F12`を押して終了してください。これが開始・終了時のAlt+Tabによる30FPS固定区間を計測へ混ぜない基本操作です。ホットキーが使えない場合は、タスクバーからPerfLensを戻して「計測終了・解析」を押せますが、フォーカス遷移の影響が残る可能性があります。
 
-## 6. 出力結果
+### 6. 出力結果
 
 `--session-root`を省略した場合、Windowsではユーザー書き込み可能な`%LOCALAPPDATA%\PerfLens\sessions`にセッションが作成されます。明示的に`--session-root .\sessions`を指定した場合はその場所が優先されます。
 
@@ -119,9 +131,9 @@ py -3.12 -m venv .venv
 
 `ai_analysis_prompt.md`をユーザーが選んだAIへ手動で貼り付けることで、詳細分析を依頼できます。PerfLensから外部AIへの自動送信は行いません。
 
-## トラブルシューティング
+### トラブルシューティング
 
-### ゲーム候補が表示されない
+#### ゲーム候補が表示されない
 
 ```powershell
 .\.venv\Scripts\python.exe -m perflens processes --all
@@ -129,15 +141,15 @@ py -3.12 -m venv .venv
 
 `--all`は候補確認用です。低スコアのプロセスを明示的に計測したい場合は、そのPIDを`capture --pid`へ渡してください。ただし、スコアはゲーム判定ではなくヒューリスティックな候補順位です。
 
-### 内包PresentMonが見つからない、またはハッシュ検証に失敗する
+#### 内包PresentMonが見つからない、またはハッシュ検証に失敗する
 
 `src\perflens\components\presentmon`以下の4ファイルが揃っているか確認してください。`.exe`や通知ファイルを別版へ置き換えず、コピー元のリポジトリから再配置してください。
 
-### 権限エラーやゲーム終了後のCSV欠損
+#### 権限エラーやゲーム終了後のCSV欠損
 
 まず通常権限で再現条件を記録してください。ゲーム、GPUドライバー、アンチチート、Performance Log Users権限によって取得できる列や停止挙動が異なる場合があります。管理者権限での確認は通常権限とは別のテストとして扱ってください。
 
-### GUIが起動しない
+#### GUIが起動しない
 
 PythonのインストーラーでTcl/Tkを有効にしてから、次を実行します。
 
@@ -145,7 +157,7 @@ PythonのインストーラーでTcl/Tkを有効にしてから、次を実行�
 .\.venv\Scripts\python.exe -c "import tkinter; print(tkinter.TclVersion)"
 ```
 
-## 7. Windows exe / Installerをビルドする
+### 7. Windows exe / Installerをビルドする
 
 配布ビルドには、Python 3.12 x64、PowerShell、Inno Setup 6が必要です。PyInstallerはクロスコンパイラではないため、この工程はWindows上で実行してください。`packaging\PerfLens.spec`はGUI用のonedir構成を作り、PresentMonの次の4ファイルを個別に同梱します。
 
@@ -182,7 +194,7 @@ dist\installer\PerfLens-Setup-0.2.0.exe
 
 InstallerはPyInstallerの配布ツリーを丸ごと収録し、PresentMonの4ファイルを明示的なエントリとSHA-256付きで収録します。`LICENSE.txt`と`THIRD_PARTY.txt`は実行時のパッケージ内に加えて、インストール先の`licenses\PresentMon`にも残します。PresentMonのライセンスはInstallerのLicenseページにも表示されます。
 
-## 8. Linux上での配布定義チェック
+### 8. Linux上での配布定義チェック
 
 LinuxではWindows用PyInstaller bootloaderやInno Setupを実行できないため、Windows exe/Installerそのものは生成できません。リポジトリ上のビルド定義、Python構文、相対パス、PresentMonの同梱元ファイルとハッシュ、Installerの必須項目は次で確認できます。
 
@@ -190,7 +202,7 @@ LinuxではWindows用PyInstaller bootloaderやInno Setupを実行できないた
 python3 packaging/validate_windows_package.py
 ```
 
-## 現段階の制約
+### 現段階の制約
 
 - Python実行環境が不要なWindows配布物のビルド定義は追加済みですが、Windows実機でのexe生成・Installerコンパイルは未検証です。
 - Windows実機でのPresentMon収集、権限差、アンチチート、長時間計測はこれから検証します。

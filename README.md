@@ -4,7 +4,18 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 現在は、オフライン解析基盤と、Windows向けのプロセス候補・PresentMon実行・セッション統合の初期実装を進めています。PresentMon v2.5.1 x64 CLI、公式通知ファイル、ハッシュ付きマニフェストを開発配布物に含めていますが、Windows実機での収集・署名・DLL依存確認はまだ未完了です。
 
-## 開発環境
+## 利用者向け: Windows版の導入（コマンド不要）
+
+配布された`PerfLens-Setup-*.exe`（Setup.exe）があれば、Python、PowerShell、PresentMonを別途インストールする必要はありません。
+
+1. `Setup.exe`をダブルクリックします。
+2. インストーラーで保存先（インストール先）を選択し、画面の案内に従います。既定の保存先から変更することもできます。
+3. 「完了」まで進めます。デスクトップにPerfLensのショートカットが自動作成されます。
+4. デスクトップのPerfLensショートカットをダブルクリックして起動します。
+
+インストーラーはユーザー単位で導入でき、内包されたPresentMonもPerfLensと一緒に配置されます。利用者はコマンドを入力せず、計測対象のゲームをGUIで選択して計測・解析を開始できます。開発者向けのビルド手順は、後述の「開発者向け」節に分離しています。
+
+## 開発者向け: 開発環境
 
 Python 3.12以上が必要です。ランタイム依存は標準ライブラリのみで、テストにpytestを使用します。
 
@@ -18,7 +29,7 @@ Windowsでの導入手順は[WINDOWS_SETUP.md](WINDOWS_SETUP.md)を参照して�
 Windows向けのexe/Installerビルド定義は[packaging](packaging)にあります。
 PyInstallerは対象OS上で実行する必要があるため、Linux上ではWindows exeの生成は行えません。
 
-## 基本的な使い方
+## 開発者向け: ソースからの実行
 
 ```python
 from perflens import AnalysisPipeline, CsvReader, StatusReader
@@ -117,7 +128,7 @@ StatusReaderは、過大な入力による負荷を避けるため、既定でst
 
 配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。現在のコンポーネントは[src/perflens/components/presentmon](src/perflens/components/presentmon)にあり、起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は[NOTICE.md](NOTICE.md)と[DECISIONS.md](DECISIONS.md)を参照してください。
 
-## Windows exe / Installer ビルド
+## 開発者向け: Windows exe / Installer ビルド
 
 Windows x64上で、Python 3.12の仮想環境とInno Setup 6を用意した後、次のコマンドでPyInstallerのonedir配布物を作成できます。PresentMonの実行ファイル、`LICENSE.txt`、`THIRD_PARTY.txt`、`manifest.json`はspecに個別指定され、ビルド後にハッシュ検証されます。
 

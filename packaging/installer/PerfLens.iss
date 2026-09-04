@@ -13,6 +13,8 @@ AppName={#MyAppName}
 AppVersion={#MyAppVersion}
 AppPublisher=PerfLens contributors
 DefaultDirName={localappdata}\Programs\PerfLens
+; Show the destination page so users can choose a different install folder.
+DisableDirPage=no
 DefaultGroupName=PerfLens
 DisableProgramGroupPage=yes
 PrivilegesRequired=lowest
@@ -43,6 +45,8 @@ Source: "{#PresentMonSource}\THIRD_PARTY.txt"; DestDir: "{app}\licenses\PresentM
 
 [Icons]
 Name: "{group}\PerfLens"; Filename: "{app}\PerfLens.exe"; WorkingDir: "{app}"
+; Always create the user-facing desktop shortcut; this is not an optional task.
+Name: "{autodesktop}\PerfLens"; Filename: "{app}\PerfLens.exe"; WorkingDir: "{app}"
 
 [Run]
 Filename: "{app}\PerfLens.exe"; Description: "PerfLensを起動"; WorkingDir: "{app}"; Flags: nowait postinstall skipifsilent unchecked
