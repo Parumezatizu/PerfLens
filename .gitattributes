@@ -1,0 +1,3 @@
+# Preserve upstream notice files byte-for-byte; the source contains intentional
+# line-ending/trailing-space formatting that is part of the copied notice.
+/src/perflens/components/presentmon/THIRD_PARTY.txt whitespace=-trailing-space

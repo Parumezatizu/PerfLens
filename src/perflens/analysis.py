@@ -101,7 +101,7 @@ class AnalysisPipeline:
         bottleneck = self._bottleneck(cpu_average, gpu_average)
         mean_frame_time = fmean(frame_times)
         summary = AnalysisSummary(
-            average_fps=1000.0 / mean_frame_time,
+            average_fps=self._fps_from_frame_time(mean_frame_time),
             frame_time_p50_ms=p50,
             frame_time_p95_ms=p95,
             frame_time_p99_ms=p99,
@@ -123,7 +123,14 @@ class AnalysisPipeline:
     def _low_fps(frame_times: list[float], fraction: float) -> float:
         count = max(1, math.ceil(len(frame_times) * fraction))
         slowest = sorted(frame_times, reverse=True)[:count]
-        return 1000.0 / fmean(slowest)
+        return AnalysisPipeline._fps_from_frame_time(fmean(slowest))
+
+    @staticmethod
+    def _fps_from_frame_time(frame_time_ms: float) -> float:
+        fps = 1000.0 / frame_time_ms
+        if not math.isfinite(fps):
+            raise ValueError("フレームタイムから有限のFPSを計算できません")
+        return fps
 
     @staticmethod
     def _bottleneck(cpu: float | None, gpu: float | None) -> Bottleneck:

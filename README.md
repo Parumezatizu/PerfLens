@@ -1,6 +1,8 @@
 # PerfLens
 
-PerfLensは、PCゲームのフレーム時間とCPU/GPUテレメトリを収集・解析するためのツールです。このリポジトリは現在、PresentMonの主要なCSV列を正規化し、基本指標を計算するコア部分の初期実装です。すべてのPresentMon出力バージョンとの互換性を保証するものではありません。
+PerfLensは、PCゲームをユーザーが選択して計測し、停止後にCSVを解析して、フレームタイムの乱れやCPU/GPUボトルネックを説明するツールです。最終的な配布版ではPresentMon Standalone CLIをPerfLensに内包し、ユーザーがPresentMonやCSVを別途用意しなくても計測から解析まで完了できることを目指します。
+
+現在は、オフライン解析基盤と、Windows向けのプロセス候補・PresentMon実行・セッション統合の初期実装を進めています。PresentMon v2.5.1 x64 CLI、公式通知ファイル、ハッシュ付きマニフェストを開発配布物に含めていますが、Windows実機での収集・署名・DLL依存確認はまだ未完了です。
 
 ## 開発環境
 
@@ -25,6 +27,36 @@ status = StatusReader("runtime/status").read("game.json")
 print(status.values)
 ```
 
+## 計測フロー（初期CLI）
+
+Windows上では、次のコマンドでゲーム候補を確認できます。
+
+```bash
+perflens processes
+perflens processes --all
+perflens gui
+```
+
+PIDを指定して計測する場合は次の形式です。`--presentmon`は開発・検証時の明示指定で、通常は内包されたPresentMonを自動検出します。
+
+```bash
+perflens capture --pid 1234 --presentmon path/to/PresentMon.exe
+```
+
+PIDを省略すると候補を表示して選択します。計測中はゲームを操作し、EnterまたはCtrl+Cで計測を終了してください。PerfLensはその後にだけCSVを読み込み、解析結果を出力します。
+
+セッションは次のように保存されます。
+
+```text
+sessions/<session-id>/
+  manifest.json
+  status.json
+  capture.csv
+  analysis.json
+```
+
+`capture.csv`は元データとして残るため、解析ルールを改善した後に再解析できます。
+
 CSVは `MsBetweenPresents`、`MsBetweenDisplayChange`、`FrameTime` のいずれかをフレームタイムとして認識します。PresentMon Capture Application/v2の`CPUBusy`、`GPUBusy`、`GPUWait`と、それぞれの`Ms*`表記はミリ秒の時間値です。`CPU Busy [%]`、`GPU Busy [%]`、`CPUBusyPercent`、`GPUBusyPercent`など、percentをヘッダーで明示した列だけを使用率として別に取り込みます。範囲外または非有限なテレメトリは欠損扱いとし、`CaptureData.invalid_telemetry_counts`に項目別の件数を記録します。
 
 `DetectedColumns.missing_telemetry`と`AnalysisResult.missing_telemetry`は、物理列ではなく論理項目の`cpu_busy`、`gpu_busy`、`gpu_wait_ms`を返します。CPU/GPU busyは、ミリ秒値またはpercent値のどちらか一方でも利用可能なら存在扱いです。`DetectedColumns`は対応する列の有無、`AnalysisResult`は有効なサンプル値の有無を基準に判定します。
@@ -33,7 +65,7 @@ CSVは `MsBetweenPresents`、`MsBetweenDisplayChange`、`FrameTime` のいずれ
 
 1% Lowと0.1% Lowは、遅い方からそれぞれ`ceil(フレーム数 × 0.01)`、`ceil(フレーム数 × 0.001)`個（最低1個）のフレームタイムを選び、その算術平均を`1000 / 平均ms`でFPSに変換する暫定定義です。p95/p99フレームタイムは補間パーセンタイルとして別に出力します。
 
-暫定的なボトルネック判定は、ヘッダーで明示されたCPU/GPU使用率（percent）だけを使用します。`CPUBusy`、`GPUBusy`、`GPUWait`などの時間値だけではCPU/GPU全体の使用率を断定できないため、ms値だけの入力では`UNDETERMINED`を返します。GPU waitの平均値は解析結果に残しますが、現段階ではボトルネック判定には使いません。
+`AnalysisPipeline`の従来の候補判定は、ヘッダーで明示されたCPU/GPU使用率（percent）を中心に扱います。停止後の`BottleneckAnalyzer`は、PresentMon v2の`CPUBusy`、`GPUBusy`、`GPUWait`などのms値もフレーム時間との比率として暫定的に利用します。ただし、これはCPU/GPU全体の使用率ではないため、ms値だけの診断は確信度を下げ、根拠と限界を必ず表示します。`GPUWait`単独では根本原因を確定しません。
 
 ## 暫定status形式
 
@@ -55,9 +87,16 @@ error=null
 
 `key=value` の値はboolean、null、整数、有限小数だけ安全に型変換し、それ以外は文字列として保持します。ファイル内容をコードやシェルとして実行しません。
 
-## 未実装
+## 現在実装中・未確認
 
+- Windows実機でのプロセス列挙・PresentMon CLIの実計測
+- Windows実機での内包PresentMonの署名・DLL依存・クリーン環境確認
 - デスクトップUIとグラフ表示
-- Windows上のPresentMonへの直接接続
-- ゲームプロセスの選択、常駐収集、セッション保存
-- 高度なスタッター原因分析とボトルネック判定
+- より詳細なハードウェアテレメトリ（温度、電力、VRAMなど）
+- Service/SDKを利用した高度な収集
+
+現在の計測コアは、Linux上ではFakeプロセス・Fake collectorでテストできます。実際のPresentMon収集はWindows実機またはWindows CIで検証します。
+
+## 配布とPresentMon
+
+配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。現在のコンポーネントは[src/perflens/components/presentmon](src/perflens/components/presentmon)にあり、起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は[NOTICE.md](NOTICE.md)と[DECISIONS.md](DECISIONS.md)を参照してください。

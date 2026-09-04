@@ -1,0 +1,49 @@
+# PerfLens Architecture
+
+## Product boundary
+
+PerfLens is a Windows-first desktop tool for measuring a selected game and
+explaining frame-time bottlenecks after the user stops the measurement. The
+measurement path must not require a separate PresentMon installation or a
+manually prepared CSV.
+
+Measurement is collection-only. CSV parsing and diagnosis run after capture
+has ended so the game is not competing with a live analysis loop.
+
+## Layers
+
+```text
+UI / CLI
+  -> SessionOrchestrator
+       -> ProcessProvider
+       -> CaptureBackend (PresentMon CLI first)
+       -> SessionStore
+       -> CsvReader -> AnalysisPipeline -> BottleneckAnalyzer
+```
+
+`ProcessProvider` discovers processes and returns explainable game candidates.
+The selected identity contains the PID, process start time, and executable
+path where available; the identity is checked again immediately before
+capture to avoid PID reuse.
+
+`CaptureBackend` is deliberately replaceable. The first backend starts the
+version-pinned, bundled PresentMon standalone CLI as a child process. A
+PresentMon Service/SDK backend is a future option, not a v0.2 dependency.
+
+`SessionStore` keeps the raw `capture.csv` as the source of truth and writes
+`manifest.json`, `status.json`, and `analysis.json` beside it. JSON writes are
+atomic and all paths are confined to the session directory.
+
+## Analysis contract
+
+The report must distinguish measured facts from interpretation. It should
+show frame-time percentiles, low-FPS metrics, stutter candidates, available
+CPU/GPU busy and wait values, the diagnostic kind and confidence, and any
+missing-data limitations. A CPU/GPU label is never a substitute for evidence.
+
+## Platform boundary
+
+The core remains standard-library Python so CSV and analysis behavior can be
+tested on Linux. Windows-specific process enumeration and PresentMon process
+control are isolated behind adapters. Windows smoke tests are required before
+claiming that bundled collection works on a real game.

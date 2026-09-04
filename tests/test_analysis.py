@@ -129,6 +129,17 @@ def test_pipeline_revalidates_canonical_samples() -> None:
         AnalysisPipeline().run(capture)
 
 
+def test_pipeline_rejects_non_finite_derived_fps() -> None:
+    capture = CaptureData(
+        Path("tiny.csv"),
+        DetectedColumns("FrameTime", "milliseconds"),
+        (FrameSample(0, 5e-324, 0.0),),
+    )
+
+    with pytest.raises(ValueError, match="有限のFPS"):
+        AnalysisPipeline().run(capture)
+
+
 def test_canonical_models_preserve_initial_positional_argument_order() -> None:
     columns = DetectedColumns(
         "FrameTime", "milliseconds", "Time", "CPU Percent", "GPU Percent", "GPU Wait"

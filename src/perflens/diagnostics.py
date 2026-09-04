@@ -1,0 +1,554 @@
+"""User-facing bottleneck diagnostics built from a completed capture."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from statistics import fmean
+from typing import Literal
+
+from .analysis import AnalysisPipeline, AnalysisResult
+from .models import CaptureData
+
+
+DiagnosticKind = Literal["CPU", "GPU", "MIXED", "FRAME_PACING", "UNDETERMINED"]
+DiagnosticConfidence = Literal["HIGH", "MEDIUM", "LOW"]
+
+_CPU_PERCENT_THRESHOLD = 85.0
+_GPU_PERCENT_THRESHOLD = 90.0
+_MS_BUSY_RATIO_THRESHOLD = 0.80
+_MS_RATIO_MIN_SAMPLES = 2
+_GPU_WAIT_RATIO_EVIDENCE_THRESHOLD = 0.25
+_GPU_WAIT_CPU_SIGNAL_THRESHOLD = 0.50
+_P95_P50_RATIO_THRESHOLD = 1.50
+_P99_P50_RATIO_THRESHOLD = 2.00
+_SHORT_CAPTURE_FRAME_COUNT = 30
+_MEDIUM_CAPTURE_FRAME_COUNT = 60
+
+_CONFIDENCE_RANK: dict[DiagnosticConfidence, int] = {
+    "LOW": 0,
+    "MEDIUM": 1,
+    "HIGH": 2,
+}
+
+
+@dataclass(frozen=True, slots=True)
+class DiagnosticEvidence:
+    """One explainable observation supporting or qualifying a diagnosis."""
+
+    code: str
+    message: str
+    value: float | None = None
+    unit: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class BottleneckDiagnostic:
+    """A completed, user-facing diagnosis for one capture session."""
+
+    kind: DiagnosticKind
+    confidence: DiagnosticConfidence
+    title: str
+    summary: str
+    evidence: tuple[DiagnosticEvidence, ...]
+    limitations: tuple[str, ...]
+
+
+class BottleneckAnalyzer:
+    """Convert pipeline metrics into a conservative, explainable diagnosis."""
+
+    def analyze(
+        self,
+        capture: CaptureData,
+        analysis: AnalysisResult | None = None,
+    ) -> BottleneckDiagnostic:
+        """Analyze a completed capture; realtime collection is intentionally out of scope."""
+
+        self._validate_capture(capture)
+        result = analysis if analysis is not None else AnalysisPipeline().run(capture)
+        summary = result.summary
+        frame_count = len(capture.samples)
+
+        evidence: list[DiagnosticEvidence] = [
+            DiagnosticEvidence(
+                code="FRAME_COUNT",
+                message=f"{frame_count}フレームを解析しました。",
+                value=float(frame_count),
+                unit="frames",
+            )
+        ]
+        limitations: list[str] = []
+
+        cpu_percent = self._finite_value(summary.cpu_busy_average_percent)
+        gpu_percent = self._finite_value(summary.gpu_busy_average_percent)
+        cpu_percent_count = self._count_values(capture, "cpu_busy_percent")
+        gpu_percent_count = self._count_values(capture, "gpu_busy_percent")
+        self._append_percent_evidence(
+            evidence,
+            "CPU",
+            cpu_percent,
+            _CPU_PERCENT_THRESHOLD,
+        )
+        self._append_percent_evidence(
+            evidence,
+            "GPU",
+            gpu_percent,
+            _GPU_PERCENT_THRESHOLD,
+        )
+
+        ms_ratios = self._duration_ratios(capture)
+        self._append_duration_evidence(evidence, ms_ratios)
+        ms_only = cpu_percent is None and gpu_percent is None
+        if ms_only and ms_ratios.has_any:
+            evidence.append(
+                DiagnosticEvidence(
+                    code="MS_ONLY_PROVISIONAL",
+                    message=(
+                        "使用率(%)がないため、busy/GPUWaitをフレーム時間との比率で"
+                        "暫定評価しています。"
+                    ),
+                )
+            )
+
+        pacing_signal, pacing_confidence = self._append_pacing_evidence(
+            evidence,
+            result,
+            frame_count,
+        )
+
+        if summary.bottleneck != "UNDETERMINED":
+            evidence.append(
+                DiagnosticEvidence(
+                    code="ANALYSIS_BOTTLENECK_HINT",
+                    message=f"既存解析のボトルネック候補は{summary.bottleneck}です。",
+                )
+            )
+
+        self._append_data_quality(evidence, limitations, capture, result)
+
+        percent_kind: DiagnosticKind | None = None
+        percent_evidence_count = 0
+        cpu_percent_high = (
+            cpu_percent is not None
+            and cpu_percent_count > 0
+            and cpu_percent >= _CPU_PERCENT_THRESHOLD
+        )
+        gpu_percent_high = (
+            gpu_percent is not None
+            and gpu_percent_count > 0
+            and gpu_percent >= _GPU_PERCENT_THRESHOLD
+        )
+        if cpu_percent_high and gpu_percent_high:
+            percent_kind = "MIXED"
+            percent_evidence_count = min(cpu_percent_count, gpu_percent_count)
+        elif cpu_percent_high:
+            percent_kind = "CPU"
+            percent_evidence_count = cpu_percent_count
+        elif gpu_percent_high:
+            percent_kind = "GPU"
+            percent_evidence_count = gpu_percent_count
+
+        if percent_kind is not None:
+            kind = percent_kind
+            confidence = self._confidence_for_metric(
+                frame_count,
+                percent_evidence_count,
+                provisional=False,
+            )
+            if kind == "MIXED":
+                limitations.append(
+                    "CPU/GPUの計測区間は並行し得るため、両方の値を足して100%とは解釈していません。"
+                )
+        else:
+            ms_kind, ms_evidence_count = self._classify_duration_metrics(ms_ratios)
+            if ms_kind is not None:
+                kind = ms_kind
+                confidence = self._confidence_for_metric(
+                    frame_count,
+                    ms_evidence_count,
+                    provisional=True,
+                )
+                limitations.extend(
+                    (
+                        "PresentMonのms値はフレームに関連する時間であり、CPU/GPU全体の使用率ではありません。",
+                        "CPU/GPUのbusy区間は重なり得るため、単純合計を100%と解釈していません。",
+                    )
+                )
+            elif pacing_signal:
+                kind = "FRAME_PACING"
+                confidence = pacing_confidence
+            else:
+                kind = self._respect_summary_hint(summary.bottleneck)
+                if kind is None:
+                    kind = "UNDETERMINED"
+                    confidence = "LOW"
+                else:
+                    confidence = self._confidence_for_metric(
+                        frame_count,
+                        max(cpu_percent_count, gpu_percent_count, 1),
+                        provisional=True,
+                    )
+
+        if kind == "FRAME_PACING":
+            limitations.append("フレームペーシングの乱れは症状であり、根本原因とは限りません。")
+        elif pacing_signal and kind in {"CPU", "GPU", "MIXED"}:
+            limitations.append(
+                "スタッター候補も検出されていますが、フレームペーシングの乱れだけでは原因を特定できません。"
+            )
+
+        if ms_only:
+            limitations.extend(
+                (
+                    "使用率(%)がないため、msベースのCPU/GPU判定は暫定的です。",
+                    "GPUWaitは待ち状態を示す補助指標であり、単独ではCPU/GPUの根本原因を確定できません。",
+                )
+            )
+
+        confidence = self._cap_confidence_for_quality(confidence, capture, result)
+        if kind == "FRAME_PACING":
+            # Frame pacing is a symptom classification, so it should not imply
+            # a high-confidence root-cause attribution.
+            confidence = self._cap_confidence(confidence, "MEDIUM")
+
+        return BottleneckDiagnostic(
+            kind=kind,
+            confidence=confidence,
+            title=self._title(kind),
+            summary=self._summary(kind, confidence),
+            evidence=tuple(evidence),
+            limitations=self._unique_strings(limitations),
+        )
+
+    @staticmethod
+    def _validate_capture(capture: CaptureData) -> None:
+        if not capture.samples:
+            raise ValueError("解析対象のフレームがありません")
+        for sample in capture.samples:
+            # CaptureData is normalized at the boundary, but revalidation keeps
+            # diagnostics safe if a caller bypassed dataclass immutability.
+            sample.__post_init__()
+
+    @staticmethod
+    def _finite_value(value: float | None) -> float | None:
+        if value is None or not math.isfinite(value):
+            return None
+        return float(value)
+
+    @staticmethod
+    def _count_values(capture: CaptureData, field_name: str) -> int:
+        return sum(getattr(sample, field_name) is not None for sample in capture.samples)
+
+    @staticmethod
+    def _append_percent_evidence(
+        evidence: list[DiagnosticEvidence],
+        metric: str,
+        value: float | None,
+        threshold: float,
+    ) -> None:
+        if value is None:
+            return
+        metric_name = metric.upper()
+        is_high = value >= threshold
+        code = f"{metric_name}_PERCENT_HIGH" if is_high else f"{metric_name}_PERCENT_AVERAGE"
+        if is_high:
+            message = (
+                f"{metric_name} Busy使用率の平均は{value:.1f}%で、"
+                f"強い負荷の目安({threshold:.0f}%)以上です。"
+            )
+        else:
+            message = f"{metric_name} Busy使用率の平均は{value:.1f}%です。"
+        evidence.append(
+            DiagnosticEvidence(code=code, message=message, value=value, unit="percent")
+        )
+
+    @staticmethod
+    def _duration_ratios(capture: CaptureData) -> "_DurationRatios":
+        cpu: list[float] = []
+        gpu: list[float] = []
+        wait: list[float] = []
+        for sample in capture.samples:
+            frame_time = sample.frame_time_ms
+            if sample.cpu_busy_ms is not None:
+                cpu.append(sample.cpu_busy_ms / frame_time)
+            if sample.gpu_busy_ms is not None:
+                gpu.append(sample.gpu_busy_ms / frame_time)
+            if sample.gpu_wait_ms is not None:
+                wait.append(sample.gpu_wait_ms / frame_time)
+        return _DurationRatios(
+            cpu=fmean(cpu) if cpu else None,
+            gpu=fmean(gpu) if gpu else None,
+            wait=fmean(wait) if wait else None,
+            cpu_count=len(cpu),
+            gpu_count=len(gpu),
+            wait_count=len(wait),
+        )
+
+    @staticmethod
+    def _append_duration_evidence(
+        evidence: list[DiagnosticEvidence],
+        ratios: "_DurationRatios",
+    ) -> None:
+        duration_metrics = (
+            ("CPU", ratios.cpu, ratios.cpu_count, "CPU_BUSY_FRAME_RATIO"),
+            ("GPU", ratios.gpu, ratios.gpu_count, "GPU_BUSY_FRAME_RATIO"),
+            ("GPUWait", ratios.wait, ratios.wait_count, "GPU_WAIT_FRAME_RATIO"),
+        )
+        for metric, ratio, count, code in duration_metrics:
+            if ratio is None:
+                continue
+            metric_label = metric if metric == "GPUWait" else f"{metric} Busy"
+            evidence.append(
+                DiagnosticEvidence(
+                    code=code,
+                    message=(
+                        f"{metric_label}はフレーム時間の平均{ratio * 100.0:.1f}%相当です "
+                        f"({count}サンプル、使用率そのものではありません)。"
+                    ),
+                    value=ratio * 100.0,
+                    unit="percent_of_frame_time",
+                )
+            )
+
+    @staticmethod
+    def _classify_duration_metrics(
+        ratios: "_DurationRatios",
+    ) -> tuple[DiagnosticKind | None, int]:
+        cpu_signal = (
+            ratios.cpu is not None
+            and ratios.cpu >= _MS_BUSY_RATIO_THRESHOLD
+            and ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES
+        )
+        gpu_signal = (
+            ratios.gpu is not None
+            and ratios.gpu >= _MS_BUSY_RATIO_THRESHOLD
+            and ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES
+        )
+        # A high GPUWait ratio is useful only when the GPU itself is not also
+        # showing a strong busy ratio. This keeps wait time as supporting
+        # evidence instead of treating it as a standalone utilization value.
+        wait_cpu_signal = (
+            ratios.wait is not None
+            and ratios.wait >= _GPU_WAIT_CPU_SIGNAL_THRESHOLD
+            and ratios.wait_count >= _MS_RATIO_MIN_SAMPLES
+            and (ratios.gpu is None or ratios.gpu < _MS_BUSY_RATIO_THRESHOLD)
+        )
+
+        if cpu_signal and gpu_signal:
+            return "MIXED", min(ratios.cpu_count, ratios.gpu_count)
+        if gpu_signal:
+            return "GPU", ratios.gpu_count
+        if cpu_signal or wait_cpu_signal:
+            count = ratios.cpu_count if cpu_signal else ratios.wait_count
+            return "CPU", count
+        return None, 0
+
+    @staticmethod
+    def _append_pacing_evidence(
+        evidence: list[DiagnosticEvidence],
+        analysis: AnalysisResult,
+        frame_count: int,
+    ) -> tuple[bool, DiagnosticConfidence]:
+        summary = analysis.summary
+        stutter_count = len(analysis.stutter_candidates)
+        pacing_signal = False
+        p95_p50_ratio: float | None = None
+        p99_p50_ratio: float | None = None
+
+        p50 = BottleneckAnalyzer._finite_value(summary.frame_time_p50_ms)
+        p95 = BottleneckAnalyzer._finite_value(summary.frame_time_p95_ms)
+        p99 = BottleneckAnalyzer._finite_value(summary.frame_time_p99_ms)
+        if p50 is not None and p50 > 0.0:
+            if p95 is not None:
+                p95_p50_ratio = p95 / p50
+                if p95_p50_ratio >= _P95_P50_RATIO_THRESHOLD:
+                    pacing_signal = True
+                    evidence.append(
+                        DiagnosticEvidence(
+                            code="P95_P50_FRAME_TIME",
+                            message=(
+                                f"フレーム時間p95はp50の{p95_p50_ratio:.2f}倍です。"
+                            ),
+                            value=p95_p50_ratio,
+                            unit="ratio",
+                        )
+                    )
+            if p99 is not None:
+                p99_p50_ratio = p99 / p50
+                if p99_p50_ratio >= _P99_P50_RATIO_THRESHOLD:
+                    pacing_signal = True
+                    evidence.append(
+                        DiagnosticEvidence(
+                            code="P99_P50_FRAME_TIME",
+                            message=(
+                                f"フレーム時間p99はp50の{p99_p50_ratio:.2f}倍です。"
+                            ),
+                            value=p99_p50_ratio,
+                            unit="ratio",
+                        )
+                    )
+
+        if stutter_count:
+            pacing_signal = True
+            evidence.append(
+                DiagnosticEvidence(
+                    code="STUTTER_CANDIDATES",
+                    message=f"{stutter_count}フレームがスタッター候補として検出されました。",
+                    value=float(stutter_count),
+                    unit="frames",
+                )
+            )
+
+        if not pacing_signal:
+            return False, "LOW"
+
+        if frame_count >= _MEDIUM_CAPTURE_FRAME_COUNT and stutter_count >= 2:
+            confidence: DiagnosticConfidence = "HIGH"
+        elif frame_count >= _SHORT_CAPTURE_FRAME_COUNT:
+            confidence = "MEDIUM"
+        else:
+            confidence = "LOW"
+        return True, confidence
+
+    @staticmethod
+    def _respect_summary_hint(bottleneck: str) -> DiagnosticKind | None:
+        if bottleneck in {"CPU", "GPU"}:
+            return bottleneck
+        return None
+
+    @staticmethod
+    def _append_data_quality(
+        evidence: list[DiagnosticEvidence],
+        limitations: list[str],
+        capture: CaptureData,
+        analysis: AnalysisResult,
+    ) -> None:
+        if analysis.missing_telemetry:
+            missing = ", ".join(analysis.missing_telemetry)
+            evidence.append(
+                DiagnosticEvidence(
+                    code="MISSING_TELEMETRY",
+                    message=f"利用できる{missing}のテレメトリがありません。",
+                )
+            )
+            limitations.append(f"欠損しているテレメトリ({missing})があり、判定の確度が下がっています。")
+        if capture.skipped_row_count:
+            evidence.append(
+                DiagnosticEvidence(
+                    code="SKIPPED_ROWS",
+                    message=f"{capture.skipped_row_count}行を読み飛ばしました。",
+                    value=float(capture.skipped_row_count),
+                    unit="rows",
+                )
+            )
+            limitations.append("読み飛ばした行があるため、収録全体を代表しない可能性があります。")
+        invalid_count = sum(
+            count for count in capture.invalid_telemetry_counts.values() if count > 0
+        )
+        if invalid_count:
+            evidence.append(
+                DiagnosticEvidence(
+                    code="INVALID_TELEMETRY",
+                    message=f"{invalid_count}件のテレメトリ値を無効値として除外しました。",
+                    value=float(invalid_count),
+                    unit="values",
+                )
+            )
+            limitations.append("無効なテレメトリ値があるため、判定の確度が下がっています。")
+
+        if len(capture.samples) < _SHORT_CAPTURE_FRAME_COUNT:
+            limitations.append(
+                f"収録が短く({len(capture.samples)}フレーム)、一時的な挙動を含む可能性があります。"
+            )
+
+    @staticmethod
+    def _confidence_for_metric(
+        frame_count: int,
+        evidence_count: int,
+        *,
+        provisional: bool,
+    ) -> DiagnosticConfidence:
+        usable_count = min(frame_count, evidence_count)
+        if provisional:
+            if usable_count >= _MEDIUM_CAPTURE_FRAME_COUNT:
+                return "MEDIUM"
+            return "LOW"
+        if usable_count >= _MEDIUM_CAPTURE_FRAME_COUNT:
+            return "HIGH"
+        if usable_count >= _SHORT_CAPTURE_FRAME_COUNT:
+            return "MEDIUM"
+        return "LOW"
+
+    @staticmethod
+    def _cap_confidence_for_quality(
+        confidence: DiagnosticConfidence,
+        capture: CaptureData,
+        analysis: AnalysisResult,
+    ) -> DiagnosticConfidence:
+        cap: DiagnosticConfidence = "HIGH"
+        missing_critical = set(analysis.missing_telemetry) & {"cpu_busy", "gpu_busy"}
+        if missing_critical or capture.skipped_row_count or any(
+            count > 0 for count in capture.invalid_telemetry_counts.values()
+        ):
+            cap = "MEDIUM"
+        return BottleneckAnalyzer._cap_confidence(confidence, cap)
+
+    @staticmethod
+    def _cap_confidence(
+        confidence: DiagnosticConfidence,
+        cap: DiagnosticConfidence,
+    ) -> DiagnosticConfidence:
+        if _CONFIDENCE_RANK[confidence] <= _CONFIDENCE_RANK[cap]:
+            return confidence
+        return cap
+
+    @staticmethod
+    def _unique_strings(values: list[str]) -> tuple[str, ...]:
+        return tuple(dict.fromkeys(values))
+
+    @staticmethod
+    def _title(kind: DiagnosticKind) -> str:
+        return {
+            "CPU": "CPU側の負荷が高い可能性",
+            "GPU": "GPU側の負荷が高い可能性",
+            "MIXED": "CPUとGPUの両方が高負荷の可能性",
+            "FRAME_PACING": "フレームペーシングの乱れ",
+            "UNDETERMINED": "ボトルネックを特定できません",
+        }[kind]
+
+    @staticmethod
+    def _summary(kind: DiagnosticKind, confidence: DiagnosticConfidence) -> str:
+        confidence_text = {
+            "HIGH": "高い確度",
+            "MEDIUM": "中程度の確度",
+            "LOW": "低い確度",
+        }[confidence]
+        return {
+            "CPU": f"{confidence_text}で、CPU側がフレーム生成の律速になっている可能性があります。",
+            "GPU": f"{confidence_text}で、GPU側がフレーム生成の律速になっている可能性があります。",
+            "MIXED": f"{confidence_text}で、CPUとGPUの両方に強い負荷が見られ、単一の原因に絞れません。",
+            "FRAME_PACING": f"{confidence_text}で、一部のフレームだけ時間が長く、スタッターの可能性があります。",
+            "UNDETERMINED": "取得できたデータだけでは、CPU/GPUのどちらが主因か判断できません。",
+        }[kind]
+
+
+@dataclass(frozen=True, slots=True)
+class _DurationRatios:
+    cpu: float | None
+    gpu: float | None
+    wait: float | None
+    cpu_count: int
+    gpu_count: int
+    wait_count: int
+
+    @property
+    def has_any(self) -> bool:
+        return any(value is not None for value in (self.cpu, self.gpu, self.wait))
+
+
+__all__ = [
+    "BottleneckAnalyzer",
+    "BottleneckDiagnostic",
+    "DiagnosticConfidence",
+    "DiagnosticEvidence",
+    "DiagnosticKind",
+]

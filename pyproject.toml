@@ -4,11 +4,14 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "perflens"
-version = "0.1.0"
+version = "0.2.0"
 description = "Core ingestion and analysis building blocks for PerfLens"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []
+
+[project.scripts]
+perflens = "perflens.cli:main"
 
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
@@ -20,3 +23,6 @@ pythonpath = ["src"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+perflens = ["components/presentmon/*"]
