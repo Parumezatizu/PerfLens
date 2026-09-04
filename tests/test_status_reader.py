@@ -93,7 +93,10 @@ def test_rejects_deep_json_status_without_recursion_error(tmp_path: Path) -> Non
 
 def test_rejects_symlink_loop_with_status_error(tmp_path: Path) -> None:
     loop = tmp_path / "loop"
-    loop.symlink_to("loop")
+    try:
+        loop.symlink_to("loop")
+    except (NotImplementedError, OSError) as exc:
+        pytest.skip(f"この環境ではシンボリックリンクを作成できません: {exc}")
 
     with pytest.raises(StatusReadError):
         StatusReader(tmp_path).read("loop")

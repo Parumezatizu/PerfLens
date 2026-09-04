@@ -162,7 +162,10 @@ def test_wraps_path_resolution_errors(tmp_path: Path) -> None:
         CsvReader().read("capture\0.csv")
 
     loop = tmp_path / "loop.csv"
-    loop.symlink_to("loop.csv")
+    try:
+        loop.symlink_to("loop.csv")
+    except (NotImplementedError, OSError) as exc:
+        pytest.skip(f"この環境ではシンボリックリンクを作成できません: {exc}")
     with pytest.raises(CsvReadError):
         CsvReader().read(loop)
 
