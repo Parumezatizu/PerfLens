@@ -20,6 +20,7 @@ def _normalize_header(value: str) -> str:
 
 
 _ALIASES: dict[str, tuple[str, ...]] = {
+    "process_id": ("ProcessID", "ProcessId", "Process ID", "PID"),
     "frame_time": (
         "MsBetweenPresents",
         "MsBetweenDisplayChange",
@@ -102,7 +103,18 @@ class CsvReader:
             raise ValueError("ambiguous_frame_time_unitは'milliseconds'または'seconds'です")
         self._ambiguous_frame_time_unit = ambiguous_frame_time_unit
 
-    def read(self, path: str | Path) -> CaptureData:
+    def read(
+        self,
+        path: str | Path,
+        *,
+        expected_process_id: int | None = None,
+    ) -> CaptureData:
+        if expected_process_id is not None and (
+            isinstance(expected_process_id, bool)
+            or not isinstance(expected_process_id, int)
+            or expected_process_id <= 0
+        ):
+            raise ValueError("expected_process_idは正の整数またはNoneである必要があります")
         try:
             source_path = Path(path).expanduser().resolve()
         except (OSError, RuntimeError, ValueError) as exc:
@@ -137,6 +149,7 @@ class CsvReader:
         detected = DetectedColumns(
             frame_time=frame_column,
             frame_time_unit=unit,
+            process_id=_find_column(fieldnames, _ALIASES["process_id"]),
             time_seconds=_find_column(fieldnames, _ALIASES["time_seconds"]),
             cpu_busy_ms=_find_busy_ms_column(fieldnames, _ALIASES["cpu_busy_ms"]),
             gpu_busy_ms=_find_busy_ms_column(fieldnames, _ALIASES["gpu_busy_ms"]),
@@ -155,6 +168,18 @@ class CsvReader:
         elapsed_seconds = 0.0
         for row_number, row in enumerate(rows, start=2):
             raw_frame_time = _number(row.get(frame_column))
+            if expected_process_id is not None and detected.process_id is not None:
+                raw_process_id = _number(row.get(detected.process_id))
+                if (
+                    raw_process_id is None
+                    or raw_process_id <= 0
+                    or not raw_process_id.is_integer()
+                    or int(raw_process_id) != expected_process_id
+                ):
+                    raise CsvReadError(
+                        f"CSVの{row_number}行目のProcessIDが計測対象PID"
+                        f" {expected_process_id}と一致しません"
+                    )
             if raw_frame_time is None or raw_frame_time <= 0:
                 skipped += 1
                 continue

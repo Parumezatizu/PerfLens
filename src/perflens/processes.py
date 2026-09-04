@@ -591,17 +591,13 @@ class WindowsProcessProvider:
     def validate_identity(self, identity: ProcessIdentity) -> bool:
         """Validate PID, name, path, and available start time for one process.
 
-        If an identity contains path or start-time data but Windows can no
-        longer provide that data, validation fails conservatively.  This avoids
-        treating a reused PID as the original process when access is restricted.
+        When Windows denies both optional metadata queries, fall back to a
+        PID-plus-image-name check.  This is weaker than path/start-time matching
+        but keeps protected or anti-cheat game processes selectable; callers run
+        this validation immediately before launching the collector.
         """
 
         if not isinstance(identity, ProcessIdentity):
-            return False
-        if identity.executable_path is None and identity.started_at is None:
-            # PID and an image name alone are not sufficient protection
-            # against PID reuse. Keep the candidate visible, but require the
-            # caller to retry with sufficient process-query permissions.
             return False
         for pid, name in self._enumerate_process_entries():
             if pid != identity.pid:
@@ -609,6 +605,10 @@ class WindowsProcessProvider:
             executable_path, started_at = self._query_process_details(pid)
             if _name_token(name) != _name_token(identity.name):
                 return False
+            if identity.executable_path is None and identity.started_at is None:
+                # Toolhelp still exposes the PID/name for some protected
+                # processes even when OpenProcess metadata is unavailable.
+                return True
             if identity.executable_path is not None:
                 if executable_path is None:
                     return False

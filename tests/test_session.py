@@ -158,6 +158,18 @@ def test_session_keeps_failed_status_when_csv_is_missing(tmp_path: Path) -> None
     assert orchestrator.active_session is None
 
 
+def test_session_rejects_csv_for_a_different_process_id(tmp_path: Path) -> None:
+    collector = FakeCollector(FIXTURES / "presentmon_official.csv")
+    orchestrator = SessionOrchestrator(tmp_path / "sessions", FakeProvider(), collector)
+    handle = orchestrator.start(identity())
+
+    with pytest.raises(SessionError, match="ProcessID"):
+        orchestrator.stop(handle)
+
+    status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
+    assert status["state"] == "failed"
+
+
 def test_session_rejects_artifact_from_unexpected_output_path(tmp_path: Path) -> None:
     class WrongPathCollector(FakeCollector):
         def stop(self, handle: CaptureHandle, timeout_seconds: float = 10.0) -> CaptureArtifact:

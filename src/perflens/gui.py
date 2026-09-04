@@ -20,10 +20,18 @@ from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
-from .session import SessionError, SessionHandle, SessionOrchestrator, SessionResult
+from .session import (
+    SessionError,
+    SessionHandle,
+    SessionOrchestrator,
+    SessionResult,
+    default_session_root,
+)
 
 
-UiState = Literal["selecting", "capturing", "analyzing", "results"]
+UiState = Literal["selecting", "preparing", "capturing", "analyzing", "results"]
+
+_CAPTURE_FOCUS_SETTLE_MS = 500
 
 _COLORS = {
     "background": "#0b1220",
@@ -43,7 +51,7 @@ _COLORS = {
 _FONT = "Segoe UI"
 
 
-def run_gui(session_root: str | Path = "sessions") -> int:
+def run_gui(session_root: str | Path | None = None) -> int:
     """Run the optional Tkinter desktop UI."""
 
     try:
@@ -54,7 +62,13 @@ def run_gui(session_root: str | Path = "sessions") -> int:
         raise RuntimeError("Tkinterが利用できないためGUIを起動できません") from exc
 
     root = tk.Tk()
-    PerfLensApp(root, session_root, tk=tk, messagebox=messagebox, ttk=ttk)
+    PerfLensApp(
+        root,
+        session_root or default_session_root(),
+        tk=tk,
+        messagebox=messagebox,
+        ttk=ttk,
+    )
     root.mainloop()
     return 0
 
@@ -270,17 +284,59 @@ def _activate_process_window(pid: int) -> bool:
         return False
 
 
+def _foreground_process_id() -> int | None:
+    """Return the current foreground PID when Win32 makes it available."""
+
+    if os.name != "nt":
+        return None
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.GetForegroundWindow.argtypes = []
+        user32.GetForegroundWindow.restype = wintypes.HWND
+        user32.GetWindowThreadProcessId.argtypes = [
+            wintypes.HWND,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        hwnd = user32.GetForegroundWindow()
+        if not hwnd:
+            return None
+        process_id = wintypes.DWORD()
+        if not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id)):
+            return None
+        return int(process_id.value) or None
+    except (AttributeError, OSError, ctypes.ArgumentError):
+        return None
+
+
+def _is_process_foreground(pid: int) -> bool:
+    """Return whether ``pid`` owns the current foreground window."""
+
+    if isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return False
+    return _foreground_process_id() == pid
+
+
 class PerfLensApp:
     """A presentation layer around the platform-independent session core."""
 
-    def __init__(self, root: Any, session_root: str | Path, *, tk: Any, messagebox: Any, ttk: Any) -> None:
+    def __init__(
+        self,
+        root: Any,
+        session_root: str | Path | None,
+        *,
+        tk: Any,
+        messagebox: Any,
+        ttk: Any,
+    ) -> None:
         self.root = root
         self._tk = tk
         self._messagebox = messagebox
         self._ttk = ttk
-        self._session_root = Path(session_root).expanduser()
+        self._session_root = Path(session_root or default_session_root()).expanduser()
         self._provider: WindowsProcessProvider | None = None
         self._candidates: dict[str, ProcessCandidate] = {}
+        self._all_candidates: tuple[ProcessCandidate, ...] = ()
         self._orchestrator: SessionOrchestrator | None = None
         self._handle: SessionHandle | None = None
         self._last_result: SessionResult | None = None
@@ -288,9 +344,11 @@ class PerfLensApp:
         self._state: UiState = "selecting"
         self._capture_started_monotonic: float | None = None
         self._capture_clock_after_id: Any = None
-        self._capture_minimize_after_id: Any = None
+        self._capture_start_after_id: Any = None
         self._worker_poll_after_id: Any = None
         self._capture_pid: int | None = None
+        self._pending_candidate: ProcessCandidate | None = None
+        self._capture_focus_warning: str | None = None
         self._stop_hotkey = _WindowsStopHotkey(
             lambda: self._worker_events.put(("stop_hotkey", None))
         )
@@ -463,6 +521,25 @@ class PerfLensApp:
             background=[("selected", "#245268")],
             foreground=[("selected", _COLORS["text"])],
         )
+        style.configure(
+            "Tool.TCheckbutton",
+            background=_COLORS["background"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.map(
+            "Tool.TCheckbutton",
+            background=[("active", _COLORS["background"])],
+            foreground=[("active", _COLORS["text"])],
+        )
+        style.configure(
+            "Search.TEntry",
+            fieldbackground=_COLORS["surface_alt"],
+            foreground=_COLORS["text"],
+            insertcolor=_COLORS["text"],
+            borderwidth=0,
+            padding=(8, 5),
+        )
 
     def _build_widgets(self) -> None:
         shell = self._ttk.Frame(self.root, style="App.TFrame", padding=(30, 24, 30, 22))
@@ -541,6 +618,23 @@ class PerfLensApp:
         toolbar.pack(fill="x", pady=(0, 10))
         self._candidate_count = self._ttk.Label(toolbar, text="候補を確認中…", style="Body.TLabel")
         self._candidate_count.pack(side="left")
+        self._candidate_filter_var = self._tk.StringVar(value="")
+        self._ttk.Entry(
+            toolbar,
+            textvariable=self._candidate_filter_var,
+            width=24,
+            style="Search.TEntry",
+        ).pack(side="right", padx=(10, 0))
+        self._ttk.Label(toolbar, text="検索", style="Body.TLabel").pack(side="right")
+        self._candidate_filter_var.trace_add("write", self._on_candidate_filter_changed)
+        self._include_low_confidence_var = self._tk.BooleanVar(value=True)
+        self._ttk.Checkbutton(
+            toolbar,
+            text="低信頼候補も表示（全画面ゲーム向け）",
+            variable=self._include_low_confidence_var,
+            command=self._refresh,
+            style="Tool.TCheckbutton",
+        ).pack(side="right", padx=(0, 14))
         self._refresh_button = self._ttk.Button(
             toolbar,
             text="↻  候補を更新",
@@ -594,7 +688,7 @@ class PerfLensApp:
 
         self._ttk.Label(
             page,
-            text="候補スコアはウィンドウや実行ファイルなどの信号による順位です。ゲームであることを保証するものではありません。",
+            text="候補スコアはウィンドウや実行ファイルなどの信号による順位です。低信頼候補は全画面ゲームや権限制限で情報が少ない場合に表示されます。ゲームであることを保証するものではありません。",
             style="Subtitle.TLabel",
             wraplength=900,
         ).pack(anchor="w", pady=(10, 0))
@@ -766,31 +860,24 @@ class PerfLensApp:
         if self._provider is None or self._handle is not None or self._state != "selecting":
             return
         try:
-            candidates = self._provider.list_candidates()
+            candidates = self._provider.list_candidates(
+                include_low_confidence=bool(self._include_low_confidence_var.get())
+            )
         except ProcessDiscoveryError as exc:
             self._set_status(str(exc))
             self._show_selection_error(str(exc))
             return
-        for item in self._tree.get_children():
-            self._tree.delete(item)
-        self._candidates.clear()
-        for index, candidate in enumerate(candidates):
-            item_id = f"candidate-{index}"
-            identity = candidate.identity
-            self._tree.insert(
-                "",
-                "end",
-                iid=item_id,
-                values=(
-                    identity.name,
-                    identity.pid,
-                    candidate.window_title or "-",
-                    candidate.score,
-                    ", ".join(candidate.reasons),
-                ),
+        self._all_candidates = tuple(
+            candidate
+            for candidate in candidates
+            if not any(
+                reason in {"system process", "PerfLens process", "PresentMon process"}
+                for reason in candidate.reasons
             )
-            self._candidates[item_id] = candidate
-        self._candidate_count.configure(text=f"計測候補  {len(candidates)}件")
+            and candidate.score >= 0
+        )
+        self._apply_candidate_filter()
+        candidates = self._all_candidates
         if not candidates:
             self._show_selection_error(
                 "候補が見つかりません。ゲームを起動してから「候補を更新」を押してください。"
@@ -803,6 +890,51 @@ class PerfLensApp:
             )
             self._start_button.configure(state="disabled")
         self._set_status(f"候補を更新しました  ·  {len(candidates)}件")
+
+    def _on_candidate_filter_changed(self, *_args: Any) -> None:
+        if self._state == "selecting":
+            self._apply_candidate_filter()
+
+    def _apply_candidate_filter(self) -> None:
+        """Render the cached process list without re-enumerating Windows."""
+
+        query = self._candidate_filter_var.get().strip().casefold()
+        candidates = tuple(
+            candidate
+            for candidate in self._all_candidates
+            if not query
+            or query in candidate.identity.name.casefold()
+            or query in (candidate.window_title or "").casefold()
+        )
+        for item in self._tree.get_children():
+            self._tree.delete(item)
+        self._candidates.clear()
+        self._tree.tag_configure("low-confidence", foreground=_COLORS["warning"])
+        for index, candidate in enumerate(candidates):
+            item_id = f"candidate-{index}"
+            identity = candidate.identity
+            tags = ("low-confidence",) if candidate.score < 50 else ()
+            self._tree.insert(
+                "",
+                "end",
+                iid=item_id,
+                values=(
+                    identity.name,
+                    identity.pid,
+                    candidate.window_title or "-",
+                    candidate.score,
+                    ", ".join(candidate.reasons),
+                ),
+                tags=tags,
+            )
+            self._candidates[item_id] = candidate
+        if query:
+            self._candidate_count.configure(
+                text=f"検索結果  {len(candidates)} / {len(self._all_candidates)}件"
+            )
+        else:
+            self._candidate_count.configure(text=f"計測候補  {len(candidates)}件")
+        self._start_button.configure(state="disabled")
 
     def _on_candidate_selected(self, _event: Any = None) -> None:
         selection = self._tree.selection()
@@ -840,7 +972,6 @@ class PerfLensApp:
                 self._provider,
                 collector,
             )
-            self._handle = self._orchestrator.start_candidate(candidate)
         except (BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
             self._orchestrator = None
             self._handle = None
@@ -849,12 +980,85 @@ class PerfLensApp:
             return
 
         self._capture_pid = candidate.identity.pid
-        self._capture_started_monotonic = monotonic()
+        self._pending_candidate = candidate
+        self._capture_focus_warning = None
+        self._capture_started_monotonic = None
         self._refresh_button.configure(state="disabled")
         self._start_button.configure(state="disabled")
         self._capture_process.configure(
             text=f"{candidate.identity.name}  ·  PID {candidate.identity.pid}",
         )
+        self._capture_state.configure(text="計測準備中")
+        self._capture_message.configure(
+            text="PerfLensを隠してゲームへフォーカスを戻しています。安定後に計測を開始します。"
+        )
+        self._stop_button.configure(state="disabled")
+        self._set_state("preparing")
+        self._set_status("ゲームへフォーカスを戻しています…")
+        if not self._stop_hotkey.start():
+            self._capture_focus_warning = (
+                "停止用グローバルホットキーを登録できませんでした。"
+                "停止時にGUIへ戻すとフォーカス遷移の影響が残る可能性があります。"
+            )
+            self._capture_shortcut.configure(
+                text="停止: タスクバーからPerfLensを戻して停止ボタンを押してください。"
+            )
+        else:
+            self._capture_shortcut.configure(
+                text="停止: Ctrl + Shift + F12  （ゲームにフォーカスしたまま）"
+            )
+
+        # Activate the game while PerfLens is still the foreground process so
+        # Windows foreground-lock rules are most likely to allow it. Minimize
+        # PerfLens afterwards, leaving a taskbar fallback if the global key is
+        # unavailable, and keep the UI transition outside the capture window.
+        if not _activate_process_window(candidate.identity.pid):
+            focus_warning = (
+                "ゲームウィンドウのフォーカスを確認できませんでした。"
+                "計測開始後もゲームにフォーカスがあることを確認してください。"
+            )
+            self._capture_focus_warning = (
+                f"{self._capture_focus_warning} {focus_warning}"
+                if self._capture_focus_warning
+                else focus_warning
+            )
+        try:
+            self.root.iconify()
+        except self._tk.TclError as exc:
+            self._finish_failed(RuntimeError(f"PerfLensを最小化できません: {exc}"))
+            return
+        self._capture_start_after_id = self.root.after(
+            _CAPTURE_FOCUS_SETTLE_MS,
+            self._start_capture_after_focus,
+        )
+
+    def _start_capture_after_focus(self) -> None:
+        """Start PresentMon only after the game has had time to regain focus."""
+
+        self._capture_start_after_id = None
+        if self._state != "preparing" or self._orchestrator is None:
+            return
+        candidate = self._pending_candidate
+        if candidate is None:
+            self._finish_failed(RuntimeError("計測対象が準備状態から失われました"))
+            return
+        if not _is_process_foreground(candidate.identity.pid):
+            focus_warning = (
+                "計測開始直前にゲームのフォーカスを確認できませんでした。"
+                "この結果はフォーカス遷移の影響を含む可能性があります。"
+            )
+            self._capture_focus_warning = (
+                f"{self._capture_focus_warning} {focus_warning}"
+                if self._capture_focus_warning
+                else focus_warning
+            )
+        try:
+            self._handle = self._orchestrator.start_candidate(candidate)
+        except (BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
+            self._finish_failed(exc)
+            return
+
+        self._capture_started_monotonic = monotonic()
         self._capture_state.configure(text="計測中")
         self._capture_message.configure(
             text="ゲームの操作を続け、再現したい場面を十分に記録してください。"
@@ -863,27 +1067,6 @@ class PerfLensApp:
         self._set_state("capturing")
         self._set_status(f"計測中  ·  {candidate.identity.name}")
         self._schedule_capture_clock()
-        self._capture_minimize_after_id = self.root.after(
-            120,
-            self._minimize_for_capture,
-            candidate.identity.pid,
-        )
-        if not self._stop_hotkey.start():
-            self._capture_shortcut.configure(
-                text="停止: タスクバーからPerfLensを戻して停止ボタンを押してください。"
-            )
-
-    def _minimize_for_capture(self, pid: int) -> None:
-        """Minimize once after start, then make one best-effort focus return."""
-
-        self._capture_minimize_after_id = None
-        if self._state != "capturing" or self._handle is None:
-            return
-        try:
-            self.root.iconify()
-        except self._tk.TclError:
-            return
-        _activate_process_window(pid)
 
     def _schedule_capture_clock(self) -> None:
         if self._state != "capturing" or self._capture_started_monotonic is None:
@@ -936,6 +1119,8 @@ class PerfLensApp:
             if event == "stop_hotkey":
                 if self._state == "capturing":
                     self._stop()
+                elif self._state == "preparing":
+                    self._cancel_preparing_capture()
             elif event == "succeeded" and isinstance(value, SessionResult):
                 self._finish_succeeded(value)
             elif event == "failed" and isinstance(value, BaseException):
@@ -964,9 +1149,12 @@ class PerfLensApp:
         self._result_metric_vars["one_percent_low"].configure(text=f"{summary.one_percent_low_fps:.1f}")
         self._result_metric_vars["p95"].configure(text=f"{summary.frame_time_p95_ms:.1f}")
         self._result_metric_vars["stutters"].configure(text=str(len(result.analysis.stutter_candidates)))
+        warnings = list(result.warnings)
+        if self._capture_focus_warning:
+            warnings.append(self._capture_focus_warning)
         warning_text = ""
-        if result.warnings:
-            warning_text = "\n警告: " + " / ".join(result.warnings)
+        if warnings:
+            warning_text = "\n警告: " + " / ".join(warnings)
         self._result_output.configure(
             text=(
                 f"AI詳細分析文  {result.paths.ai_prompt_path}"
@@ -979,6 +1167,8 @@ class PerfLensApp:
         self._handle = None
         self._orchestrator = None
         self._capture_pid = None
+        self._pending_candidate = None
+        self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
 
     def _finish_failed(self, error: BaseException) -> None:
@@ -991,6 +1181,8 @@ class PerfLensApp:
         self._handle = None
         self._orchestrator = None
         self._capture_pid = None
+        self._pending_candidate = None
+        self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
         self._start_button.configure(state="disabled")
 
@@ -1031,6 +1223,9 @@ class PerfLensApp:
         if self._state == "capturing":
             self._stop()
             return "break"
+        if self._state == "preparing":
+            self._cancel_preparing_capture()
+            return "break"
         return None
 
     def _on_refresh_key(self, _event: Any = None) -> str:
@@ -1039,13 +1234,19 @@ class PerfLensApp:
 
     def _set_state(self, state: UiState) -> None:
         self._state = state
-        page_state = "capturing" if state in {"capturing", "analyzing"} else state
+        page_state = "capturing" if state in {"preparing", "capturing", "analyzing"} else state
         for name, page in self._pages.items():
             page.pack_forget()
             if name == page_state:
                 page.pack(fill="both", expand=True)
 
-        order = {"selecting": 0, "capturing": 1, "analyzing": 1, "results": 2}
+        order = {
+            "selecting": 0,
+            "preparing": 1,
+            "capturing": 1,
+            "analyzing": 1,
+            "results": 2,
+        }
         current = order[state]
         for name, (number_label, title_label) in self._steps.items():
             step_index = order[name]
@@ -1060,6 +1261,7 @@ class PerfLensApp:
         self._header_status.configure(
             text={
                 "selecting": "READY",
+                "preparing": "PREPARING",
                 "capturing": "CAPTURING",
                 "analyzing": "ANALYZING",
                 "results": "COMPLETE",
@@ -1067,7 +1269,10 @@ class PerfLensApp:
         )
 
     def _cancel_capture_timers(self) -> None:
-        for attribute in ("_capture_clock_after_id", "_capture_minimize_after_id"):
+        for attribute in (
+            "_capture_clock_after_id",
+            "_capture_start_after_id",
+        ):
             after_id = getattr(self, attribute)
             if after_id is not None:
                 try:
@@ -1076,6 +1281,24 @@ class PerfLensApp:
                     pass
                 setattr(self, attribute, None)
         self._capture_started_monotonic = None
+
+    def _cancel_preparing_capture(self) -> None:
+        """Cancel the hidden pre-capture phase without creating a session."""
+
+        if self._state != "preparing":
+            return
+        self._stop_hotkey.stop()
+        self._cancel_capture_timers()
+        self._pending_candidate = None
+        self._capture_pid = None
+        self._capture_focus_warning = None
+        self._orchestrator = None
+        self._handle = None
+        self._restore_window()
+        self._set_state("selecting")
+        self._set_status("計測準備をキャンセルしました")
+        self._refresh_button.configure(state="normal")
+        self._start_button.configure(state="disabled")
 
     def _restore_window(self) -> None:
         try:
@@ -1119,6 +1342,8 @@ class PerfLensApp:
         if self._handle is not None:
             self._messagebox.showinfo("PerfLens", "計測を終了してから閉じてください")
             return
+        if self._state == "preparing":
+            self._cancel_preparing_capture()
         self._stop_hotkey.stop()
         if self._worker_poll_after_id is not None:
             try:

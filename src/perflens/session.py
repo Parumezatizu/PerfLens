@@ -37,6 +37,16 @@ SessionState = Literal[
 ]
 
 
+def default_session_root() -> Path:
+    """Return a writable default location for captured sessions."""
+
+    if os.name == "nt":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            return Path(local_app_data) / "PerfLens" / "sessions"
+    return Path("sessions")
+
+
 class SessionError(RuntimeError):
     """Raised when a measurement session cannot reach a valid result."""
 
@@ -80,9 +90,9 @@ class SessionResult:
 class SessionStore:
     """Create and atomically update session files below one directory."""
 
-    def __init__(self, root_directory: str | Path) -> None:
+    def __init__(self, root_directory: str | Path | None) -> None:
         try:
-            root = Path(root_directory).expanduser().resolve()
+            root = Path(root_directory or default_session_root()).expanduser().resolve()
             root.mkdir(parents=True, exist_ok=True)
         except (OSError, RuntimeError, ValueError) as exc:
             raise SessionError(f"セッション保存先を準備できません: {root_directory!s}: {exc}") from exc
@@ -177,7 +187,7 @@ class SessionOrchestrator:
 
     def __init__(
         self,
-        session_root: str | Path,
+        session_root: str | Path | None,
         process_provider: ProcessProvider,
         collector: CaptureBackend,
         *,
@@ -305,7 +315,11 @@ class SessionOrchestrator:
                 artifact=artifact,
             )
             status_values = self._read_status_values(handle.paths)
-            capture = self._read_capture(handle.paths, artifact)
+            capture = self._read_capture(
+                handle.paths,
+                artifact,
+                expected_process_id=handle.request.process_identity.pid,
+            )
             analysis = self.analysis_pipeline.run(capture)
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
             warnings = _artifact_warnings(artifact)
@@ -401,7 +415,13 @@ class SessionOrchestrator:
         finally:
             self._active = None
 
-    def _read_capture(self, paths: SessionPaths, artifact: CaptureArtifact) -> CaptureData:
+    def _read_capture(
+        self,
+        paths: SessionPaths,
+        artifact: CaptureArtifact,
+        *,
+        expected_process_id: int | None = None,
+    ) -> CaptureData:
         self._validate_artifact(artifact)
         expected = paths.capture_path.resolve()
         actual = artifact.output_path.resolve()
@@ -412,7 +432,12 @@ class SessionOrchestrator:
                 raise SessionError("PresentMonのCSVが生成されていないか空です")
         except OSError as exc:
             raise SessionError(f"PresentMonのCSVを確認できません: {exc}") from exc
-        return self.csv_reader.read(actual)
+        try:
+            return self.csv_reader.read(actual, expected_process_id=expected_process_id)
+        except CsvReadError:
+            raise
+        except (TypeError, ValueError) as exc:
+            raise SessionError(f"CSVの対象PIDを検証できません: {exc}") from exc
 
     def _read_status_values(self, paths: SessionPaths) -> dict[str, Any]:
         """Read the just-written session status for the offline AI handoff."""

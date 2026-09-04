@@ -24,6 +24,7 @@ def test_reads_presentmon_columns_and_skips_invalid_frame_rows() -> None:
 def test_reads_official_presentmon_time_columns_separately_from_percent() -> None:
     capture = CsvReader().read(FIXTURES / "presentmon_official.csv")
 
+    assert capture.columns.process_id == "ProcessID"
     assert capture.columns.cpu_busy_ms == "MsCPUBusy"
     assert capture.columns.gpu_busy_ms == "MsGPUBusy"
     assert capture.columns.gpu_wait_ms == "MsGPUWait"
@@ -32,6 +33,18 @@ def test_reads_official_presentmon_time_columns_separately_from_percent() -> Non
     assert capture.samples[0].gpu_wait_ms == 1.0
     assert capture.samples[0].cpu_busy_percent == 42.0
     assert capture.samples[0].gpu_busy_percent == 91.0
+
+
+def test_validates_presentmon_process_id_when_expected_pid_is_supplied() -> None:
+    capture = CsvReader().read(
+        FIXTURES / "presentmon_official.csv",
+        expected_process_id=1234,
+    )
+
+    assert capture.columns.process_id == "ProcessID"
+
+    with pytest.raises(CsvReadError, match="計測対象PID"):
+        CsvReader().read(FIXTURES / "presentmon_official.csv", expected_process_id=9999)
 
 
 def test_reads_capture_application_v2_busy_columns_as_ms() -> None:

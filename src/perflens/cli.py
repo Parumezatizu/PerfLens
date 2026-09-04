@@ -9,7 +9,7 @@ from pathlib import Path
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
-from .session import SessionError, SessionOrchestrator
+from .session import SessionError, SessionOrchestrator, default_session_root
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -36,8 +36,8 @@ def build_parser() -> argparse.ArgumentParser:
     capture.add_argument(
         "--session-root",
         type=Path,
-        default=Path("sessions"),
-        help="セッション保存先（既定: ./sessions）",
+        default=None,
+        help="セッション保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\sessions）",
     )
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
@@ -81,7 +81,7 @@ def _capture(
     provider: WindowsProcessProvider,
     pid: int | None,
     presentmon_path: Path | None,
-    session_root: Path,
+    session_root: Path | None,
 ) -> int:
     # An explicit PID is an intentional user choice, so include low-score
     # candidates for that lookup while keeping automatic selection restricted
@@ -102,7 +102,11 @@ def _capture(
         )
     else:
         collector = PresentMonCliCollector(presentmon_path)
-    orchestrator = SessionOrchestrator(session_root, provider, collector)
+    orchestrator = SessionOrchestrator(
+        session_root or default_session_root(),
+        provider,
+        collector,
+    )
     handle = orchestrator.start_candidate(candidate)
     print(f"計測中: {candidate.identity.name} (PID {candidate.identity.pid})")
     print("EnterまたはCtrl+Cで計測を終了します。ゲームの操作を続けてください。")

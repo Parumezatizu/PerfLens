@@ -23,6 +23,7 @@ class DetectedColumns:
     gpu_wait_ms: str | None = None
     cpu_busy_ms: str | None = None
     gpu_busy_ms: str | None = None
+    process_id: str | None = None
 
     @property
     def missing_telemetry(self) -> tuple[str, ...]:

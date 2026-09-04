@@ -45,6 +45,7 @@ from .session import (
     SessionResult,
     SessionState,
     SessionStore,
+    default_session_root,
 )
 from .status_reader import StatusDocument, StatusReadError, StatusReader
 
@@ -90,6 +91,7 @@ __all__ = [
     "SessionResult",
     "SessionState",
     "SessionStore",
+    "default_session_root",
     "StatusDocument",
     "StatusReadError",
     "StatusReader",

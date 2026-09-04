@@ -98,14 +98,18 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m perflens gui
 ```
 
-候補を選択して「計測開始」を押し、計測終了後に「計測終了・解析」を押します。
+候補を選択して「計測開始」を押します。全画面ゲームやAPEXが通常候補に出ない場合は、選択画面の「低信頼候補も表示（全画面ゲーム向け）」を有効にし、検索欄で`r5apex`または`Apex`を絞り込めます。低信頼候補はPID・プロセス名による再確認ができる場合に選択できます。
+
+開始ボタンを押すと、PerfLensは先に画面を隠してゲームへフォーカスを戻し、安定待ちの後に計測を始めます。計測中はゲームを操作し、ゲームにフォーカスしたまま`Ctrl+Shift+F12`を押して終了してください。これが開始・終了時のAlt+Tabによる30FPS固定区間を計測へ混ぜない基本操作です。ホットキーが使えない場合は、タスクバーからPerfLensを戻して「計測終了・解析」を押せますが、フォーカス遷移の影響が残る可能性があります。
 
 ## 6. 出力結果
 
-既定では次の場所にセッションが作成されます。
+`--session-root`を省略した場合、Windowsではユーザー書き込み可能な`%LOCALAPPDATA%\PerfLens\sessions`にセッションが作成されます。明示的に`--session-root .\sessions`を指定した場合はその場所が優先されます。
+
+次のような構成です。
 
 ```text
-sessions\<session-id>\
+%LOCALAPPDATA%\PerfLens\sessions\<session-id>\
   manifest.json
   status.json
   capture.csv

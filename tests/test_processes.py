@@ -191,3 +191,18 @@ def test_process_identity_start_time_can_be_aware_or_naive() -> None:
 
     assert identity.started_at == aware
     assert naive_identity.started_at == naive
+
+
+def test_validate_identity_can_fall_back_to_pid_and_name_for_protected_process(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    provider = object.__new__(WindowsProcessProvider)
+    monkeypatch.setattr(
+        provider,
+        "_enumerate_process_entries",
+        lambda: [(4321, "r5apex.exe")],
+    )
+    monkeypatch.setattr(provider, "_query_process_details", lambda _pid: (None, None))
+
+    assert provider.validate_identity(ProcessIdentity(4321, "r5apex.exe")) is True
+    assert provider.validate_identity(ProcessIdentity(4321, "other.exe")) is False
