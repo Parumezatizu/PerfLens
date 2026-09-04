@@ -1,4 +1,5 @@
 import hashlib
+import os
 import signal
 import subprocess
 from pathlib import Path
@@ -129,7 +130,12 @@ def test_start_uses_shell_false_and_creates_output_parent(
     assert calls[0][1]["shell"] is False
     assert calls[0][1]["stdout"] is not subprocess.PIPE
     assert calls[0][1]["stderr"] is not subprocess.PIPE
-    assert calls[0][1]["creationflags"] == 0
+    expected_creationflags = (
+        getattr(subprocess, "CREATE_NEW_PROCESS_GROUP", 0x00000200)
+        if os.name == "nt"
+        else 0
+    )
+    assert calls[0][1]["creationflags"] == expected_creationflags
     assert calls[0][1]["executable"] == str(executable.resolve())
 
 
@@ -164,7 +170,12 @@ def test_normal_stop_sends_sigint_and_returns_artifact(
     artifact = collector.stop(handle)
 
     assert isinstance(artifact, CaptureArtifact)
-    assert process.send_signals == [signal.SIGINT]
+    expected_signal = (
+        getattr(signal, "CTRL_BREAK_EVENT", signal.SIGINT)
+        if os.name == "nt"
+        else signal.SIGINT
+    )
+    assert process.send_signals == [expected_signal]
     assert process.terminate_called is False
     assert artifact.returncode == 0
     assert artifact.forced_termination is False

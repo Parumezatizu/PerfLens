@@ -13,6 +13,8 @@ python3 -m pip install -e '.[dev]'
 python3 -m pytest -q
 ```
 
+Windowsでの導入手順は[WINDOWS_SETUP.md](WINDOWS_SETUP.md)を参照してください。
+
 ## 基本的な使い方
 
 ```python

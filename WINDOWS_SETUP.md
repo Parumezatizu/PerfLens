@@ -1,0 +1,140 @@
+# Windows導入手順
+
+この手順は、現在のPerfLens開発プレビューをWindows x64で動かすためのものです。
+PresentMonはPerfLensのパッケージ内に含まれるため、別途インストールする必要はありません。
+
+## 1. 前提
+
+- Windows x64
+- Python 3.12 x64
+- PowerShell
+- GUIを使う場合は、PythonのTcl/Tk（通常のpython.org版インストーラーに含まれます）
+
+Pythonはpython.orgのWindows x64版を使用し、インストール時に`pip`とTcl/Tkを有効にしてください。
+
+## 2. PerfLensをWindowsへ配置
+
+現在はGitHubリモートを設定していないため、Linux側の`PerfLens`ディレクトリをzip、USB、共有フォルダーなどでWindowsへコピーします。
+
+例:
+
+```powershell
+New-Item -ItemType Directory -Force C:\Work | Out-Null
+# コピーしたPerfLensフォルダーを C:\Work\PerfLens に配置する
+Set-Location C:\Work\PerfLens
+```
+
+次のファイルが存在することを確認してください。PresentMonの`.exe`、通知ファイル、`manifest.json`を欠落させたり変更したりしないでください。
+
+```powershell
+Test-Path .\src\perflens\components\presentmon\PresentMon.exe
+Test-Path .\src\perflens\components\presentmon\LICENSE.txt
+Test-Path .\src\perflens\components\presentmon\THIRD_PARTY.txt
+Test-Path .\src\perflens\components\presentmon\manifest.json
+```
+
+## 3. Python環境を作成
+
+PowerShellの実行ポリシーに左右されないよう、仮想環境のPythonを直接呼び出します。
+
+```powershell
+Set-Location C:\Work\PerfLens
+py -3.12 --version
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --upgrade pip
+.\.venv\Scripts\python.exe -m pip install -e ".[dev]"
+```
+
+インストール後、テストを実行します。
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest -q
+```
+
+## 4. 内包PresentMonの確認
+
+次のコマンドで、PerfLensが内包ファイルを検出し、ハッシュ・通知ファイルを検証できることを確認できます。
+
+```powershell
+.\.venv\Scripts\python.exe -c "from perflens.cli import _find_bundled_presentmon; b=_find_bundled_presentmon(); print(b.executable_path); print(b.version)"
+```
+
+`PresentMon.exe`のパスと`2.5.1`が表示されれば、内包コンポーネントの検出は成功です。
+
+## 5. 計測と解析
+
+### CLIで候補を選ぶ
+
+```powershell
+.\.venv\Scripts\python.exe -m perflens processes
+```
+
+表示されたPIDを明示して計測します。
+
+```powershell
+.\.venv\Scripts\python.exe -m perflens capture --pid 1234 --session-root .\sessions
+```
+
+または、PIDを省略して候補番号から選択します。
+
+```powershell
+.\.venv\Scripts\python.exe -m perflens capture --session-root .\sessions
+```
+
+計測中にゲームを操作し、EnterまたはCtrl+Cで計測を終了します。終了後、PerfLensがCSVを読み込み、簡易診断とAI向け詳細分析文を生成します。
+
+### GUIを使う
+
+```powershell
+.\.venv\Scripts\python.exe -m perflens gui
+```
+
+候補を選択して「計測開始」を押し、計測終了後に「計測終了・解析」を押します。
+
+## 6. 出力結果
+
+既定では次の場所にセッションが作成されます。
+
+```text
+sessions\<session-id>\
+  manifest.json
+  status.json
+  capture.csv
+  analysis.json
+  ai_analysis_prompt.md
+```
+
+`ai_analysis_prompt.md`をユーザーが選んだAIへ手動で貼り付けることで、詳細分析を依頼できます。PerfLensから外部AIへの自動送信は行いません。
+
+## トラブルシューティング
+
+### ゲーム候補が表示されない
+
+```powershell
+.\.venv\Scripts\python.exe -m perflens processes --all
+```
+
+`--all`は候補確認用です。低スコアのプロセスを明示的に計測したい場合は、そのPIDを`capture --pid`へ渡してください。ただし、スコアはゲーム判定ではなくヒューリスティックな候補順位です。
+
+### 内包PresentMonが見つからない、またはハッシュ検証に失敗する
+
+`src\perflens\components\presentmon`以下の4ファイルが揃っているか確認してください。`.exe`や通知ファイルを別版へ置き換えず、コピー元のリポジトリから再配置してください。
+
+### 権限エラーやゲーム終了後のCSV欠損
+
+まず通常権限で再現条件を記録してください。ゲーム、GPUドライバー、アンチチート、Performance Log Users権限によって取得できる列や停止挙動が異なる場合があります。管理者権限での確認は通常権限とは別のテストとして扱ってください。
+
+### GUIが起動しない
+
+PythonのインストーラーでTcl/Tkを有効にしてから、次を実行します。
+
+```powershell
+.\.venv\Scripts\python.exe -c "import tkinter; print(tkinter.TclVersion)"
+```
+
+## 現段階の制約
+
+- Python 3.12とTkinterが必要です。Python不要のportable版・Installerは未実装です。
+- Windows実機でのPresentMon収集、権限差、アンチチート、長時間計測はこれから検証します。
+- CPU/GPUの部品特定は、取得できたPresentMonテレメトリに基づく暫定診断です。
+- 計測中のリアルタイム解析は行いません。

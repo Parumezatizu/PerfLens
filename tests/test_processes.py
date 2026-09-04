@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import platform
 from datetime import datetime, timezone
 
 import pytest
@@ -176,6 +177,7 @@ def test_candidate_order_is_score_descending_then_pid_ascending() -> None:
     ]
 
 
+@pytest.mark.skipif(platform.system() == "Windows", reason="Windows provider is available")
 def test_non_windows_provider_fails_clearly_without_windll_import_side_effect() -> None:
     with pytest.raises(ProcessDiscoveryError, match="only on Windows"):
         WindowsProcessProvider()
