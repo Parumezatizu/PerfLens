@@ -1,6 +1,6 @@
-# Windows導入手順
+# Windows導入・配布ビルド手順
 
-この手順は、現在のPerfLens開発プレビューをWindows x64で動かすためのものです。
+この手順は、PerfLens開発プレビューをWindows x64で動かし、必要に応じてexe/Installerをビルドするためのものです。
 PresentMonはPerfLensのパッケージ内に含まれるため、別途インストールする必要はありません。
 
 ## 1. 前提
@@ -141,9 +141,55 @@ PythonのインストーラーでTcl/Tkを有効にしてから、次を実行�
 .\.venv\Scripts\python.exe -c "import tkinter; print(tkinter.TclVersion)"
 ```
 
+## 7. Windows exe / Installerをビルドする
+
+配布ビルドには、Python 3.12 x64、PowerShell、Inno Setup 6が必要です。PyInstallerはクロスコンパイラではないため、この工程はWindows上で実行してください。`packaging\PerfLens.spec`はGUI用のonedir構成を作り、PresentMonの次の4ファイルを個別に同梱します。
+
+```text
+perflens\components\presentmon\PresentMon.exe
+perflens\components\presentmon\LICENSE.txt
+perflens\components\presentmon\THIRD_PARTY.txt
+perflens\components\presentmon\manifest.json
+```
+
+Inno Setupの標準インストール先は`C:\Program Files (x86)\Inno Setup 6\ISCC.exe`です。次のコマンドで、依存ツールの導入、テスト、exe生成、同梱ファイル検証、Installer生成を一括実行できます。
+
+```powershell
+Set-Location C:\Work\PerfLens
+.\.venv\Scripts\python.exe -m pip install -r .\packaging\requirements-build.txt
+PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
+  -PythonCommand ".\.venv\Scripts\python.exe" -RunTests -BuildInstaller
+```
+
+exeだけを作成する場合は`-BuildInstaller`を外します。Inno Setupの場所が標準以外の場合は、次のように指定できます。
+
+```powershell
+PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
+  -PythonCommand ".\.venv\Scripts\python.exe" `
+  -InnoCompiler "D:\Tools\Inno Setup 6\ISCC.exe" -BuildInstaller
+```
+
+出力先は次のとおりです。
+
+```text
+dist\windows\PerfLens\PerfLens.exe
+dist\installer\PerfLens-Setup-0.2.0.exe
+```
+
+InstallerはPyInstallerの配布ツリーを丸ごと収録し、PresentMonの4ファイルを明示的なエントリとSHA-256付きで収録します。`LICENSE.txt`と`THIRD_PARTY.txt`は実行時のパッケージ内に加えて、インストール先の`licenses\PresentMon`にも残します。PresentMonのライセンスはInstallerのLicenseページにも表示されます。
+
+## 8. Linux上での配布定義チェック
+
+LinuxではWindows用PyInstaller bootloaderやInno Setupを実行できないため、Windows exe/Installerそのものは生成できません。リポジトリ上のビルド定義、Python構文、相対パス、PresentMonの同梱元ファイルとハッシュ、Installerの必須項目は次で確認できます。
+
+```bash
+python3 packaging/validate_windows_package.py
+```
+
 ## 現段階の制約
 
-- Python 3.12とTkinterが必要です。Python不要のportable版・Installerは未実装です。
+- Python実行環境が不要なWindows配布物のビルド定義は追加済みですが、Windows実機でのexe生成・Installerコンパイルは未検証です。
 - Windows実機でのPresentMon収集、権限差、アンチチート、長時間計測はこれから検証します。
 - CPU/GPUの部品特定は、取得できたPresentMonテレメトリに基づく暫定診断です。
 - 計測中のリアルタイム解析は行いません。
+- Authenticode署名、PresentMonのDLL依存、ウイルス対策ソフトとの互換性、クリーン環境でのインストール・更新・アンインストールは未確認です。

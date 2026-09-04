@@ -15,6 +15,9 @@ python3 -m pytest -q
 
 Windowsでの導入手順は[WINDOWS_SETUP.md](WINDOWS_SETUP.md)を参照してください。
 
+Windows向けのexe/Installerビルド定義は[packaging](packaging)にあります。
+PyInstallerは対象OS上で実行する必要があるため、Linux上ではWindows exeの生成は行えません。
+
 ## 基本的な使い方
 
 ```python
@@ -48,6 +51,8 @@ perflens capture --pid 1234 --presentmon path/to/PresentMon.exe
 PIDを省略すると通常スコアの候補を表示して選択します。`--pid`を明示した場合は低スコア候補も再確認対象に含めますが、プロセス名だけでゲームと断定はしません。計測中はゲームを操作し、EnterまたはCtrl+Cで計測を終了してください。PerfLensはその後にだけCSVを読み込み、解析結果を出力します。
 
 セッションは次のように保存されます。
+
+WindowsのGUI/CLIで保存先を省略した場合は`%LOCALAPPDATA%\PerfLens\sessions\<session-id>\`、その他の環境ではカレントディレクトリの`sessions/<session-id>/`です。
 
 ```text
 sessions/<session-id>/
@@ -107,3 +112,31 @@ StatusReaderは、過大な入力による負荷を避けるため、既定でst
 ## 配布とPresentMon
 
 配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。現在のコンポーネントは[src/perflens/components/presentmon](src/perflens/components/presentmon)にあり、起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は[NOTICE.md](NOTICE.md)と[DECISIONS.md](DECISIONS.md)を参照してください。
+
+## Windows exe / Installer ビルド
+
+Windows x64上で、Python 3.12の仮想環境とInno Setup 6を用意した後、次のコマンドでPyInstallerのonedir配布物を作成できます。PresentMonの実行ファイル、`LICENSE.txt`、`THIRD_PARTY.txt`、`manifest.json`はspecに個別指定され、ビルド後にハッシュ検証されます。
+
+```powershell
+Set-Location C:\Work\PerfLens
+.\.venv\Scripts\python.exe -m pip install -r .\packaging\requirements-build.txt
+PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
+  -PythonCommand ".\.venv\Scripts\python.exe" -RunTests -BuildInstaller
+```
+
+成果物は次の場所です。
+
+```text
+dist\windows\PerfLens\PerfLens.exe
+dist\installer\PerfLens-Setup-0.2.0.exe
+```
+
+InstallerはPyInstallerの配布ツリー全体を収録し、PresentMonの4ファイルを個別エントリとして確認します。さらに`LICENSE.txt`と`THIRD_PARTY.txt`を`licenses\PresentMon`へ配置し、インストーラーのLicenseページにもPresentMonのライセンスを表示します。
+
+Linux上では、Windows exe/Installerの生成はできません。代わりに、リポジトリの構文・相対パス・同梱元ファイル・ハッシュ・Installer定義を次で確認できます。
+
+```bash
+python3 packaging/validate_windows_package.py
+```
+
+Inno Setupのコンパイル、Windows実機での起動、PresentMonの実計測、署名・DLL依存、クリーン環境でのインストールとアンインストールはWindows側の未検証項目です。

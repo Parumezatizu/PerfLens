@@ -1,0 +1,3 @@
+# Windows packaging toolchain.  PyInstaller must run on Windows to produce a
+# Windows executable; it is not a cross-compiler.
+PyInstaller==6.22.2

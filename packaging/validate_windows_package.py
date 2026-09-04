@@ -1,0 +1,239 @@
+"""Static and post-build checks for the Windows PerfLens distribution.
+
+This checker intentionally uses only the Python standard library so it can be
+run on Linux before a Windows build is available.  With ``--dist`` it also
+checks the generated onedir tree and the four required PresentMon files.
+"""
+
+from __future__ import annotations
+
+import argparse
+import ast
+import hashlib
+import json
+import re
+import sys
+from pathlib import Path
+from typing import Any
+
+
+REQUIRED_PRESENTMON_FILES = {
+    "PresentMon.exe": "executable",
+    "LICENSE.txt": "license",
+    "THIRD_PARTY.txt": "third_party",
+    "manifest.json": None,
+}
+PRESENTMON_RELATIVE_PATH = Path("perflens") / "components" / "presentmon"
+SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
+
+
+class ValidationError(RuntimeError):
+    """Raised when a source or generated package is incomplete."""
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--repo-root",
+        type=Path,
+        default=Path(__file__).resolve().parents[1],
+        help="PerfLens repository root (default: inferred from this script)",
+    )
+    parser.add_argument(
+        "--dist",
+        type=Path,
+        help="Generated onedir directory, e.g. dist/windows/PerfLens",
+    )
+    args = parser.parse_args(argv)
+
+    repo_root = args.repo_root.expanduser().resolve()
+    try:
+        validate_source_tree(repo_root)
+        validate_pyinstaller_spec(repo_root)
+        validate_installer_script(repo_root)
+        if args.dist is not None:
+            validate_distribution(args.dist.expanduser().resolve())
+    except ValidationError as exc:
+        print(f"FAIL: {exc}", file=sys.stderr)
+        return 1
+
+    print("OK: source assets, PyInstaller spec, and Inno Setup definition are consistent")
+    if args.dist is not None:
+        print(f"OK: generated bundle verified: {args.dist.expanduser().resolve()}")
+    return 0
+
+
+def validate_source_tree(repo_root: Path) -> None:
+    presentmon_root = repo_root / "src" / "perflens" / "components" / "presentmon"
+    if not presentmon_root.is_dir():
+        raise ValidationError(f"PresentMon source directory is missing: {presentmon_root}")
+
+    manifest_path = presentmon_root / "manifest.json"
+    manifest = _read_manifest(manifest_path)
+    for filename, manifest_key in REQUIRED_PRESENTMON_FILES.items():
+        path = presentmon_root / filename
+        if not path.is_file():
+            raise ValidationError(f"Required PresentMon file is missing: {path}")
+        if manifest_key is not None:
+            expected_hash = manifest.get(
+                "sha256" if manifest_key == "executable" else f"{manifest_key}_sha256"
+            )
+            if not isinstance(expected_hash, str) or not SHA256_PATTERN.fullmatch(expected_hash):
+                raise ValidationError(
+                    f"PresentMon manifest has no valid hash for {manifest_key}: {manifest_path}"
+                )
+            actual_hash = _sha256(path)
+            if actual_hash.casefold() != expected_hash.casefold():
+                raise ValidationError(
+                    f"PresentMon hash mismatch for {path.name}: expected {expected_hash}, "
+                    f"actual {actual_hash}"
+                )
+
+    notice_path = repo_root / "NOTICE.md"
+    if not notice_path.is_file():
+        raise ValidationError(f"Packaging notice is missing: {notice_path}")
+
+
+def validate_pyinstaller_spec(repo_root: Path) -> None:
+    spec_path = repo_root / "packaging" / "PerfLens.spec"
+    launcher_path = repo_root / "packaging" / "windows_launcher.py"
+    spec_text = _read_text(spec_path)
+    launcher_text = _read_text(launcher_path)
+
+    _parse_python(spec_path, spec_text)
+    _parse_python(launcher_path, launcher_text)
+
+    required_spec_tokens = (
+        "windows_launcher.py",
+        "PresentMon.exe",
+        "LICENSE.txt",
+        "THIRD_PARTY.txt",
+        "manifest.json",
+        "perflens/components/presentmon",
+        "NOTICE.md",
+        "Analysis(",
+        "COLLECT(",
+        'console=False',
+        'contents_directory="."',
+    )
+    for token in required_spec_tokens:
+        if token not in spec_text:
+            raise ValidationError(f"PyInstaller spec is missing required token {token!r}")
+    if "from perflens.gui import run_gui" not in launcher_text:
+        raise ValidationError("Windows launcher does not invoke perflens.gui.run_gui")
+
+
+def validate_installer_script(repo_root: Path) -> None:
+    script_path = repo_root / "packaging" / "installer" / "PerfLens.iss"
+    text = _read_text(script_path)
+    for section in ("[Setup]", "[Files]", "[Icons]", "[Run]"):
+        if section not in text:
+            raise ValidationError(f"Inno Setup script is missing section {section}")
+
+    required_tokens = (
+        "SourcePath",
+        "dist\\windows\\PerfLens",
+        "recursesubdirs",
+        "createallsubdirs",
+        "PresentMon.exe",
+        "LICENSE.txt",
+        "THIRD_PARTY.txt",
+        "manifest.json",
+        "NOTICE.md",
+        "LicenseFile=",
+        "PrivilegesRequired=lowest",
+        "ArchitecturesAllowed=x64",
+    )
+    for token in required_tokens:
+        if token not in text:
+            raise ValidationError(f"Inno Setup script is missing required token {token!r}")
+
+    # Relative source expressions are expected.  Absolute machine-local paths
+    # would make the installer unreproducible on another Windows checkout.
+    if re.search(r"(?i)(?:[A-Z]:\\|/home/|/users/)", text):
+        raise ValidationError("Inno Setup script contains an absolute machine-local path")
+
+    presentmon_hashes = {
+        "9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191",
+        "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6",
+        "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267",
+        "c087007f4880deb56e04e013e97aadc21aac97bd8db6e6126b00bfe8369a6bca",
+    }
+    for digest in presentmon_hashes:
+        if digest not in text:
+            raise ValidationError(f"Inno Setup script is missing required hash {digest}")
+
+
+def validate_distribution(distribution_root: Path) -> None:
+    if not distribution_root.is_dir():
+        raise ValidationError(f"Generated distribution directory is missing: {distribution_root}")
+    executable = distribution_root / "PerfLens.exe"
+    if not executable.is_file():
+        raise ValidationError(f"Generated Windows executable is missing: {executable}")
+
+    presentmon_root = distribution_root / PRESENTMON_RELATIVE_PATH
+    manifest = _read_manifest(presentmon_root / "manifest.json")
+    for filename in REQUIRED_PRESENTMON_FILES:
+        path = presentmon_root / filename
+        if not path.is_file():
+            raise ValidationError(f"Generated bundle is missing: {path}")
+
+    for filename, manifest_key in REQUIRED_PRESENTMON_FILES.items():
+        if manifest_key is None:
+            continue
+        expected_hash = manifest.get(
+            "sha256" if manifest_key == "executable" else f"{manifest_key}_sha256"
+        )
+        if not isinstance(expected_hash, str):
+            raise ValidationError(f"Generated manifest has no hash for {filename}")
+        actual_hash = _sha256(presentmon_root / filename)
+        if actual_hash.casefold() != expected_hash.casefold():
+            raise ValidationError(
+                f"Generated bundle hash mismatch for {filename}: expected {expected_hash}, "
+                f"actual {actual_hash}"
+            )
+
+
+def _read_manifest(path: Path) -> dict[str, Any]:
+    try:
+        value = json.loads(path.read_text(encoding="utf-8-sig"))
+    except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+        raise ValidationError(f"Cannot read PresentMon manifest {path}: {exc}") from exc
+    if not isinstance(value, dict):
+        raise ValidationError(f"PresentMon manifest must be a JSON object: {path}")
+    for filename, manifest_key in REQUIRED_PRESENTMON_FILES.items():
+        if manifest_key is not None and not isinstance(
+            value.get("sha256" if manifest_key == "executable" else f"{manifest_key}_sha256"),
+            str,
+        ):
+            raise ValidationError(f"PresentMon manifest is missing a hash field: {path}")
+    return value
+
+
+def _read_text(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8")
+    except (OSError, UnicodeError) as exc:
+        raise ValidationError(f"Cannot read packaging file {path}: {exc}") from exc
+
+
+def _parse_python(path: Path, source: str) -> None:
+    try:
+        ast.parse(source, filename=str(path))
+    except SyntaxError as exc:
+        raise ValidationError(f"Python syntax error in {path}: {exc}") from exc
+
+
+def _sha256(path: Path) -> str:
+    digest = hashlib.sha256()
+    try:
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+    except OSError as exc:
+        raise ValidationError(f"Cannot hash {path}: {exc}") from exc
+    return digest.hexdigest()
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
