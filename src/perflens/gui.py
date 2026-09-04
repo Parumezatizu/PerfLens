@@ -1,17 +1,46 @@
-"""Minimal desktop flow for selecting, measuring, and reviewing a game."""
+"""Simple, focus-conscious Tkinter desktop flow for PerfLens.
+
+The GUI is intentionally a thin client of :mod:`perflens.session`.  It owns
+presentation state and Windows focus behavior, while capture, persistence,
+and analysis remain in the existing platform-independent contracts.
+"""
 
 from __future__ import annotations
 
+import ctypes
+import os
 import queue
 import threading
+from ctypes import wintypes
 from pathlib import Path
-from typing import Any
+from time import monotonic
+from typing import Any, Literal
 
 from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .session import SessionError, SessionHandle, SessionOrchestrator, SessionResult
+
+
+UiState = Literal["selecting", "capturing", "analyzing", "results"]
+
+_COLORS = {
+    "background": "#0b1220",
+    "surface": "#111c2f",
+    "surface_alt": "#17243a",
+    "surface_hover": "#1d2d47",
+    "border": "#263957",
+    "text": "#edf4ff",
+    "muted": "#8da2c0",
+    "accent": "#65d6c4",
+    "accent_hover": "#8be8d8",
+    "accent_text": "#07151a",
+    "warning": "#f1c76b",
+    "danger": "#ff8c8c",
+    "blue": "#82b7ff",
+}
+_FONT = "Segoe UI"
 
 
 def run_gui(session_root: str | Path = "sessions") -> int:
@@ -30,8 +59,219 @@ def run_gui(session_root: str | Path = "sessions") -> int:
     return 0
 
 
+class _WindowsStopHotkey:
+    """Register a temporary stop hotkey without touching Tk off-thread.
+
+    ``RegisterHotKey`` delivers a message to this helper thread.  The helper
+    only places an event on the application's queue; all Tk operations still
+    happen in the main thread.  The hotkey exists only during an active
+    capture, so PerfLens does not monitor keyboard input outside that period.
+    """
+
+    _MOD_CONTROL = 0x0002
+    _MOD_SHIFT = 0x0004
+    _MOD_NOREPEAT = 0x4000
+    _VK_F12 = 0x7B
+    _WM_HOTKEY = 0x0312
+    _WM_QUIT = 0x0012
+    _HOTKEY_ID = 0x504C
+
+    def __init__(self, callback: Any) -> None:
+        self._callback = callback
+        self._thread: threading.Thread | None = None
+        self._thread_id: int | None = None
+        self._ready = threading.Event()
+        self._registered = False
+        self._user32: Any = None
+
+    @property
+    def available(self) -> bool:
+        """Return whether the hotkey was registered for the current capture."""
+
+        return self._registered
+
+    def start(self) -> bool:
+        """Try to register ``Ctrl+Shift+F12``; return false if unavailable."""
+
+        if os.name != "nt" or self._thread is not None:
+            return False
+        try:
+            user32 = ctypes.WinDLL("user32", use_last_error=True)
+            user32.RegisterHotKey.argtypes = [
+                wintypes.HWND,
+                ctypes.c_int,
+                wintypes.UINT,
+                wintypes.UINT,
+            ]
+            user32.RegisterHotKey.restype = wintypes.BOOL
+            user32.UnregisterHotKey.argtypes = [wintypes.HWND, ctypes.c_int]
+            user32.UnregisterHotKey.restype = wintypes.BOOL
+            user32.GetMessageW.argtypes = [
+                ctypes.POINTER(wintypes.MSG),
+                wintypes.HWND,
+                wintypes.UINT,
+                wintypes.UINT,
+            ]
+            user32.GetMessageW.restype = ctypes.c_int
+            user32.PostThreadMessageW.argtypes = [
+                wintypes.DWORD,
+                wintypes.UINT,
+                wintypes.WPARAM,
+                wintypes.LPARAM,
+            ]
+            user32.PostThreadMessageW.restype = wintypes.BOOL
+            self._user32 = user32
+        except (AttributeError, OSError):
+            self._user32 = None
+            return False
+
+        self._ready.clear()
+        self._registered = False
+        self._thread = threading.Thread(
+            target=self._run,
+            name="PerfLensStopHotkey",
+            daemon=True,
+        )
+        self._thread.start()
+        self._ready.wait(timeout=1.0)
+        return self._registered
+
+    def stop(self) -> None:
+        """Unregister the hotkey and wait briefly for its message thread."""
+
+        thread = self._thread
+        if thread is None:
+            return
+        if self._thread_id is not None and self._user32 is not None:
+            try:
+                self._user32.PostThreadMessageW(
+                    self._thread_id,
+                    self._WM_QUIT,
+                    0,
+                    0,
+                )
+            except (OSError, ctypes.ArgumentError):
+                pass
+        thread.join(timeout=1.0)
+        self._thread = None
+        self._thread_id = None
+        self._registered = False
+
+    def _run(self) -> None:
+        user32 = self._user32
+        if user32 is None:
+            self._ready.set()
+            return
+        try:
+            kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+            kernel32.GetCurrentThreadId.argtypes = []
+            kernel32.GetCurrentThreadId.restype = wintypes.DWORD
+            self._thread_id = int(kernel32.GetCurrentThreadId())
+        except (AttributeError, OSError):
+            self._ready.set()
+            return
+
+        try:
+            user32.PeekMessageW = getattr(user32, "PeekMessageW")
+            user32.PeekMessageW.argtypes = [
+                ctypes.POINTER(wintypes.MSG),
+                wintypes.HWND,
+                wintypes.UINT,
+                wintypes.UINT,
+                wintypes.UINT,
+            ]
+            user32.PeekMessageW.restype = wintypes.BOOL
+            message = wintypes.MSG()
+            user32.PeekMessageW(ctypes.byref(message), None, 0, 0, 0)
+            self._registered = bool(
+                user32.RegisterHotKey(
+                    None,
+                    self._HOTKEY_ID,
+                    self._MOD_CONTROL | self._MOD_SHIFT | self._MOD_NOREPEAT,
+                    self._VK_F12,
+                )
+            )
+        except (AttributeError, OSError, ctypes.ArgumentError):
+            self._registered = False
+        self._ready.set()
+        if not self._registered:
+            return
+
+        try:
+            message = wintypes.MSG()
+            while True:
+                result = int(user32.GetMessageW(ctypes.byref(message), None, 0, 0))
+                if result <= 0:
+                    break
+                if message.message == self._WM_HOTKEY:
+                    self._callback()
+        except (OSError, ctypes.ArgumentError):
+            pass
+        finally:
+            try:
+                user32.UnregisterHotKey(None, self._HOTKEY_ID)
+            except (OSError, ctypes.ArgumentError):
+                pass
+
+
+def _activate_process_window(pid: int) -> bool:
+    """Return focus once to a visible top-level window owned by ``pid``.
+
+    This adapter is deliberately best-effort.  Windows foreground-lock rules,
+    exclusive fullscreen games, or anti-cheat software may refuse activation.
+    No exception is allowed to affect the capture session.
+    """
+
+    if os.name != "nt" or isinstance(pid, bool) or not isinstance(pid, int) or pid <= 0:
+        return False
+    try:
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.EnumWindows.argtypes = [ctypes.c_void_p, wintypes.LPARAM]
+        user32.EnumWindows.restype = wintypes.BOOL
+        user32.GetWindowThreadProcessId.argtypes = [
+            wintypes.HWND,
+            ctypes.POINTER(wintypes.DWORD),
+        ]
+        user32.GetWindowThreadProcessId.restype = wintypes.DWORD
+        user32.IsWindowVisible.argtypes = [wintypes.HWND]
+        user32.IsWindowVisible.restype = wintypes.BOOL
+        user32.IsIconic.argtypes = [wintypes.HWND]
+        user32.IsIconic.restype = wintypes.BOOL
+        user32.ShowWindow.argtypes = [wintypes.HWND, ctypes.c_int]
+        user32.ShowWindow.restype = wintypes.BOOL
+        user32.SetForegroundWindow.argtypes = [wintypes.HWND]
+        user32.SetForegroundWindow.restype = wintypes.BOOL
+    except (AttributeError, OSError):
+        return False
+
+    found: wintypes.HWND | None = None
+
+    def callback(hwnd: wintypes.HWND, _lparam: wintypes.LPARAM) -> bool:
+        nonlocal found
+        if not user32.IsWindowVisible(hwnd):
+            return True
+        process_id = wintypes.DWORD()
+        if not user32.GetWindowThreadProcessId(hwnd, ctypes.byref(process_id)):
+            return True
+        if int(process_id.value) == pid:
+            found = hwnd
+            return False
+        return True
+
+    try:
+        callback_type = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+        callback_function = callback_type(callback)
+        if not user32.EnumWindows(callback_function, 0) or found is None:
+            return False
+        if user32.IsIconic(found):
+            user32.ShowWindow(found, 9)  # SW_RESTORE
+        return bool(user32.SetForegroundWindow(found))
+    except (AttributeError, OSError, ctypes.ArgumentError):
+        return False
+
+
 class PerfLensApp:
-    """Tkinter application kept thin around the platform-independent session core."""
+    """A presentation layer around the platform-independent session core."""
 
     def __init__(self, root: Any, session_root: str | Path, *, tk: Any, messagebox: Any, ttk: Any) -> None:
         self.root = root
@@ -43,81 +283,493 @@ class PerfLensApp:
         self._candidates: dict[str, ProcessCandidate] = {}
         self._orchestrator: SessionOrchestrator | None = None
         self._handle: SessionHandle | None = None
-        self._worker_events: queue.Queue[tuple[str, SessionResult | BaseException]] = queue.Queue()
+        self._last_result: SessionResult | None = None
+        self._worker_events: queue.Queue[tuple[str, object]] = queue.Queue()
+        self._state: UiState = "selecting"
+        self._capture_started_monotonic: float | None = None
+        self._capture_clock_after_id: Any = None
+        self._capture_minimize_after_id: Any = None
+        self._worker_poll_after_id: Any = None
+        self._capture_pid: int | None = None
+        self._stop_hotkey = _WindowsStopHotkey(
+            lambda: self._worker_events.put(("stop_hotkey", None))
+        )
 
-        root.title("PerfLens")
-        root.geometry("980x600")
-        root.minsize(760, 460)
+        root.title("PerfLens  /  PCゲーム性能解析")
+        root.geometry("1080x720")
+        root.minsize(860, 600)
         root.protocol("WM_DELETE_WINDOW", self._close)
+        root.bind("<Escape>", self._on_escape)
+        root.bind("<F5>", self._on_refresh_key)
+        self._configure_style()
         self._build_widgets()
         self._initialize_provider()
-        # Keep all Tk calls on the main thread.  Worker threads only place
-        # completed capture results on the queue below.
-        root.after(50, self._poll_worker_events)
+        # Worker threads only enqueue completed results.  All Tk calls stay in
+        # this main event-loop callback, including error handling.
+        self._worker_poll_after_id = root.after(50, self._poll_worker_events)
+
+    def _configure_style(self) -> None:
+        style = self._ttk.Style(self.root)
+        try:
+            style.theme_use("clam")
+        except self._tk.TclError:
+            pass
+        style.configure(
+            ".",
+            background=_COLORS["background"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 10),
+        )
+        style.configure("App.TFrame", background=_COLORS["background"])
+        style.configure("Card.TFrame", background=_COLORS["surface"])
+        style.configure("Inset.TFrame", background=_COLORS["surface_alt"])
+        style.configure(
+            "Brand.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["accent"],
+            font=(_FONT, 19, "bold"),
+        )
+        style.configure(
+            "Subtitle.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "PageTitle.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 22, "bold"),
+        )
+        style.configure(
+            "Body.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 10),
+        )
+        style.configure(
+            "CardTitle.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 11, "bold"),
+        )
+        style.configure(
+            "CardBody.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "InsetBody.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 10),
+        )
+        style.configure(
+            "InsetSubtitle.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "CardValue.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 20, "bold"),
+        )
+        style.configure(
+            "MetricUnit.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "StepActive.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["accent"],
+            font=(_FONT, 9, "bold"),
+        )
+        style.configure(
+            "StepDone.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["blue"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "StepIdle.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "Status.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["accent"],
+            padding=(10, 5),
+            font=(_FONT, 9, "bold"),
+        )
+        style.configure(
+            "Primary.TButton",
+            background=_COLORS["accent"],
+            foreground=_COLORS["accent_text"],
+            borderwidth=0,
+            focusthickness=0,
+            padding=(18, 10),
+            font=(_FONT, 10, "bold"),
+        )
+        style.map(
+            "Primary.TButton",
+            background=[
+                ("disabled", _COLORS["border"]),
+                ("active", _COLORS["accent_hover"]),
+            ],
+            foreground=[("disabled", _COLORS["muted"])],
+        )
+        style.configure(
+            "Secondary.TButton",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["text"],
+            borderwidth=0,
+            focusthickness=0,
+            padding=(14, 9),
+        )
+        style.map(
+            "Secondary.TButton",
+            background=[
+                ("disabled", _COLORS["surface"]),
+                ("active", _COLORS["surface_hover"]),
+            ],
+            foreground=[("disabled", _COLORS["muted"])],
+        )
+        style.configure(
+            "Treeview",
+            background=_COLORS["surface"],
+            fieldbackground=_COLORS["surface"],
+            foreground=_COLORS["text"],
+            borderwidth=0,
+            rowheight=34,
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "Treeview.Heading",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["muted"],
+            borderwidth=0,
+            relief="flat",
+            font=(_FONT, 9, "bold"),
+        )
+        style.map(
+            "Treeview",
+            background=[("selected", "#245268")],
+            foreground=[("selected", _COLORS["text"])],
+        )
 
     def _build_widgets(self) -> None:
-        top = self._ttk.Frame(self.root, padding=12)
-        top.pack(fill="x")
+        shell = self._ttk.Frame(self.root, style="App.TFrame", padding=(30, 24, 30, 22))
+        shell.pack(fill="both", expand=True)
+
+        header = self._ttk.Frame(shell, style="App.TFrame")
+        header.pack(fill="x", pady=(0, 22))
+        brand = self._ttk.Frame(header, style="App.TFrame")
+        brand.pack(side="left")
+        self._ttk.Label(brand, text="PERFLENS", style="Brand.TLabel").pack(anchor="w")
         self._ttk.Label(
-            top,
-            text="ゲームを選択して計測し、停止後にボトルネックを解析します",
-        ).pack(side="left")
-        self._refresh_button = self._ttk.Button(top, text="候補を更新", command=self._refresh)
+            brand,
+            text="PCゲームのフレーム体験を、計測から見える化まで",
+            style="Subtitle.TLabel",
+        ).pack(anchor="w", pady=(2, 0))
+        self._header_status = self._ttk.Label(header, text="READY", style="Status.TLabel")
+        self._header_status.pack(side="right", anchor="n")
+
+        self._steps = self._build_stepper(shell)
+        self._content = self._ttk.Frame(shell, style="App.TFrame")
+        self._content.pack(fill="both", expand=True)
+
+        self._pages: dict[str, Any] = {}
+        self._build_selection_page()
+        self._build_capture_page()
+        self._build_results_page()
+
+        footer = self._ttk.Frame(shell, style="App.TFrame")
+        footer.pack(fill="x", pady=(18, 0))
+        self._status = self._ttk.Label(footer, text="準備中", style="Subtitle.TLabel")
+        self._status.pack(side="left")
+        self._ttk.Label(
+            footer,
+            text="計測中はリアルタイム解析を行いません  ·  F5 更新  ·  Esc 停止",
+            style="Subtitle.TLabel",
+        ).pack(side="right")
+        self._set_state("selecting")
+
+    def _build_stepper(self, parent: Any) -> dict[str, tuple[Any, Any]]:
+        stepper = self._ttk.Frame(parent, style="App.TFrame")
+        stepper.pack(fill="x", pady=(0, 20))
+        labels = (
+            ("selecting", "01", "対象を選択"),
+            ("capturing", "02", "計測"),
+            ("results", "03", "結果を確認"),
+        )
+        steps: dict[str, tuple[Any, Any]] = {}
+        for index, (state, number, title) in enumerate(labels):
+            block = self._ttk.Frame(stepper, style="App.TFrame")
+            block.pack(side="left", fill="x", expand=True)
+            number_label = self._ttk.Label(block, text=number, style="StepIdle.TLabel")
+            number_label.pack(side="left")
+            title_label = self._ttk.Label(block, text=f"  {title}", style="StepIdle.TLabel")
+            title_label.pack(side="left")
+            steps[state] = (number_label, title_label)
+            if index < len(labels) - 1:
+                self._ttk.Label(
+                    stepper,
+                    text="────",
+                    style="StepIdle.TLabel",
+                ).pack(side="left", padx=(6, 12))
+        return steps
+
+    def _build_selection_page(self) -> None:
+        page = self._ttk.Frame(self._content, style="App.TFrame")
+        self._pages["selecting"] = page
+
+        self._ttk.Label(page, text="計測するゲームを選択", style="PageTitle.TLabel").pack(anchor="w")
+        self._ttk.Label(
+            page,
+            text="起動中のウィンドウから候補を表示します。計測対象を1つ選んでください。",
+            style="Body.TLabel",
+        ).pack(anchor="w", pady=(5, 18))
+
+        toolbar = self._ttk.Frame(page, style="App.TFrame")
+        toolbar.pack(fill="x", pady=(0, 10))
+        self._candidate_count = self._ttk.Label(toolbar, text="候補を確認中…", style="Body.TLabel")
+        self._candidate_count.pack(side="left")
+        self._refresh_button = self._ttk.Button(
+            toolbar,
+            text="↻  候補を更新",
+            command=self._refresh,
+            style="Secondary.TButton",
+        )
         self._refresh_button.pack(side="right")
 
-        table_frame = self._ttk.Frame(self.root, padding=(12, 0, 12, 8))
-        table_frame.pack(fill="both", expand=True)
-        columns = ("score", "pid", "name", "window", "path", "reasons")
-        self._tree = self._ttk.Treeview(table_frame, columns=columns, show="headings", selectmode="browse")
+        table_card = self._ttk.Frame(page, style="Card.TFrame", padding=10)
+        table_card.pack(fill="both", expand=True)
+        columns = ("name", "pid", "window", "score", "reasons")
+        self._tree = self._ttk.Treeview(
+            table_card,
+            columns=columns,
+            show="headings",
+            selectmode="browse",
+        )
         headings = {
-            "score": "候補スコア",
-            "pid": "PID",
             "name": "プロセス",
+            "pid": "PID",
             "window": "ウィンドウ",
-            "path": "実行ファイル",
+            "score": "信号",
             "reasons": "候補理由",
         }
-        widths = {"score": 90, "pid": 70, "name": 180, "window": 180, "path": 260, "reasons": 260}
+        widths = {"name": 190, "pid": 75, "window": 270, "score": 70, "reasons": 330}
         for column in columns:
             self._tree.heading(column, text=headings[column])
-            self._tree.column(column, width=widths[column], anchor="w")
-        scrollbar = self._ttk.Scrollbar(table_frame, orient="vertical", command=self._tree.yview)
+            self._tree.column(column, width=widths[column], anchor="w", stretch=column != "pid")
+        self._tree.bind("<<TreeviewSelect>>", self._on_candidate_selected)
+        scrollbar = self._ttk.Scrollbar(table_card, orient="vertical", command=self._tree.yview)
         self._tree.configure(yscrollcommand=scrollbar.set)
         self._tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        actions = self._ttk.Frame(self.root, padding=(12, 0, 12, 8))
-        actions.pack(fill="x")
-        self._start_button = self._ttk.Button(actions, text="計測開始", command=self._start)
-        self._start_button.pack(side="left")
-        self._stop_button = self._ttk.Button(actions, text="計測終了・解析", command=self._stop, state="disabled")
-        self._stop_button.pack(side="left", padx=(8, 0))
-        self._status = self._ttk.Label(actions, text="準備中")
-        self._status.pack(side="left", padx=(16, 0))
+        selection_card = self._ttk.Frame(page, style="Inset.TFrame", padding=(14, 11))
+        selection_card.pack(fill="x", pady=(12, 0))
+        self._selected_game = self._ttk.Label(
+            selection_card,
+            text="候補を選択すると、ここに対象プロセスが表示されます",
+            style="InsetBody.TLabel",
+        )
+        self._selected_game.pack(side="left", fill="x", expand=True)
+        self._start_button = self._ttk.Button(
+            selection_card,
+            text="計測を開始  →",
+            command=self._start,
+            style="Primary.TButton",
+            state="disabled",
+        )
+        self._start_button.pack(side="right")
 
-        result_frame = self._ttk.LabelFrame(self.root, text="解析結果", padding=8)
-        result_frame.pack(fill="x", padx=12, pady=(0, 12))
-        self._result = self._tk.Text(result_frame, height=7, state="disabled", wrap="word")
-        self._result.pack(fill="x")
+        self._ttk.Label(
+            page,
+            text="候補スコアはウィンドウや実行ファイルなどの信号による順位です。ゲームであることを保証するものではありません。",
+            style="Subtitle.TLabel",
+            wraplength=900,
+        ).pack(anchor="w", pady=(10, 0))
+
+    def _build_capture_page(self) -> None:
+        page = self._ttk.Frame(self._content, style="App.TFrame")
+        self._pages["capturing"] = page
+
+        self._ttk.Label(page, text="ゲームを操作してください", style="PageTitle.TLabel").pack(anchor="w")
+        self._ttk.Label(
+            page,
+            text="計測中はPerfLensを最小化し、ゲームのフォーカスを維持します。",
+            style="Body.TLabel",
+        ).pack(anchor="w", pady=(5, 18))
+
+        card = self._ttk.Frame(page, style="Card.TFrame", padding=(28, 26))
+        card.pack(fill="both", expand=True)
+        self._capture_process = self._ttk.Label(card, text="", style="CardTitle.TLabel")
+        self._capture_process.pack(anchor="w")
+        self._capture_state = self._ttk.Label(card, text="計測中", style="CardValue.TLabel")
+        self._capture_state.pack(anchor="w", pady=(30, 4))
+        self._capture_elapsed = self._ttk.Label(card, text="経過時間  00:00", style="CardBody.TLabel")
+        self._capture_elapsed.pack(anchor="w")
+        self._capture_message = self._ttk.Label(
+            card,
+            text="ゲームの操作を続け、再現したい場面を十分に記録してください。",
+            style="CardBody.TLabel",
+            wraplength=760,
+        )
+        self._capture_message.pack(anchor="w", pady=(28, 0))
+
+        shortcut = self._ttk.Frame(card, style="Inset.TFrame", padding=(14, 12))
+        shortcut.pack(fill="x", pady=(28, 0))
+        self._capture_shortcut = self._ttk.Label(
+            shortcut,
+            text="停止: Ctrl + Shift + F12  （ゲームにフォーカスしたまま）",
+            style="InsetBody.TLabel",
+        )
+        self._capture_shortcut.pack(anchor="w")
+        self._ttk.Label(
+            shortcut,
+            text="ショートカットが使えない場合は、タスクバーからPerfLensを戻して停止ボタンを押してください。",
+            style="InsetSubtitle.TLabel",
+            wraplength=760,
+        ).pack(anchor="w", pady=(5, 0))
+
+        actions = self._ttk.Frame(page, style="App.TFrame")
+        actions.pack(fill="x", pady=(14, 0))
+        self._stop_button = self._ttk.Button(
+            actions,
+            text="計測終了・解析  →",
+            command=self._stop,
+            style="Primary.TButton",
+        )
+        self._stop_button.pack(side="right")
+
+    def _build_results_page(self) -> None:
+        page = self._ttk.Frame(self._content, style="App.TFrame")
+        self._pages["results"] = page
+
+        self._ttk.Label(page, text="計測結果", style="PageTitle.TLabel").pack(anchor="w")
+        self._ttk.Label(
+            page,
+            text="計測データから、見えている傾向と追加確認の手がかりを整理しました。",
+            style="Body.TLabel",
+        ).pack(anchor="w", pady=(5, 16))
+
+        verdict = self._ttk.Frame(page, style="Card.TFrame", padding=(18, 15))
+        verdict.pack(fill="x")
+        verdict_left = self._ttk.Frame(verdict, style="Card.TFrame")
+        verdict_left.pack(side="left", fill="x", expand=True)
+        self._result_diagnosis = self._ttk.Label(verdict_left, text="--", style="CardTitle.TLabel")
+        self._result_diagnosis.pack(anchor="w")
+        self._result_summary = self._ttk.Label(
+            verdict_left,
+            text="",
+            style="CardBody.TLabel",
+            wraplength=760,
+        )
+        self._result_summary.pack(anchor="w", pady=(5, 0))
+        self._result_confidence = self._ttk.Label(verdict, text="", style="Status.TLabel")
+        self._result_confidence.pack(side="right", anchor="n")
+
+        metrics = self._ttk.Frame(page, style="App.TFrame")
+        metrics.pack(fill="x", pady=(12, 0))
+        self._result_metric_vars: dict[str, Any] = {}
+        self._metric_card(metrics, "平均FPS", "fps", "FPS")
+        self._metric_card(metrics, "1% Low", "one_percent_low", "FPS")
+        self._metric_card(metrics, "フレームタイム p95", "p95", "ms")
+        self._metric_card(metrics, "スタッター候補", "stutters", "件")
+
+        details = self._ttk.Frame(page, style="Card.TFrame", padding=(14, 12))
+        details.pack(fill="both", expand=True, pady=(12, 0))
+        self._ttk.Label(details, text="根拠と注意点", style="CardTitle.TLabel").pack(anchor="w")
+        self._result_detail = self._tk.Text(
+            details,
+            height=6,
+            state="disabled",
+            wrap="word",
+            background=_COLORS["surface"],
+            foreground=_COLORS["text"],
+            insertbackground=_COLORS["text"],
+            relief="flat",
+            borderwidth=0,
+            highlightthickness=0,
+            font=(_FONT, 9),
+            padx=2,
+            pady=8,
+        )
+        self._result_detail.pack(fill="both", expand=True)
+
+        output = self._ttk.Frame(page, style="Inset.TFrame", padding=(12, 10))
+        output.pack(fill="x", pady=(12, 0))
+        self._result_output = self._ttk.Label(
+            output,
+            text="",
+            style="InsetSubtitle.TLabel",
+            wraplength=720,
+        )
+        self._result_output.pack(side="left", fill="x", expand=True)
+        output_actions = self._ttk.Frame(output, style="Inset.TFrame")
+        output_actions.pack(side="right")
+        self._copy_prompt_button = self._ttk.Button(
+            output_actions,
+            text="AI分析文をコピー",
+            command=self._copy_ai_prompt,
+            style="Secondary.TButton",
+        )
+        self._copy_prompt_button.pack(side="left", padx=(8, 0))
+        self._open_folder_button = self._ttk.Button(
+            output_actions,
+            text="フォルダーを開く",
+            command=self._open_session_folder,
+            style="Secondary.TButton",
+        )
+        self._open_folder_button.pack(side="left", padx=(8, 0))
+
+        actions = self._ttk.Frame(page, style="App.TFrame")
+        actions.pack(fill="x", pady=(14, 0))
+        self._new_capture_button = self._ttk.Button(
+            actions,
+            text="← 新しい計測",
+            command=self._new_capture,
+            style="Primary.TButton",
+        )
+        self._new_capture_button.pack(side="right")
+
+    def _metric_card(self, parent: Any, title: str, key: str, unit: str) -> None:
+        card = self._ttk.Frame(parent, style="Card.TFrame", padding=(14, 11))
+        card.pack(side="left", fill="both", expand=True, padx=(0, 8))
+        self._ttk.Label(card, text=title, style="CardBody.TLabel").pack(anchor="w")
+        value = self._ttk.Label(card, text="--", style="CardValue.TLabel")
+        value.pack(anchor="w", pady=(3, 0))
+        self._ttk.Label(card, text=unit, style="MetricUnit.TLabel").pack(anchor="w")
+        self._result_metric_vars[key] = value
 
     def _initialize_provider(self) -> None:
         try:
             self._provider = WindowsProcessProvider()
         except ProcessDiscoveryError as exc:
             self._set_status(str(exc))
-            self._show_result("Windows上で起動してください。\n" + str(exc))
+            self._show_selection_error("Windows上で起動してください。\n" + str(exc))
             self._refresh_button.configure(state="disabled")
             self._start_button.configure(state="disabled")
             return
         self._refresh()
 
     def _refresh(self) -> None:
-        if self._provider is None or self._handle is not None:
+        if self._provider is None or self._handle is not None or self._state != "selecting":
             return
         try:
             candidates = self._provider.list_candidates()
         except ProcessDiscoveryError as exc:
             self._set_status(str(exc))
+            self._show_selection_error(str(exc))
             return
         for item in self._tree.get_children():
             self._tree.delete(item)
@@ -130,16 +782,41 @@ class PerfLensApp:
                 "end",
                 iid=item_id,
                 values=(
-                    candidate.score,
-                    identity.pid,
                     identity.name,
+                    identity.pid,
                     candidate.window_title or "-",
-                    identity.executable_path or "-",
+                    candidate.score,
                     ", ".join(candidate.reasons),
                 ),
             )
             self._candidates[item_id] = candidate
-        self._set_status(f"ゲーム候補: {len(candidates)}件")
+        self._candidate_count.configure(text=f"計測候補  {len(candidates)}件")
+        if not candidates:
+            self._show_selection_error(
+                "候補が見つかりません。ゲームを起動してから「候補を更新」を押してください。"
+            )
+        else:
+            self._show_result("")
+            self._selected_game.configure(
+                text="候補を選択すると、ここに対象プロセスが表示されます",
+                foreground=_COLORS["muted"],
+            )
+            self._start_button.configure(state="disabled")
+        self._set_status(f"候補を更新しました  ·  {len(candidates)}件")
+
+    def _on_candidate_selected(self, _event: Any = None) -> None:
+        selection = self._tree.selection()
+        candidate = self._candidates.get(selection[0]) if selection else None
+        if candidate is None:
+            self._start_button.configure(state="disabled")
+            return
+        identity = candidate.identity
+        window = candidate.window_title or "ウィンドウ情報なし"
+        self._selected_game.configure(
+            text=f"選択中  {identity.name}  ·  PID {identity.pid}  ·  {window}",
+            foreground=_COLORS["text"],
+        )
+        self._start_button.configure(state="normal")
 
     def _start(self) -> None:
         selection = self._tree.selection()
@@ -170,22 +847,72 @@ class PerfLensApp:
             self._messagebox.showerror("計測を開始できません", str(exc))
             self._set_status("準備完了")
             return
+
+        self._capture_pid = candidate.identity.pid
+        self._capture_started_monotonic = monotonic()
         self._refresh_button.configure(state="disabled")
         self._start_button.configure(state="disabled")
+        self._capture_process.configure(
+            text=f"{candidate.identity.name}  ·  PID {candidate.identity.pid}",
+        )
+        self._capture_state.configure(text="計測中")
+        self._capture_message.configure(
+            text="ゲームの操作を続け、再現したい場面を十分に記録してください。"
+        )
         self._stop_button.configure(state="normal")
-        self._set_status(f"計測中: {candidate.identity.name} (PID {candidate.identity.pid})")
-        self._show_result("計測中です。ゲームを操作し、終わったら「計測終了・解析」を押してください。")
+        self._set_state("capturing")
+        self._set_status(f"計測中  ·  {candidate.identity.name}")
+        self._schedule_capture_clock()
+        self._capture_minimize_after_id = self.root.after(
+            120,
+            self._minimize_for_capture,
+            candidate.identity.pid,
+        )
+        if not self._stop_hotkey.start():
+            self._capture_shortcut.configure(
+                text="停止: タスクバーからPerfLensを戻して停止ボタンを押してください。"
+            )
+
+    def _minimize_for_capture(self, pid: int) -> None:
+        """Minimize once after start, then make one best-effort focus return."""
+
+        self._capture_minimize_after_id = None
+        if self._state != "capturing" or self._handle is None:
+            return
+        try:
+            self.root.iconify()
+        except self._tk.TclError:
+            return
+        _activate_process_window(pid)
+
+    def _schedule_capture_clock(self) -> None:
+        if self._state != "capturing" or self._capture_started_monotonic is None:
+            return
+        elapsed = max(0, int(monotonic() - self._capture_started_monotonic))
+        minutes, seconds = divmod(elapsed, 60)
+        hours, minutes = divmod(minutes, 60)
+        value = f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
+        self._capture_elapsed.configure(text=f"経過時間  {value}")
+        self._capture_clock_after_id = self.root.after(1000, self._schedule_capture_clock)
 
     def _stop(self) -> None:
         orchestrator = self._orchestrator
         handle = self._handle
-        if orchestrator is None or handle is None:
+        if orchestrator is None or handle is None or self._state != "capturing":
             return
+        self._stop_hotkey.stop()
+        self._cancel_capture_timers()
         self._stop_button.configure(state="disabled")
+        self._capture_state.configure(text="停止して解析中…")
+        self._capture_message.configure(
+            text="PresentMonを停止し、CSVの読み込みと解析を行っています。しばらくお待ちください。"
+        )
+        self._set_state("analyzing")
         self._set_status("PresentMonを停止し、CSVを解析しています…")
         worker = threading.Thread(
             target=self._finish_capture,
             args=(orchestrator, handle),
+            name="PerfLensAnalysis",
             daemon=True,
         )
         worker.start()
@@ -206,57 +933,199 @@ class PerfLensApp:
                 event, value = self._worker_events.get_nowait()
             except queue.Empty:
                 break
-            if event == "succeeded" and isinstance(value, SessionResult):
+            if event == "stop_hotkey":
+                if self._state == "capturing":
+                    self._stop()
+            elif event == "succeeded" and isinstance(value, SessionResult):
                 self._finish_succeeded(value)
             elif event == "failed" and isinstance(value, BaseException):
                 self._finish_failed(value)
             else:
                 self._finish_failed(RuntimeError("GUI worker returned an invalid result"))
-        self.root.after(50, self._poll_worker_events)
+        try:
+            self._worker_poll_after_id = self.root.after(50, self._poll_worker_events)
+        except self._tk.TclError:
+            self._worker_poll_after_id = None
 
     def _finish_succeeded(self, result: SessionResult) -> None:
+        self._restore_window()
+        self._last_result = result
         summary = result.analysis.summary
-        evidence = "\n".join(f"- {item.message}" for item in result.diagnostic.evidence[:5])
-        warnings = "\n".join(f"警告: {warning}" for warning in result.warnings)
-        warning_block = f"{warnings}\n\n" if warnings else ""
-        self._show_result(
-            f"診断: {result.diagnostic.title}\n"
-            f"確信度: {result.diagnostic.confidence}\n"
-            f"平均FPS: {summary.average_fps:.2f}\n"
-            f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms\n"
-            f"スタッター候補: {len(result.analysis.stutter_candidates)}件\n\n"
-            f"根拠:\n{evidence}\n\n"
-            f"{warning_block}"
-            f"CSV: {result.paths.capture_path}\n"
-            f"AI詳細分析文: {result.paths.ai_prompt_path}"
+        evidence = "\n".join(f"• {item.message}" for item in result.diagnostic.evidence[:5])
+        limitations = "\n".join(f"• {item}" for item in result.diagnostic.limitations[:4])
+        detail = evidence or "利用可能な診断根拠はありません。"
+        if limitations:
+            detail += f"\n\n注意点:\n{limitations}"
+        self._set_text(self._result_detail, detail)
+        self._result_diagnosis.configure(text=result.diagnostic.title)
+        self._result_summary.configure(text=result.diagnostic.summary)
+        self._result_confidence.configure(text=f"確信度  {result.diagnostic.confidence}")
+        self._result_metric_vars["fps"].configure(text=f"{summary.average_fps:.1f}")
+        self._result_metric_vars["one_percent_low"].configure(text=f"{summary.one_percent_low_fps:.1f}")
+        self._result_metric_vars["p95"].configure(text=f"{summary.frame_time_p95_ms:.1f}")
+        self._result_metric_vars["stutters"].configure(text=str(len(result.analysis.stutter_candidates)))
+        warning_text = ""
+        if result.warnings:
+            warning_text = "\n警告: " + " / ".join(result.warnings)
+        self._result_output.configure(
+            text=(
+                f"AI詳細分析文  {result.paths.ai_prompt_path}"
+                f"\nCSV  {result.paths.capture_path}"
+                f"{warning_text}"
+            )
         )
+        self._set_state("results")
         self._set_status("解析完了")
         self._handle = None
         self._orchestrator = None
+        self._capture_pid = None
         self._refresh_button.configure(state="normal")
-        self._start_button.configure(state="normal")
 
     def _finish_failed(self, error: BaseException) -> None:
+        self._stop_hotkey.stop()
+        self._cancel_capture_timers()
+        self._restore_window()
+        self._set_state("selecting")
         self._set_status("計測または解析に失敗しました")
-        self._show_result(str(error))
+        self._show_selection_error(str(error))
         self._handle = None
         self._orchestrator = None
+        self._capture_pid = None
         self._refresh_button.configure(state="normal")
-        self._start_button.configure(state="normal")
+        self._start_button.configure(state="disabled")
+
+    def _new_capture(self) -> None:
+        self._last_result = None
+        self._set_state("selecting")
+        self._set_status("次の計測対象を選択してください")
+        self._refresh()
+
+    def _copy_ai_prompt(self) -> None:
+        result = self._last_result
+        if result is None:
+            return
+        try:
+            prompt = result.paths.ai_prompt_path.read_text(encoding="utf-8")
+            self.root.clipboard_clear()
+            self.root.clipboard_append(prompt)
+            self._set_status("AI分析文をクリップボードへコピーしました")
+        except (OSError, UnicodeError, self._tk.TclError) as exc:
+            self._messagebox.showerror("コピーできません", str(exc))
+
+    def _open_session_folder(self) -> None:
+        result = self._last_result
+        if result is None:
+            return
+        try:
+            if os.name == "nt":
+                os.startfile(str(result.paths.directory))  # type: ignore[attr-defined]
+            else:
+                self._messagebox.showinfo(
+                    "PerfLens",
+                    f"セッション保存先:\n{result.paths.directory}",
+                )
+        except OSError as exc:
+            self._messagebox.showerror("フォルダーを開けません", str(exc))
+
+    def _on_escape(self, _event: Any = None) -> str | None:
+        if self._state == "capturing":
+            self._stop()
+            return "break"
+        return None
+
+    def _on_refresh_key(self, _event: Any = None) -> str:
+        self._refresh()
+        return "break"
+
+    def _set_state(self, state: UiState) -> None:
+        self._state = state
+        page_state = "capturing" if state in {"capturing", "analyzing"} else state
+        for name, page in self._pages.items():
+            page.pack_forget()
+            if name == page_state:
+                page.pack(fill="both", expand=True)
+
+        order = {"selecting": 0, "capturing": 1, "analyzing": 1, "results": 2}
+        current = order[state]
+        for name, (number_label, title_label) in self._steps.items():
+            step_index = order[name]
+            if step_index == current:
+                style = "StepActive.TLabel"
+            elif step_index < current:
+                style = "StepDone.TLabel"
+            else:
+                style = "StepIdle.TLabel"
+            number_label.configure(style=style)
+            title_label.configure(style=style)
+        self._header_status.configure(
+            text={
+                "selecting": "READY",
+                "capturing": "CAPTURING",
+                "analyzing": "ANALYZING",
+                "results": "COMPLETE",
+            }[state]
+        )
+
+    def _cancel_capture_timers(self) -> None:
+        for attribute in ("_capture_clock_after_id", "_capture_minimize_after_id"):
+            after_id = getattr(self, attribute)
+            if after_id is not None:
+                try:
+                    self.root.after_cancel(after_id)
+                except self._tk.TclError:
+                    pass
+                setattr(self, attribute, None)
+        self._capture_started_monotonic = None
+
+    def _restore_window(self) -> None:
+        try:
+            self.root.deiconify()
+            self.root.state("normal")
+        except self._tk.TclError:
+            pass
 
     def _set_status(self, message: str) -> None:
         self._status.configure(text=message)
 
+    def _set_text(self, widget: Any, message: str) -> None:
+        widget.configure(state="normal")
+        widget.delete("1.0", "end")
+        widget.insert("1.0", message)
+        widget.configure(state="disabled")
+
+    def _show_selection_error(self, message: str) -> None:
+        self._show_result(message)
+
     def _show_result(self, message: str) -> None:
-        self._result.configure(state="normal")
-        self._result.delete("1.0", "end")
-        self._result.insert("1.0", message)
-        self._result.configure(state="disabled")
+        # Keep a compact diagnostic area on the selection page for errors and
+        # empty lists without adding another modal window.
+        if not hasattr(self, "_result_placeholder"):
+            self._result_placeholder = self._tk.Text(
+                self._pages["selecting"],
+                height=2,
+                state="disabled",
+                wrap="word",
+                background=_COLORS["background"],
+                foreground=_COLORS["muted"],
+                relief="flat",
+                borderwidth=0,
+                highlightthickness=0,
+                font=(_FONT, 9),
+            )
+            self._result_placeholder.pack(fill="x", pady=(8, 0))
+        self._set_text(self._result_placeholder, message)
 
     def _close(self) -> None:
         if self._handle is not None:
             self._messagebox.showinfo("PerfLens", "計測を終了してから閉じてください")
             return
+        self._stop_hotkey.stop()
+        if self._worker_poll_after_id is not None:
+            try:
+                self.root.after_cancel(self._worker_poll_after_id)
+            except self._tk.TclError:
+                pass
+            self._worker_poll_after_id = None
         self.root.destroy()
 
 
