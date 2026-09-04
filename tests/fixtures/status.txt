@@ -1,0 +1,7 @@
+# PerfLens provisional status
+status=capturing
+pid=4321
+active=true
+temperature=64.5
+error=null
+command=echo never-execute

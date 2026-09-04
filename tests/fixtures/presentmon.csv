@@ -1,0 +1,6 @@
+TimeInSeconds,MsBetweenPresents,CPU Busy [%],GPU Busy [%],GPU Wait [ms]
+0.000,16,70,95,2
+0.016,17,72,96,2
+0.033,15,71,94,3
+0.048,50,75,97,2
+0.098,invalid,80,bad,4

@@ -1,0 +1,5 @@
+{
+  "status": {"phase": "capturing", "sources": ["presentmon"]},
+  "pid": 4321,
+  "active": true
+}

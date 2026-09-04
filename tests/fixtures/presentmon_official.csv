@@ -1,0 +1,3 @@
+Application,ProcessID,TimeInSeconds,MsBetweenPresents,MsBetweenDisplayChange,MsCPUBusy,MsGPUBusy,MsGPUWait,CPU Busy [%],GPU Busy [%]
+game.exe,1234,0.000,16.0,16.1,5.0,14.0,1.0,42.0,91.0
+game.exe,1234,0.016,17.0,17.2,6.0,15.0,2.0,44.0,93.0
