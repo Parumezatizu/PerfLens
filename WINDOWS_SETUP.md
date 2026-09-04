@@ -10,7 +10,7 @@ PresentMonはPerfLensのパッケージ内に含まれるため、別途イン�
 - PowerShell
 - GUIを使う場合は、PythonのTcl/Tk（通常のpython.org版インストーラーに含まれます）
 
-Pythonはpython.orgのWindows x64版を使用し、インストール時に`pip`とTcl/Tkを有効にしてください。
+Pythonはpython.orgのWindows x64版を使用し、インストール時に`pip`、`python.exeをPATHへ追加`、Python Launcher（`py.exe`）、Tcl/Tkを有効にしてください。Launcherを入れない構成でも、以下の手順は`python`コマンドで実行できます。
 
 ## 2. PerfLensをWindowsへ配置
 
@@ -39,11 +39,20 @@ PowerShellの実行ポリシーに左右されないよう、仮想環境のPyth
 
 ```powershell
 Set-Location C:\Work\PerfLens
-py -3.12 --version
-py -3.12 -m venv .venv
+python --version
+python -m venv .venv
 .\.venv\Scripts\python.exe -m pip install --upgrade pip
 .\.venv\Scripts\python.exe -m pip install -e ".[dev]"
 ```
+
+`python --version`が3.12以上でない場合は、Python 3.12 x64をインストールし、PowerShellを開き直してください。複数のPythonを使い分ける場合は、Python Launcherが利用できる環境で次のように指定できます。
+
+```powershell
+py -3.12 --version
+py -3.12 -m venv .venv
+```
+
+`python`も`py`も認識されない場合は、Pythonが未インストールかPATHが更新されていません。python.orgのインストーラーで`python.exeをPATHへ追加`を有効にしてから、PowerShellを新しく開いてください。`python`実行時にMicrosoft Storeが開く場合は、Windowsの「アプリ実行エイリアス」でPythonのエントリを無効にし、python.org版をインストールしてください。
 
 インストール後、テストを実行します。
 
