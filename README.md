@@ -4,6 +4,8 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 現在は、オフライン解析基盤と、Windows向けのプロセス候補・PresentMon実行・セッション統合の初期実装を進めています。PresentMon v2.5.1 x64 CLI、公式通知ファイル、ハッシュ付きマニフェストを開発配布物に含めていますが、Windows実機での収集・署名・DLL依存確認はまだ未完了です。
 
+開発の現在地、次の作業、未確定事項は[PROJECT_STATUS.md](PROJECT_STATUS.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
+
 ## 利用者向け: Windows版の導入（コマンド不要）
 
 配布された`PerfLens-Setup-*.exe`（Setup.exe）があれば、Python、PowerShell、PresentMonを別途インストールする必要はありません。

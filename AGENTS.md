@@ -1,5 +1,8 @@
 # PerfLens Project Instructions
 
+- セッション開始時は、まず`PROJECT_STATUS.md`を読み、現在の目標・未確定事項・次の作業を
+  確認する。作業の区切り、方針の確定、重大な変更のたびに同ファイルを更新し、チャット履歴
+  だけに依存しない。
 - Preserve the existing CSV, analysis, and status APIs unless a compatibility
   change is explicitly reviewed.
 - Keep Windows-specific code behind adapters so core tests run on Linux.
