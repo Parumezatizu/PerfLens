@@ -380,6 +380,9 @@ def build_ai_export_payload(
                 capture.skipped_row_count, minimum=0
             ),
             "column_mapping": _column_mapping(capture, sanitizer),
+            "frame_time_semantics": sanitizer.text(capture.columns.frame_time_semantics, limit=64),
+            "time_reference": sanitizer.text(capture.columns.time_reference, limit=64),
+            "ingestion_quality": _ingestion_quality(capture, sanitizer),
             "statistics": statistics,
             "stutter_candidates": _stutter_section(
                 stutters,
@@ -402,6 +405,17 @@ def build_ai_export_payload(
             ),
         },
         "analysis": {
+            "metadata": {
+                sanitizer.text(key, limit=128, redact_paths=True):
+                sanitizer.text(value, limit=512, redact_paths=True)
+                for key, value in list(analysis.metadata.items())[:32]
+            },
+            "metric_definitions": {
+                "average_fps": "1000 / 有効フレームタイム(ms)の算術平均",
+                "capture_statistics_fps_mean": "各フレームの1000/msを算術平均した値。average_fpsとは異なる。",
+                "low_fps": "遅い方からceil(N×割合)個（最低1個）の平均msを1000で逆数変換。短い計測では参考値。",
+                "stutter": "フレーム時間がmax(中央値×2,30ms)以上の候補。原因の断定ではない。",
+            },
             "summary": _summary_payload(analysis.summary, sanitizer),
             "missing_telemetry": _string_list(
                 analysis.missing_telemetry, sanitizer
@@ -575,8 +589,9 @@ def _aggregate(
     ordered = sorted(values)
     try:
         mean = math.fsum(ordered) / len(ordered)
-    except (OverflowError, ValueError):
-        mean = math.inf
+    except OverflowError:
+        scale = ordered[-1]
+        mean = (math.fsum(value / scale for value in ordered) / len(ordered)) * scale
     p50 = _percentile(ordered, 0.50)
     p95 = _percentile(ordered, 0.95)
     candidates = (mean, ordered[0], p50, p95, ordered[-1])
@@ -623,8 +638,33 @@ def _column_mapping(capture: CaptureData, sanitizer: _Sanitizer) -> dict[str, di
                 source, limit=_MAX_SOURCE_HEADER_CHARS, redact_paths=True
             ),
             "unit": sanitizer.text(unit, limit=64),
+            **({"source_unit": sanitizer.text(columns.time_unit, limit=32)}
+               if name == "time_seconds" else {}),
         }
         for name, source, unit in mapping
+    }
+
+
+def _ingestion_quality(capture: CaptureData, sanitizer: _Sanitizer) -> dict[str, Any]:
+    quality = capture.quality
+    return {
+        "total_row_count": sanitizer.integer(quality.total_row_count, minimum=0),
+        "skipped_frame_counts": _invalid_counts(quality.skipped_frame_counts, sanitizer),
+        "missing_telemetry_counts": _invalid_counts(quality.missing_telemetry_counts, sanitizer),
+        "timestamp_imputed_count": sanitizer.integer(quality.timestamp_imputed_count, minimum=0),
+        "timestamp_regression_count": sanitizer.integer(quality.timestamp_regression_count, minimum=0),
+        "timestamp_duplicate_count": sanitizer.integer(quality.timestamp_duplicate_count, minimum=0),
+        "identity_status": sanitizer.text(quality.identity_status, limit=64, redact_paths=True),
+        "mixed_swap_chain": bool(quality.mixed_swap_chain),
+        "issues": [
+            {"row_number": sanitizer.integer(item.row_number, minimum=1),
+             "code": sanitizer.text(item.code, limit=128, redact_paths=True)}
+            for item in quality.issues[:20]
+        ],
+        "issues_omitted_count": sanitizer.integer(
+            quality.issues_omitted_count + max(0, len(quality.issues) - 20), minimum=0
+        ),
+        "note": "時刻補完は欠損フレームの復元ではありません。total_row_count=0は品質未計測です。",
     }
 
 

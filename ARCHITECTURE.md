@@ -38,6 +38,13 @@ session directory.
 
 ## Analysis contract
 
+CSV ingestion iterates records without retaining raw row dictionaries. The
+canonical samples remain in memory. `CaptureQuality` records bounded issue
+examples, missing/invalid counts, timestamp provenance and stream identity;
+session JSON and the sanitized manual AI export retain these facts. See
+`docs/CSV_ANALYSIS.md` for supported schemas and exact statistical definitions.
+Mixed swap chains are explicitly marked and do not produce a hardware diagnosis.
+
 The report must distinguish measured facts from interpretation. It should
 show frame-time percentiles, low-FPS metrics, stutter candidates, available
 CPU/GPU busy and wait values, the diagnostic kind and confidence, and any

@@ -98,6 +98,8 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     assert status_document.values["state"] == "completed"
     analysis_document = json.loads(result.paths.analysis_path.read_text(encoding="utf-8"))
     assert analysis_document["schema_version"] == 1
+    assert analysis_document["ingestion_quality"]["total_row_count"] > 0
+    assert analysis_document["column_mapping"]["frame_time"] == "MsBetweenPresents"
     assert analysis_document["ai_prompt_path"] == "ai_analysis_prompt.md"
     assert analysis_document["diagnostic"]["kind"] == "GPU"
     assert analysis_document["warnings"] == []

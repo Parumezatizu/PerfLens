@@ -24,6 +24,10 @@ class DetectedColumns:
     cpu_busy_ms: str | None = None
     gpu_busy_ms: str | None = None
     process_id: str | None = None
+    swap_chain: str | None = None
+    time_unit: FrameTimeUnit | None = None
+    time_reference: str = "unknown"
+    frame_time_semantics: str = "unspecified_frame_interval"
 
     @property
     def missing_telemetry(self) -> tuple[str, ...]:
@@ -80,6 +84,34 @@ class FrameSample:
 
 
 @dataclass(frozen=True, slots=True)
+class QualityIssue:
+    """Bounded diagnostic example; never contains raw CSV text."""
+
+    row_number: int
+    code: str
+
+
+@dataclass(frozen=True, slots=True)
+class CaptureQuality:
+    """Ingestion facts. Counts cover records, not physical CSV lines.
+
+    Telemetry and timestamp counts cover accepted frames. Empty defaults mean
+    quality was not measured (e.g. a caller constructed CaptureData directly).
+    """
+
+    total_row_count: int = 0
+    skipped_frame_counts: dict[str, int] = field(default_factory=dict)
+    missing_telemetry_counts: dict[str, int] = field(default_factory=dict)
+    timestamp_imputed_count: int = 0
+    timestamp_regression_count: int = 0
+    timestamp_duplicate_count: int = 0
+    issues: tuple[QualityIssue, ...] = ()
+    issues_omitted_count: int = 0
+    identity_status: str = "unknown"
+    mixed_swap_chain: bool = False
+
+
+@dataclass(frozen=True, slots=True)
 class CaptureData:
     """Normalized capture independent of its original CSV layout."""
 
@@ -88,3 +120,4 @@ class CaptureData:
     samples: tuple[FrameSample, ...]
     skipped_row_count: int = 0
     invalid_telemetry_counts: dict[str, int] = field(default_factory=dict)
+    quality: CaptureQuality = field(default_factory=CaptureQuality)

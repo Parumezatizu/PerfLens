@@ -6,6 +6,8 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 開発の現在地、次の作業、未確定事項は[PROJECT_STATUS.md](PROJECT_STATUS.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
 
+CSV基盤の変更方針は[CSV_REDESIGN_PLAN.md](CSV_REDESIGN_PLAN.md)、対応形式・解析指標の定義・実測CSVの試験手順は[CSV_ANALYSIS.md](docs/CSV_ANALYSIS.md)を参照してください。
+
 ## 利用者向け: Windows版の導入（コマンド不要）
 
 配布された`PerfLens-Setup-*.exe`（Setup.exe）があれば、Python、PowerShell、PresentMonを別途インストールする必要はありません。

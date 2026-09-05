@@ -184,3 +184,59 @@ def test_analysis_summary_preserves_initial_positional_argument_order() -> None:
     assert summary.skipped_row_count == 3
     assert summary.cpu_busy_average_ms is None
     assert summary.gpu_busy_average_ms is None
+
+
+def test_large_finite_telemetry_mean_does_not_overflow() -> None:
+    capture = CaptureData(
+        Path("synthetic.csv"), DetectedColumns("FrameTime", "milliseconds"),
+        tuple(FrameSample(i, 16, i * 0.016, cpu_busy_ms=1e308, gpu_busy_ms=1e308,
+                          gpu_wait_ms=1e308) for i in range(60)),
+    )
+    summary = AnalysisPipeline().run(capture).summary
+    assert summary.cpu_busy_average_ms == 1e308
+    assert summary.gpu_busy_average_ms == 1e308
+    assert summary.gpu_wait_average_ms == 1e308
+
+
+def test_stutter_threshold_overflow_is_explicit() -> None:
+    capture = CaptureData(
+        Path("synthetic.csv"), DetectedColumns("FrameTime", "milliseconds"),
+        (FrameSample(0, 1e308, 0),),
+    )
+    with pytest.raises(ValueError, match="有限.*閾値"):
+        AnalysisPipeline().run(capture)
+
+
+def test_large_finite_frame_mean_and_low_fps() -> None:
+    import math
+    from dataclasses import asdict
+
+    capture = CaptureData(
+        Path("synthetic.csv"), DetectedColumns("FrameTime", "milliseconds"),
+        tuple(FrameSample(i, 8e307, 0) for i in range(200)),
+    )
+    summary = AnalysisPipeline().run(capture).summary
+    assert summary.average_fps == pytest.approx(1.25e-305, rel=1e-12, abs=0)
+    assert summary.one_percent_low_fps == summary.average_fps
+    assert all(math.isfinite(value) for value in asdict(summary).values()
+               if isinstance(value, (int, float)))
+
+
+def test_analysis_reuses_one_sort_and_exposes_provenance(monkeypatch: pytest.MonkeyPatch) -> None:
+    import builtins
+    import perflens.analysis as module
+
+    capture = CsvReader().read(FIXTURES / "presentmon.csv")
+    calls = []
+
+    def counted_sorted(values, **kwargs):
+        calls.append(1)
+        return builtins.sorted(values, **kwargs)
+
+    monkeypatch.setattr(module, "sorted", counted_sorted, raising=False)
+    result = AnalysisPipeline().run(capture)
+    assert len(calls) == 1
+    assert result.metadata["frame_time_source"] == "MsBetweenPresents"
+    assert result.metadata["frame_time_semantics"] == "present_interval"
+    assert result.metadata["frame_time_source_unit"] == "milliseconds"
+    assert result.metadata["fps_basis"] == "1000 / mean(frame_time_ms)"

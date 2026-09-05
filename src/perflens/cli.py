@@ -120,6 +120,8 @@ def _capture(
     print(f"平均FPS: {summary.average_fps:.2f}")
     print(f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms")
     print(f"診断: {result.diagnostic.title}（確信度: {result.diagnostic.confidence}）")
+    for limitation in result.diagnostic.limitations:
+        print(f"注意: {limitation}")
     for warning in result.warnings:
         print(f"警告: {warning}", file=sys.stderr)
     print(f"元CSV: {result.paths.capture_path}")

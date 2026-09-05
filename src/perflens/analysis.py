@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from statistics import fmean
 from typing import Literal
 
@@ -15,12 +15,29 @@ Bottleneck = Literal["CPU", "GPU", "GPU_WAIT", "UNDETERMINED"]
 
 def _percentile(values: list[float], quantile: float) -> float:
     ordered = sorted(values)
+    return _ordered_percentile(ordered, quantile)
+
+
+def _ordered_percentile(ordered: list[float], quantile: float) -> float:
     index = (len(ordered) - 1) * quantile
     lower = math.floor(index)
     upper = math.ceil(index)
     if lower == upper:
         return ordered[lower]
     return ordered[lower] + (ordered[upper] - ordered[lower]) * (index - lower)
+
+
+def _finite_mean(values: list[float]) -> float:
+    # Scaling avoids fsum overflow for finite nonnegative samples. Ordinary
+    # captures retain fmean's existing rounding behavior.
+    try:
+        result = fmean(values)
+    except OverflowError:
+        scale = max(values)
+        result = fmean(value / scale for value in values) * scale
+    if not math.isfinite(result):
+        raise ValueError("有限の平均値を計算できません")
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -54,6 +71,7 @@ class AnalysisResult:
     summary: AnalysisSummary
     stutter_candidates: tuple[StutterCandidate, ...]
     missing_telemetry: tuple[str, ...]
+    metadata: dict[str, str | None] = field(default_factory=dict)
 
 
 class AnalysisPipeline:
@@ -67,11 +85,13 @@ class AnalysisPipeline:
             # FrameSample normally enforces this at construction. Keep validation
             # here as the public analysis boundary's explicit error contract.
             sample.__post_init__()
-        frame_times = [sample.frame_time_ms for sample in capture.samples]
-        p50 = _percentile(frame_times, 0.50)
-        p95 = _percentile(frame_times, 0.95)
-        p99 = _percentile(frame_times, 0.99)
+        frame_times = sorted(sample.frame_time_ms for sample in capture.samples)
+        p50 = _ordered_percentile(frame_times, 0.50)
+        p95 = _ordered_percentile(frame_times, 0.95)
+        p99 = _ordered_percentile(frame_times, 0.99)
         threshold = max(p50 * 2.0, 30.0)
+        if not math.isfinite(threshold):
+            raise ValueError("有限のスタッター閾値を計算できません")
         stutters = tuple(
             StutterCandidate(sample.frame_index, sample.time_seconds, sample.frame_time_ms)
             for sample in capture.samples
@@ -83,11 +103,11 @@ class AnalysisPipeline:
         cpu = [value for sample in capture.samples if (value := sample.cpu_busy_percent) is not None]
         gpu = [value for sample in capture.samples if (value := sample.gpu_busy_percent) is not None]
         wait = [value for sample in capture.samples if (value := sample.gpu_wait_ms) is not None]
-        cpu_ms_average = fmean(cpu_ms) if cpu_ms else None
-        gpu_ms_average = fmean(gpu_ms) if gpu_ms else None
-        cpu_average = fmean(cpu) if cpu else None
-        gpu_average = fmean(gpu) if gpu else None
-        wait_average = fmean(wait) if wait else None
+        cpu_ms_average = _finite_mean(cpu_ms) if cpu_ms else None
+        gpu_ms_average = _finite_mean(gpu_ms) if gpu_ms else None
+        cpu_average = _finite_mean(cpu) if cpu else None
+        gpu_average = _finite_mean(gpu) if gpu else None
+        wait_average = _finite_mean(wait) if wait else None
 
         missing = tuple(
             name
@@ -99,14 +119,16 @@ class AnalysisPipeline:
             if not any(value_groups)
         )
         bottleneck = self._bottleneck(cpu_average, gpu_average)
-        mean_frame_time = fmean(frame_times)
+        if capture.quality.mixed_swap_chain:
+            bottleneck = "UNDETERMINED"
+        mean_frame_time = _finite_mean(frame_times)
         summary = AnalysisSummary(
             average_fps=self._fps_from_frame_time(mean_frame_time),
             frame_time_p50_ms=p50,
             frame_time_p95_ms=p95,
             frame_time_p99_ms=p99,
-            one_percent_low_fps=self._low_fps(frame_times, 0.01),
-            zero_one_percent_low_fps=self._low_fps(frame_times, 0.001),
+            one_percent_low_fps=self._ordered_low_fps(frame_times, 0.01),
+            zero_one_percent_low_fps=self._ordered_low_fps(frame_times, 0.001),
             cpu_busy_average_ms=cpu_ms_average,
             gpu_busy_average_ms=gpu_ms_average,
             cpu_busy_average_percent=cpu_average,
@@ -117,13 +139,31 @@ class AnalysisPipeline:
             frame_count=len(capture.samples),
             skipped_row_count=capture.skipped_row_count,
         )
-        return AnalysisResult(summary, stutters, missing)
+        columns = capture.columns
+        metadata = {
+            "frame_time_source": columns.frame_time,
+            "frame_time_source_unit": columns.frame_time_unit,
+            "frame_time_semantics": columns.frame_time_semantics,
+            "timestamp_source": columns.time_seconds,
+            "timestamp_source_unit": columns.time_unit,
+            "timestamp_reference": columns.time_reference,
+            "fps_basis": "1000 / mean(frame_time_ms)",
+            "percentile_method": "linear_interpolation_(n-1)*q",
+            "low_fps_method": "1000 / mean(slowest_ceil(n*fraction)_frame_times_ms)",
+            "aggregation_scope": (
+                "mixed_swap_chains" if capture.quality.mixed_swap_chain else "all_accepted_rows"
+            ),
+        }
+        return AnalysisResult(summary, stutters, missing, metadata)
 
     @staticmethod
     def _low_fps(frame_times: list[float], fraction: float) -> float:
+        return AnalysisPipeline._ordered_low_fps(sorted(frame_times), fraction)
+
+    @staticmethod
+    def _ordered_low_fps(frame_times: list[float], fraction: float) -> float:
         count = max(1, math.ceil(len(frame_times) * fraction))
-        slowest = sorted(frame_times, reverse=True)[:count]
-        return AnalysisPipeline._fps_from_frame_time(fmean(slowest))
+        return AnalysisPipeline._fps_from_frame_time(_finite_mean(frame_times[-count:]))
 
     @staticmethod
     def _fps_from_frame_time(frame_time_ms: float) -> float:

@@ -1,4 +1,6 @@
 from pathlib import Path
+import math
+from dataclasses import replace
 
 import pytest
 
@@ -142,6 +144,45 @@ def test_empty_capture_is_rejected() -> None:
 
     with pytest.raises(ValueError, match="フレーム"):
         BottleneckAnalyzer().analyze(capture)
+
+
+@pytest.mark.parametrize("gpu_busy_ms", [None, 2.0])
+def test_gpu_wait_without_cpu_busy_does_not_identify_cpu(gpu_busy_ms) -> None:
+    capture = _capture(gpu_wait_ms=15.0, gpu_busy_ms=gpu_busy_ms)
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+    assert diagnostic.kind == "UNDETERMINED"
+    assert "GPU_WAIT_FRAME_RATIO" in _codes(diagnostic)
+
+
+def test_overflowing_busy_ratio_is_not_hardware_evidence() -> None:
+    capture = _capture(frame_times=[0.01] * 60, gpu_busy_ms=1e308)
+    # Use an ordinary summary to isolate the diagnostics' numeric boundary.
+    from perflens import AnalysisPipeline
+    analysis = AnalysisPipeline().run(_capture(frame_times=[0.01] * 60))
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    assert diagnostic.kind == "UNDETERMINED"
+    assert all(item.value is None or math.isfinite(item.value) for item in diagnostic.evidence)
+    assert any("数値範囲" in message for message in diagnostic.limitations)
+
+
+def test_sparse_percent_observations_lower_confidence() -> None:
+    capture = _capture(count=600, cpu_percent=20.0, gpu_percent=99.0)
+    capture = replace(capture, samples=tuple(
+        sample if index < 60 else replace(sample, cpu_busy_percent=None, gpu_busy_percent=None)
+        for index, sample in enumerate(capture.samples)
+    ))
+    assert BottleneckAnalyzer().analyze(capture).confidence == "LOW"
+
+
+def test_mixed_streams_never_identify_a_hardware_bottleneck() -> None:
+    capture = _capture(gpu_percent=99.0)
+    capture = replace(capture, quality=replace(capture.quality, identity_status="mixed_swap_chains", mixed_swap_chain=True))
+    from perflens import AnalysisPipeline
+    assert AnalysisPipeline().run(capture).summary.bottleneck == "UNDETERMINED"
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+    assert diagnostic.kind == "UNDETERMINED"
+    assert diagnostic.confidence == "LOW"
+    assert "描画ストリーム" in diagnostic.limitations[0]
 
 
 def test_diagnostic_evidence_is_frozen_and_slots_based() -> None:

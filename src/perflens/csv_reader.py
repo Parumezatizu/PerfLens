@@ -8,7 +8,9 @@ import re
 from pathlib import Path
 from typing import Iterable
 
-from .models import CaptureData, DetectedColumns, FrameSample, FrameTimeUnit
+from .models import (
+    CaptureData, CaptureQuality, DetectedColumns, FrameSample, FrameTimeUnit, QualityIssue,
+)
 
 
 class CsvReadError(ValueError):
@@ -21,9 +23,9 @@ def _normalize_header(value: str) -> str:
 
 _ALIASES: dict[str, tuple[str, ...]] = {
     "process_id": ("ProcessID", "ProcessId", "Process ID", "PID"),
+    "swap_chain": ("SwapChainAddress",),
     "frame_time": (
         "MsBetweenPresents",
-        "MsBetweenDisplayChange",
         "FrameTime",
         "Frame Time",
         "FrameTimeMs",
@@ -31,10 +33,16 @@ _ALIASES: dict[str, tuple[str, ...]] = {
         "FrameTimeSeconds",
         "FrameTimeSec",
         "Frame Time [s]",
+        "MsBetweenAppStart",
+        "MsBetweenDisplayChange",
     ),
-    "time_seconds": ("TimeInSeconds", "Time Seconds", "TimestampSeconds"),
+    "time_seconds": (
+        "TimeInSeconds", "Time Seconds", "TimestampSeconds", "CPUStartTime",
+        "CPUStartTimeInSeconds", "TimeInMs", "CPUStartTimeInMs",
+        "CPUStartQPCTime", "CPUStartQPCTimeInMs",
+    ),
     "cpu_busy_ms": ("MsCPUBusy", "CPUBusy"),
-    "gpu_busy_ms": ("MsGPUBusy", "GPUBusy"),
+    "gpu_busy_ms": ("MsGPUBusy", "GPUBusy", "msGPUActive"),
     "cpu_busy_percent": ("CPUBusy", "CPUUtilization"),
     "gpu_busy_percent": ("GPUBusy", "GPUUtilization"),
     "gpu_wait_ms": ("MsGPUWait", "GPU Wait", "GPU Wait [ms]", "GPUWait", "GPUWaitMs"),
@@ -42,7 +50,10 @@ _ALIASES: dict[str, tuple[str, ...]] = {
 
 
 def _find_column(headers: Iterable[str], aliases: tuple[str, ...]) -> str | None:
-    normalized = {_normalize_header(header): header for header in headers}
+    normalized = {
+        _normalize_header(header): header for header in headers
+        if not _is_explicit_percent(header)
+    }
     for alias in aliases:
         if match := normalized.get(_normalize_header(alias)):
             return match
@@ -95,6 +106,24 @@ def _number(value: str | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _missing(value: str | None) -> bool:
+    return value is None or value.strip().casefold() in ("", "na", "n/a", "null")
+
+
+def _frame_reason(value: str | None) -> str | None:
+    if _missing(value):
+        return "missing_frame_time"
+    try:
+        number = float(value)
+    except ValueError:
+        return "invalid_frame_time"
+    if not math.isfinite(number):
+        return "non_finite_frame_time"
+    if number <= 0:
+        return "non_positive_frame_time"
+    return None
+
+
 class CsvReader:
     """CSV adapter. Invalid frame rows are skipped; invalid telemetry is missing."""
 
@@ -122,35 +151,67 @@ class CsvReader:
         try:
             with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
                 reader = csv.DictReader(stream, strict=True)
-                rows = list(reader)
-                fieldnames = reader.fieldnames
+                return self._read_rows(source_path, reader, expected_process_id)
         except (OSError, UnicodeError, csv.Error) as exc:
             raise CsvReadError(f"CSVを読み取れません: {source_path}: {exc}") from exc
 
+    def _read_rows(
+        self, source_path: Path, reader: csv.DictReader, expected_process_id: int | None
+    ) -> CaptureData:
+        fieldnames = reader.fieldnames
         if not fieldnames or not any(name.strip() for name in fieldnames):
             raise CsvReadError("CSVが空か、ヘッダーがありません")
-        if not rows:
-            raise CsvReadError("CSVにデータ行がありません")
-        for row_number, row in enumerate(rows, start=2):
-            if None in row:
-                raise CsvReadError(
-                    f"CSVの{row_number}行目にヘッダー数を超えるフィールドがあります"
-                )
-            if any(value is None for value in row.values()):
-                raise CsvReadError(
-                    f"CSVの{row_number}行目はヘッダー数よりフィールドが少なくなっています"
-                )
+        # Keep explicit percent distinct from durations, even though punctuation
+        # is otherwise ignored by the alias matching rules.
+        keys = [(_normalize_header(name), _is_explicit_percent(name)) for name in fieldnames]
+        if len(set(keys)) != len(keys):
+            raise CsvReadError("CSVに重複したヘッダーがあります")
+        if any(not name.strip() for name in fieldnames):
+            raise CsvReadError("CSVに空のヘッダーがあります")
 
         frame_column = _find_column(fieldnames, _ALIASES["frame_time"])
         if frame_column is None:
             raise CsvReadError("フレームタイム列を認識できません")
 
         unit = _frame_time_unit(frame_column, self._ambiguous_frame_time_unit)
+        time_column = _find_column(fieldnames, _ALIASES["time_seconds"])
+        time_key = _normalize_header(time_column or "")
+        time_unit = (
+            "milliseconds" if time_key in (
+                "cpustarttime", "cpustarttimeinms", "cpustartqpctime",
+                "cpustartqpctimeinms", "timeinms",
+            ) else "seconds"
+        )
+        frame_key = _normalize_header(frame_column)
+        v2_frame = (
+            frame_key == "frametime"
+            and _find_column(fieldnames, (
+                "CPUStartTime", "CPUStartTimeInMs", "CPUStartTimeInSeconds",
+                "CPUStartQPC", "CPUStartQPCTime", "CPUStartQPCTimeInMs", "CPUStartDateTime",
+            ))
+            is not None
+            and _find_busy_ms_column(fieldnames, ("CPUBusy", "CPUWait")) is not None
+        )
+        if v2_frame:
+            unit = "milliseconds"
+        semantics = {
+            "msbetweenpresents": "present_interval",
+            "msbetweendisplaychange": "display_change_interval",
+            "msbetweenappstart": "cpu_frame_interval",
+            "frametime": "cpu_frame_interval" if v2_frame else "unspecified_frame_interval",
+        }.get(frame_key, "unspecified_frame_interval")
         detected = DetectedColumns(
             frame_time=frame_column,
             frame_time_unit=unit,
             process_id=_find_column(fieldnames, _ALIASES["process_id"]),
-            time_seconds=_find_column(fieldnames, _ALIASES["time_seconds"]),
+            swap_chain=_find_column(fieldnames, _ALIASES["swap_chain"]),
+            time_seconds=time_column,
+            time_unit=time_unit if time_column else None,
+            time_reference=(
+                "qpc_milliseconds" if time_key in ("cpustartqpctime", "cpustartqpctimeinms")
+                else "capture_relative" if time_column else "estimated_from_frame_times"
+            ),
+            frame_time_semantics=semantics,
             cpu_busy_ms=_find_busy_ms_column(fieldnames, _ALIASES["cpu_busy_ms"]),
             gpu_busy_ms=_find_busy_ms_column(fieldnames, _ALIASES["gpu_busy_ms"]),
             cpu_busy_percent=_find_busy_percent_column(
@@ -165,24 +226,65 @@ class CsvReader:
         samples: list[FrameSample] = []
         skipped = 0
         invalid_telemetry_counts: dict[str, int] = {}
+        missing_counts: dict[str, int] = {}
+        skipped_counts: dict[str, int] = {}
+        issues: list[QualityIssue] = []
+        issue_count = 0
+        total = imputed = regressions = duplicates = 0
+        identity: tuple[str | None, str | None] | None = None
+        mixed_swap_chain = False
+        previous_source_time: float | None = None
+
+        def issue(row_number: int, code: str) -> None:
+            nonlocal issue_count
+            issue_count += 1
+            if len(issues) < 20:
+                issues.append(QualityIssue(row_number, code))
+
+        if time_column is None and _find_column(
+            fieldnames, ("CPUStartQPC", "CPUStartDateTime", "QPCTime", "TimeInQPC", "TimeInDateTime")
+        ):
+            issue(1, "unsupported_timestamp")
+
         elapsed_seconds = 0.0
-        for row_number, row in enumerate(rows, start=2):
-            raw_frame_time = _number(row.get(frame_column))
+        for row_number, row in enumerate(reader, start=2):
+            total += 1
+            if None in row:
+                raise CsvReadError(f"CSVの{row_number}行目にヘッダー数を超えるフィールドがあります")
+            if any(value is None for value in row.values()):
+                raise CsvReadError(f"CSVの{row_number}行目はヘッダー数よりフィールドが少なくなっています")
+            pid = row[detected.process_id].strip() if detected.process_id else None
+            swap = row[detected.swap_chain].strip().casefold() if detected.swap_chain else None
+            if detected.process_id and (
+                not pid.isascii() or not pid.isdecimal() or len(pid) > 10
+                or not 0 < int(pid) <= 4294967295
+            ):
+                raise CsvReadError(f"CSVの{row_number}行目のProcessIDが無効です")
+            if pid is not None:
+                pid = str(int(pid))
+            if detected.swap_chain and _missing(swap):
+                raise CsvReadError(f"CSVの{row_number}行目のSwapChainAddressが欠損しています")
+            current_identity = (pid, swap)
+            if identity is not None and identity[0] != pid:
+                raise CsvReadError("異なるProcessIDが混在しています。単一PIDのCSVが必要です")
+            if identity is not None and identity[1] != swap and not mixed_swap_chain:
+                mixed_swap_chain = True
+                issue(row_number, "mixed_swap_chain")
+            if identity is None:
+                identity = current_identity
             if expected_process_id is not None and detected.process_id is not None:
-                raw_process_id = _number(row.get(detected.process_id))
-                if (
-                    raw_process_id is None
-                    or raw_process_id <= 0
-                    or not raw_process_id.is_integer()
-                    or int(raw_process_id) != expected_process_id
-                ):
+                if int(pid) != expected_process_id:
                     raise CsvReadError(
                         f"CSVの{row_number}行目のProcessIDが計測対象PID"
                         f" {expected_process_id}と一致しません"
                     )
-            if raw_frame_time is None or raw_frame_time <= 0:
+            reason = _frame_reason(row.get(frame_column))
+            if reason:
                 skipped += 1
+                skipped_counts[reason] = skipped_counts.get(reason, 0) + 1
+                issue(row_number, reason)
                 continue
+            raw_frame_time = float(row[frame_column])
             frame_time_ms = raw_frame_time * 1000.0 if unit == "seconds" else raw_frame_time
             if not math.isfinite(frame_time_ms):
                 raise CsvReadError(
@@ -191,6 +293,27 @@ class CsvReader:
             source_time = self._validated_metric(
                 row, detected.time_seconds, "time_seconds", invalid_telemetry_counts
             )
+            if source_time is not None and time_unit == "milliseconds":
+                source_time /= 1000.0
+            if source_time is None:
+                imputed += 1
+                issue(row_number, "timestamp_imputed")
+            elif previous_source_time is not None:
+                if source_time < previous_source_time:
+                    regressions += 1
+                    issue(row_number, "timestamp_regression")
+                elif source_time == previous_source_time:
+                    duplicates += 1
+                    issue(row_number, "timestamp_duplicate")
+            if source_time is not None:
+                previous_source_time = source_time
+            for metric in (
+                "time_seconds", "cpu_busy_ms", "gpu_busy_ms",
+                "cpu_busy_percent", "gpu_busy_percent", "gpu_wait_ms",
+            ):
+                column = getattr(detected, metric)
+                if column is not None and _missing(row.get(column)):
+                    missing_counts[metric] = missing_counts.get(metric, 0) + 1
             time_seconds = source_time if source_time is not None else elapsed_seconds
             samples.append(
                 FrameSample(
@@ -228,9 +351,24 @@ class CsvReader:
                     f"CSVの{row_number}行目で経過時刻の計算結果が非有限値です"
                 )
 
+        if total == 0:
+            raise CsvReadError("CSVにデータ行がありません")
         if not samples:
             raise CsvReadError("フレームタイム列に有効な正の数値がありません")
-        return CaptureData(source_path, detected, tuple(samples), skipped, invalid_telemetry_counts)
+        quality = CaptureQuality(
+            total_row_count=total, skipped_frame_counts=skipped_counts,
+            missing_telemetry_counts=missing_counts, timestamp_imputed_count=imputed,
+            timestamp_regression_count=regressions, timestamp_duplicate_count=duplicates,
+            issues=tuple(issues), issues_omitted_count=issue_count - len(issues),
+            identity_status=(
+                "mixed_swap_chains" if mixed_swap_chain
+                else "single_process_and_swap_chain" if detected.process_id and detected.swap_chain
+                else "single_process" if detected.process_id
+                else "single_swap_chain" if detected.swap_chain else "unknown"
+            ),
+            mixed_swap_chain=mixed_swap_chain,
+        )
+        return CaptureData(source_path, detected, tuple(samples), skipped, invalid_telemetry_counts, quality)
 
     @staticmethod
     def _validated_metric(
@@ -243,7 +381,7 @@ class CsvReader:
         if column is None:
             return None
         raw = row.get(column)
-        if not isinstance(raw, str) or not raw.strip():
+        if not isinstance(raw, str) or _missing(raw):
             return None
         number = _number(raw)
         if number is None or number < 0 or (maximum is not None and number > maximum):

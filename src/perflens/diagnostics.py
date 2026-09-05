@@ -3,8 +3,8 @@
 from __future__ import annotations
 
 import math
+import sys
 from dataclasses import dataclass
-from statistics import fmean
 from typing import Literal
 
 from .analysis import AnalysisPipeline, AnalysisResult
@@ -19,7 +19,6 @@ _GPU_PERCENT_THRESHOLD = 90.0
 _MS_BUSY_RATIO_THRESHOLD = 0.80
 _MS_RATIO_MIN_SAMPLES = 2
 _GPU_WAIT_RATIO_EVIDENCE_THRESHOLD = 0.25
-_GPU_WAIT_CPU_SIGNAL_THRESHOLD = 0.50
 _P95_P50_RATIO_THRESHOLD = 1.50
 _P99_P50_RATIO_THRESHOLD = 2.00
 _SHORT_CAPTURE_FRAME_COUNT = 30
@@ -78,11 +77,25 @@ class BottleneckAnalyzer:
             )
         ]
         limitations: list[str] = []
+        quality = capture.quality
+        if quality.identity_status == "mixed_swap_chains":
+            limitations.append("複数の描画ストリームが混在しています。FPSは混在行の集計値で、単一ゲーム画面のFPS・部品診断には使えません。")
+        elif quality.identity_status in {"unknown", "single_swap_chain"}:
+            limitations.append("CSVに対象プロセスの識別情報がなく、単一ゲームのデータか確認できません。")
+        if quality.timestamp_regression_count or quality.timestamp_duplicate_count:
+            limitations.append("元CSVの時刻に逆行または重複があります。イベント時刻の解釈には注意が必要です。")
+        if quality.timestamp_imputed_count:
+            limitations.append(f"{quality.timestamp_imputed_count}フレームの時刻を補完しました。欠損フレーム自体は復元していません。")
+        if capture.columns.frame_time_semantics == "display_change_interval":
+            limitations.append("FPSは表示更新間隔に基づき、アプリのフレーム生成速度とは異なります。")
 
         cpu_percent = self._finite_value(summary.cpu_busy_average_percent)
         gpu_percent = self._finite_value(summary.gpu_busy_average_percent)
         cpu_percent_count = self._count_values(capture, "cpu_busy_percent")
         gpu_percent_count = self._count_values(capture, "gpu_busy_percent")
+        for metric, count in (("CPU", cpu_percent_count), ("GPU", gpu_percent_count)):
+            if 0 < count < frame_count:
+                limitations.append(f"{metric}使用率の有効値は{frame_count}フレーム中{count}件です。欠損部分の負荷は不明です。")
         self._append_percent_evidence(
             evidence,
             "CPU",
@@ -205,6 +218,9 @@ class BottleneckAnalyzer:
             )
 
         confidence = self._cap_confidence_for_quality(confidence, capture, result)
+        if quality.identity_status == "mixed_swap_chains":
+            kind = "UNDETERMINED"
+            confidence = "LOW"
         if kind == "FRAME_PACING":
             # Frame pacing is a symptom classification, so it should not imply
             # a high-confidence root-cause attribution.
@@ -268,16 +284,18 @@ class BottleneckAnalyzer:
         wait: list[float] = []
         for sample in capture.samples:
             frame_time = sample.frame_time_ms
-            if sample.cpu_busy_ms is not None:
-                cpu.append(sample.cpu_busy_ms / frame_time)
-            if sample.gpu_busy_ms is not None:
-                gpu.append(sample.gpu_busy_ms / frame_time)
-            if sample.gpu_wait_ms is not None:
-                wait.append(sample.gpu_wait_ms / frame_time)
+            for value, target in ((sample.cpu_busy_ms, cpu),
+                                  (sample.gpu_busy_ms, gpu),
+                                  (sample.gpu_wait_ms, wait)):
+                if value is not None:
+                    ratio = value / frame_time
+                    # The evidence is expressed as percent; both stages must be finite.
+                    if math.isfinite(ratio) and ratio <= sys.float_info.max / 100.0:
+                        target.append(ratio)
         return _DurationRatios(
-            cpu=fmean(cpu) if cpu else None,
-            gpu=fmean(gpu) if gpu else None,
-            wait=fmean(wait) if wait else None,
+            cpu=math.fsum(v / len(cpu) for v in cpu) if cpu else None,
+            gpu=math.fsum(v / len(gpu) for v in gpu) if gpu else None,
+            wait=math.fsum(v / len(wait) for v in wait) if wait else None,
             cpu_count=len(cpu),
             gpu_count=len(gpu),
             wait_count=len(wait),
@@ -323,23 +341,13 @@ class BottleneckAnalyzer:
             and ratios.gpu >= _MS_BUSY_RATIO_THRESHOLD
             and ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES
         )
-        # A high GPUWait ratio is useful only when the GPU itself is not also
-        # showing a strong busy ratio. This keeps wait time as supporting
-        # evidence instead of treating it as a standalone utilization value.
-        wait_cpu_signal = (
-            ratios.wait is not None
-            and ratios.wait >= _GPU_WAIT_CPU_SIGNAL_THRESHOLD
-            and ratios.wait_count >= _MS_RATIO_MIN_SAMPLES
-            and (ratios.gpu is None or ratios.gpu < _MS_BUSY_RATIO_THRESHOLD)
-        )
-
         if cpu_signal and gpu_signal:
             return "MIXED", min(ratios.cpu_count, ratios.gpu_count)
         if gpu_signal:
             return "GPU", ratios.gpu_count
-        if cpu_signal or wait_cpu_signal:
-            count = ratios.cpu_count if cpu_signal else ratios.wait_count
-            return "CPU", count
+        # Waiting does not identify which hardware or synchronization caused it.
+        if cpu_signal:
+            return "CPU", ratios.cpu_count
         return None, 0
 
     @staticmethod
@@ -360,7 +368,7 @@ class BottleneckAnalyzer:
         if p50 is not None and p50 > 0.0:
             if p95 is not None:
                 p95_p50_ratio = p95 / p50
-                if p95_p50_ratio >= _P95_P50_RATIO_THRESHOLD:
+                if math.isfinite(p95_p50_ratio) and p95_p50_ratio >= _P95_P50_RATIO_THRESHOLD:
                     pacing_signal = True
                     evidence.append(
                         DiagnosticEvidence(
@@ -374,7 +382,7 @@ class BottleneckAnalyzer:
                     )
             if p99 is not None:
                 p99_p50_ratio = p99 / p50
-                if p99_p50_ratio >= _P99_P50_RATIO_THRESHOLD:
+                if math.isfinite(p99_p50_ratio) and p99_p50_ratio >= _P99_P50_RATIO_THRESHOLD:
                     pacing_signal = True
                     evidence.append(
                         DiagnosticEvidence(
@@ -455,6 +463,13 @@ class BottleneckAnalyzer:
             )
             limitations.append("無効なテレメトリ値があるため、判定の確度が下がっています。")
 
+        if any(
+            value is not None and value / sample.frame_time_ms > sys.float_info.max / 100.0
+            for sample in capture.samples
+            for value in (sample.cpu_busy_ms, sample.gpu_busy_ms, sample.gpu_wait_ms)
+        ):
+            limitations.append("数値範囲を超えるbusy/wait比率は診断から除外しました。")
+
         if len(capture.samples) < _SHORT_CAPTURE_FRAME_COUNT:
             limitations.append(
                 f"収録が短く({len(capture.samples)}フレーム)、一時的な挙動を含む可能性があります。"
@@ -468,6 +483,8 @@ class BottleneckAnalyzer:
         provisional: bool,
     ) -> DiagnosticConfidence:
         usable_count = min(frame_count, evidence_count)
+        if frame_count and usable_count / frame_count < 0.5:
+            return "LOW"
         if provisional:
             if usable_count >= _MEDIUM_CAPTURE_FRAME_COUNT:
                 return "MEDIUM"
@@ -489,6 +506,8 @@ class BottleneckAnalyzer:
         if missing_critical or capture.skipped_row_count or any(
             count > 0 for count in capture.invalid_telemetry_counts.values()
         ):
+            cap = "MEDIUM"
+        if capture.quality.timestamp_regression_count:
             cap = "MEDIUM"
         return BottleneckAnalyzer._cap_confidence(confidence, cap)
 

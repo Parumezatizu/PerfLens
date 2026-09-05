@@ -28,7 +28,7 @@ from .diagnostics import (
     DiagnosticEvidence,
     DiagnosticKind,
 )
-from .models import CaptureData, DetectedColumns, FrameSample
+from .models import CaptureData, CaptureQuality, DetectedColumns, FrameSample, QualityIssue
 from .processes import (
     ProcessCandidate,
     ProcessDiscoveryError,
@@ -63,6 +63,8 @@ __all__ = [
     "build_ai_export_payload",
     "build_ai_prompt",
     "CaptureData",
+    "CaptureQuality",
+    "QualityIssue",
     "CaptureArtifact",
     "CaptureBackend",
     "CaptureError",

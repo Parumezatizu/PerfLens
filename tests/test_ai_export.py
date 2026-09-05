@@ -61,6 +61,30 @@ def _json_from_prompt(prompt: str) -> dict:
     return json.loads(prompt[start:end])
 
 
+def test_reader_quality_reaches_ai_with_timestamp_source_units(tmp_path: Path) -> None:
+    path = tmp_path / "v2.csv"
+    path.write_text("FrameTime,CPUStartTime,CPUBusy\n10,100,2\n20,,NA\n30,90,3\n", encoding="utf-8")
+    capture, analysis, diagnostic = _inputs(CsvReader().read(path))
+    payload = _json_from_prompt(AiAnalysisPromptBuilder().build(capture, analysis, diagnostic))
+    quality = payload["capture"]["ingestion_quality"]
+    assert quality["timestamp_imputed_count"] == 1
+    assert quality["timestamp_regression_count"] == 1
+    assert payload["capture"]["column_mapping"]["time_seconds"]["source_unit"] == "milliseconds"
+    assert payload["capture"]["column_mapping"]["time_seconds"]["unit"] == "s"
+    assert "average_fps" in payload["analysis"]["metric_definitions"]
+
+
+def test_extreme_finite_busy_values_survive_full_analysis_export() -> None:
+    capture = _capture(count=60)
+    capture = replace(capture, samples=tuple(
+        replace(sample, cpu_busy_ms=1e308) for sample in capture.samples
+    ))
+    capture, analysis, diagnostic = _inputs(capture)
+    payload = _json_from_prompt(AiAnalysisPromptBuilder().build(capture, analysis, diagnostic))
+    assert payload["analysis"]["summary"]["cpu_busy_average_ms"] == pytest.approx(1e308)
+    assert payload["capture"]["statistics"]["cpu_busy_ms"]["mean"] == pytest.approx(1e308)
+
+
 def test_prompt_has_fixed_japanese_format_and_required_data() -> None:
     capture, analysis, diagnostic = _inputs()
     artifact = CaptureArtifact(
@@ -82,6 +106,8 @@ def test_prompt_has_fixed_japanese_format_and_required_data() -> None:
         status_values={"phase": "completed", "pid": 4321},
     )
     payload = _json_from_prompt(prompt)
+    assert "ingestion_quality" in payload["capture"]
+    assert payload["capture"]["ingestion_quality"]["identity_status"] == "unknown"
 
     for heading in (
         "## 結論",
