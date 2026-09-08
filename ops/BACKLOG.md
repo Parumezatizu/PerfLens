@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `AUTO-007` **READY** — Add a user-selected AI prompt file save action to the
-  current completed-result page without reopening Raw Storage.
+- `PERF-001` **READY** — Add a reproducible large-capture benchmark harness
+  for CSV normalization and deterministic analysis.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -100,6 +100,12 @@ hash and add the next task to `READY`.
 - `AUTO-006` — Historical single-Run AI prompt file save that reuses the
   retained `ReanalysisResult`, writes bounded UTF-8 text atomically, and
   protects Platform/Session roots, commit `6ba6ddf`.
+- `AUTO-007` — Current completed-result AI prompt file save that reuses the
+  durable session prompt, protects Platform/Session/current-Run roots, and
+  preserves the v0 fallback, commit `d0f982e`.
+- `CATALOG-001` — Catalog-backed history metadata read cache with manifest
+  rebuild, Raw-free RunManifest reconstruction, filesystem fallback, and
+  post-capture registration, commit `0195673`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

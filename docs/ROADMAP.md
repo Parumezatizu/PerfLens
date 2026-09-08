@@ -68,6 +68,11 @@ failure rollback that never targets Raw Artifacts.
 `INTEGRATE-001` connects the existing capture completion path to that importer
 and persistence service. GUI/CLI use a separate platform root by default, and
 platform persistence failures do not erase a valid v0 session result.
+`CATALOG-001` connects the desktop history browser to the same SQLite catalog:
+the first load rebuilds it from immutable Run manifests, subsequent loads read
+metadata-only manifest projections, and catalog failures fall back to the
+filesystem source of truth. A successful capture registers its new manifest
+when the catalog is active.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
 analysis output can be regenerated from a raw Run with the same engine version
@@ -204,6 +209,11 @@ is implemented in commit `6ba6ddf`: the history browser saves the prompt as
 bounded UTF-8 Markdown/text using atomic replacement and managed-root
 protection. The next desktop automation slice is `AUTO-007`: add the same
 user-selected AI prompt save action to the current completed-result page.
+`AUTO-007` is implemented in commit `d0f982e`: the completed-result page
+offers the same protected UTF-8 prompt file export while retaining the v0
+session fallback. The next executable slice is `PERF-001`: add a reproducible
+large-capture benchmark harness for CSV normalization and deterministic
+analysis.
 
 ## Phase 7 — optional distributed platform
 

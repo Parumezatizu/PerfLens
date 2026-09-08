@@ -86,8 +86,14 @@
 - Added historical AI prompt file export in commit `6ba6ddf`: the GUI saves
   the same retained-result prompt as bounded UTF-8 Markdown/text using atomic
   replacement, symlink rejection, and Platform/Session root protection.
+- Added current completed-result AI prompt file export in commit `d0f982e`:
+  the GUI saves the durable session prompt without reopening Raw/CSV and
+  protects the current session directory in addition to Platform/Session roots.
+- Added catalog-backed history metadata in commit `0195673`: the first browser
+  load rebuilds SQLite from validated manifests, later loads reconstruct
+  metadata-only RunManifest projections, and catalog failures fall back to the
+  filesystem source of truth. Raw bytes and CSV remain outside the catalog.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `AUTO-007`: add the same user-selected AI prompt
-  file save action to the current completed-result page without reopening Raw
-  Storage.
+- The next executable task is `PERF-001`: add a reproducible large-capture
+  benchmark harness for CSV normalization and deterministic analysis.

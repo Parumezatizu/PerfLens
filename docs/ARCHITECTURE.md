@@ -51,9 +51,11 @@ complete. The GUI and CLI inject a separate default platform root; the v0
 session directory remains readable and authoritative for the legacy workflow.
 The comparison engine, first visualization read models, a manifest-backed
 session browser, worker-backed historical Run reanalysis, manifest filters, and
-the first rendered A/B comparison workflow are now present. A general artifact
-catalog, normalized cross-source dataset, and richer telemetry overlays remain
-later work.
+the first rendered A/B comparison workflow are now present. The desktop
+history browser uses the rebuildable SQLite catalog as a metadata read cache
+after an initial manifest sync, with filesystem fallback when the catalog is
+unavailable or incomplete. A normalized cross-source dataset and richer
+telemetry overlays remain later work.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
@@ -214,7 +216,8 @@ The same browser can filter its manifest projections by application, Run state,
 and inclusive local start-date bounds. Filtering only changes the read model
 projection, clears the selection, and invalidates in-flight historical work;
 invalid date input clears the visible list instead of leaving a misleading
-previous result.
+previous result. The projection source is the SQLite metadata catalog after
+initial rebuild; Raw artifacts and CSV files remain outside the UI path.
 Telemetry overlays and richer A/B charts are later views over the same read
 models.
 
@@ -305,15 +308,16 @@ each facade gets a mapping test before the next layer is changed.
 | Core language | Python 3.12+ | Existing code, fast iteration, Windows/Linux support, low runtime dependency | Rust improves hot-path performance but requires a rewrite; Go is attractive for services but less natural for the current desktop/Windows code |
 | Desktop UI | Keep Tkinter for v0.x | Already integrated and dependency-light | Qt gives a richer UI but adds packaging/licensing and migration cost; web UI waits for stable read APIs |
 | Local raw store | Filesystem artifacts | Simple, inspectable, preserves exact source files, large-file friendly | Object storage is for the later server deployment |
-| Local catalog | SQLite when a catalog is needed | Built into Python, transactional, portable, supports Run/Artifact indexes | PostgreSQL is appropriate for a server; DuckDB is stronger for analytical scans but is not the first metadata transaction store |
+| Local catalog | SQLite metadata read cache | Built into Python, transactional, portable, supports Run/Artifact indexes, and rebuilds from manifests | PostgreSQL is appropriate for a server; DuckDB is stronger for analytical scans but is not the first metadata transaction store |
 | Large normalized data | Evaluate Parquet + DuckDB in the data-volume phase | Columnar scans and cross-run analysis without putting every Sample in metadata tables | JSONL is simpler but less efficient; SQLite samples are easy but can grow too large |
 | Local boundaries | In-process protocols and versioned files | No service to install; keeps the first product reliable | IPC is added only when collector and analysis need separate lifetimes |
 | Remote boundary | Versioned HTTPS JSON metadata API plus resumable artifact upload | Browser and multi-language friendly, easy to proxy and authenticate | gRPC is efficient but adds code generation and a less direct web path |
 
 The immediate recommendation is therefore: keep Python and the current desktop
 application, add source-neutral ports and domain models incrementally, keep raw
-files on disk, and postpone SQLite/Parquet/HTTP until the domain contracts are
-covered by compatibility tests. This avoids choosing infrastructure before the
+files on disk, use SQLite only as a disposable local metadata cache, and
+postpone Parquet/HTTP until the domain contracts are covered by compatibility
+tests. This avoids choosing infrastructure before the
 Run and artifact semantics are stable.
 
 ## Versioning and reproducibility

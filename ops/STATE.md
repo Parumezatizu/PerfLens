@@ -24,26 +24,27 @@ chart, a manifest-backed local history browser, worker-backed historical Run
 reanalysis, the first two-Run comparison workflow, manifest-only history
  filters, the first read-only automation slice, completed-result GUI Raw-free
  summary export, history comparison JSON export, historical single-Run JSON
- export, the historical single-Run AI handoff, and its file export are in
- place. The next executable task is `AUTO-007` in `ops/BACKLOG.md`: add the
- same bounded AI prompt file save to the current completed-result page without
- reopening Raw Storage. UI design is documented, and implementation can build on stable
- analysis/comparison/visualization contracts.
+ export, both historical/current AI prompt file exports, and the catalog-backed
+ history metadata cache are in place. The next executable task is `PERF-001`
+ in `ops/BACKLOG.md`: add a reproducible large-capture benchmark harness for
+ CSV normalization and deterministic analysis. UI design is documented, and
+ implementation can build on stable analysis/comparison/visualization
+ contracts.
 
 ## Baseline
 
-- Last platform commit: `6ba6ddf`.
-- Previous platform commit: `cffbca8`.
+- Last platform commit: `0195673`.
+- Previous platform commit: `d0f982e`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `348 passed, 1 skipped`; the
+- Existing verification from the last code change: `352 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-007`.
+  escalation rules are now committed. The next task is `PERF-001`.
 
 ## Design decisions in force
 
@@ -127,6 +128,14 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
   retained result, UTF-8 text writer, atomic replacement, and Platform/Session
   root protection; it is disabled whenever the selection has no current
   successful reanalysis.
+- `AUTO-007` adds the matching prompt file export to the current completed
+  result page. It reads only the already durable session prompt, protects the
+  current session directory, and disables both result-page exports when a new
+  capture starts or analysis fails.
+- `CATALOG-001` makes SQLite a disposable history metadata cache. The first
+  history load rebuilds from filesystem manifests; later loads reconstruct
+  the same metadata projections, and initialization/query/schema failures
+  fall back to the filesystem source of truth.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.

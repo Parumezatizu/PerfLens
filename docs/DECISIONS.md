@@ -327,9 +327,11 @@ separate Tkinter window and is closed before a new capture starts, so history
 inspection cannot remain over the game during measurement.
 
 The initial enumeration scans manifest files to preserve deterministic Run-ID
-ordering and reject corrupt/symlinked entries. A future catalog/index may make
-large-history queries incremental, but it must remain rebuildable from the
-same manifests and must not become the Raw source of truth.
+ordering and reject corrupt/symlinked entries. The desktop history browser now
+rebuilds a SQLite metadata read cache from those manifests on first use and
+uses it for later listings; an unavailable or incomplete cache falls back to
+the filesystem scan. The catalog remains rebuildable and must not become the
+Raw source of truth.
 
 ## ADR-025: historical Runs reanalyze off the Tk thread
 
@@ -378,7 +380,9 @@ Applying, clearing, or refreshing a filter clears selection and increments the
 same request generation used by historical reanalysis and comparison. A
 malformed date clears the visible list and explains the required format rather
 than presenting a list that does not match the entered condition. The filter
-does not open Raw artifacts, parse CSV, or create a mandatory catalog.
+does not open Raw artifacts or parse CSV. It may consume the optional SQLite
+metadata read cache, but that cache is rebuilt from manifests and is never a
+mandatory Raw source.
 
 ## ADR-028: initial automation is read-only and local
 
@@ -486,3 +490,17 @@ atomically. It never invokes a shell or changes Raw artifacts. The action
 still accepts only the current worker-produced `ReanalysisResult`; selection
 changes, refresh, failure, and window close clear the source and disable both
 AI actions.
+
+## ADR-034: the desktop history browser uses a rebuildable catalog cache
+
+**Status: accepted for the first catalog-backed history browser.**
+
+`SQLiteCatalog` is a disposable metadata read model, not a second Raw store.
+When the history browser first opens, it rebuilds the catalog from validated
+filesystem Run manifests. Later history refreshes reconstruct the same
+`RunManifest` projections from SQLite, retaining artifact order and
+Environment/Machine snapshots without reading Raw bytes or CSV. A catalog
+initialization, schema, metadata, or query failure falls back to the
+filesystem store and can trigger a rebuild. Successful captures register their
+new immutable platform manifest when the catalog is active; the GUI closes the
+connection on exit. Server-side catalogs remain a later deployment boundary.
