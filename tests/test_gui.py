@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import queue
 from datetime import datetime, timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -146,6 +147,141 @@ def test_save_comparison_json_uses_validated_view_and_protects_managed_roots(
     assert calls["write"][0] == str(selected)
     assert tmp_path / "sessions" in calls["write"][2]
     assert "比較JSONを保存しました" in calls["status"]
+
+
+def test_history_run_json_uses_worker_result_and_protects_managed_roots(
+    monkeypatch, tmp_path: Path
+) -> None:
+    selected = tmp_path / "run.json"
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    reanalysis = object()
+
+    def fake_build(value):
+        calls["reanalysis"] = value
+        return {"raw": {"raw_bytes_embedded": False}}
+
+    def fake_write(path, payload, *, protected_roots):
+        calls["write"] = (path, payload, tuple(protected_roots))
+        return Path(path)
+
+    monkeypatch.setattr(gui, "build_run_export", fake_build)
+    monkeypatch.setattr(gui, "write_json_export", fake_write)
+    status = SimpleNamespace(configure=lambda **kwargs: calls.__setitem__("history_status", kwargs))
+    app = SimpleNamespace(
+        _history_reanalysis=reanalysis,
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _history_status=status,
+        _set_status=lambda value: calls.__setitem__("status", value),
+    )
+
+    gui.PerfLensApp._save_history_run_json(app)
+
+    assert calls["reanalysis"] is reanalysis
+    assert calls["write"][0] == str(selected)
+    assert tmp_path / "sessions" in calls["write"][2]
+    assert "Run JSONを保存しました" in calls["status"]
+
+
+def test_history_run_reanalysis_enables_export_only_after_success() -> None:
+    class _Tree:
+        def get_children(self):
+            return ()
+
+    class _Widget:
+        def __init__(self):
+            self.calls = []
+
+        def configure(self, **kwargs):
+            self.calls.append(kwargs)
+
+    item = SessionBrowserItem(
+        "run:history", "analyzed", "APEX", "1.0", None, None, "machine:1", "env:1", 1, True, True
+    )
+    export_button = _Widget()
+    app = SimpleNamespace(
+        _history_loading_run_id="run:history",
+        _history_loading_run_ids=("run:history",),
+        _history_selected_run_id="run:history",
+        _history_selected_run_ids=("run:history",),
+        _history_request_token=1,
+        _history_window=object(),
+        _history_tree=_Tree(),
+        _history_items={"run:history": item},
+        _history_open_button=None,
+        _history_export_button=export_button,
+        _history_compare_button=None,
+        _history_status=_Widget(),
+        _history_detail=_Widget(),
+        _history_frame_time_canvas=None,
+        _history_frame_time_summary=None,
+    )
+    reanalysis = object()
+
+    gui.PerfLensApp._finish_history_succeeded(
+        app,
+        "run:history",
+        1,
+        FrameTimeView("run:history", (), 0, False, None, None, None),
+        reanalysis,
+    )
+
+    assert app._history_reanalysis is reanalysis
+    assert export_button.calls[-1] == {"state": "normal"}
+
+
+def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> None:
+    class _FakeReanalysis:
+        pass
+
+    class _Root:
+        def after(self, _delay, _callback):
+            return "poll-id"
+
+    events = [
+        ("history_succeeded", ("run:old", 1, FrameTimeView("run:old", (), 0, False, None, None, None))),
+        (
+            "history_succeeded",
+            ("run:new", 2, FrameTimeView("run:new", (), 0, False, None, None, None), _FakeReanalysis()),
+        ),
+    ]
+    calls = []
+    app = SimpleNamespace(
+        _worker_events=queue.Queue(),
+        root=_Root(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        _worker_poll_after_id=None,
+        _poll_worker_events=lambda: None,
+        _finish_history_succeeded=lambda *args: calls.append(args),
+        _finish_history_failed=lambda *args: calls.append(("failed", *args)),
+    )
+    for event in events:
+        app._worker_events.put(event)
+    monkeypatch.setattr(gui, "ReanalysisResult", _FakeReanalysis)
+
+    gui.PerfLensApp._poll_worker_events(app)
+
+    assert len(calls) == 2
+    assert calls[0][0:3] == ("run:old", 1, events[0][1][2])
+    assert calls[0][3] is None
+    assert calls[1][0:3] == ("run:new", 2, events[1][1][2])
+    assert isinstance(calls[1][3], _FakeReanalysis)
 
 
 class _FakeCanvas:

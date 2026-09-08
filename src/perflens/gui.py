@@ -32,7 +32,7 @@ from .cli import _find_bundled_presentmon
 from .comparison import ComparisonInput, DeterministicComparisonEngine
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
-from .reanalysis import ReanalysisService
+from .reanalysis import ReanalysisResult, ReanalysisService
 from .session import (
     SessionError,
     SessionHandle,
@@ -394,11 +394,13 @@ class PerfLensApp:
         self._history_started_after_var: Any = None
         self._history_started_before_var: Any = None
         self._history_open_button: Any = None
+        self._history_export_button: Any = None
         self._history_compare_button: Any = None
         self._history_frame_time_canvas: Any = None
         self._history_frame_time_summary: Any = None
         self._history_loading_run_id: str | None = None
         self._history_loading_run_ids: tuple[str, ...] | None = None
+        self._history_reanalysis: ReanalysisResult | None = None
         self._history_selected_run_id: str | None = None
         self._history_selected_run_ids: tuple[str, ...] = ()
         self._history_request_token = 0
@@ -1241,10 +1243,16 @@ class PerfLensApp:
                     self._cancel_preparing_capture()
             elif event == "succeeded" and isinstance(value, SessionResult):
                 self._finish_succeeded(value)
-            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) == 3:
-                run_id, token, view = value
-                if isinstance(run_id, str) and isinstance(token, int) and isinstance(view, FrameTimeView):
-                    self._finish_history_succeeded(run_id, token, view)
+            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) in {3, 4}:
+                run_id, token, view = value[:3]
+                reanalysis = value[3] if len(value) == 4 else None
+                if (
+                    isinstance(run_id, str)
+                    and isinstance(token, int)
+                    and isinstance(view, FrameTimeView)
+                    and (reanalysis is None or isinstance(reanalysis, ReanalysisResult))
+                ):
+                    self._finish_history_succeeded(run_id, token, view, reanalysis)
                 else:
                     self._finish_history_failed(
                         run_id if isinstance(run_id, str) else "",
@@ -1480,6 +1488,14 @@ class PerfLensApp:
             state="disabled",
         )
         self._history_open_button.pack(side="right", padx=(0, 8))
+        self._history_export_button = self._ttk.Button(
+            header,
+            text="Run JSONを保存",
+            command=self._save_history_run_json,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._history_export_button.pack(side="right", padx=(0, 8))
         self._history_compare_button = self._ttk.Button(
             header,
             text="2件を比較",
@@ -1703,11 +1719,13 @@ class PerfLensApp:
         self._history_started_after_var = None
         self._history_started_before_var = None
         self._history_open_button = None
+        self._history_export_button = None
         self._history_compare_button = None
         self._history_frame_time_canvas = None
         self._history_frame_time_summary = None
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
         self._history_request_token += 1
@@ -1723,6 +1741,7 @@ class PerfLensApp:
             return
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
         self._history_request_token += 1
@@ -1730,6 +1749,8 @@ class PerfLensApp:
             self._close_comparison_window()
         if self._history_open_button is not None:
             self._history_open_button.configure(state="disabled")
+        if self._history_export_button is not None:
+            self._history_export_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
         try:
@@ -1759,6 +1780,7 @@ class PerfLensApp:
             return
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
         self._history_request_token += 1
@@ -1766,6 +1788,8 @@ class PerfLensApp:
             self._close_comparison_window()
         if self._history_open_button is not None:
             self._history_open_button.configure(state="disabled")
+        if self._history_export_button is not None:
+            self._history_export_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
         try:
@@ -1864,15 +1888,19 @@ class PerfLensApp:
         )
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = None
         self._history_selected_run_ids = tuple(item.run_id for item in selected)
         self._history_selected_run_id = selected[0].run_id if len(selected) == 1 else None
         self._history_request_token += 1
         if self._comparison_window is not None:
             self._close_comparison_window()
+        history_export_button = getattr(self, "_history_export_button", None)
         if not selected:
             self._history_selected_run_id = None
             if self._history_open_button is not None:
                 self._history_open_button.configure(state="disabled")
+            if history_export_button is not None:
+                history_export_button.configure(state="disabled")
             if self._history_compare_button is not None:
                 self._history_compare_button.configure(state="disabled")
             return
@@ -1881,6 +1909,8 @@ class PerfLensApp:
         can_compare = len(selected) == 2 and all(item.has_raw_capture for item in selected)
         if self._history_open_button is not None:
             self._history_open_button.configure(state="normal" if can_open else "disabled")
+        if history_export_button is not None:
+            history_export_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="normal" if can_compare else "disabled")
         if len(selected) == 1:
@@ -1913,6 +1943,9 @@ class PerfLensApp:
         if item is None or not item.has_raw_capture:
             return
         self._history_request_token += 1
+        self._history_reanalysis = None
+        if self._history_export_button is not None:
+            self._history_export_button.configure(state="disabled")
         request_token = self._history_request_token
         self._history_loading_run_id = item.run_id
         self._history_loading_run_ids = (item.run_id,)
@@ -1994,7 +2027,7 @@ class PerfLensApp:
         except Exception as exc:
             self._worker_events.put(("history_failed", (run_id, request_token, exc)))
         else:
-            self._worker_events.put(("history_succeeded", (run_id, request_token, view)))
+            self._worker_events.put(("history_succeeded", (run_id, request_token, view, result)))
 
     def _load_history_comparison(self, run_ids: tuple[str, str], request_token: int) -> None:
         try:
@@ -2018,7 +2051,13 @@ class PerfLensApp:
         else:
             self._worker_events.put(("history_comparison_succeeded", (run_ids, request_token, view)))
 
-    def _finish_history_succeeded(self, run_id: str, request_token: int, view: FrameTimeView) -> None:
+    def _finish_history_succeeded(
+        self,
+        run_id: str,
+        request_token: int,
+        view: FrameTimeView,
+        reanalysis: ReanalysisResult | None = None,
+    ) -> None:
         if (
             self._history_loading_run_id != run_id
             or self._history_selected_run_id != run_id
@@ -2027,6 +2066,7 @@ class PerfLensApp:
             return
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = reanalysis
         if self._history_window is None or self._history_tree is None:
             return
         item = self._history_items.get(run_id)
@@ -2034,6 +2074,9 @@ class PerfLensApp:
             return
         if self._history_open_button is not None:
             self._history_open_button.configure(state="normal")
+        history_export_button = getattr(self, "_history_export_button", None)
+        if history_export_button is not None:
+            history_export_button.configure(state="normal" if reanalysis is not None else "disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(
                 state="normal"
@@ -2167,10 +2210,13 @@ class PerfLensApp:
             return
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
+        self._history_reanalysis = None
         if self._history_window is None:
             return
         if self._history_open_button is not None:
             self._history_open_button.configure(state="normal")
+        if self._history_export_button is not None:
+            self._history_export_button.configure(state="disabled")
         self._history_status.configure(text="履歴の再解析に失敗しました")
         self._history_detail.configure(text=f"Run ID: {run_id}\n{error}")
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
@@ -2230,6 +2276,44 @@ class PerfLensApp:
         base_text = getattr(self, "_result_output_base_text", "")
         suffix = f"\n概要JSON  {output}"
         self._result_output.configure(text=f"{base_text}{suffix}")
+
+    def _save_history_run_json(self) -> None:
+        """Save a worker-produced historical Run result without rereading Raw."""
+
+        reanalysis = getattr(self, "_history_reanalysis", None)
+        if reanalysis is None:
+            self._messagebox.showinfo(
+                "Run JSONを保存できません",
+                "単一Runの再解析が完了していないため、Run JSONを作成できません。",
+            )
+            return
+        try:
+            selected = self._filedialog.asksaveasfilename(
+                parent=self.root,
+                title="PerfLens Run JSONを保存",
+                defaultextension=".json",
+                filetypes=(("JSONファイル", "*.json"), ("すべてのファイル", "*.*")),
+                initialfile="perflens-run-summary.json",
+            )
+        except (OSError, self._tk.TclError) as exc:
+            self._messagebox.showerror("保存先を選べません", str(exc))
+            return
+        if not isinstance(selected, str) or not selected.strip():
+            return
+        try:
+            payload = build_run_export(reanalysis)
+            output = write_json_export(
+                selected,
+                payload,
+                protected_roots=(default_platform_root(), self._session_root),
+            )
+        except (AutomationError, OSError, TypeError, ValueError) as exc:
+            self._messagebox.showerror("Run JSONを保存できません", str(exc))
+            return
+        self._set_status(f"Run JSONを保存しました  ·  {output}")
+        history_status = getattr(self, "_history_status", None)
+        if history_status is not None:
+            history_status.configure(text=f"Run JSONを保存しました  ·  {output}")
 
     def _save_comparison_json(self) -> None:
         """Save the current validated comparison view without opening Raw Storage."""
