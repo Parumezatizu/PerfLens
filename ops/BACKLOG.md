@@ -6,9 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `PLAT-002` **READY** — Add a filesystem `ArtifactStore` and versioned Run
-  manifest while preserving v0 session directories. Keep raw artifacts
-  immutable and make re-analysis possible from a manifest.
+- `PLAT-003` **READY** — Add a SQLite rebuildable catalog for Run/Artifact/
+  Environment/Machine search. Keep raw files and manifests authoritative; the
+  catalog must be disposable and reconstructible.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -16,8 +16,6 @@ starting point when no human decision is required.
 
 ## P1
 
-- `PLAT-003` — Add SQLite rebuildable catalog for Run/Artifact/Environment/
-  Machine search; keep raw files authoritative.
 - `ANALYSIS-001` — Expose versioned metric definitions and evidence-backed
   `DerivedMetric`/`Event` read models.
 - `COMPARE-001` — Implement same-machine A/B comparison with compatibility
@@ -46,3 +44,8 @@ hash and add the next task to `READY`.
   commit `8442c0c`.
 - `PLAT-001` — Source-neutral domain models, pipeline ports, legacy mappings,
   validation, and contract tests, commit `19dddd4`.
+- `PLAT-002` — Immutable filesystem ArtifactStore, versioned Run manifest,
+  SHA-256/size revalidation, and safe URI handling, commit `f14799c`.
+- `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
+  decoration policy, and a non-runtime generated background candidate, commit
+  `f14799c`.

@@ -11,5 +11,8 @@
   remote boundary, and deterministic-AI decisions.
 - Added additive source-neutral domain models, pipeline ports, legacy mappings,
   validation, and contract tests in commit `19dddd4`.
-- The next executable task is `PLAT-002`: filesystem ArtifactStore and a
-  versioned Run manifest.
+- Added immutable filesystem ArtifactStore and versioned Run manifest with
+  raw-byte SHA-256/size revalidation in commit `f14799c`.
+- Added UI state/visual design documentation and a non-character generated
+  background candidate; it is not loaded at runtime yet.
+- The next executable task is `PLAT-003`: a disposable SQLite search catalog.
