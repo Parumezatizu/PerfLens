@@ -22,26 +22,27 @@ Raw-independent same-machine comparison read model, plus validated
 source-neutral visualization read models, the first post-capture frame-time
 chart, a manifest-backed local history browser, worker-backed historical Run
 reanalysis, the first two-Run comparison workflow, manifest-only history
-filters, the first read-only automation slice, and completed-result GUI
-Raw-free summary export are in place. The next executable task is `AUTO-003`
-in `ops/BACKLOG.md`: add a bounded comparison-summary export for the history
-browser. UI design is documented, and implementation can build on stable
-analysis/comparison/visualization contracts.
+filters, the first read-only automation slice, completed-result GUI Raw-free
+summary export, and history comparison JSON export are in place. The next
+executable task is `AUTO-004` in `ops/BACKLOG.md`: expose Raw-free export for
+a historical single-Run reanalysis. UI design is documented, and
+implementation can build on stable analysis/comparison/visualization
+contracts.
 
 ## Baseline
 
-- Last platform commit: `1950946`.
-- Previous platform commit: `326389b`.
+- Last platform commit: `49fb5ad`.
+- Previous platform commit: `1950946`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `330 passed, 1 skipped`; the
+- Existing verification from the last code change: `338 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-003`.
+  escalation rules are now committed. The next task is `AUTO-004`.
 
 ## Design decisions in force
 
@@ -110,6 +111,9 @@ analysis/comparison/visualization contracts.
   `SessionResult` contract and lets the result page save a Raw-free summary
   through the shared exporter. Platform, session, and current-session roots
   are protected; a v0-only result cannot open the save dialog.
+- `AUTO-003` exports only the validated history `ComparisonView`; it retains
+  metric definitions, deltas, evidence IDs, and warnings with bounded output,
+  and discards stale, closed, or failed comparison results.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.

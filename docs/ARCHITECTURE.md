@@ -234,6 +234,9 @@ dialog that passes this already-computed result to the shared export builder;
 the GUI does not reopen Raw Storage, parse CSV, or rerun analysis. The writer
 uses atomic replacement and protects the Platform and session roots, and the
 button is disabled when the optional bridge did not produce a reanalysis.
+The history comparison window follows the same rule: it exports the validated
+`ComparisonView` read model, including metric definitions, deltas, evidence
+IDs, and warnings, without reopening either Run's Raw artifacts.
 
 ### AI interpretation
 

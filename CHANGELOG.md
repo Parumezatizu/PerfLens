@@ -70,6 +70,10 @@
   the already-produced deterministic reanalysis, writes a bounded Raw-free
   JSON summary atomically, and protects Platform/session storage roots. The
   action is disabled when the optional Platform bridge is unavailable.
+- Added history comparison JSON export in commit `49fb5ad`: the comparison
+  window exports validated metric definitions, deltas, evidence IDs, and
+  warnings without reopening Raw Storage; stale and failed comparison results
+  cannot be saved.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
 - The next executable task is `AUTO-002`: add a GUI action to save the current

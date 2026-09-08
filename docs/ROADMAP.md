@@ -187,6 +187,11 @@ in commit `1950946`. The GUI reuses the retained platform reanalysis and does
 not reopen Raw Storage; Platform/session roots are protected and the action is
 disabled when that optional bridge failed. The next desktop automation slice
 is `AUTO-003`: add a bounded comparison-summary export for the history browser.
+`AUTO-003` is implemented in commit `49fb5ad`. It exports the validated
+ComparisonView read model with bounded metrics, evidence IDs, and warnings;
+stale or failed comparison results cannot be saved. The next desktop
+automation slice is `AUTO-004`: expose Raw-free export for a historical
+single-Run reanalysis.
 
 ## Phase 7 — optional distributed platform
 

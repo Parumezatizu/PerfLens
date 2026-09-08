@@ -417,3 +417,20 @@ choice cannot overwrite Raw or managed Platform data. The first implementation
 keeps the bounded write synchronous; a future large-export requirement may move
 only payload construction and writing to a worker with a main-thread completion
 event.
+
+## ADR-030: comparison export consumes the validated read model
+
+**Status: accepted for the first history comparison export.**
+
+The history comparison window exports the validated `ComparisonView` produced
+by the existing worker path. The export contains only Baseline/Target Run IDs,
+metric values and definitions, deltas, bounded evidence IDs, and bounded
+warnings. It explicitly marks Raw bytes and paths as absent. The UI therefore
+does not reread either Run's Raw Artifact or invoke a second analysis pass.
+
+The comparison view is retained only while the matching comparison window and
+request generation are current. Closing the window, selecting another pair,
+refreshing history, or receiving a stale/failed worker result clears the view
+or ignores the result, so a previous comparison cannot be exported as the
+current one. Destination protection and atomic writing reuse the common local
+automation writer.
