@@ -6,10 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `REANALYZE-001` **READY** — Add an application-level reanalysis service that
-  loads an existing Run's raw PresentMon Artifact, normalizes it, runs the
-  deterministic engine, and produces a reproducible AnalysisReport without
-  rewriting Raw Storage.
+- `IMPORT-001` **READY** — Add a read-only compatibility importer from a v0
+  SessionStore directory into a new Run/Artifact manifest without deleting or
+  rewriting the legacy session files.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -54,6 +53,9 @@ hash and add the next task to `READY`.
 - `NORM-001` — PresentMon CSV stream normalizer to canonical Samples with raw
   Artifact provenance and bounded normalization quality Event, commit
   `8d1e97c`.
+- `REANALYZE-001` — Read-only Raw Run → Normalize → Deterministic Analysis
+  service with Environment and evidence provenance validation, commit
+  `1489651`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

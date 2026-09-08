@@ -23,7 +23,11 @@
 - Added a PresentMon stream normalizer that maps Raw Artifacts to canonical
   Samples, provenance, grouped quality flags, and a bounded normalization
   quality Event without rewriting raw bytes in commit `8d1e97c`.
+- Added a read-only reanalysis service that loads Run manifests, validates
+  Environment and evidence provenance, and connects normalization to the
+  deterministic AnalysisReport without writing Raw Storage in commit
+  `1489651`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `REANALYZE-001`: connect Raw Artifact loading,
-  normalization, and deterministic analysis into a reproducible service.
+- The next executable task is `IMPORT-001`: bridge legacy v0 sessions into the
+  new Run/Artifact manifest without changing legacy raw files.
