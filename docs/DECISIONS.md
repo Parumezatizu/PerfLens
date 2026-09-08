@@ -434,3 +434,21 @@ refreshing history, or receiving a stale/failed worker result clears the view
 or ignores the result, so a previous comparison cannot be exported as the
 current one. Destination protection and atomic writing reuse the common local
 automation writer.
+
+## ADR-031: historical single-Run export reuses the worker result
+
+**Status: accepted for the first history Run export.**
+
+The history browser's single-Run worker already performs the authoritative
+read-only `ReanalysisService` call and builds the frame-time view. Its queue
+completion carries both the view and the same immutable `ReanalysisResult` to
+the Tk thread. The Run JSON button passes that result to `build_run_export()`;
+it does not reopen Raw Storage, parse CSV, or run a second analysis.
+
+The current selection, Run ID, and request token must still match before the
+result is retained. Selection changes, refresh/filter operations, close,
+worker failure, and stale completions clear or ignore it. The new four-item
+queue payload remains compatible with the old three-item payload, but an old
+payload cannot enable export because it has no reanalysis result. Destination
+protection and atomic writing use the same local automation writer as the
+completed-result and comparison exports.

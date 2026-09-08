@@ -24,25 +24,26 @@ chart, a manifest-backed local history browser, worker-backed historical Run
 reanalysis, the first two-Run comparison workflow, manifest-only history
 filters, the first read-only automation slice, completed-result GUI Raw-free
 summary export, and history comparison JSON export are in place. The next
-executable task is `AUTO-004` in `ops/BACKLOG.md`: expose Raw-free export for
-a historical single-Run reanalysis. UI design is documented, and
+historical single-Run JSON export are in place. The next executable task is
+`AUTO-005` in `ops/BACKLOG.md`: expose a bounded AI handoff for a historical
+Run without reopening Raw Storage in the UI. UI design is documented, and
 implementation can build on stable analysis/comparison/visualization
 contracts.
 
 ## Baseline
 
-- Last platform commit: `49fb5ad`.
-- Previous platform commit: `1950946`.
+- Last platform commit: `e208324`.
+- Previous platform commit: `49fb5ad`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `338 passed, 1 skipped`; the
+- Existing verification from the last code change: `341 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-004`.
+  escalation rules are now committed. The next task is `AUTO-005`.
 
 ## Design decisions in force
 
@@ -114,6 +115,9 @@ contracts.
 - `AUTO-003` exports only the validated history `ComparisonView`; it retains
   metric definitions, deltas, evidence IDs, and warnings with bounded output,
   and discards stale, closed, or failed comparison results.
+- `AUTO-004` carries the immutable historical `ReanalysisResult` through the
+  existing worker queue and enables a Raw-free Run export only after the
+  current selection succeeds. Legacy three-item events remain display-only.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.

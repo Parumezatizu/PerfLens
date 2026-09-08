@@ -191,7 +191,11 @@ is `AUTO-003`: add a bounded comparison-summary export for the history browser.
 ComparisonView read model with bounded metrics, evidence IDs, and warnings;
 stale or failed comparison results cannot be saved. The next desktop
 automation slice is `AUTO-004`: expose Raw-free export for a historical
-single-Run reanalysis.
+single-Run reanalysis. `AUTO-004` is implemented in commit `e208324`: the
+history worker carries its already-produced ReanalysisResult to the UI, and
+the single-Run export is enabled only for the current, successful selection.
+The next desktop automation slice is `AUTO-005`: expose a bounded AI handoff
+for a historical Run without reopening Raw in the UI.
 
 ## Phase 7 — optional distributed platform
 

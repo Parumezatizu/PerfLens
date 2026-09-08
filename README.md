@@ -63,8 +63,8 @@ perflens gui
 ```
 
 GUIには標準/互換の計測Presetがあり、選択したPresetはセッションへ記録されます。
-保存済みRunの詳細JSON exportと閾値評価は、必要な場合だけCLIから実行できます。
-exportはRaw CSVを含めず、PerfLens管理領域への上書きを拒否します。形式は
+完了画面と履歴ブラウザから、保存済みRunや2件比較のRaw-free JSONをGUIだけで保存できます。
+CLIからの詳細exportと閾値評価も利用できます。exportはRaw CSVを含めず、PerfLens管理領域への上書きを拒否します。形式は
 [docs/AUTOMATION.md](docs/AUTOMATION.md)を参照してください。
 
 PIDを指定して計測する場合は次の形式です。`--presentmon`は開発・検証時の明示指定で、通常は内包されたPresentMonを自動検出します。

@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `AUTO-004` **READY** — Add Raw-free export for a historical single-Run
-  reanalysis without requiring the command line.
+- `AUTO-005` **READY** — Add a bounded AI handoff for a historical Run without
+  reopening Raw Storage in the UI.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -90,6 +90,9 @@ hash and add the next task to `READY`.
 - `AUTO-003` — History comparison-window action for bounded Raw-free JSON
   export of validated ComparisonView results, with stale/failed result
   protection, commit `49fb5ad`.
+- `AUTO-004` — Historical single-Run JSON export that reuses the worker's
+  immutable ReanalysisResult and enables saving only for the current successful
+  selection, commit `e208324`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

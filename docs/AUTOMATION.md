@@ -23,8 +23,10 @@ perflens capture --pid 1234 --preset-file .\preset.json
 
 保存済みRunを再解析し、Run/Environment/Machine、正規化件数、boundedなDerived
 Metric/Event、閾値評価をJSONへ出力できます。Raw CSVの内容やファイルパスは含めません。
-CLIはPerfLensのPlatform保存領域配下への出力を拒否します。出力先は別のユーザー
-指定ディレクトリにしてください。
+完了画面と履歴ブラウザの単一Run再解析後にも同じ形式をGUIから保存できます。
+履歴の2件比較では、指標のBaseline/Target値、差分、定義、証拠ID、警告をRaw-free
+JSONへ出力できます。GUIはPerfLensのPlatform/Session保存領域、CLIはPlatform保存
+領域配下への出力を拒否します。出力先は別のユーザー指定ディレクトリにしてください。
 
 ```powershell
 perflens export `
@@ -65,6 +67,7 @@ perflens export `
 ## API boundary
 
 `build_run_export()`は`ReanalysisResult`からRaw-freeなdictを作り、
+`build_comparison_export()`は検証済み`ComparisonView`から比較summaryを作り、
 `write_json_export()`がatomic replaceでローカル保存します。低レベルwriterを
 直接呼ぶ場合は、上書き禁止対象を`protected_roots`へ必ず渡してください。CLIの
 高レベルexportはPlatform rootを自動的に保護します。

@@ -74,6 +74,10 @@
   window exports validated metric definitions, deltas, evidence IDs, and
   warnings without reopening Raw Storage; stale and failed comparison results
   cannot be saved.
+- Added historical single-Run JSON export in commit `e208324`: the history
+  worker carries its existing immutable ReanalysisResult to the GUI, and the
+  export action is enabled only for the current successful selection. No Raw
+  reread or second analysis pass is performed.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
 - The next executable task is `AUTO-002`: add a GUI action to save the current

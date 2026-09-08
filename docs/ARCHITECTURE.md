@@ -237,6 +237,9 @@ button is disabled when the optional bridge did not produce a reanalysis.
 The history comparison window follows the same rule: it exports the validated
 `ComparisonView` read model, including metric definitions, deltas, evidence
 IDs, and warnings, without reopening either Run's Raw artifacts.
+The single-Run history view likewise retains the worker's `ReanalysisResult`
+and can export it through the same bounded writer; selecting another Run or
+closing the history window invalidates that export state.
 
 ### AI interpretation
 
