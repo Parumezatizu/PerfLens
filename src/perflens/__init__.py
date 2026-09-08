@@ -1,6 +1,7 @@
 """PerfLens ingestion and analysis primitives."""
 
 from .analysis import AnalysisPipeline, AnalysisResult, AnalysisSummary, StutterCandidate
+from .artifact_store import ArtifactStoreError, FilesystemArtifactStore, RunManifest
 from .ai_export import (
     AiAnalysisPromptBuilder,
     AiExportOptions,
@@ -73,10 +74,12 @@ __all__ = [
     "AnalysisPipeline",
     "AnalysisResult",
     "AnalysisSummary",
+    "ArtifactStoreError",
     "AnalysisEngine",
     "AnalysisReport",
     "Artifact",
     "ArtifactStore",
+    "FilesystemArtifactStore",
     "AiAnalysisPromptBuilder",
     "AiExportOptions",
     "AiPromptError",
@@ -133,6 +136,7 @@ __all__ = [
     "NormalizedDataset",
     "Normalizer",
     "Run",
+    "RunManifest",
     "Sample",
     "WindowsProcessProvider",
     "load_presentmon_bundle",

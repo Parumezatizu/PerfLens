@@ -82,10 +82,14 @@ exports by default.
 
 ## ADR-009: filesystem raw artifacts with a rebuildable local catalog
 
-**Status: proposed baseline for Phase 2.**
+**Status: filesystem baseline accepted; SQLite catalog remains proposed.**
 
 Raw files remain on the filesystem, immutable and content-addressed by metadata
 including SHA-256. JSON manifests and derived reports sit beside the raw data.
+`FilesystemArtifactStore` is the initial local implementation: it writes a
+versioned Run manifest, refuses unsafe references, and rechecks artifact size
+and SHA-256 when opening raw data. The existing v0 session directory remains a
+compatibility format and is not rewritten by this store.
 When Run search and comparison need an index, SQLite will store rebuildable
 metadata and references; it will not become the only copy of raw samples.
 
@@ -144,3 +148,15 @@ derived metrics, evidence, confidence, and limitations. AI receives a bounded
 report to explain and prioritize findings. AI output cannot modify raw data or
 silently replace a deterministic metric, and no external AI endpoint is
 required for the local workflow.
+
+## ADR-014: measurement UI stays visually quiet
+
+**Status: accepted for the capture flow; detailed UI implementation deferred.**
+
+The capture page prioritizes game focus and measurement stability. It does not
+run live analysis, refresh charts, animate, decode images, or frequently
+re-layout controls while a capture is active. Optional decorative assets are
+limited to abstract, non-character backgrounds for launch/result surfaces;
+they are disabled during capture and must not be required for the UI to be
+understandable. The design and asset ledger live in `docs/UI_DESIGN.md` and
+`docs/UI_ASSETS.md`.

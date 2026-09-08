@@ -8,6 +8,8 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 将来のプラットフォーム構成は[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、段階的な実装順序は[docs/ROADMAP.md](docs/ROADMAP.md)、確定・提案中の設計判断は[docs/DECISIONS.md](docs/DECISIONS.md)に記録しています。作業順序と品質基準は[AGENTS.md](AGENTS.md)と[docs/QUALITY_GATES.md](docs/QUALITY_GATES.md)に定義しています。
 
+UIの状態遷移・視覚設計は[docs/UI_DESIGN.md](docs/UI_DESIGN.md)、非キャラクター装飾と生成アセットの採用条件は[docs/UI_ASSETS.md](docs/UI_ASSETS.md)に記録しています。計測中は装飾の読み込みやアニメーションを行いません。
+
 CSV基盤の変更方針は[CSV_REDESIGN_PLAN.md](CSV_REDESIGN_PLAN.md)、対応形式・解析指標の定義・実測CSVの試験手順は[CSV_ANALYSIS.md](docs/CSV_ANALYSIS.md)を参照してください。
 
 ## 利用者向け: Windows版の導入（コマンド不要）
@@ -85,6 +87,7 @@ sessions/<session-id>/
 ```
 
 `capture.csv`は元データとして残るため、解析ルールを改善した後に再解析できます。
+新しいArtifactStoreは将来の再解析用契約として追加中ですが、既存のv0セッション保存形式は変更せず読み書きできます。
 `ai_analysis_prompt.md`は、計測結果を各種AIへ手動で貼り付けるための詳細分析依頼文です。PerfLensは外部AIへ自動送信せず、実行ファイルのフルパスなど個人情報になり得る値も既定では出力しません。
 プロンプトには貼り付けやすいよう生CSV全文を含めず、統計と上位の異常フレームを上限付きで含めます。`status.json`も読み取り、プロンプト内のstatus情報はサイズ上限を超えた場合に省略したことを明示します。より細かな確認が必要な場合は、同じセッションの`capture.csv`をユーザーの判断で追加添付してください。
 

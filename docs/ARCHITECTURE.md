@@ -84,9 +84,12 @@ the CPU is the bottleneck.
 ### Raw Storage
 
 Raw artifacts are written before normalization and are immutable after the Run
-is completed. Each artifact has an ID, role, source, content type, size,
-SHA-256, creation time, and producer version. Typical roles are capture data,
-status, collector log, manifest, and optional source metadata.
+is completed. The target artifact metadata includes an ID, role, source,
+content type, size, SHA-256, producer version, and (when the versioned domain
+contract adds it) creation time. Typical roles are capture data, status,
+collector log, manifest, and optional source metadata. The initial
+`FilesystemArtifactStore` records the fields currently available and verifies
+the stored size and SHA-256 on every read.
 
 The current `sessions/<id>/capture.csv` layout remains a compatibility format.
 The target storage layer exposes `ArtifactStore` and `RunStore` ports so the

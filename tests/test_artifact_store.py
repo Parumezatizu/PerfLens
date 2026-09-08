@@ -1,0 +1,115 @@
+from datetime import datetime, timezone
+from io import BytesIO
+from pathlib import Path
+
+import pytest
+
+from perflens.artifact_store import ArtifactStoreError, FilesystemArtifactStore
+from perflens.domain import Artifact, Run
+
+
+def make_run() -> Run:
+    return Run("run:2026-09-08", started_at=datetime(2026, 9, 8, 1, 2, tzinfo=timezone.utc))
+
+
+def make_artifact(run_id: str, artifact_id: str = "capture:1", **kwargs: object) -> Artifact:
+    values = {"uri": "placeholder", "content_type": "text/csv", **kwargs}
+    return Artifact(artifact_id, run_id, "raw_capture", "test", **values)
+
+
+def test_manifest_round_trip_and_safe_ids(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    loaded = store.read_manifest(run.run_id)
+    assert loaded.run == run
+    assert loaded.run.started_at == run.started_at
+    assert (tmp_path / "runs").is_dir()
+
+
+def test_register_rejects_unmaterialized_artifact_references(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+
+    with pytest.raises(ArtifactStoreError):
+        store.register_run(Run("run:incomplete", artifact_ids=("capture:missing",)))
+
+
+def test_put_open_list_digest_size_and_canonical_uri(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    saved = store.put(make_artifact(run.run_id), BytesIO(b"abc"))
+    assert saved.uri.startswith("artifacts/") and ".." not in saved.uri
+    assert saved.size_bytes == 3
+    assert saved.sha256 == "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+    assert store.list_for_run(run.run_id) == (saved,)
+    assert store.read_manifest(run.run_id).run.artifact_ids == (saved.artifact_id,)
+    with store.open(saved) as stream:
+        assert stream.read() == b"abc"
+
+
+def test_duplicate_same_content_is_idempotent_and_conflicts_rejected(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    first = store.put(make_artifact(run.run_id), BytesIO(b"abc"))
+    assert store.put(make_artifact(run.run_id), BytesIO(b"abc")) == first
+    with pytest.raises(ArtifactStoreError):
+        store.put(make_artifact(run.run_id), BytesIO(b"different"))
+    with pytest.raises(ArtifactStoreError):
+        store.put(make_artifact(run.run_id, content_type="application/octet-stream"), BytesIO(b"abc"))
+
+
+def test_open_and_reput_reject_modified_raw_artifact(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    saved = store.put(make_artifact(run.run_id), BytesIO(b"abc"))
+    artifact_path = next((tmp_path / "runs").glob("*/artifacts/*.bin"))
+    artifact_path.write_bytes(b"tampered")
+
+    with pytest.raises(ArtifactStoreError):
+        store.open(saved)
+    with pytest.raises(ArtifactStoreError):
+        store.put(make_artifact(run.run_id), BytesIO(b"abc"))
+
+
+def test_declared_digest_and_size_mismatch(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    with pytest.raises(ArtifactStoreError):
+        store.put(make_artifact(run.run_id, sha256="0" * 64), BytesIO(b"abc"))
+    with pytest.raises(ArtifactStoreError):
+        store.put(make_artifact(run.run_id, artifact_id="capture:2", size_bytes=4), BytesIO(b"abc"))
+
+
+def test_open_rejects_unsafe_or_unregistered_references(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    other = Run("other")
+    store.register_run(run)
+    store.register_run(other)
+    saved = store.put(make_artifact(run.run_id), BytesIO(b"abc"))
+    for bad in (
+        Artifact(saved.artifact_id, saved.run_id, saved.role, saved.source, "../x", saved.content_type,
+                 saved.size_bytes, saved.sha256),
+        Artifact(saved.artifact_id, other.run_id, saved.role, saved.source, saved.uri, saved.content_type,
+                 saved.size_bytes, saved.sha256),
+        make_artifact(run.run_id, "not-registered"),
+    ):
+        with pytest.raises(ArtifactStoreError):
+            store.open(bad)
+
+
+def test_register_does_not_replace_a_corrupt_existing_manifest(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    store.register_run(run)
+    manifest_path = next((tmp_path / "runs").glob("*/run.manifest.json"))
+    manifest_path.write_text("not-json", encoding="utf-8")
+
+    with pytest.raises(ArtifactStoreError):
+        store.register_run(run)
+
+    assert manifest_path.read_text(encoding="utf-8") == "not-json"

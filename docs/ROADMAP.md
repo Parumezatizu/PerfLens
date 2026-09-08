@@ -39,7 +39,7 @@ Exit condition: existing session/CSV tests pass unchanged, and one end-to-end
 Run can be represented through the new contracts without changing the user's
 workflow or the raw capture.
 
-## Phase 2 — local Run and Artifact catalog
+## Phase 2 — local Run and Artifact catalog (in progress)
 
 - Make the filesystem artifact store the source of truth for raw files.
 - Add a versioned Run manifest and artifact digest index.
@@ -47,6 +47,12 @@ workflow or the raw capture.
   Machine metadata and search.
 - Add `analyze-run`/reanalysis from an existing raw artifact.
 - Keep v0 session directories readable through a compatibility importer.
+
+The first storage slice is complete in the current PLAT-002 change:
+`FilesystemArtifactStore` writes a versioned manifest under a safe Run key,
+stores streams without overwriting raw content, and rechecks digest/size on
+read. SQLite cataloging, v0 import, and an application-level reanalysis command
+remain in this phase.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
 analysis output can be regenerated from a raw Run with the same engine version.
