@@ -1,10 +1,17 @@
 from datetime import datetime, timezone
+import math
 
 import pytest
 
 from perflens.artifact_store import RunManifest
+from perflens.comparison import ComparisonResult, ComparisonWarning, MetricComparison
 from perflens.domain import Artifact, AnalysisReport, DerivedMetric, Environment, Event, Machine, NormalizedDataset, Run, Sample
-from perflens.visualization import VisualizationError, build_frame_time_view, build_session_browser
+from perflens.visualization import (
+    VisualizationError,
+    build_comparison_view,
+    build_frame_time_view,
+    build_session_browser,
+)
 
 
 def _manifest(run_id="run:1", started=1, *, env=True, roles=("raw_capture", "analysis")):
@@ -140,3 +147,50 @@ def test_browser_rejects_duplicate_artifacts() -> None:
     )
     with pytest.raises(VisualizationError):
         build_session_browser((duplicate,))
+
+
+def test_comparison_view_retains_metrics_and_warnings_without_raw_access() -> None:
+    metric = MetricComparison(
+        "average_fps",
+        "fps",
+        "run",
+        "1",
+        60.0,
+        72.0,
+        12.0,
+        0.2,
+        ("artifact:baseline",),
+        ("artifact:target",),
+    )
+    result = ComparisonResult(
+        "run:baseline",
+        "run:target",
+        False,
+        (metric,),
+        (ComparisonWarning("MACHINE_MISMATCH", "Machine snapshots are incompatible"),),
+    )
+
+    view = build_comparison_view(result)
+
+    assert view.baseline_run_id == "run:baseline"
+    assert view.metrics[0] == metric
+    assert view.warnings[0].blocking
+
+
+def test_comparison_view_rejects_duplicate_keys_and_non_finite_values() -> None:
+    first = MetricComparison("fps", "fps", "run", "1", 60, 60, 0, 0, (), ())
+    duplicate = MetricComparison("fps", "fps", "run", "1", 60, 60, 0, 0, (), ())
+    with pytest.raises(VisualizationError):
+        build_comparison_view(ComparisonResult("run:a", "run:b", True, (first, duplicate), ()))
+
+    invalid = MetricComparison("fps", "fps", "run", "1", math.nan, 60, None, None, (), ())
+    with pytest.raises(VisualizationError):
+        build_comparison_view(
+            ComparisonResult(
+                "run:a",
+                "run:b",
+                False,
+                (invalid,),
+                (ComparisonWarning("METRIC_INVALID", "invalid value"),),
+            )
+        )

@@ -1,9 +1,10 @@
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from types import SimpleNamespace
 
 import perflens.gui as gui
-from perflens.visualization import FrameTimePoint, FrameTimeView, SessionBrowserItem
+from perflens.visualization import ComparisonView, FrameTimePoint, FrameTimeView, SessionBrowserItem
 
 
 def test_process_focus_adapter_is_noop_off_windows(monkeypatch) -> None:
@@ -105,10 +106,14 @@ def test_history_selection_formats_only_manifest_metadata() -> None:
             )
         },
         _history_open_button=None,
+        _history_compare_button=None,
         _history_detail=label,
         _history_selected_run_id="run:history",
+        _history_selected_run_ids=(),
         _history_request_token=1,
         _history_loading_run_id=None,
+        _history_loading_run_ids=None,
+        _comparison_window=None,
     )
 
     gui.PerfLensApp._on_history_selected(app)
@@ -129,3 +134,123 @@ def test_stale_history_worker_result_is_ignored() -> None:
     gui.PerfLensApp._finish_history_succeeded(app, "run:a", 1, view)
 
     assert app._history_loading_run_id == "run:a"
+
+
+def test_stale_history_comparison_result_is_ignored() -> None:
+    app = SimpleNamespace(
+        _history_loading_run_ids=("run:a", "run:b"),
+        _history_selected_run_ids=("run:c", "run:d"),
+        _history_request_token=2,
+    )
+    view = ComparisonView("run:a", "run:b", True, (), ())
+
+    gui.PerfLensApp._finish_history_comparison_succeeded(app, ("run:a", "run:b"), 1, view)
+
+    assert app._history_loading_run_ids == ("run:a", "run:b")
+
+
+def test_comparison_pair_uses_old_run_as_baseline_deterministically() -> None:
+    old = SessionBrowserItem(
+        "run:old", "analyzed", "APEX", None, datetime(2026, 1, 1, tzinfo=timezone.utc), None,
+        None, None, 1, True, True,
+    )
+    new = SessionBrowserItem(
+        "run:new", "analyzed", "APEX", None, datetime(2026, 1, 2, tzinfo=timezone.utc), None,
+        None, None, 1, True, True,
+    )
+
+    assert gui.PerfLensApp._comparison_run_ids((new, old)) == ("run:old", "run:new")
+
+
+def test_stale_history_comparison_failure_is_ignored() -> None:
+    app = SimpleNamespace(
+        _history_loading_run_ids=("run:a", "run:b"),
+        _history_selected_run_ids=("run:c", "run:d"),
+        _history_request_token=2,
+    )
+
+    gui.PerfLensApp._finish_history_comparison_failed(
+        app, ("run:a", "run:b"), 1, RuntimeError("old failure")
+    )
+
+    assert app._history_loading_run_ids == ("run:a", "run:b")
+
+
+def test_history_comparison_worker_reanalyzes_both_runs_before_comparing(monkeypatch) -> None:
+    class _Queue:
+        def __init__(self) -> None:
+            self.events = []
+
+        def put(self, item) -> None:
+            self.events.append(item)
+
+    class _Service:
+        def __init__(self, store) -> None:
+            self.store = store
+
+        def analyze(self, run_id):
+            return SimpleNamespace(
+                manifest=SimpleNamespace(
+                    run=SimpleNamespace(run_id=run_id),
+                    environment=f"env:{run_id}",
+                    machine=f"machine:{run_id}",
+                ),
+                report=f"report:{run_id}",
+            )
+
+    class _Engine:
+        def compare(self, baseline, target):
+            assert baseline.run.run_id == "run:a"
+            assert target.run.run_id == "run:b"
+            assert baseline.report == "report:run:a"
+            assert target.report == "report:run:b"
+            return object()
+
+    queue = _Queue()
+    view = ComparisonView("run:a", "run:b", True, (), ())
+    monkeypatch.setattr(gui, "FilesystemArtifactStore", lambda root: object())
+    monkeypatch.setattr(gui, "default_platform_root", lambda: "platform")
+    monkeypatch.setattr(gui, "ReanalysisService", _Service)
+    monkeypatch.setattr(gui, "DeterministicComparisonEngine", _Engine)
+    monkeypatch.setattr(gui, "build_comparison_view", lambda result: view)
+
+    gui.PerfLensApp._load_history_comparison(
+        SimpleNamespace(_worker_events=queue), ("run:a", "run:b"), 7
+    )
+
+    assert queue.events == [("history_comparison_succeeded", (("run:a", "run:b"), 7, view))]
+
+
+def test_history_comparison_worker_reports_one_run_failure(monkeypatch) -> None:
+    class _Queue:
+        def __init__(self) -> None:
+            self.events = []
+
+        def put(self, item) -> None:
+            self.events.append(item)
+
+    class _Service:
+        def __init__(self, store) -> None:
+            pass
+
+        def analyze(self, run_id):
+            if run_id == "run:b":
+                raise RuntimeError("raw artifact unavailable")
+            return SimpleNamespace(
+                manifest=SimpleNamespace(run=SimpleNamespace(run_id=run_id), environment=None, machine=None),
+                report=f"report:{run_id}",
+            )
+
+    queue = _Queue()
+    monkeypatch.setattr(gui, "FilesystemArtifactStore", lambda root: object())
+    monkeypatch.setattr(gui, "default_platform_root", lambda: "platform")
+    monkeypatch.setattr(gui, "ReanalysisService", _Service)
+
+    gui.PerfLensApp._load_history_comparison(
+        SimpleNamespace(_worker_events=queue), ("run:a", "run:b"), 9
+    )
+
+    event, payload = queue.events[0]
+    assert event == "history_comparison_failed"
+    assert payload[0:2] == (("run:a", "run:b"), 9)
+    assert "raw artifact unavailable" in str(payload[2])

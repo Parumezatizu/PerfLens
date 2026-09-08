@@ -20,6 +20,7 @@ from typing import Any, Literal
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
 from .bundle import BundleError
 from .cli import _find_bundled_presentmon
+from .comparison import ComparisonInput, DeterministicComparisonEngine
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .reanalysis import ReanalysisService
@@ -32,9 +33,11 @@ from .session import (
     default_session_root,
 )
 from .visualization import (
+    ComparisonView,
     FrameTimeView,
     SessionBrowserItem,
     VisualizationError,
+    build_comparison_view,
     build_session_browser,
 )
 
@@ -363,11 +366,18 @@ class PerfLensApp:
         self._history_tree: Any = None
         self._history_items: dict[str, SessionBrowserItem] = {}
         self._history_open_button: Any = None
+        self._history_compare_button: Any = None
         self._history_frame_time_canvas: Any = None
         self._history_frame_time_summary: Any = None
         self._history_loading_run_id: str | None = None
+        self._history_loading_run_ids: tuple[str, ...] | None = None
         self._history_selected_run_id: str | None = None
+        self._history_selected_run_ids: tuple[str, ...] = ()
         self._history_request_token = 0
+        self._comparison_window: Any = None
+        self._comparison_summary: Any = None
+        self._comparison_detail: Any = None
+        self._comparison_tree: Any = None
         self._stop_hotkey = _WindowsStopHotkey(
             lambda: self._worker_events.put(("stop_hotkey", None))
         )
@@ -1190,6 +1200,29 @@ class PerfLensApp:
                     token if isinstance(token, int) else -1,
                     error if isinstance(error, BaseException) else RuntimeError("履歴workerのエラーが不正です"),
                 )
+            elif event == "history_comparison_succeeded" and isinstance(value, tuple) and len(value) == 3:
+                run_ids, token, view = value
+                if (
+                    isinstance(run_ids, tuple)
+                    and len(run_ids) == 2
+                    and all(isinstance(run_id, str) for run_id in run_ids)
+                    and isinstance(token, int)
+                    and isinstance(view, ComparisonView)
+                ):
+                    self._finish_history_comparison_succeeded(run_ids, token, view)
+                else:
+                    self._finish_history_comparison_failed(
+                        run_ids if isinstance(run_ids, tuple) else (),
+                        token if isinstance(token, int) else -1,
+                        RuntimeError("比較workerの結果が不正です"),
+                    )
+            elif event == "history_comparison_failed" and isinstance(value, tuple) and len(value) == 3:
+                run_ids, token, error = value
+                self._finish_history_comparison_failed(
+                    run_ids if isinstance(run_ids, tuple) else (),
+                    token if isinstance(token, int) else -1,
+                    error if isinstance(error, BaseException) else RuntimeError("比較workerのエラーが不正です"),
+                )
             elif event == "failed" and isinstance(value, BaseException):
                 self._finish_failed(value)
             else:
@@ -1387,6 +1420,14 @@ class PerfLensApp:
             state="disabled",
         )
         self._history_open_button.pack(side="right", padx=(0, 8))
+        self._history_compare_button = self._ttk.Button(
+            header,
+            text="2件を比較",
+            command=self._compare_selected_history,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._history_compare_button.pack(side="right", padx=(0, 8))
         self._history_status = self._ttk.Label(
             shell,
             text="Run manifestから読み込みます。CSVは開きません。",
@@ -1397,7 +1438,7 @@ class PerfLensApp:
         card = self._ttk.Frame(shell, style="Card.TFrame", padding=8)
         card.pack(fill="both", expand=True)
         columns = ("application", "state", "started", "artifacts", "run_id")
-        tree = self._ttk.Treeview(card, columns=columns, show="headings", selectmode="browse")
+        tree = self._ttk.Treeview(card, columns=columns, show="headings", selectmode="extended")
         headings = {
             "application": "アプリケーション",
             "state": "状態",
@@ -1443,16 +1484,103 @@ class PerfLensApp:
         window.protocol("WM_DELETE_WINDOW", self._close_history_browser)
         self._refresh_history_browser()
 
+    def _open_comparison_window(self, baseline_run_id: str, target_run_id: str) -> None:
+        """Create the comparison renderer without exposing Raw artifacts."""
+
+        if self._comparison_window is not None:
+            self._close_comparison_window()
+        window = self._tk.Toplevel(self.root)
+        window.title("Run比較  /  PerfLens")
+        window.geometry("900x600")
+        window.minsize(720, 460)
+        window.transient(self.root)
+        self._comparison_window = window
+
+        shell = self._ttk.Frame(window, style="App.TFrame", padding=(18, 16))
+        shell.pack(fill="both", expand=True)
+        header = self._ttk.Frame(shell, style="App.TFrame")
+        header.pack(fill="x", pady=(0, 8))
+        self._ttk.Label(header, text="Runを比較", style="PageTitle.TLabel").pack(side="left")
+        self._comparison_summary = self._ttk.Label(
+            header,
+            text="比較を準備しています…",
+            style="Status.TLabel",
+        )
+        self._comparison_summary.pack(side="right")
+        self._comparison_detail = self._ttk.Label(
+            shell,
+            text=(
+                f"Baseline: {baseline_run_id}\n"
+                f"Target: {target_run_id}\n"
+                "Raw Runをworkerで再解析し、決定論的な比較結果を作成しています。"
+            ),
+            style="InsetBody.TLabel",
+            wraplength=840,
+            justify="left",
+        )
+        self._comparison_detail.pack(fill="x", pady=(0, 12), padx=2)
+
+        card = self._ttk.Frame(shell, style="Card.TFrame", padding=8)
+        card.pack(fill="both", expand=True)
+        columns = ("metric", "baseline", "target", "delta", "relative", "unit")
+        tree = self._ttk.Treeview(card, columns=columns, show="headings", selectmode="browse")
+        headings = {
+            "metric": "指標",
+            "baseline": "Baseline",
+            "target": "Target",
+            "delta": "差分",
+            "relative": "相対差",
+            "unit": "単位 / 定義",
+        }
+        widths = {"metric": 190, "baseline": 105, "target": 105, "delta": 105, "relative": 105, "unit": 170}
+        for column in columns:
+            tree.heading(column, text=headings[column])
+            tree.column(column, width=widths[column], anchor="w", stretch=column in {"metric", "unit"})
+        scrollbar = self._ttk.Scrollbar(card, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scrollbar.set)
+        tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self._comparison_tree = tree
+        window.protocol("WM_DELETE_WINDOW", self._close_comparison_window)
+
+    def _close_comparison_window(self) -> None:
+        window = self._comparison_window
+        self._comparison_window = None
+        self._comparison_summary = None
+        self._comparison_detail = None
+        self._comparison_tree = None
+        self._history_request_token += 1
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(
+                state="normal"
+                if len(self._history_selected_run_ids) == 2
+                and all(
+                    self._history_items.get(run_id) is not None
+                    and self._history_items[run_id].has_raw_capture
+                    for run_id in self._history_selected_run_ids
+                )
+                else "disabled"
+            )
+        if window is not None:
+            try:
+                window.destroy()
+            except self._tk.TclError:
+                pass
+
     def _close_history_browser(self) -> None:
         window = self._history_window
         self._history_window = None
+        self._close_comparison_window()
         self._history_tree = None
         self._history_items.clear()
         self._history_open_button = None
+        self._history_compare_button = None
         self._history_frame_time_canvas = None
         self._history_frame_time_summary = None
         self._history_loading_run_id = None
+        self._history_loading_run_ids = None
         self._history_selected_run_id = None
+        self._history_selected_run_ids = ()
         self._history_request_token += 1
         if window is not None:
             try:
@@ -1465,10 +1593,16 @@ class PerfLensApp:
         if tree is None:
             return
         self._history_loading_run_id = None
+        self._history_loading_run_ids = None
         self._history_selected_run_id = None
+        self._history_selected_run_ids = ()
         self._history_request_token += 1
+        if self._comparison_window is not None:
+            self._close_comparison_window()
         if self._history_open_button is not None:
             self._history_open_button.configure(state="disabled")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="disabled")
         try:
             manifests = FilesystemArtifactStore(default_platform_root()).list_manifests()
             items = build_session_browser(manifests)
@@ -1508,40 +1642,66 @@ class PerfLensApp:
         tree = self._history_tree
         if tree is None:
             return
-        selection = tree.selection()
-        item = self._history_items.get(selection[0]) if selection else None
-        if item is None:
-            self._history_selected_run_id = None
-            self._history_request_token += 1
-            return
-        self._history_selected_run_id = item.run_id
-        self._history_request_token += 1
-        environment = item.environment_id or "なし"
-        machine = item.machine_id or "なし"
-        if self._history_open_button is not None:
-            self._history_open_button.configure(
-                state="normal" if item.has_raw_capture else "disabled"
-            )
-        self._history_detail.configure(
-            text=(
-                f"{item.application_name}  ·  状態 {item.state}  ·  "
-                f"Artifact {item.artifact_count}件  ·  Raw {'あり' if item.has_raw_capture else 'なし'}  ·  "
-                f"Analysis {'あり' if item.has_analysis else 'なし'}  ·  Environment {environment}  ·  Machine {machine}\n"
-                f"Run ID: {item.run_id}"
-            )
+        selection = tuple(tree.selection())
+        selected = tuple(
+            item for item in (self._history_items.get(run_id) for run_id in selection) if item is not None
         )
+        self._history_loading_run_id = None
+        self._history_loading_run_ids = None
+        self._history_selected_run_ids = tuple(item.run_id for item in selected)
+        self._history_selected_run_id = selected[0].run_id if len(selected) == 1 else None
+        self._history_request_token += 1
+        if self._comparison_window is not None:
+            self._close_comparison_window()
+        if not selected:
+            self._history_selected_run_id = None
+            if self._history_open_button is not None:
+                self._history_open_button.configure(state="disabled")
+            if self._history_compare_button is not None:
+                self._history_compare_button.configure(state="disabled")
+            return
+
+        can_open = len(selected) == 1 and selected[0].has_raw_capture
+        can_compare = len(selected) == 2 and all(item.has_raw_capture for item in selected)
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="normal" if can_open else "disabled")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="normal" if can_compare else "disabled")
+        if len(selected) == 1:
+            item = selected[0]
+            environment = item.environment_id or "なし"
+            machine = item.machine_id or "なし"
+            self._history_detail.configure(
+                text=(
+                    f"{item.application_name}  ·  状態 {item.state}  ·  "
+                    f"Artifact {item.artifact_count}件  ·  Raw {'あり' if item.has_raw_capture else 'なし'}  ·  "
+                    f"Analysis {'あり' if item.has_analysis else 'なし'}  ·  Environment {environment}  ·  Machine {machine}\n"
+                    f"Run ID: {item.run_id}"
+                )
+            )
+        else:
+            names = " / ".join(item.application_name for item in selected)
+            self._history_detail.configure(
+                text=(
+                    f"{len(selected)}件を選択中: {names}\n"
+                    "2件選択時は、開始時刻の古いRunをBaseline、新しいRunをTargetとして比較します。"
+                )
+            )
 
     def _open_selected_history(self) -> None:
         tree = self._history_tree
         if tree is None:
             return
-        selection = tree.selection()
-        item = self._history_items.get(selection[0]) if selection else None
+        selection = tuple(tree.selection())
+        item = self._history_items.get(selection[0]) if len(selection) == 1 else None
         if item is None or not item.has_raw_capture:
             return
         self._history_request_token += 1
         request_token = self._history_request_token
         self._history_loading_run_id = item.run_id
+        self._history_loading_run_ids = (item.run_id,)
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="disabled")
         if self._history_open_button is not None:
             self._history_open_button.configure(state="disabled")
         self._history_status.configure(text=f"{item.application_name} を再解析しています…")
@@ -1562,6 +1722,52 @@ class PerfLensApp:
         )
         worker.start()
 
+    def _compare_selected_history(self) -> None:
+        tree = self._history_tree
+        if tree is None:
+            return
+        selection = tuple(tree.selection())
+        selected = tuple(
+            item for item in (self._history_items.get(run_id) for run_id in selection) if item is not None
+        )
+        if len(selected) != 2 or not all(item.has_raw_capture for item in selected):
+            return
+        run_ids = self._comparison_run_ids(selected)
+        self._history_selected_run_ids = run_ids
+        self._history_selected_run_id = None
+        self._history_loading_run_id = None
+        self._history_loading_run_ids = run_ids
+        self._open_comparison_window(*run_ids)
+        self._history_request_token += 1
+        request_token = self._history_request_token
+        self._history_status.configure(text="2つのRunを比較しています…")
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="disabled")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="disabled")
+        worker = threading.Thread(
+            target=self._load_history_comparison,
+            args=(run_ids, request_token),
+            name="PerfLensHistoryComparison",
+            daemon=True,
+        )
+        worker.start()
+
+    @staticmethod
+    def _comparison_run_ids(items: tuple[SessionBrowserItem, ...]) -> tuple[str, str]:
+        """Choose a deterministic Baseline (old) and Target (new) pair."""
+
+        if len(items) != 2:
+            raise ValueError("比較対象は2件必要です")
+        ordered = sorted(
+            items,
+            key=lambda item: (
+                item.started_at.timestamp() if item.started_at is not None else float("-inf"),
+                item.run_id,
+            ),
+        )
+        return ordered[0].run_id, ordered[1].run_id
+
     def _load_history_run(self, run_id: str, request_token: int) -> None:
         try:
             from .visualization import build_frame_time_view
@@ -1574,6 +1780,28 @@ class PerfLensApp:
         else:
             self._worker_events.put(("history_succeeded", (run_id, request_token, view)))
 
+    def _load_history_comparison(self, run_ids: tuple[str, str], request_token: int) -> None:
+        try:
+            store = FilesystemArtifactStore(default_platform_root())
+            service = ReanalysisService(store)
+            inputs: list[ComparisonInput] = []
+            for run_id in run_ids:
+                result = service.analyze(run_id)
+                inputs.append(
+                    ComparisonInput(
+                        result.manifest.run,
+                        result.manifest.environment,
+                        result.manifest.machine,
+                        result.report,
+                    )
+                )
+            comparison = DeterministicComparisonEngine().compare(inputs[0], inputs[1])
+            view = build_comparison_view(comparison)
+        except Exception as exc:
+            self._worker_events.put(("history_comparison_failed", (run_ids, request_token, exc)))
+        else:
+            self._worker_events.put(("history_comparison_succeeded", (run_ids, request_token, view)))
+
     def _finish_history_succeeded(self, run_id: str, request_token: int, view: FrameTimeView) -> None:
         if (
             self._history_loading_run_id != run_id
@@ -1582,6 +1810,7 @@ class PerfLensApp:
         ):
             return
         self._history_loading_run_id = None
+        self._history_loading_run_ids = None
         if self._history_window is None or self._history_tree is None:
             return
         item = self._history_items.get(run_id)
@@ -1589,6 +1818,17 @@ class PerfLensApp:
             return
         if self._history_open_button is not None:
             self._history_open_button.configure(state="normal")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(
+                state="normal"
+                if len(self._history_selected_run_ids) == 2
+                and all(
+                    self._history_items.get(run_id) is not None
+                    and self._history_items[run_id].has_raw_capture
+                    for run_id in self._history_selected_run_ids
+                )
+                else "disabled"
+            )
         self._history_status.configure(text=f"{item.application_name} の再解析が完了しました")
         self._history_detail.configure(
             text=(
@@ -1605,6 +1845,98 @@ class PerfLensApp:
                 view,
             )
 
+    def _finish_history_comparison_succeeded(
+        self,
+        run_ids: tuple[str, str],
+        request_token: int,
+        view: ComparisonView,
+    ) -> None:
+        if (
+            self._history_loading_run_ids != run_ids
+            or self._history_selected_run_ids != run_ids
+            or self._history_request_token != request_token
+        ):
+            return
+        self._history_loading_run_ids = None
+        if self._history_window is None or self._comparison_window is None or self._comparison_tree is None:
+            return
+        baseline = self._history_items.get(view.baseline_run_id)
+        target = self._history_items.get(view.target_run_id)
+        if baseline is None or target is None:
+            return
+        for item in self._comparison_tree.get_children():
+            self._comparison_tree.delete(item)
+        for metric in view.metrics:
+            self._comparison_tree.insert(
+                "",
+                "end",
+                values=(
+                    metric.key,
+                    self._format_comparison_value(metric.baseline_value),
+                    self._format_comparison_value(metric.target_value),
+                    self._format_comparison_value(metric.delta),
+                    self._format_comparison_relative(metric.relative_delta),
+                    f"{metric.unit} / {metric.definition_version}",
+                ),
+            )
+        if self._comparison_summary is not None:
+            self._comparison_summary.configure(
+                text="比較可能" if view.compatible else "比較注意 / 非互換",
+                foreground=_COLORS["accent"] if view.compatible else _COLORS["warning"],
+            )
+        warning_text = ""
+        if view.warnings:
+            warning_text = "\n警告:\n" + "\n".join(
+                f"{'⚠' if warning.blocking else '・'} {warning.code}: {warning.message}"
+                for warning in view.warnings
+            )
+        self._comparison_detail.configure(
+            text=(
+                f"Baseline  {baseline.application_name}  ({view.baseline_run_id})\n"
+                f"Target    {target.application_name}  ({view.target_run_id})\n"
+                f"{len(view.metrics)} metrics  ·  定義・単位・証拠を保持した比較結果"
+                f"{warning_text}"
+            )
+        )
+        self._history_status.configure(text="Run比較が完了しました")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="normal")
+
+    def _finish_history_comparison_failed(
+        self,
+        run_ids: tuple[str, ...],
+        request_token: int,
+        error: BaseException,
+    ) -> None:
+        if (
+            self._history_loading_run_ids != run_ids
+            or self._history_selected_run_ids != run_ids
+            or self._history_request_token != request_token
+        ):
+            return
+        self._history_loading_run_ids = None
+        if self._comparison_window is None:
+            return
+        if self._comparison_summary is not None:
+            self._comparison_summary.configure(text="比較に失敗しました", foreground=_COLORS["danger"])
+        if self._comparison_detail is not None:
+            self._comparison_detail.configure(text=f"Run比較を完了できませんでした。\n{error}")
+        self._history_status.configure(text="Run比較に失敗しました")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="normal")
+
+    @staticmethod
+    def _format_comparison_value(value: int | float | None) -> str:
+        if value is None:
+            return "—"
+        return f"{float(value):.3f}" if abs(float(value)) < 100 else f"{float(value):.1f}"
+
+    @staticmethod
+    def _format_comparison_relative(value: float | None) -> str:
+        if value is None:
+            return "—"
+        return f"{value * 100:+.2f}%"
+
     def _finish_history_failed(self, run_id: str, request_token: int, error: BaseException) -> None:
         if (
             self._history_loading_run_id != run_id
@@ -1613,6 +1945,7 @@ class PerfLensApp:
         ):
             return
         self._history_loading_run_id = None
+        self._history_loading_run_ids = None
         if self._history_window is None:
             return
         if self._history_open_button is not None:

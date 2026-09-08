@@ -79,10 +79,12 @@ from .processes import (
 )
 from .reanalysis import ReanalysisError, ReanalysisResult, ReanalysisService, RunArtifactStore
 from .visualization import (
+    ComparisonView,
     FrameTimePoint,
     FrameTimeView,
     SessionBrowserItem,
     VisualizationError,
+    build_comparison_view,
     build_frame_time_view,
     build_session_browser,
 )
@@ -192,7 +194,9 @@ __all__ = [
     "SessionBrowserItem",
     "FrameTimePoint",
     "FrameTimeView",
+    "ComparisonView",
     "VisualizationError",
+    "build_comparison_view",
     "build_frame_time_view",
     "build_session_browser",
     "WindowsProcessProvider",

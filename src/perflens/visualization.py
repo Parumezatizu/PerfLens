@@ -8,6 +8,7 @@ from datetime import datetime
 from typing import Iterable
 
 from .artifact_store import RunManifest
+from .comparison import ComparisonResult, ComparisonWarning, MetricComparison
 from .domain import (
     AnalysisReport,
     Artifact,
@@ -58,6 +59,17 @@ class FrameTimeView:
     frame_time_p50_ms: float | None
     frame_time_p95_ms: float | None
     frame_time_p99_ms: float | None
+
+
+@dataclass(frozen=True, slots=True)
+class ComparisonView:
+    """Validated presentation data for one deterministic Run comparison."""
+
+    baseline_run_id: str
+    target_run_id: str
+    compatible: bool
+    metrics: tuple[MetricComparison, ...]
+    warnings: tuple[ComparisonWarning, ...]
 
 
 def _validate_manifest(manifest: RunManifest) -> None:
@@ -222,4 +234,78 @@ def build_frame_time_view(manifest: RunManifest, dataset: NormalizedDataset, rep
     return FrameTimeView(run_id, tuple(points), total, downsampled, *metrics)
 
 
-__all__ = ["VisualizationError", "SessionBrowserItem", "FrameTimePoint", "FrameTimeView", "build_session_browser", "build_frame_time_view"]
+def build_comparison_view(result: ComparisonResult) -> ComparisonView:
+    """Validate the source-neutral comparison before a renderer consumes it."""
+
+    if not isinstance(result, ComparisonResult):
+        raise VisualizationError("comparison resultの型が不正です")
+    if not result.baseline_run_id or not result.target_run_id:
+        raise VisualizationError("comparison resultのRun IDが空です")
+    if result.baseline_run_id == result.target_run_id:
+        raise VisualizationError("comparison resultのRun IDが重複しています")
+    if not isinstance(result.compatible, bool):
+        raise VisualizationError("comparison resultのcompatibleが不正です")
+    if not isinstance(result.metrics, tuple) or not all(isinstance(item, MetricComparison) for item in result.metrics):
+        raise VisualizationError("comparison resultのmetricsが不正です")
+    metric_keys = tuple(item.key for item in result.metrics)
+    if len(metric_keys) != len(set(metric_keys)):
+        raise VisualizationError("comparison resultのmetric keyが重複しています")
+    for metric in result.metrics:
+        for name, value in (
+            ("key", metric.key),
+            ("unit", metric.unit),
+            ("scope", metric.scope),
+            ("definition_version", metric.definition_version),
+        ):
+            if not isinstance(value, str) or not value:
+                raise VisualizationError(f"comparison metricの{name}が不正です")
+        for name, value in (
+            ("baseline_value", metric.baseline_value),
+            ("target_value", metric.target_value),
+            ("delta", metric.delta),
+            ("relative_delta", metric.relative_delta),
+        ):
+            if value is not None and (
+                isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value))
+            ):
+                raise VisualizationError(f"comparison metricの{name}が不正です")
+        for name, values in (
+            ("baseline_evidence_artifact_ids", metric.baseline_evidence_artifact_ids),
+            ("target_evidence_artifact_ids", metric.target_evidence_artifact_ids),
+            ("baseline_evidence_event_ids", metric.baseline_evidence_event_ids),
+            ("target_evidence_event_ids", metric.target_evidence_event_ids),
+        ):
+            if not isinstance(values, tuple) or any(not isinstance(item, str) or not item for item in values):
+                raise VisualizationError(f"comparison metricの{name}が不正です")
+    if not isinstance(result.warnings, tuple) or not all(
+        isinstance(item, ComparisonWarning) for item in result.warnings
+    ):
+        raise VisualizationError("comparison resultのwarningsが不正です")
+    if any(
+        not isinstance(item.code, str) or not item.code
+        or not isinstance(item.message, str) or not item.message
+        or not isinstance(item.blocking, bool)
+        for item in result.warnings
+    ):
+        raise VisualizationError("comparison resultのwarning内容が不正です")
+    if result.compatible == any(item.blocking for item in result.warnings):
+        raise VisualizationError("comparison resultのcompatibleとwarningが不整合です")
+    return ComparisonView(
+        result.baseline_run_id,
+        result.target_run_id,
+        result.compatible,
+        result.metrics,
+        result.warnings,
+    )
+
+
+__all__ = [
+    "VisualizationError",
+    "SessionBrowserItem",
+    "FrameTimePoint",
+    "FrameTimeView",
+    "ComparisonView",
+    "build_session_browser",
+    "build_frame_time_view",
+    "build_comparison_view",
+]
