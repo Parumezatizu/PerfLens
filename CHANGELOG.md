@@ -66,6 +66,10 @@
   CapturePresets, bounded Raw-free JSON export, deterministic threshold rules,
   atomic writes, and Platform-root protection. Rules report missing metrics as
   `unavailable` and cannot execute external actions.
+- Added completed-result GUI summary export in commit `1950946`: the UI reuses
+  the already-produced deterministic reanalysis, writes a bounded Raw-free
+  JSON summary atomically, and protects Platform/session storage roots. The
+  action is disabled when the optional Platform bridge is unavailable.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
 - The next executable task is `AUTO-002`: add a GUI action to save the current

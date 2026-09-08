@@ -181,9 +181,12 @@ export results without command-line setup.
 `AUTO-001` adds named standard/compatibility CapturePresets to the GUI and CLI,
 Raw-free bounded JSON export, and deterministic threshold rules. Export is
 atomic, rejects symlink/Platform-root destinations, and treats missing metrics
-as unavailable. Threshold evaluation never runs an external action. The next
-desktop usability slice is `AUTO-002`: expose the same safe summary export from
-the completed-result GUI.
+as unavailable. Threshold evaluation never runs an external action.
+`AUTO-002` exposes the same safe summary export from the completed-result GUI
+in commit `1950946`. The GUI reuses the retained platform reanalysis and does
+not reopen Raw Storage; Platform/session roots are protected and the action is
+disabled when that optional bridge failed. The next desktop automation slice
+is `AUTO-003`: add a bounded comparison-summary export for the history browser.
 
 ## Phase 7 — optional distributed platform
 

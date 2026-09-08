@@ -397,3 +397,23 @@ modify graphics settings, or upload data. A missing or null metric is reported
 as `unavailable`, not converted into a guessed value. Notifications, batch
 orchestration, and user-configurable actions require a separate security and
 UX decision.
+
+## ADR-029: completed-result GUI export reuses retained reanalysis
+
+**Status: accepted for the first desktop summary-export action.**
+
+The completed-result page exports through the shared bounded automation
+functions, but it does not reread `capture.csv`, open Raw Artifacts, or invoke
+the reanalysis service from the Tk thread. `SessionOrchestrator` adds the
+already-produced `ReanalysisResult` as a trailing optional field on
+`SessionResult`; this preserves existing positional construction while giving
+the UI a source-neutral export input. If the optional platform bridge fails,
+the export action is disabled and the existing v0 result remains usable.
+
+The save dialog and final widget updates stay on Tk's main thread. The export
+writer performs an atomic replace and receives the Platform root, session root,
+and current session directory as protected destinations, so an accidental
+choice cannot overwrite Raw or managed Platform data. The first implementation
+keeps the bounded write synchronous; a future large-export requirement may move
+only payload construction and writing to a worker with a main-thread completion
+event.

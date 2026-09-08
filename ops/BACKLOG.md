@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `AUTO-002` **READY** — Add a GUI action to save the current completed Run's
-  Raw-free summary JSON without requiring a command line.
+- `AUTO-003` **READY** — Add a bounded comparison-summary export for the
+  history browser without opening Raw Storage from the UI thread.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -84,6 +84,9 @@ hash and add the next task to `READY`.
 - `AUTO-001` — Named standard/compatibility CapturePresets, Raw-free bounded
   JSON export, deterministic threshold evaluation, protected export roots, and
   no external actions, commit `326389b`.
+- `AUTO-002` — Completed-result GUI action for Raw-free bounded JSON export,
+  retaining the platform reanalysis result and protecting Platform/session
+  roots, commit `1950946`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

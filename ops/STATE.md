@@ -22,26 +22,26 @@ Raw-independent same-machine comparison read model, plus validated
 source-neutral visualization read models, the first post-capture frame-time
 chart, a manifest-backed local history browser, worker-backed historical Run
 reanalysis, the first two-Run comparison workflow, manifest-only history
-filters, and the first read-only automation slice are in place. The next
-executable task is `AUTO-002` in `ops/BACKLOG.md`: add a GUI action to save a
-completed Run's Raw-free summary JSON without requiring a command line. UI
-design is documented, and implementation can build on stable
+filters, the first read-only automation slice, and completed-result GUI
+Raw-free summary export are in place. The next executable task is `AUTO-003`
+in `ops/BACKLOG.md`: add a bounded comparison-summary export for the history
+browser. UI design is documented, and implementation can build on stable
 analysis/comparison/visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `326389b`.
-- Previous platform commit: `36fa1a7`.
+- Last platform commit: `1950946`.
+- Previous platform commit: `326389b`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `328 passed, 1 skipped`; the
+- Existing verification from the last code change: `330 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-002`.
+  escalation rules are now committed. The next task is `AUTO-003`.
 
 ## Design decisions in force
 
@@ -106,6 +106,10 @@ analysis/comparison/visualization contracts.
 - `AUTO-001` adds named CapturePresets, safe Raw-free JSON export, and pure
   threshold evaluation. The GUI offers built-in Presets; CLI export protects
   the Platform root and threshold rules have no executable action fields.
+- `AUTO-002` retains the completed platform `ReanalysisResult` in the additive
+  `SessionResult` contract and lets the result page save a Raw-free summary
+  through the shared exporter. Platform, session, and current-session roots
+  are protected; a v0-only result cannot open the save dialog.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.

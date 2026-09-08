@@ -227,6 +227,14 @@ and atomic, and a threshold match is a read-only result. Arbitrary shell
 execution, graphics-setting changes, cloud uploads, and anti-cheat interaction
 are outside the initial automation scope.
 
+After a completed capture, `SessionOrchestrator` retains the immutable
+`ReanalysisResult` produced by the optional platform bridge in the additive
+`SessionResult.platform_reanalysis` field. The result page exposes a save
+dialog that passes this already-computed result to the shared export builder;
+the GUI does not reopen Raw Storage, parse CSV, or rerun analysis. The writer
+uses atomic replacement and protects the Platform and session roots, and the
+button is disabled when the optional bridge did not produce a reanalysis.
+
 ### AI interpretation
 
 The AI handoff receives an `AnalysisReport` and bounded evidence, not an
