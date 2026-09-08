@@ -3,7 +3,7 @@ from __future__ import annotations
 from types import SimpleNamespace
 
 import perflens.gui as gui
-from perflens.visualization import FrameTimePoint, FrameTimeView
+from perflens.visualization import FrameTimePoint, FrameTimeView, SessionBrowserItem
 
 
 def test_process_focus_adapter_is_noop_off_windows(monkeypatch) -> None:
@@ -76,3 +76,36 @@ def test_frame_time_canvas_draws_only_when_explicitly_called() -> None:
     gui.PerfLensApp._draw_frame_time_view(app, view)
     assert len(canvas.calls) > empty_call_count
     assert "2 samples" in label.text and "p95 48.0 ms" in label.text
+
+
+def test_history_selection_formats_only_manifest_metadata() -> None:
+    class _Tree:
+        def selection(self):
+            return ("run:history",)
+
+    label = _FakeLabel()
+    app = SimpleNamespace(
+        _history_tree=_Tree(),
+        _history_items={
+            "run:history": SessionBrowserItem(
+                "run:history",
+                "analyzed",
+                "APEX",
+                "1.0",
+                None,
+                None,
+                "machine:1",
+                "env:1",
+                3,
+                True,
+                True,
+            )
+        },
+        _history_detail=label,
+    )
+
+    gui.PerfLensApp._on_history_selected(app)
+
+    assert "APEX" in label.text
+    assert "Raw あり" in label.text and "Analysis あり" in label.text
+    assert "capture.csv" not in label.text
