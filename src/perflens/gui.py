@@ -379,6 +379,7 @@ class PerfLensApp:
         self._pending_candidate: ProcessCandidate | None = None
         self._capture_focus_warning: str | None = None
         self._result_output_base_text = ""
+        self._save_ai_prompt_button: Any = None
         self._capture_presets: dict[str, CapturePreset] = {
             preset.preset_id: preset for preset in builtin_capture_presets()
         }
@@ -923,6 +924,14 @@ class PerfLensApp:
             style="Secondary.TButton",
         )
         self._copy_prompt_button.pack(side="left", padx=(8, 0))
+        self._save_ai_prompt_button = self._ttk.Button(
+            output_actions,
+            text="AI分析文を保存",
+            command=self._save_ai_prompt,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._save_ai_prompt_button.pack(side="left", padx=(8, 0))
         self._save_summary_button = self._ttk.Button(
             output_actions,
             text="概要JSONを保存",
@@ -1335,6 +1344,8 @@ class PerfLensApp:
         self._save_summary_button.configure(
             state="normal" if result.platform_reanalysis is not None else "disabled"
         )
+        if self._save_ai_prompt_button is not None:
+            self._save_ai_prompt_button.configure(state="normal")
         self._set_state("results")
         self._set_status("解析完了")
         self._handle = None
@@ -1444,9 +1455,17 @@ class PerfLensApp:
         self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
         self._start_button.configure(state="disabled")
+        if self._save_summary_button is not None:
+            self._save_summary_button.configure(state="disabled")
+        if self._save_ai_prompt_button is not None:
+            self._save_ai_prompt_button.configure(state="disabled")
 
     def _new_capture(self) -> None:
         self._last_result = None
+        if self._save_summary_button is not None:
+            self._save_summary_button.configure(state="disabled")
+        if self._save_ai_prompt_button is not None:
+            self._save_ai_prompt_button.configure(state="disabled")
         self._set_state("selecting")
         self._set_status("次の計測対象を選択してください")
         self._refresh()
@@ -2295,6 +2314,50 @@ class PerfLensApp:
             self._set_status("AI分析文をクリップボードへコピーしました")
         except (OSError, UnicodeError, self._tk.TclError) as exc:
             self._messagebox.showerror("コピーできません", str(exc))
+
+    def _save_ai_prompt(self) -> None:
+        """Save the completed session's existing AI handoff without reading Raw."""
+
+        result = self._last_result
+        if result is None:
+            self._messagebox.showinfo(
+                "AI分析文を保存できません",
+                "計測結果がないため、AI分析文を保存できません。",
+            )
+            return
+        try:
+            prompt_path = result.paths.ai_prompt_path
+            if prompt_path.is_symlink() or not prompt_path.is_file():
+                raise OSError("AI分析文ファイルが通常のファイルではありません")
+            prompt = prompt_path.read_text(encoding="utf-8")
+            selected = self._filedialog.asksaveasfilename(
+                parent=self.root,
+                title="PerfLens AI分析文を保存",
+                defaultextension=".md",
+                filetypes=(
+                    ("Markdownファイル", "*.md"),
+                    ("テキストファイル", "*.txt"),
+                    ("すべてのファイル", "*.*"),
+                ),
+                initialfile=f"{result.paths.session_id}-ai-analysis.md",
+            )
+        except (OSError, UnicodeError, self._tk.TclError) as exc:
+            self._messagebox.showerror("AI分析文を保存できません", str(exc))
+            return
+        if not isinstance(selected, str) or not selected.strip():
+            return
+        try:
+            output = write_text_export(
+                selected,
+                prompt,
+                protected_roots=(default_platform_root(), self._session_root, result.paths.directory),
+            )
+        except (AutomationError, OSError, TypeError, UnicodeError, ValueError) as exc:
+            self._messagebox.showerror("AI分析文を保存できません", str(exc))
+            return
+        self._set_status(f"AI分析文を保存しました  ·  {output}")
+        base_text = getattr(self, "_result_output_base_text", "")
+        self._result_output.configure(text=f"{base_text}\nAI分析文  {output}")
 
     def _save_summary_json(self) -> None:
         """Save the completed Run's bounded, Raw-free summary from the GUI."""

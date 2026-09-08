@@ -93,6 +93,73 @@ def test_save_summary_json_refuses_v0_only_result_without_opening_dialog() -> No
     assert calls and "Platform解析結果がない" in calls[0][1]
 
 
+def test_save_current_ai_prompt_reuses_session_prompt_and_protects_session_root(
+    monkeypatch, tmp_path: Path
+) -> None:
+    selected = tmp_path / "prompt.md"
+    prompt_path = tmp_path / "sessions" / "session-1" / "ai_analysis_prompt.md"
+    prompt_path.parent.mkdir(parents=True)
+    prompt_path.write_text("# PerfLens\n## 結論\nテスト\n", encoding="utf-8")
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    def fake_write(path, text, *, protected_roots):
+        calls["write"] = (path, text, tuple(protected_roots))
+        return Path(path)
+
+    monkeypatch.setattr(gui, "write_text_export", fake_write)
+    session_directory = prompt_path.parent
+    app = SimpleNamespace(
+        _last_result=SimpleNamespace(
+            paths=SimpleNamespace(
+                session_id="session-1",
+                ai_prompt_path=prompt_path,
+                directory=session_directory,
+            )
+        ),
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _set_status=lambda value: calls.__setitem__("status", value),
+        _result_output_base_text="結果",
+        _result_output=SimpleNamespace(configure=lambda **kwargs: calls.__setitem__("output", kwargs)),
+    )
+
+    gui.PerfLensApp._save_ai_prompt(app)
+
+    assert calls["write"][0] == str(selected)
+    assert calls["write"][1] == "# PerfLens\n## 結論\nテスト\n"
+    assert session_directory in calls["write"][2]
+    assert "AI分析文を保存しました" in calls["status"]
+
+
+def test_save_current_ai_prompt_requires_result_without_opening_dialog() -> None:
+    calls: list[tuple[str, str]] = []
+
+    class _MessageBox:
+        def showinfo(self, title, message):
+            calls.append((title, message))
+
+    app = SimpleNamespace(_last_result=None, _messagebox=_MessageBox())
+
+    gui.PerfLensApp._save_ai_prompt(app)
+
+    assert calls and "計測結果がない" in calls[0][1]
+
+
 def test_save_comparison_json_uses_validated_view_and_protects_managed_roots(
     monkeypatch, tmp_path: Path
 ) -> None:
