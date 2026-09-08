@@ -34,8 +34,10 @@
 - Added deterministic versioned `normalized` and `analysis` JSON Derived
   Artifacts with complete provenance, Run-scoped content IDs, idempotent
   persistence, and derived-only rollback in commit `3b28d03`.
+- Connected completed capture sessions to Run/Raw/Normalized/Analysis Artifact
+  persistence in GUI and CLI, with a configurable CLI platform root and
+  failure warnings that preserve the v0 result, in commit `6dfce0e`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `INTEGRATE-001`: connect capture completion to
-  Run/Artifact registration, reanalysis, and Derived persistence while keeping
-  v0 session output compatible.
+- The next executable task is `COMPARE-001`: compare compatible same-machine
+  Runs with explicit missing-data warnings without touching Raw Artifacts.
