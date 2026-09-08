@@ -208,6 +208,11 @@ compatibility warnings. The older Run is the deterministic Baseline and the
 newer Run is the Target. Comparison completion is accepted only when the pair,
 history selection, and request token still match. The UI never parses CSV or
 opens Raw Storage directly; reanalysis remains behind the application service.
+The same browser can filter its manifest projections by application, Run state,
+and inclusive local start-date bounds. Filtering only changes the read model
+projection, clears the selection, and invalidates in-flight historical work;
+invalid date input clears the visible list instead of leaving a misleading
+previous result.
 Telemetry overlays and richer A/B charts are later views over the same read
 models.
 

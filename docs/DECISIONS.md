@@ -362,3 +362,20 @@ token and ordered pair must still match the current history selection when the
 event arrives. Closing the comparison window, refreshing history, starting a
 new capture, or selecting another pair invalidates the result. The first UI
 does not offer role swapping; that is a later usability enhancement.
+
+## ADR-027: history filters operate on manifest projections
+
+**Status: accepted for the first local history filter.**
+
+History filtering consumes only `SessionBrowserItem` values already produced
+from validated Run manifests. It supports a case-insensitive application name
+query, exact Run state, and inclusive timezone-aware `started_at` bounds.
+Unknown start times are excluded when a time bound is active; they remain
+visible when no time filter is selected. Results retain deterministic
+newest-first ordering with Run ID as the tie-breaker.
+
+Applying, clearing, or refreshing a filter clears selection and increments the
+same request generation used by historical reanalysis and comparison. A
+malformed date clears the visible list and explains the required format rather
+than presenting a list that does not match the entered condition. The filter
+does not open Raw artifacts, parse CSV, or create a mandatory catalog.

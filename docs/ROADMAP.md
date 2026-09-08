@@ -156,6 +156,12 @@ The next executable slice is `VIZ-006`: filter the manifest-backed history by
 application, state, and time without reading Raw artifacts. This keeps the
 history catalog useful before telemetry overlays are introduced.
 
+`VIZ-006` adds that manifest-only projection filter. Application matching is
+case-insensitive, state matching is exact, and start-date bounds are inclusive
+and timezone-aware. Applying, clearing, or refreshing filters resets selection
+and invalidates historical reanalysis/comparison results through the existing
+request-token boundary.
+
 Exit condition: a user can compare two completed Runs and trace every displayed
 metric back to its definition and source artifact. This condition is met for
 the first local desktop comparison path; repeat-run aggregation and richer

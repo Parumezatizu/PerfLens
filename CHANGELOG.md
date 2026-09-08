@@ -58,7 +58,12 @@
   deltas, definitions, and compatibility warnings without parsing CSV or
   opening Raw Storage in the UI. Ordered pair/token checks discard stale
   results.
+- Added manifest-only history filters in commit `36fa1a7`: case-insensitive
+  application matching, exact Run-state matching, inclusive timezone-aware
+  start-date bounds, deterministic ordering, and request invalidation. Invalid
+  date input clears the visible list instead of showing stale rows.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `VIZ-006`: filter manifest-backed history by
-  application, state, and time without opening Raw artifacts.
+- The next executable task is `AUTO-001`: add repeatable capture presets, safe
+  local exports, and deterministic threshold rules without arbitrary shell
+  execution or graphics setting changes.
