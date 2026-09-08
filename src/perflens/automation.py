@@ -42,6 +42,7 @@ _MAX_EXPORT_MAPPING_ITEMS = 64
 _MAX_EXPORT_LIMITATIONS = 64
 _MAX_EXPORT_TEXT = 512
 _MAX_COMPARISON_WARNINGS = 64
+_MAX_TEXT_EXPORT_CHARS = 1024 * 1024
 
 
 @dataclass(frozen=True, slots=True)
@@ -311,22 +312,7 @@ def write_json_export(
 
     if not isinstance(payload, Mapping):
         raise AutomationError("payloadはMappingである必要があります")
-    try:
-        candidate = Path(path).expanduser()
-        if candidate.is_symlink():
-            raise AutomationError("export先にsymlinkは指定できません")
-        output = candidate.resolve()
-        if output.is_symlink() or (output.exists() and output.is_dir()):
-            raise AutomationError("export先には通常のファイルパスを指定してください")
-        for root in protected_roots:
-            protected = Path(root).expanduser().resolve()
-            if output == protected or output.is_relative_to(protected):
-                raise AutomationError("export先をRaw/Platform保存領域の配下には指定できません")
-        output.parent.mkdir(parents=True, exist_ok=True)
-    except (OSError, RuntimeError, TypeError, ValueError) as exc:
-        if isinstance(exc, AutomationError):
-            raise
-        raise AutomationError(f"export先を準備できません: {path}") from exc
+    output = _prepare_export_path(path, protected_roots)
     temporary = None
     try:
         fd, temporary = tempfile.mkstemp(prefix=f".{output.name}.", suffix=".tmp", dir=output.parent)
@@ -345,6 +331,68 @@ def write_json_export(
                 os.unlink(temporary)
             except OSError:
                 pass
+    return output
+
+
+def write_text_export(
+    path: str | Path,
+    text: str,
+    *,
+    protected_roots: Iterable[str | Path] = (),
+) -> Path:
+    """Atomically write one bounded UTF-8 text export without invoking a shell."""
+
+    if not isinstance(text, str):
+        raise AutomationError("textは文字列である必要があります")
+    if len(text) > _MAX_TEXT_EXPORT_CHARS:
+        raise AutomationError(
+            f"text exportは最大{_MAX_TEXT_EXPORT_CHARS}文字である必要があります"
+        )
+    output = _prepare_export_path(path, protected_roots)
+    temporary = None
+    try:
+        fd, temporary = tempfile.mkstemp(
+            prefix=f".{output.name}.",
+            suffix=".tmp",
+            dir=output.parent,
+        )
+        with os.fdopen(fd, "w", encoding="utf-8", newline="\n") as stream:
+            stream.write(text)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary, output)
+        temporary = None
+    except OSError as exc:
+        raise AutomationError(f"text exportを書き込めません: {output}") from exc
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+    return output
+
+
+def _prepare_export_path(
+    path: str | Path,
+    protected_roots: Iterable[str | Path],
+) -> Path:
+    try:
+        candidate = Path(path).expanduser()
+        if candidate.is_symlink():
+            raise AutomationError("export先にsymlinkは指定できません")
+        output = candidate.resolve()
+        if output.is_symlink() or (output.exists() and output.is_dir()):
+            raise AutomationError("export先には通常のファイルパスを指定してください")
+        for root in protected_roots:
+            protected = Path(root).expanduser().resolve()
+            if output == protected or output.is_relative_to(protected):
+                raise AutomationError("export先をRaw/Platform保存領域の配下には指定できません")
+        output.parent.mkdir(parents=True, exist_ok=True)
+    except (OSError, RuntimeError, TypeError, ValueError) as exc:
+        if isinstance(exc, AutomationError):
+            raise
+        raise AutomationError(f"export先を準備できません: {path}") from exc
     return output
 
 
@@ -553,4 +601,5 @@ __all__ = [
     "load_capture_preset",
     "load_threshold_rules",
     "write_json_export",
+    "write_text_export",
 ]

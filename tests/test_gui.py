@@ -235,6 +235,85 @@ def test_history_ai_prompt_uses_retained_reanalysis_without_raw_access(monkeypat
     assert "error" not in calls
 
 
+def test_history_ai_prompt_save_uses_retained_reanalysis_and_text_writer(
+    monkeypatch, tmp_path: Path
+) -> None:
+    selected = tmp_path / "prompt.md"
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    reanalysis = object()
+
+    def fake_prompt(value):
+        calls["reanalysis"] = value
+        return "# prompt"
+
+    def fake_write(path, text, *, protected_roots):
+        calls["write"] = (path, text, tuple(protected_roots))
+        return Path(path)
+
+    monkeypatch.setattr(gui, "generate_reanalysis_ai_prompt", fake_prompt)
+    monkeypatch.setattr(gui, "write_text_export", fake_write)
+    status = SimpleNamespace(configure=lambda **kwargs: calls.__setitem__("history_status", kwargs))
+    app = SimpleNamespace(
+        _history_reanalysis=reanalysis,
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _history_status=status,
+        _set_status=lambda value: calls.__setitem__("status", value),
+    )
+
+    gui.PerfLensApp._save_history_ai_prompt(app)
+
+    assert calls["reanalysis"] is reanalysis
+    assert calls["write"][0] == str(selected)
+    assert calls["write"][1] == "# prompt"
+    assert tmp_path / "sessions" in calls["write"][2]
+    assert "AI分析文を保存しました" in calls["status"]
+
+
+def test_history_ai_prompt_save_requires_current_reanalysis() -> None:
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            raise AssertionError("再解析結果がない場合は保存ダイアログを開かない")
+
+    class _MessageBox:
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+    app = SimpleNamespace(
+        _history_reanalysis=None,
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+    )
+
+    gui.PerfLensApp._save_history_ai_prompt(app)
+
+    assert "info" in calls
+    assert "error" not in calls
+
+
 def test_history_run_reanalysis_enables_export_only_after_success() -> None:
     class _Tree:
         def get_children(self):
@@ -251,6 +330,7 @@ def test_history_run_reanalysis_enables_export_only_after_success() -> None:
         "run:history", "analyzed", "APEX", "1.0", None, None, "machine:1", "env:1", 1, True, True
     )
     export_button = _Widget()
+    ai_save_button = _Widget()
     app = SimpleNamespace(
         _history_loading_run_id="run:history",
         _history_loading_run_ids=("run:history",),
@@ -262,6 +342,8 @@ def test_history_run_reanalysis_enables_export_only_after_success() -> None:
         _history_items={"run:history": item},
         _history_open_button=None,
         _history_export_button=export_button,
+        _history_ai_prompt_button=None,
+        _history_ai_prompt_save_button=ai_save_button,
         _history_compare_button=None,
         _history_status=_Widget(),
         _history_detail=_Widget(),
@@ -280,6 +362,7 @@ def test_history_run_reanalysis_enables_export_only_after_success() -> None:
 
     assert app._history_reanalysis is reanalysis
     assert export_button.calls[-1] == {"state": "normal"}
+    assert ai_save_button.calls[-1] == {"state": "normal"}
 
 
 def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> None:

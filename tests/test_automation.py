@@ -28,6 +28,7 @@ from perflens.automation import (
     load_capture_preset,
     load_threshold_rules,
     write_json_export,
+    write_text_export,
 )
 from perflens.domain import (
     AnalysisReport,
@@ -178,6 +179,21 @@ def test_run_export_is_bounded_raw_free_and_atomic(tmp_path: Path) -> None:
         write_json_export(
             tmp_path / "platform" / "summary.json",
             payload,
+            protected_roots=(tmp_path / "platform",),
+        )
+
+
+def test_text_export_is_bounded_atomic_and_protects_managed_roots(tmp_path: Path) -> None:
+    output = write_text_export(tmp_path / "nested" / "prompt.md", "## 結論\n解析結果\n")
+
+    assert output.read_text(encoding="utf-8") == "## 結論\n解析結果\n"
+    assert output.read_bytes() == "## 結論\n解析結果\n".encode("utf-8")
+    with pytest.raises(AutomationError):
+        write_text_export(tmp_path / "too-large.txt", "x" * (1024 * 1024 + 1))
+    with pytest.raises(AutomationError):
+        write_text_export(
+            tmp_path / "platform" / "prompt.md",
+            "prompt",
             protected_roots=(tmp_path / "platform",),
         )
 

@@ -30,6 +30,7 @@ from .automation import (
     load_capture_preset,
     load_threshold_rules,
     write_json_export,
+    write_text_export,
 )
 from .comparison import (
     ComparisonError,
@@ -137,6 +138,7 @@ __all__ = [
     "load_capture_preset",
     "load_threshold_rules",
     "write_json_export",
+    "write_text_export",
     "AnalysisReport",
     "Artifact",
     "ArtifactStore",
