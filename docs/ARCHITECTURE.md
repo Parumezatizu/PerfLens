@@ -30,6 +30,7 @@ standard-library Python application:
 | Process discovery | `processes.py`, Windows ctypes adapter | `ProcessProvider` and `ProcessIdentity` |
 | Collection | `collector.py`, bundled PresentMon CLI | `CaptureBackend` |
 | Raw/session storage | `session.py`, per-session files | `SessionStore`, raw `capture.csv` |
+| Rebuildable metadata catalog | `artifact_store.py`, `catalog.py` | `FilesystemArtifactStore`, `SQLiteCatalog` |
 | PresentMon ingestion | `csv_reader.py` | `CsvReader.read()` and `CaptureData` |
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
 | Deterministic analysis | `analysis.py`, `diagnostics.py` | `AnalysisPipeline`, evidence and limitations |
@@ -94,7 +95,8 @@ the stored size and SHA-256 on every read.
 The current `sessions/<id>/capture.csv` layout remains a compatibility format.
 The target storage layer exposes `ArtifactStore` and `RunStore` ports so the
 same application service can use a local directory or a future server-backed
-store.
+store. The initial `SQLiteCatalog` is only a disposable metadata/search
+read-model; it never stores raw bytes and can be rebuilt from Run manifests.
 
 ### Normalization
 

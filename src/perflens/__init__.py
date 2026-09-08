@@ -13,6 +13,7 @@ from .ai_export import (
     generate_prompt,
 )
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
+from .catalog import CatalogError, SQLiteCatalog
 from .collector import (
     CaptureArtifact,
     CaptureBackend,
@@ -97,6 +98,7 @@ __all__ = [
     "CaptureError",
     "CaptureHandle",
     "CaptureRequest",
+    "CatalogError",
     "CollectionHandle",
     "CollectionResult",
     "Collector",
@@ -127,6 +129,7 @@ __all__ = [
     "SessionResult",
     "SessionState",
     "SessionStore",
+    "SQLiteCatalog",
     "default_session_root",
     "StatusDocument",
     "StatusReadError",

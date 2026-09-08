@@ -12,7 +12,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import BinaryIO
 
-from .domain import Artifact, Run
+from .domain import Artifact, Environment, Machine, Run
 
 
 class ArtifactStoreError(RuntimeError):
@@ -24,6 +24,8 @@ class RunManifest:
     schema_version: str
     run: Run
     artifacts: tuple[Artifact, ...] = ()
+    environment: Environment | None = None
+    machine: Machine | None = None
 
 
 _CANONICAL_URI = re.compile(r"^artifacts/[0-9a-f]{64}\.bin$")
@@ -73,10 +75,33 @@ def _parse_artifact(data: object) -> Artifact:
         raise ArtifactStoreError("manifest.artifactの検証に失敗しました") from exc
 
 
+def _parse_environment(data: object) -> Environment | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ArtifactStoreError("manifest.environmentが不正です")
+    try:
+        return Environment(**data)
+    except (TypeError, ValueError) as exc:
+        raise ArtifactStoreError("manifest.environmentの検証に失敗しました") from exc
+
+
+def _parse_machine(data: object) -> Machine | None:
+    if data is None:
+        return None
+    if not isinstance(data, dict):
+        raise ArtifactStoreError("manifest.machineが不正です")
+    try:
+        return Machine(**data)
+    except (TypeError, ValueError) as exc:
+        raise ArtifactStoreError("manifest.machineの検証に失敗しました") from exc
+
+
 class FilesystemArtifactStore:
     """Persist immutable artifacts below a root without trusting URI paths."""
 
-    _SCHEMA_VERSION = "1"
+    _SCHEMA_VERSION = "2"
+    _READABLE_SCHEMA_VERSIONS = {"1", "2"}
 
     def __init__(self, root_directory: Path | str) -> None:
         try:
@@ -131,6 +156,12 @@ class FilesystemArtifactStore:
         return replace(left, artifact_ids=()) == replace(right, artifact_ids=())
 
     def _validate_manifest(self, manifest: RunManifest) -> None:
+        if not isinstance(manifest, RunManifest) or manifest.schema_version not in self._READABLE_SCHEMA_VERSIONS:
+            raise ArtifactStoreError("manifestのschema_versionが不正です")
+        if manifest.environment is not None and manifest.run.environment_id != manifest.environment.environment_id:
+            raise ArtifactStoreError("environment snapshotとRunのIDが不一致です")
+        if manifest.machine is not None and manifest.run.machine_id != manifest.machine.machine_id:
+            raise ArtifactStoreError("machine snapshotとRunのIDが不一致です")
         artifact_ids = [item.artifact_id for item in manifest.artifacts]
         if len(set(artifact_ids)) != len(artifact_ids):
             raise ArtifactStoreError("manifestのartifact_idが重複しています")
@@ -139,7 +170,8 @@ class FilesystemArtifactStore:
         for artifact in manifest.artifacts:
             if artifact.run_id != manifest.run.run_id:
                 raise ArtifactStoreError("artifactのrun_idが不一致です")
-            self._canonical_uri(artifact.uri)
+            if self._canonical_uri(artifact.uri) != self._expected_uri(artifact.artifact_id):
+                raise ArtifactStoreError("artifact URIとartifact_idが一致しません")
 
     def _read(self, run_id: str) -> RunManifest:
         path = self._manifest_path(run_id)
@@ -148,13 +180,16 @@ class FilesystemArtifactStore:
                 raise ArtifactStoreError("manifest pathがsymlinkです")
             with path.open(encoding="utf-8") as stream:
                 data = json.load(stream)
-            if not isinstance(data, dict) or data.get("schema_version") != self._SCHEMA_VERSION:
+            if not isinstance(data, dict) or data.get("schema_version") not in self._READABLE_SCHEMA_VERSIONS:
                 raise ArtifactStoreError("manifestのschema_versionが不正です")
             raw_artifacts = data.get("artifacts", ())
             if not isinstance(raw_artifacts, (list, tuple)):
                 raise ArtifactStoreError("manifest.artifactsが配列ではありません")
             artifacts = tuple(_parse_artifact(item) for item in raw_artifacts)
-            manifest = RunManifest(self._SCHEMA_VERSION, _parse_run(data.get("run")), artifacts)
+            version = str(data["schema_version"])
+            environment = _parse_environment(data.get("environment"))
+            machine = _parse_machine(data.get("machine"))
+            manifest = RunManifest(version, _parse_run(data.get("run")), artifacts, environment, machine)
             if manifest.run.run_id != run_id:
                 raise ArtifactStoreError("manifestのID整合性が不正です")
             self._validate_manifest(manifest)
@@ -170,7 +205,9 @@ class FilesystemArtifactStore:
             raise ArtifactStoreError("Runの保存先がsymlinkです")
         directory.mkdir(parents=True, exist_ok=True)
         payload = {"schema_version": manifest.schema_version, "run": _run_to_json(manifest.run),
-                   "artifacts": [_artifact_to_json(item) for item in manifest.artifacts]}
+                   "artifacts": [_artifact_to_json(item) for item in manifest.artifacts],
+                   "environment": _json_value(asdict(manifest.environment)) if manifest.environment else None,
+                   "machine": _json_value(asdict(manifest.machine)) if manifest.machine else None}
         fd, temporary = tempfile.mkstemp(prefix=".manifest-", suffix=".tmp", dir=directory)
         try:
             with os.fdopen(fd, "w", encoding="utf-8") as stream:
@@ -187,11 +224,26 @@ class FilesystemArtifactStore:
                 except OSError:
                     pass
 
-    def register_run(self, run: Run, artifacts: tuple[Artifact, ...] = ()) -> RunManifest:
+    def register_run(
+        self,
+        run: Run,
+        artifacts: tuple[Artifact, ...] = (),
+        *,
+        environment: Environment | None = None,
+        machine: Machine | None = None,
+    ) -> RunManifest:
         if not isinstance(run, Run) or not isinstance(artifacts, tuple):
             raise ArtifactStoreError("Runとartifactsの型が不正です")
         if not all(isinstance(item, Artifact) for item in artifacts):
             raise ArtifactStoreError("artifactsにArtifact以外の値があります")
+        if environment is not None and not isinstance(environment, Environment):
+            raise ArtifactStoreError("environmentの型が不正です")
+        if machine is not None and not isinstance(machine, Machine):
+            raise ArtifactStoreError("machineの型が不正です")
+        if environment is not None and run.environment_id != environment.environment_id:
+            raise ArtifactStoreError("environment snapshotとRunのIDが不一致です")
+        if machine is not None and run.machine_id != machine.machine_id:
+            raise ArtifactStoreError("machine snapshotとRunのIDが不一致です")
         if any(item.run_id != run.run_id for item in artifacts):
             raise ArtifactStoreError("artifactのrun_idがRunと一致しません")
         if len({item.artifact_id for item in artifacts}) != len(artifacts):
@@ -209,6 +261,18 @@ class FilesystemArtifactStore:
         if existing is not None:
             if not self._same_run_metadata(existing.run, normalized_run):
                 raise ArtifactStoreError("既存Runのメタデータが衝突しています")
+            if (
+                environment is not None
+                and existing.environment is not None
+                and existing.environment != environment
+            ):
+                raise ArtifactStoreError("既存Environment snapshotの内容が衝突しています")
+            if (
+                machine is not None
+                and existing.machine is not None
+                and existing.machine != machine
+            ):
+                raise ArtifactStoreError("既存Machine snapshotの内容が衝突しています")
             provided_ids = {item.artifact_id for item in artifacts}
             if not (set(run.artifact_ids) - set(existing.run.artifact_ids)).issubset(provided_ids):
                 raise ArtifactStoreError("既存Runにないartifact_idが指定されています")
@@ -223,12 +287,18 @@ class FilesystemArtifactStore:
                 existing.run,
                 artifact_ids=tuple(dict.fromkeys((*existing.run.artifact_ids, *(item.artifact_id for item in artifacts)))),
             )
-            merged_manifest = RunManifest(existing.schema_version, merged_run, tuple(merged))
+            merged_manifest = RunManifest(
+                self._SCHEMA_VERSION,
+                merged_run,
+                tuple(merged),
+                environment if environment is not None else existing.environment,
+                machine if machine is not None else existing.machine,
+            )
             self._validate_manifest(merged_manifest)
             if merged_manifest != existing:
                 self._write(merged_manifest)
             return merged_manifest
-        manifest = RunManifest(self._SCHEMA_VERSION, normalized_run, artifacts)
+        manifest = RunManifest(self._SCHEMA_VERSION, normalized_run, artifacts, environment, machine)
         self._validate_manifest(manifest)
         self._write(manifest)
         return manifest
@@ -291,7 +361,7 @@ class FilesystemArtifactStore:
                 manifest.run,
                 artifact_ids=tuple(dict.fromkeys((*manifest.run.artifact_ids, canonical.artifact_id))),
             )
-            self._write(RunManifest(manifest.schema_version, updated_run, manifest.artifacts + (canonical,)))
+            self._write(RunManifest(self._SCHEMA_VERSION, updated_run, manifest.artifacts + (canonical,), manifest.environment, manifest.machine))
             return canonical
         except (OSError, ValueError, AttributeError) as exc:
             if isinstance(exc, ArtifactStoreError):

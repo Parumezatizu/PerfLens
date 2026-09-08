@@ -82,7 +82,7 @@ exports by default.
 
 ## ADR-009: filesystem raw artifacts with a rebuildable local catalog
 
-**Status: filesystem baseline accepted; SQLite catalog remains proposed.**
+**Status: filesystem baseline and local SQLite read model accepted; server DB remains proposed.**
 
 Raw files remain on the filesystem, immutable and content-addressed by metadata
 including SHA-256. JSON manifests and derived reports sit beside the raw data.
@@ -92,6 +92,14 @@ and SHA-256 when opening raw data. The existing v0 session directory remains a
 compatibility format and is not rewritten by this store.
 When Run search and comparison need an index, SQLite will store rebuildable
 metadata and references; it will not become the only copy of raw samples.
+The catalog schema is disposable: an incompatible old schema is rejected
+instead of being silently reused, and the application can create a new DB and
+rebuild it from the versioned raw Run manifests.
+
+The initial `SQLiteCatalog` stores Run/Artifact/Environment/Machine metadata and
+search references only. It rejects cross-Run Artifact ID reuse and conflicting
+historical Environment/Machine snapshots so catalog rows cannot silently
+rewrite provenance.
 
 SQLite is chosen for local metadata because it is embedded, transactional, and
 available without a service. PostgreSQL is reserved for a server adapter.

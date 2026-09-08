@@ -1,11 +1,12 @@
 from datetime import datetime, timezone
 from io import BytesIO
+import json
 from pathlib import Path
 
 import pytest
 
 from perflens.artifact_store import ArtifactStoreError, FilesystemArtifactStore
-from perflens.domain import Artifact, Run
+from perflens.domain import Artifact, Environment, Machine, Run
 
 
 def make_run() -> Run:
@@ -24,7 +25,58 @@ def test_manifest_round_trip_and_safe_ids(tmp_path: Path) -> None:
     loaded = store.read_manifest(run.run_id)
     assert loaded.run == run
     assert loaded.run.started_at == run.started_at
+    assert loaded.schema_version == "2"
     assert (tmp_path / "runs").is_dir()
+
+
+def test_manifest_round_trip_preserves_environment_and_machine(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = Run("run:snapshot", environment_id="env:game", machine_id="machine:1")
+    environment = Environment("env:game", "APEX", settings={"preset": "high"})
+    machine = Machine("machine:1", "windows", gpu_model="GPU")
+    store.register_run(run, environment=environment, machine=machine)
+
+    loaded = store.read_manifest(run.run_id)
+
+    assert loaded.environment == environment
+    assert loaded.machine == machine
+
+
+def test_register_rejects_conflicting_existing_snapshots(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = Run("run:snapshot-conflict", environment_id="env:game", machine_id="machine:1")
+    environment = Environment("env:game", "APEX")
+    machine = Machine("machine:1", "windows")
+    store.register_run(run, environment=environment, machine=machine)
+
+    with pytest.raises(ArtifactStoreError):
+        store.register_run(
+            run,
+            environment=Environment("env:game", "Changed"),
+        )
+    with pytest.raises(ArtifactStoreError):
+        store.register_run(
+            run,
+            machine=Machine("machine:1", "linux"),
+        )
+
+
+def test_reads_schema_v1_manifest_without_snapshots(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = Run("run:v1")
+    store.register_run(run)
+    manifest_path = next((tmp_path / "runs").glob("*/run.manifest.json"))
+    payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+    payload["schema_version"] = "1"
+    payload.pop("environment", None)
+    payload.pop("machine", None)
+    manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+
+    loaded = store.read_manifest(run.run_id)
+
+    assert loaded.schema_version == "1"
+    assert loaded.environment is None
+    assert loaded.machine is None
 
 
 def test_register_rejects_unmaterialized_artifact_references(tmp_path: Path) -> None:
