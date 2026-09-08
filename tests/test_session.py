@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from perflens.collector import CaptureArtifact, CaptureHandle, CaptureRequest
+from perflens.automation import CapturePreset
 from perflens.artifact_store import FilesystemArtifactStore
 from perflens.processes import ProcessCandidate, ProcessIdentity
 from perflens.session import SessionError, SessionOrchestrator
@@ -78,6 +79,8 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     assert capturing_status["session_id"] == handle.paths.session_id
     manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
     assert manifest["capture"]["session_name"] == handle.paths.session_id
+    assert manifest["capture"]["preset_id"] == "standard"
+    assert manifest["capture"]["preset_label"] == "標準（v2メトリクス）"
     assert manifest["analysis"]["ai_prompt_path"] == "ai_analysis_prompt.md"
 
     result = orchestrator.stop(handle)
@@ -136,6 +139,27 @@ def test_session_bridges_completed_v0_session_to_platform_artifacts(tmp_path: Pa
     raw = next(artifact for artifact in manifest.artifacts if artifact.role == "raw_capture")
     with platform_store.open(raw) as stream:
         assert stream.read() == result.paths.capture_path.read_bytes()
+
+
+def test_session_applies_named_capture_preset_to_request_and_manifest(tmp_path: Path) -> None:
+    preset = CapturePreset("compatibility", "互換", v2_metrics=False)
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        FakeCollector(),
+        capture_preset=preset,
+    )
+
+    handle = orchestrator.start(identity())
+    assert handle.request.preset_id == "compatibility"
+    assert handle.request.preset_label == "互換"
+    assert handle.request.v2_metrics is False
+    result = orchestrator.stop(handle)
+    manifest = json.loads(result.paths.manifest_path.read_text(encoding="utf-8"))
+
+    assert manifest["capture"]["preset_id"] == "compatibility"
+    assert manifest["capture"]["preset_label"] == "互換"
+    assert manifest["capture"]["v2_metrics"] is False
 
 
 def test_session_returns_v0_result_when_platform_pipeline_fails(tmp_path: Path) -> None:

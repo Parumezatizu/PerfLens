@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from .ai_export import AiAnalysisPromptBuilder
 from .analysis import AnalysisPipeline, AnalysisResult
+from .automation import CapturePreset
 from .artifact_store import FilesystemArtifactStore, RunManifest
 from .collector import (
     CaptureArtifact,
@@ -213,6 +214,7 @@ class SessionOrchestrator:
         ai_prompt_builder: AiAnalysisPromptBuilder | None = None,
         status_reader: StatusReader | None = None,
         platform_store: FilesystemArtifactStore | None = None,
+        capture_preset: CapturePreset | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -223,6 +225,9 @@ class SessionOrchestrator:
         self.ai_prompt_builder = ai_prompt_builder or AiAnalysisPromptBuilder()
         self.status_reader = status_reader or StatusReader(self.store.root_directory)
         self.platform_store = platform_store
+        if capture_preset is not None and not isinstance(capture_preset, CapturePreset):
+            raise TypeError("capture_presetはCapturePresetまたはNoneである必要があります")
+        self.capture_preset = capture_preset or CapturePreset("standard", "標準（v2メトリクス）")
         self._active: SessionHandle | None = None
 
     @property
@@ -247,7 +252,15 @@ class SessionOrchestrator:
             )
 
         paths = self.store.create(identity)
-        request = CaptureRequest(identity, paths.capture_path, session_name=paths.session_id)
+        request = CaptureRequest(
+            identity,
+            paths.capture_path,
+            v2_metrics=self.capture_preset.v2_metrics,
+            terminate_on_process_exit=self.capture_preset.terminate_on_process_exit,
+            session_name=paths.session_id,
+            preset_id=self.capture_preset.preset_id,
+            preset_label=self.capture_preset.label,
+        )
         created_at = datetime.now(timezone.utc)
         try:
             self._write_manifest(paths, identity, request, "ready", created_at, created_at)
@@ -533,6 +546,8 @@ class SessionOrchestrator:
                     "session_name": request.session_name,
                     "v2_metrics": request.v2_metrics,
                     "terminate_on_process_exit": request.terminate_on_process_exit,
+                    "preset_id": request.preset_id,
+                    "preset_label": request.preset_label,
                     "collector": _collector_json(self.collector),
                 },
                 "analysis": {

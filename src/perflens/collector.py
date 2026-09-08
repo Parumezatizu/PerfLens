@@ -36,6 +36,8 @@ class CaptureRequest:
     v2_metrics: bool = True
     terminate_on_process_exit: bool = True
     session_name: str | None = None
+    preset_id: str = "standard"
+    preset_label: str = "標準（v2メトリクス）"
 
     def __post_init__(self) -> None:
         if not isinstance(self.process_identity, ProcessIdentity):
@@ -44,6 +46,14 @@ class CaptureRequest:
             raise TypeError("v2_metricsはboolである必要があります")
         if not isinstance(self.terminate_on_process_exit, bool):
             raise TypeError("terminate_on_process_exitはboolである必要があります")
+        if not isinstance(self.preset_id, str) or not self.preset_id.strip() or len(self.preset_id) > 64:
+            raise ValueError("preset_idは1..64文字の文字列である必要があります")
+        if any(ord(character) < 0x20 or ord(character) == 0x7F for character in self.preset_id):
+            raise ValueError("preset_idに制御文字は使用できません")
+        if not isinstance(self.preset_label, str) or not self.preset_label.strip() or len(self.preset_label) > 128:
+            raise ValueError("preset_labelは1..128文字の文字列である必要があります")
+        if any(ord(character) < 0x20 or ord(character) == 0x7F for character in self.preset_label):
+            raise ValueError("preset_labelに制御文字は使用できません")
         if self.session_name is not None:
             if not isinstance(self.session_name, str) or not self.session_name.strip():
                 raise ValueError("session_nameは空でない文字列またはNoneである必要があります")
@@ -67,6 +77,8 @@ class CaptureRequest:
             )
         else:
             object.__setattr__(self, "session_name", self.session_name.strip())
+        object.__setattr__(self, "preset_id", self.preset_id.strip())
+        object.__setattr__(self, "preset_label", self.preset_label.strip())
 
 
 @dataclass(frozen=True, slots=True)

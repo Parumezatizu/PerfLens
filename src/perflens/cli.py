@@ -6,6 +6,14 @@ import argparse
 import sys
 from pathlib import Path
 
+from .automation import (
+    AutomationError,
+    build_run_export,
+    get_capture_preset,
+    load_capture_preset,
+    load_threshold_rules,
+    write_json_export,
+)
 from .artifact_store import FilesystemArtifactStore
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
@@ -46,6 +54,32 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Run/Artifact保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\platform）",
     )
+    capture.add_argument(
+        "--preset",
+        default="standard",
+        help="組み込みCapturePreset（standard / compatibility）",
+    )
+    capture.add_argument(
+        "--preset-file",
+        type=Path,
+        default=None,
+        help="カスタムCapturePresetのJSONファイル（--presetと併用不可）",
+    )
+    export = subparsers.add_parser("export", help="保存済みRunをRawなしのJSONへ書き出します")
+    export.add_argument("--run-id", required=True, help="書き出すRun ID")
+    export.add_argument("--output", type=Path, required=True, help="出力JSONファイル")
+    export.add_argument(
+        "--platform-root",
+        type=Path,
+        default=None,
+        help="Run/Artifact保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\platform）",
+    )
+    export.add_argument(
+        "--rules",
+        type=Path,
+        default=None,
+        help="閾値ルールJSON（評価だけを行い、外部コマンドは実行しません）",
+    )
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
 
@@ -53,16 +87,26 @@ def build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
     try:
+        if args.command == "export":
+            return _export(args.run_id, args.output, args.platform_root, args.rules)
         provider = WindowsProcessProvider()
         if args.command == "processes":
             return _list_processes(provider, args.all)
         if args.command == "capture":
-            return _capture(provider, args.pid, args.presentmon, args.session_root, args.platform_root)
+            return _capture(
+                provider,
+                args.pid,
+                args.presentmon,
+                args.session_root,
+                args.platform_root,
+                args.preset,
+                args.preset_file,
+            )
         if args.command == "gui":
             from .gui import run_gui
 
             return run_gui()
-    except (BundleError, ProcessDiscoveryError, CaptureError, SessionError, RuntimeError) as exc:
+    except (AutomationError, BundleError, ProcessDiscoveryError, CaptureError, SessionError, RuntimeError) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 2
     return 2
@@ -90,6 +134,8 @@ def _capture(
     presentmon_path: Path | None,
     session_root: Path | None,
     platform_root: Path | None = None,
+    preset_name: str = "standard",
+    preset_file: Path | None = None,
 ) -> int:
     # An explicit PID is an intentional user choice, so include low-score
     # candidates for that lookup while keeping automatic selection restricted
@@ -110,11 +156,18 @@ def _capture(
         )
     else:
         collector = PresentMonCliCollector(presentmon_path)
+    if preset_file is not None:
+        if preset_name != "standard":
+            raise AutomationError("--preset-fileと--presetは併用できません")
+        preset = load_capture_preset(preset_file)
+    else:
+        preset = get_capture_preset(preset_name)
     orchestrator = SessionOrchestrator(
         session_root or default_session_root(),
         provider,
         collector,
         platform_store=FilesystemArtifactStore(platform_root or default_platform_root()),
+        capture_preset=preset,
     )
     handle = orchestrator.start_candidate(candidate)
     print(f"計測中: {candidate.identity.name} (PID {candidate.identity.pid})")
@@ -126,6 +179,7 @@ def _capture(
     result = orchestrator.stop(handle)
     summary = result.analysis.summary
     print(f"計測完了: {result.paths.directory}")
+    print(f"CapturePreset: {preset.preset_id}")
     print(f"平均FPS: {summary.average_fps:.2f}")
     print(f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms")
     print(f"診断: {result.diagnostic.title}（確信度: {result.diagnostic.confidence}）")
@@ -137,6 +191,25 @@ def _capture(
     print(f"AI詳細分析文: {result.paths.ai_prompt_path}")
     if result.platform_manifest is not None:
         print(f"Platform Run: {result.platform_manifest.run.run_id}")
+    return 0
+
+
+def _export(
+    run_id: str,
+    output: Path,
+    platform_root: Path | None,
+    rules_path: Path | None,
+) -> int:
+    from .reanalysis import ReanalysisService
+
+    store = FilesystemArtifactStore(platform_root or default_platform_root())
+    result = ReanalysisService(store).analyze(run_id)
+    rules = load_threshold_rules(rules_path) if rules_path is not None else ()
+    payload = build_run_export(result, rules=rules)
+    destination = write_json_export(output, payload, protected_roots=(store.root,))
+    print(f"JSON export: {destination}")
+    print(f"Run ID: {run_id}")
+    print(f"閾値ルール: {len(rules)}件")
     return 0
 
 

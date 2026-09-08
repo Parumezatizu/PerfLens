@@ -15,6 +15,19 @@ from .ai_export import (
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .catalog import CatalogError, SQLiteCatalog
 from .analysis_engine import DeterministicAnalysisEngine
+from .automation import (
+    AutomationError,
+    CapturePreset,
+    RuleEvaluation,
+    ThresholdRule,
+    build_run_export,
+    builtin_capture_presets,
+    evaluate_threshold_rules,
+    get_capture_preset,
+    load_capture_preset,
+    load_threshold_rules,
+    write_json_export,
+)
 from .comparison import (
     ComparisonError,
     ComparisonInput,
@@ -109,6 +122,17 @@ __all__ = [
     "ArtifactStoreError",
     "AnalysisEngine",
     "DeterministicAnalysisEngine",
+    "AutomationError",
+    "CapturePreset",
+    "RuleEvaluation",
+    "ThresholdRule",
+    "build_run_export",
+    "builtin_capture_presets",
+    "evaluate_threshold_rules",
+    "get_capture_preset",
+    "load_capture_preset",
+    "load_threshold_rules",
+    "write_json_export",
     "AnalysisReport",
     "Artifact",
     "ArtifactStore",

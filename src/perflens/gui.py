@@ -19,6 +19,7 @@ from time import monotonic
 from typing import Any, Literal
 
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
+from .automation import CapturePreset, builtin_capture_presets
 from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .comparison import ComparisonInput, DeterministicComparisonEngine
@@ -364,6 +365,14 @@ class PerfLensApp:
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
         self._capture_focus_warning: str | None = None
+        self._capture_presets: dict[str, CapturePreset] = {
+            preset.preset_id: preset for preset in builtin_capture_presets()
+        }
+        self._capture_preset_display: dict[str, str] = {
+            f"{preset.preset_id} — {preset.label}": preset.preset_id
+            for preset in self._capture_presets.values()
+        }
+        self._capture_preset_var: Any = None
         self._history_window: Any = None
         self._history_tree: Any = None
         self._history_items: dict[str, SessionBrowserItem] = {}
@@ -720,6 +729,18 @@ class PerfLensApp:
             style="InsetBody.TLabel",
         )
         self._selected_game.pack(side="left", fill="x", expand=True)
+        preset_box = self._ttk.Frame(selection_card, style="Inset.TFrame")
+        preset_box.pack(side="right", padx=(12, 10))
+        self._ttk.Label(preset_box, text="計測設定", style="InsetSubtitle.TLabel").pack(side="left", padx=(0, 6))
+        preset_values = tuple(self._capture_preset_display)
+        self._capture_preset_var = self._tk.StringVar(value=preset_values[0])
+        self._ttk.Combobox(
+            preset_box,
+            textvariable=self._capture_preset_var,
+            values=preset_values,
+            state="readonly",
+            width=19,
+        ).pack(side="left")
         self._start_button = self._ttk.Button(
             selection_card,
             text="計測を開始  →",
@@ -1021,6 +1042,12 @@ class PerfLensApp:
             return
         if self._provider is None:
             return
+        selected_display = self._capture_preset_var.get() if self._capture_preset_var is not None else ""
+        preset_id = self._capture_preset_display.get(selected_display, "")
+        preset = self._capture_presets.get(preset_id)
+        if preset is None:
+            self._messagebox.showerror("計測を開始できません", "計測設定が不正です")
+            return
         if self._history_window is not None:
             self._close_history_browser()
         try:
@@ -1038,6 +1065,7 @@ class PerfLensApp:
                 self._provider,
                 collector,
                 platform_store=platform_store,
+                capture_preset=preset,
             )
         except (ArtifactStoreError, BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
             self._orchestrator = None

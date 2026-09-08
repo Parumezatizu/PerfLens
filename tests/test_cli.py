@@ -8,6 +8,8 @@ def test_parser_exposes_process_capture_and_gui_commands() -> None:
 
     assert parser.parse_args(["processes"]).command == "processes"
     assert parser.parse_args(["capture", "--pid", "42"]).command == "capture"
+    assert parser.parse_args(["capture", "--preset", "compatibility"]).preset == "compatibility"
+    assert parser.parse_args(["export", "--run-id", "run:1", "--output", "out.json"]).command == "export"
     assert parser.parse_args(["gui"]).command == "gui"
 
 
