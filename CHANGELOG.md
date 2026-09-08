@@ -43,7 +43,10 @@
 - Added validated source-neutral session-browser and frame-time read models
   with quality/stutter provenance, deterministic decimation, and no CSV or
   Collector access in commit `9bc21fc`.
+- Added a post-capture Tkinter frame-time chart that consumes the bounded read
+  model, keeps capture-time UI quiet, and falls back to the existing v0 result
+  when optional platform/view work fails in commit `b4ab9d6`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `VIZ-002`: render the frame-time read model in
-  the post-capture result page without doing visualization work during capture.
+- The next executable task is `VIZ-003`: add a local session browser backed by
+  Run manifests and read models without CSV parsing in the UI.
