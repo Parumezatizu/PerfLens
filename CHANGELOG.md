@@ -27,7 +27,11 @@
   Environment and evidence provenance, and connects normalization to the
   deterministic AnalysisReport without writing Raw Storage in commit
   `1489651`.
+- Added a read-only v0 SessionStore importer that copies known legacy files
+  into immutable Run/Artifact storage, preserves the source, validates PID and
+  status identity, detects source changes, and prevents partial target imports
+  in commit `bbaeffe`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `IMPORT-001`: bridge legacy v0 sessions into the
-  new Run/Artifact manifest without changing legacy raw files.
+- The next executable task is `REPORT-001`: persist normalized/analysis output
+  as versioned Derived Artifacts without modifying Raw Artifacts.

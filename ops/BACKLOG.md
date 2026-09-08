@@ -6,9 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `IMPORT-001` **READY** — Add a read-only compatibility importer from a v0
-  SessionStore directory into a new Run/Artifact manifest without deleting or
-  rewriting the legacy session files.
+- `REPORT-001` **READY** — Persist normalized/analysis results as versioned
+  Derived Artifacts without modifying Raw Artifacts, and make reanalysis
+  idempotent from the stored Run manifest.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -56,6 +56,9 @@ hash and add the next task to `READY`.
 - `REANALYZE-001` — Read-only Raw Run → Normalize → Deterministic Analysis
   service with Environment and evidence provenance validation, commit
   `1489651`.
+- `IMPORT-001` — Read-only v0 SessionStore compatibility importer with
+  immutable Run/Artifact output, source fingerprint checks, optional-file
+  support, and safe rollback/preflight behavior, commit `bbaeffe`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

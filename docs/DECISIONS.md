@@ -220,7 +220,7 @@ or mutate raw files. A caller may supply an Environment only when it matches
 the stored snapshot exactly; otherwise historical analysis conditions could be
 silently changed. Dataset and report evidence references must remain inside the
 Run's Manifest artifacts. The result is returned in memory until derived-report
-artifact persistence and a v0 session importer are designed.
+artifact persistence is implemented.
 
 ## ADR-018: legacy session import is additive and source-read-only
 
