@@ -6,17 +6,14 @@ starting point when no human decision is required.
 
 ## P0
 
-- `COMPARE-001` **READY** — Implement same-machine A/B comparison with
-  compatible metric definitions, explicit missing-data warnings, and no raw
-  artifact mutation.
+- `VIZ-001` **READY** — Add read-model-based session browser and frame-time
+  views without parsing CSV or running collection logic in the UI.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
 ## P1
-
-- `VIZ-001` — Add read-model-based session browser and frame-time charts.
 
 ## P2
 
@@ -63,6 +60,9 @@ hash and add the next task to `READY`.
 - `INTEGRATE-001` — Additive capture completion bridge from the existing v0
   session files to Run/Raw/Normalized/Analysis Artifacts, enabled by default
   in GUI/CLI with failure warnings and v0 compatibility, commit `6dfce0e`.
+- `COMPARE-001` — Deterministic same-machine A/B comparison of Run snapshots
+  and AnalysisReports with definition checks, explicit missing-data warnings,
+  evidence retention, and no Raw Storage access, commit `aab6b42`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

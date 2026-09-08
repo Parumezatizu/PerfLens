@@ -11,32 +11,32 @@ PresentMon behind collector/normalizer adapters.
 ## Current phase
 
 Phase 1/2/4 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
-`ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`, and
-`INTEGRATE-001` are complete:
+`ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`,
+`INTEGRATE-001`, and `COMPARE-001` are complete:
 source-neutral domain contracts, immutable filesystem artifacts, versioned Run
 manifests, a disposable SQLite metadata catalog, a deterministic versioned
 analysis report boundary, a PresentMon-to-NormalizedDataset adapter, a
 read-only reanalysis service, a safe v0 compatibility importer, deterministic
-Derived Artifact persistence, and the end-to-end capture bridge are in place.
-The next executable task is `COMPARE-001` in `ops/BACKLOG.md`: compare
-compatible completed Runs without touching Raw Storage. UI design is
-documented, but visual changes are deliberately deferred until the read models
-stabilize.
+Derived Artifact persistence, the end-to-end capture bridge, and a
+Raw-independent same-machine comparison read model are in place. The next
+executable task is `VIZ-001` in `ops/BACKLOG.md`: provide UI read models and
+frame-time views without CSV parsing in the UI. UI design is documented, and
+implementation can now build on stable analysis/comparison contracts.
 
 ## Baseline
 
-- Last platform commit: `6dfce0e`.
-- Previous platform commit: `3b28d03`.
+- Last platform commit: `aab6b42`.
+- Previous platform commit: `6dfce0e`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `281 passed, 1 skipped`; the
+- Existing verification from the last code change: `289 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `COMPARE-001`.
+  escalation rules are now committed. The next task is `VIZ-001`.
 
 ## Design decisions in force
 
@@ -74,6 +74,9 @@ stabilize.
 - `INTEGRATE-001` invokes the compatibility importer and Derived persistence
   only after v0 completion files are durable. GUI/CLI use a separate platform
   root; platform failure is a warning and never erases the v0 result.
+- `COMPARE-001` compares Run/Environment/Machine snapshots and AnalysisReports
+  without opening Raw Storage. Definition differences, missing metrics, and
+  missing snapshots remain explicit warnings and result fields.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -108,6 +111,9 @@ stabilize.
 - The independent INTEGRATE-001 review found no major or medium risk across
   v0 compatibility, GUI/CLI initialization, Raw provenance, failure warnings,
   and worker-thread behavior.
+- The independent COMPARE-001 review found and verified fixes for nested input
+  types, snapshot attributes, missing/empty metrics, definition mismatch
+  evidence retention, and protocol alignment; no major or medium risk remains.
 
 ## Resume command
 

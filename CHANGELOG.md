@@ -37,7 +37,10 @@
 - Connected completed capture sessions to Run/Raw/Normalized/Analysis Artifact
   persistence in GUI and CLI, with a configurable CLI platform root and
   failure warnings that preserve the v0 result, in commit `6dfce0e`.
+- Added a Raw-independent same-machine A/B comparison read model with
+  snapshot compatibility checks, explicit missing/definition warnings,
+  delta/relative-delta values, and evidence retention in commit `aab6b42`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `COMPARE-001`: compare compatible same-machine
-  Runs with explicit missing-data warnings without touching Raw Artifacts.
+- The next executable task is `VIZ-001`: add session browser and frame-time
+  views over read models without CSV parsing in the UI.
