@@ -240,14 +240,22 @@ IDs, and warnings, without reopening either Run's Raw artifacts.
 The single-Run history view likewise retains the worker's `ReanalysisResult`
 and can export it through the same bounded writer; selecting another Run or
 closing the history window invalidates that export state.
+The same retained result can produce a deterministic, offline AI handoff for
+manual pasting. `build_reanalysis_ai_payload()` and
+`generate_reanalysis_ai_prompt()` consume only the result already produced by
+the worker; they do not reopen Raw Storage. The handoff contains bounded
+Run/Environment/Machine snapshots, normalization counts, AnalysisReport data,
+and explicit limitations. Persisted strings are redacted for paths and
+Markdown fences before they enter the untrusted JSON block.
 
 ### AI interpretation
 
 The AI handoff receives an `AnalysisReport` and bounded evidence, not an
 untrusted collector schema or an instruction-bearing raw log by default. The
-existing offline Markdown prompt is an adapter. It must state metric
-definitions, provenance, missing data, confidence, and the distinction between
-observation and hypothesis.
+existing offline Markdown prompt is an adapter. Both current-session and
+historical-Run prompts state metric definitions, provenance, missing data,
+confidence, and the distinction between observation and hypothesis. AI output
+cannot modify Raw Storage or replace deterministic metrics.
 
 ## Domain concepts
 

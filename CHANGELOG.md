@@ -78,7 +78,12 @@
   worker carries its existing immutable ReanalysisResult to the GUI, and the
   export action is enabled only for the current successful selection. No Raw
   reread or second analysis pass is performed.
+- Added historical single-Run AI handoff in commit `cffbca8`: the GUI copies a
+  deterministic, bounded prompt from the retained ReanalysisResult without
+  reopening Raw Storage. Persisted metadata is path-redacted and Markdown-fence
+  safe, while the fixed response format keeps observation separate from
+  hypotheses.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `AUTO-002`: add a GUI action to save the current
-  completed Run's Raw-free summary JSON without requiring a command line.
+- The next executable task is `AUTO-006`: save the historical Run AI handoff to
+  a user-selected text file without reopening Raw Storage.

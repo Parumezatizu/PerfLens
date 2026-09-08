@@ -452,3 +452,23 @@ queue payload remains compatible with the old three-item payload, but an old
 payload cannot enable export because it has no reanalysis result. Destination
 protection and atomic writing use the same local automation writer as the
 completed-result and comparison exports.
+
+## ADR-032: historical AI handoff consumes deterministic reanalysis output
+
+**Status: accepted for the first historical AI handoff.**
+
+The history browser's AI action consumes only the immutable
+`ReanalysisResult` retained from the current successful worker request. It
+does not reopen Raw Storage, reread CSV, run a second analysis, or contact an
+external AI service. `build_reanalysis_ai_payload()` reuses the bounded
+Run-summary boundary and includes only Run/Environment/Machine snapshots,
+normalization counts, the deterministic AnalysisReport, and threshold-rule
+outcomes.
+
+Because persisted metadata is untrusted input, the AI-specific handoff
+sanitizes all string keys and values for absolute paths and Markdown fence
+characters, applies depth/item/text limits, and validates strict JSON. The
+fixed Markdown prompt instructs the external AI to treat the JSON as data,
+separate observation from hypothesis, and preserve missing-value limitations.
+The first GUI action copies the prompt to the clipboard; saving it as a file
+is a separate follow-up so the simple path remains explicit and bounded.

@@ -195,7 +195,11 @@ single-Run reanalysis. `AUTO-004` is implemented in commit `e208324`: the
 history worker carries its already-produced ReanalysisResult to the UI, and
 the single-Run export is enabled only for the current, successful selection.
 The next desktop automation slice is `AUTO-005`: expose a bounded AI handoff
-for a historical Run without reopening Raw in the UI.
+for a historical Run without reopening Raw in the UI. `AUTO-005` is
+implemented in commit `cffbca8`: the history browser copies a deterministic,
+Raw-free prompt from the worker's retained ReanalysisResult, with path and
+Markdown-fence sanitization. The next desktop automation slice is `AUTO-006`:
+save that same historical AI prompt to a user-selected text file.
 
 ## Phase 7 — optional distributed platform
 
