@@ -65,6 +65,9 @@ new Run/Artifact manifest; legacy files are never overwritten or deleted.
 `REPORT-001` adds deterministic, versioned `normalized` and `analysis` JSON
 Derived Artifacts with Run-scoped content IDs, provenance retention, and
 failure rollback that never targets Raw Artifacts.
+`INTEGRATE-001` connects the existing capture completion path to that importer
+and persistence service. GUI/CLI use a separate platform root by default, and
+platform persistence failures do not erase a valid v0 session result.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
 analysis output can be regenerated from a raw Run with the same engine version

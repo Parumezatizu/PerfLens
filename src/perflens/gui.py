@@ -16,6 +16,7 @@ from pathlib import Path
 from time import monotonic
 from typing import Any, Literal
 
+from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
 from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .collector import CaptureError, PresentMonCliCollector
@@ -25,6 +26,7 @@ from .session import (
     SessionHandle,
     SessionOrchestrator,
     SessionResult,
+    default_platform_root,
     default_session_root,
 )
 
@@ -967,12 +969,14 @@ class PerfLensApp:
                 upstream_tag=bundle.upstream_tag,
                 upstream_commit=bundle.commit,
             )
+            platform_store = FilesystemArtifactStore(default_platform_root())
             self._orchestrator = SessionOrchestrator(
                 self._session_root,
                 self._provider,
                 collector,
+                platform_store=platform_store,
             )
-        except (BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
+        except (ArtifactStoreError, BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
             self._orchestrator = None
             self._handle = None
             self._messagebox.showerror("計測を開始できません", str(exc))

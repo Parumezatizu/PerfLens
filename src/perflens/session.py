@@ -13,6 +13,7 @@ from typing import Any, Literal
 
 from .ai_export import AiAnalysisPromptBuilder
 from .analysis import AnalysisPipeline, AnalysisResult
+from .artifact_store import FilesystemArtifactStore, RunManifest
 from .collector import (
     CaptureArtifact,
     CaptureBackend,
@@ -22,6 +23,8 @@ from .collector import (
 )
 from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
+from .derived_artifacts import DerivedArtifactService
+from .legacy_import import LegacySessionImporter
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
 from .status_reader import StatusReadError, StatusReader
@@ -45,6 +48,16 @@ def default_session_root() -> Path:
         if local_app_data:
             return Path(local_app_data) / "PerfLens" / "sessions"
     return Path("sessions")
+
+
+def default_platform_root() -> Path:
+    """Return the separate local root for Run/Artifact platform storage."""
+
+    if os.name == "nt":
+        local_app_data = os.environ.get("LOCALAPPDATA")
+        if local_app_data:
+            return Path(local_app_data) / "PerfLens" / "platform"
+    return Path("platform")
 
 
 class SessionError(RuntimeError):
@@ -85,6 +98,7 @@ class SessionResult:
     analysis: AnalysisResult
     diagnostic: BottleneckDiagnostic
     warnings: tuple[str, ...] = ()
+    platform_manifest: RunManifest | None = None
 
 
 class SessionStore:
@@ -196,6 +210,7 @@ class SessionOrchestrator:
         bottleneck_analyzer: BottleneckAnalyzer | None = None,
         ai_prompt_builder: AiAnalysisPromptBuilder | None = None,
         status_reader: StatusReader | None = None,
+        platform_store: FilesystemArtifactStore | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -205,6 +220,7 @@ class SessionOrchestrator:
         self.bottleneck_analyzer = bottleneck_analyzer or BottleneckAnalyzer()
         self.ai_prompt_builder = ai_prompt_builder or AiAnalysisPromptBuilder()
         self.status_reader = status_reader or StatusReader(self.store.root_directory)
+        self.platform_store = platform_store
         self._active: SessionHandle | None = None
 
     @property
@@ -372,7 +388,28 @@ class SessionOrchestrator:
                 completed_at,
                 artifact=artifact,
             )
-            return SessionResult(handle.paths, artifact, capture, analysis, diagnostic, warnings)
+            platform_manifest: RunManifest | None = None
+            if self.platform_store is not None:
+                try:
+                    imported = LegacySessionImporter(self.platform_store).import_session(
+                        handle.paths.directory
+                    )
+                    platform_manifest = DerivedArtifactService(self.platform_store).persist(
+                        imported.run.run_id
+                    ).manifest
+                except Exception as exc:
+                    warnings = warnings + (
+                        f"Platform Artifact連携に失敗しました: {type(exc).__name__}",
+                    )
+            return SessionResult(
+                handle.paths,
+                artifact,
+                capture,
+                analysis,
+                diagnostic,
+                warnings,
+                platform_manifest,
+            )
         except Exception as exc:
             handle.state = "failed"
             failed_at = datetime.now(timezone.utc)

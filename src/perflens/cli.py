@@ -6,10 +6,11 @@ import argparse
 import sys
 from pathlib import Path
 
+from .artifact_store import FilesystemArtifactStore
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
-from .session import SessionError, SessionOrchestrator, default_session_root
+from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -39,6 +40,12 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="セッション保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\sessions）",
     )
+    capture.add_argument(
+        "--platform-root",
+        type=Path,
+        default=None,
+        help="Run/Artifact保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\platform）",
+    )
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
 
@@ -50,7 +57,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "processes":
             return _list_processes(provider, args.all)
         if args.command == "capture":
-            return _capture(provider, args.pid, args.presentmon, args.session_root)
+            return _capture(provider, args.pid, args.presentmon, args.session_root, args.platform_root)
         if args.command == "gui":
             from .gui import run_gui
 
@@ -82,6 +89,7 @@ def _capture(
     pid: int | None,
     presentmon_path: Path | None,
     session_root: Path | None,
+    platform_root: Path | None = None,
 ) -> int:
     # An explicit PID is an intentional user choice, so include low-score
     # candidates for that lookup while keeping automatic selection restricted
@@ -106,6 +114,7 @@ def _capture(
         session_root or default_session_root(),
         provider,
         collector,
+        platform_store=FilesystemArtifactStore(platform_root or default_platform_root()),
     )
     handle = orchestrator.start_candidate(candidate)
     print(f"計測中: {candidate.identity.name} (PID {candidate.identity.pid})")
@@ -126,6 +135,8 @@ def _capture(
         print(f"警告: {warning}", file=sys.stderr)
     print(f"元CSV: {result.paths.capture_path}")
     print(f"AI詳細分析文: {result.paths.ai_prompt_path}")
+    if result.platform_manifest is not None:
+        print(f"Platform Run: {result.platform_manifest.run.run_id}")
     return 0
 
 

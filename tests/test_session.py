@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from perflens.collector import CaptureArtifact, CaptureHandle, CaptureRequest
+from perflens.artifact_store import FilesystemArtifactStore
 from perflens.processes import ProcessCandidate, ProcessIdentity
 from perflens.session import SessionError, SessionOrchestrator
 from perflens.status_reader import StatusReader
@@ -109,6 +110,48 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     assert str(tmp_path) not in ai_prompt
     ai_payload = json.loads(ai_prompt.split("```json\n", 1)[1].split("\n```", 1)[0])
     assert ai_payload["status_values"]["state"] == "analyzing"
+
+
+def test_session_bridges_completed_v0_session_to_platform_artifacts(tmp_path: Path) -> None:
+    platform_store = FilesystemArtifactStore(tmp_path / "platform")
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions", FakeProvider(), FakeCollector(), platform_store=platform_store
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+
+    assert result.platform_manifest is not None
+    manifest = result.platform_manifest
+    assert manifest.run.run_id == f"legacy:{result.paths.session_id}"
+    assert {artifact.role for artifact in manifest.artifacts} >= {
+        "raw_capture", "normalized", "analysis"
+    }
+    assert all(artifact.producer for artifact in manifest.artifacts)
+    raw = next(artifact for artifact in manifest.artifacts if artifact.role == "raw_capture")
+    with platform_store.open(raw) as stream:
+        assert stream.read() == result.paths.capture_path.read_bytes()
+
+
+def test_session_returns_v0_result_when_platform_pipeline_fails(tmp_path: Path) -> None:
+    class FailingPlatformStore(FilesystemArtifactStore):
+        def put(self, artifact, source):
+            raise OSError("platform store unavailable")
+
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        FakeCollector(),
+        platform_store=FailingPlatformStore(tmp_path / "platform"),
+    )
+
+    handle = orchestrator.start(identity())
+    result = orchestrator.stop(handle)
+
+    assert result.platform_manifest is None
+    assert result.paths.analysis_path.is_file()
+    assert result.paths.ai_prompt_path.is_file()
+    assert handle.state == "completed"
+    assert any("Platform Artifact連携に失敗しました" in warning for warning in result.warnings)
 
 
 def test_session_revalidates_process_before_creating_capture(tmp_path: Path) -> None:

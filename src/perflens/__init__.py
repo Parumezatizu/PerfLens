@@ -78,6 +78,7 @@ from .session import (
     SessionResult,
     SessionState,
     SessionStore,
+    default_platform_root,
     default_session_root,
 )
 from .status_reader import StatusDocument, StatusReadError, StatusReader
@@ -149,6 +150,7 @@ __all__ = [
     "SessionStore",
     "SQLiteCatalog",
     "default_session_root",
+    "default_platform_root",
     "StatusDocument",
     "StatusReadError",
     "StatusReader",

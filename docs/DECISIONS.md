@@ -251,3 +251,20 @@ current two-stage persistence attempt. Raw roles cannot be passed to the
 rollback operation. A future transactional remote store may provide a stronger
 batch primitive, but the local path must already leave the raw Run valid after
 normal write failures.
+
+## ADR-020: capture integration is additive and failure-tolerant
+
+**Status: accepted for the first end-to-end platform bridge.**
+
+The existing `SessionOrchestrator` remains responsible for the v0 session
+directory and completes its manifest, status, CSV, analysis JSON, and AI prompt
+before invoking the platform bridge. When a `FilesystemArtifactStore` is
+injected, it calls `LegacySessionImporter` and `DerivedArtifactService` using a
+separate platform root. GUI and CLI enable this path by default; a caller can
+still omit the store for compatibility tests or legacy-only operation.
+
+Failure in the optional platform store is reported in `SessionResult.warnings`
+and does not rewrite a completed v0 session as failed. This preserves the
+user-visible local result while making platform persistence retryable from the
+unchanged session directory. The bridge runs in the existing stop worker path,
+not in the Tk event loop.

@@ -37,16 +37,17 @@ standard-library Python application:
 | Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
 | Derived result persistence | `derived_artifacts.py` | deterministic normalized/analysis JSON Artifacts with Raw separation |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
+| Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
 | Presentation | `gui.py`, `cli.py` | application-facing result view |
 
-`SessionOrchestrator` currently connects all of these concerns. That is useful
-for the first workflow, but it also means a session is acting as Run, the
-filesystem is acting as both raw store and catalog, and PresentMon CSV concepts
-are still visible in the public ingestion model. There is no comparison
-engine, general artifact catalog, normalized cross-source dataset, or real
-visualization model yet.
+`SessionOrchestrator` currently connects the v0 concerns and, when a platform
+store is injected, adds the compatibility bridge after the v0 files are
+complete. The GUI and CLI inject a separate default platform root; the v0
+session directory remains readable and authoritative for the legacy workflow.
+There is no comparison engine, general artifact catalog, normalized cross-source
+dataset, or real visualization model yet.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
@@ -57,7 +58,10 @@ without writing Raw Storage. Its result is an in-memory read model;
 Repeated persistence is content-addressed and idempotent; a failed two-stage
 write rolls back only newly created Derived Artifacts. `LegacySessionImporter`
 bridges an old SessionStore directory into a separate ArtifactStore without
-touching the source files.
+touching the source files. `SessionOrchestrator` invokes the importer and
+persistence service only after the existing completed manifest, status, CSV,
+and AI prompt are durable; a platform-store failure becomes a warning while
+the v0 result remains available.
 
 ## Target boundaries
 
