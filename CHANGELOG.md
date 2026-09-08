@@ -9,3 +9,4 @@
 - Added quality and performance gate documents under `docs/`.
 - Recorded the source-neutral domain, local-first storage, technology, timebase,
   remote boundary, and deterministic-AI decisions.
+- Recorded in commit `8442c0c`; the next executable task is `PLAT-001`.

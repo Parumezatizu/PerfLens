@@ -47,4 +47,4 @@ hash and add the next task to `READY`.
 - `ANALYSIS-001` — PresentMon CSV quality-aware normalization and compatibility
   tests, commit `f313c2c`.
 - `DOCS-001` — Platform architecture proposal and autonomous project records,
-  current work in progress.
+  commit `8442c0c`.

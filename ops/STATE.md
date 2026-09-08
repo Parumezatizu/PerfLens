@@ -18,6 +18,7 @@ are intentionally later phases.
 ## Baseline
 
 - Last code commit: `f313c2c`.
+- Last architecture/operations commit: `8442c0c`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
@@ -26,6 +27,8 @@ are intentionally later phases.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
 - Existing verification from the last code change: `196 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
+- The canonical `docs/` and `ops/` structure, autonomous work order, and
+  escalation rules are now committed. The next task remains `PLAT-001`.
 
 ## Design decisions in force
 
