@@ -31,7 +31,7 @@ standard-library Python application:
 | Collection | `collector.py`, bundled PresentMon CLI | `CaptureBackend` |
 | Raw/session storage | `session.py`, per-session files | `SessionStore`, raw `capture.csv` |
 | Rebuildable metadata catalog | `artifact_store.py`, `catalog.py` | `FilesystemArtifactStore`, `SQLiteCatalog` |
-| PresentMon ingestion | `csv_reader.py` | `CsvReader.read()` and `CaptureData` |
+| PresentMon ingestion | `csv_reader.py`, `normalizer.py` | `CsvReader`, `PresentMonNormalizer`, and `NormalizedDataset` |
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
 | Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
 | Status input | `status_reader.py` | bounded, safe status parsing |
@@ -114,6 +114,13 @@ quality issues. The analysis layer receives canonical metric IDs, units,
 timestamps, provenance, and quality flags. Names such as `MsBetweenPresents`,
 `CPUBusy`, or an HWiNFO column must not be required by analysis code.
 
+The current `PresentMonNormalizer` opens the immutable raw Artifact through the
+`ArtifactStore`, reuses `CsvReader`'s existing conversion and validation path,
+and emits canonical `Sample`s plus a bounded `normalization_quality` Event.
+Aggregate skip, invalid-telemetry, timestamp, identity, and parser-issue facts
+are retained as Event attributes; per-row invalid telemetry attribution remains
+a later quality-model extension.
+
 The first canonical time representation should be an integer nanosecond offset
 from the Run's monotonic origin. Source wall-clock and QPC metadata remain in a
 timebase descriptor. This avoids float drift and makes alignment explicit;
@@ -141,7 +148,8 @@ published value an explicit key, unit, scope, description, and definition
 version. Stutter candidates are derived `Event`s; their IDs and metric IDs are
 stable and bounded by the domain ID limit. A normalized dataset does not yet
 carry source parser skip counts, so that metric remains `None` rather than
-being reported as zero. Normalized input events are preserved in the report,
+being reported as zero; the PresentMon normalizer retains that fact in its
+quality Event. Normalized input events are preserved in the report,
 but are not automatically attributed to every metric until event-to-metric
 provenance rules are defined.
 

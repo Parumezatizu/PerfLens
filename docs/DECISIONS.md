@@ -183,9 +183,28 @@ caller at runtime.
 
 Raw artifact IDs are carried as metric evidence. Derived event IDs are linked
 only where they support an event-related result; missing normalized quality
-facts such as source-parser skipped-row counts remain `None` and are called out
-as limitations. This keeps the report honest until the normalized quality
-contract is extended. Normalized input events are retained in the report, with
-duplicate or derived-ID collisions rejected; they are not automatically
+facts such as source-parser skipped-row counts remain `None` in the current
+structured metric surface (the normalizer still retains them in its quality
+Event) and are called out as limitations. This keeps the report honest until
+the normalized quality contract is extended. Normalized input events are
+retained in the report, with duplicate or derived-ID collisions rejected; they
+are not automatically
 attached to metrics without a metric-specific provenance rule. This preserves
 the legacy `AnalysisPipeline`/summary API for v0 clients.
+
+## ADR-016: PresentMon normalization reuses the CSV compatibility reader
+
+**Status: accepted for the first normalizer adapter.**
+
+`PresentMonNormalizer` reads a single `raw_capture` Artifact through the
+`ArtifactStore` and uses `CsvReader`'s stream path for alias detection, unit
+conversion, row rejection, and bounded quality collection. It emits
+source-neutral `Sample`s with canonical units, nanosecond timestamps, the raw
+Artifact reference, and grouped missing-telemetry flags. Aggregate parser
+facts are retained in a bounded `normalization_quality` Event rather than
+exposing `CaptureQuality` to the Analysis Engine.
+
+The current `CsvReader.read_stream()` consumes and closes its input binary
+stream; this ownership is explicit and is suitable for the internal
+`ArtifactStore` boundary. A future public streaming API may change ownership,
+but must preserve the existing path/stream parsing equivalence tests.

@@ -52,6 +52,7 @@ from .ports import (
     Normalizer,
 )
 from .models import CaptureData, CaptureQuality, DetectedColumns, FrameSample, QualityIssue
+from .normalizer import NormalizationError, PresentMonNormalizer
 from .metrics import (
     ANALYSIS_DEFINITION_VERSION,
     METRIC_DEFINITIONS,
@@ -149,6 +150,8 @@ __all__ = [
     "Machine",
     "NormalizedDataset",
     "Normalizer",
+    "NormalizationError",
+    "PresentMonNormalizer",
     "Run",
     "RunManifest",
     "Sample",

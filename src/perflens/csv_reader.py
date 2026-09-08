@@ -3,10 +3,11 @@
 from __future__ import annotations
 
 import csv
+import io
 import math
 import re
 from pathlib import Path
-from typing import Iterable
+from typing import BinaryIO, Iterable
 
 from .models import (
     CaptureData, CaptureQuality, DetectedColumns, FrameSample, FrameTimeUnit, QualityIssue,
@@ -138,22 +139,57 @@ class CsvReader:
         *,
         expected_process_id: int | None = None,
     ) -> CaptureData:
+        self._validate_expected_process_id(expected_process_id)
+        try:
+            source_path = Path(path).expanduser().resolve()
+        except (OSError, RuntimeError, ValueError) as exc:
+            raise CsvReadError(f"CSVのパスを解決できません: {path!s}: {exc}") from exc
+        try:
+            with source_path.open("rb") as stream:
+                return self.read_stream(
+                    stream,
+                    source_path=source_path,
+                    expected_process_id=expected_process_id,
+                )
+        except (OSError, UnicodeError, csv.Error) as exc:
+            raise CsvReadError(f"CSVを読み取れません: {source_path}: {exc}") from exc
+
+    def read_stream(
+        self,
+        stream: BinaryIO,
+        *,
+        source_path: str | Path = "<stream>",
+        expected_process_id: int | None = None,
+    ) -> CaptureData:
+        """Read one UTF-8-SIG CSV from a binary stream.
+
+        The stream is consumed and closed by this method.  Keeping the same
+        ``_read_rows`` path as :meth:`read` ensures that source adapters do not
+        have to duplicate column detection, unit conversion, or quality rules.
+        """
+
+        self._validate_expected_process_id(expected_process_id)
+        try:
+            display_path = Path(source_path)
+        except (TypeError, ValueError) as exc:
+            raise CsvReadError(f"CSVのパスが不正です: {source_path!s}: {exc}") from exc
+        try:
+            with io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text_stream:
+                reader = csv.DictReader(text_stream, strict=True)
+                return self._read_rows(display_path, reader, expected_process_id)
+        except CsvReadError:
+            raise
+        except (OSError, UnicodeError, csv.Error, TypeError, ValueError) as exc:
+            raise CsvReadError(f"CSVを読み取れません: {display_path}: {exc}") from exc
+
+    @staticmethod
+    def _validate_expected_process_id(expected_process_id: int | None) -> None:
         if expected_process_id is not None and (
             isinstance(expected_process_id, bool)
             or not isinstance(expected_process_id, int)
             or expected_process_id <= 0
         ):
             raise ValueError("expected_process_idは正の整数またはNoneである必要があります")
-        try:
-            source_path = Path(path).expanduser().resolve()
-        except (OSError, RuntimeError, ValueError) as exc:
-            raise CsvReadError(f"CSVのパスを解決できません: {path!s}: {exc}") from exc
-        try:
-            with source_path.open("r", encoding="utf-8-sig", newline="") as stream:
-                reader = csv.DictReader(stream, strict=True)
-                return self._read_rows(source_path, reader, expected_process_id)
-        except (OSError, UnicodeError, csv.Error) as exc:
-            raise CsvReadError(f"CSVを読み取れません: {source_path}: {exc}") from exc
 
     def _read_rows(
         self, source_path: Path, reader: csv.DictReader, expected_process_id: int | None

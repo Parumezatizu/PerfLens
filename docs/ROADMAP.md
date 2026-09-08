@@ -32,8 +32,12 @@ public APIs through compatibility facades:
 
 The first additive slice is complete in `19dddd4`: the domain models, ports,
 legacy frame/process/artifact mappings, validation, and contract tests exist
-without changing the current capture or analysis path. The collector and
-normalizer adapters, plus an end-to-end Run service, remain in this phase.
+without changing the current capture or analysis path. The collector adapter
+and an end-to-end Run service remain in this phase.
+
+`NORM-001` adds the first PresentMon normalizer adapter. It reuses the existing
+CSV reader through a stream boundary and emits canonical Samples, provenance,
+and a bounded source-neutral quality Event without rewriting the Raw Artifact.
 
 Exit condition: existing session/CSV tests pass unchanged, and one end-to-end
 Run can be represented through the new contracts without changing the user's
