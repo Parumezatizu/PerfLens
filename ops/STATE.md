@@ -10,7 +10,7 @@ PresentMon behind collector/normalizer adapters.
 
 ## Current phase
 
-Phase 1 design is documented. The next executable task is `PLAT-001` in
+Phase 1 design is documented. The current executable task is `PLAT-001` in
 `ops/BACKLOG.md`: introduce small source-neutral domain models and ports with
 compatibility mappings. Large storage, UI, network, and collector additions
 are intentionally later phases.

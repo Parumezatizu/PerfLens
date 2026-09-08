@@ -72,7 +72,7 @@ Adapters
 ### Collection
 
 `Collector` starts and stops a measurement and returns a `CollectionResult`
-containing raw `ArtifactRef`s, collector metadata, and source events. It must
+containing raw `Artifact` references, collector metadata, and source events. It must
 not return `FrameSample` or any other analysis-domain type. The PresentMon
 adapter may continue to produce a CSV, while a future HWiNFO or ETW adapter
 may produce several files or a stream.

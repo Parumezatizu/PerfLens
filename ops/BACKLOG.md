@@ -6,7 +6,7 @@ starting point when no human decision is required.
 
 ## P0
 
-- `PLAT-001` **READY** — Add source-neutral Phase 1 domain models and ports
+- `PLAT-001` **IN PROGRESS** — Add source-neutral Phase 1 domain models and ports
   (`Run`, `Environment`, `Machine`, `Artifact`, `Sample`, `Event`,
   `DerivedMetric`) with compatibility mappings for the existing session,
   `CaptureData`, and `AnalysisResult`. Keep the write set small and add mapping
