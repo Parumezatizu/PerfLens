@@ -6,9 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `REPORT-001` **READY** — Persist normalized/analysis results as versioned
-  Derived Artifacts without modifying Raw Artifacts, and make reanalysis
-  idempotent from the stored Run manifest.
+- `INTEGRATE-001` **READY** — Connect the existing capture completion path to
+  Run/Artifact registration, read-only reanalysis, and Derived Artifact
+  persistence while keeping the v0 session output compatible.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -59,6 +59,9 @@ hash and add the next task to `READY`.
 - `IMPORT-001` — Read-only v0 SessionStore compatibility importer with
   immutable Run/Artifact output, source fingerprint checks, optional-file
   support, and safe rollback/preflight behavior, commit `bbaeffe`.
+- `REPORT-001` — Deterministic normalized-dataset and analysis-report JSON
+  Derived Artifacts with Run-scoped IDs, provenance retention, idempotent
+  persistence, and derived-only rollback, commit `3b28d03`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

@@ -31,7 +31,11 @@
   into immutable Run/Artifact storage, preserves the source, validates PID and
   status identity, detects source changes, and prevents partial target imports
   in commit `bbaeffe`.
+- Added deterministic versioned `normalized` and `analysis` JSON Derived
+  Artifacts with complete provenance, Run-scoped content IDs, idempotent
+  persistence, and derived-only rollback in commit `3b28d03`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `REPORT-001`: persist normalized/analysis output
-  as versioned Derived Artifacts without modifying Raw Artifacts.
+- The next executable task is `INTEGRATE-001`: connect capture completion to
+  Run/Artifact registration, reanalysis, and Derived persistence while keeping
+  v0 session output compatible.
