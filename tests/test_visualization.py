@@ -8,17 +8,19 @@ from perflens.comparison import ComparisonResult, ComparisonWarning, MetricCompa
 from perflens.domain import Artifact, AnalysisReport, DerivedMetric, Environment, Event, Machine, NormalizedDataset, Run, Sample
 from perflens.visualization import (
     VisualizationError,
+    SessionBrowserItem,
     build_comparison_view,
     build_frame_time_view,
     build_session_browser,
+    filter_session_browser,
 )
 
 
-def _manifest(run_id="run:1", started=1, *, env=True, roles=("raw_capture", "analysis")):
+def _manifest(run_id="run:1", started=1, *, env=True, roles=("raw_capture", "analysis"), application="Game"):
     ids = tuple(f"artifact:{i}" for i in range(len(roles)))
     run = Run(run_id, state="analyzed", started_at=datetime.fromtimestamp(started, tz=timezone.utc), environment_id="env:1", machine_id="machine:1", artifact_ids=ids)
     artifacts = tuple(Artifact(i, run_id, role, "test", f"uri-{i}", "application/octet-stream") for i, role in zip(ids, roles))
-    return RunManifest("2", run, artifacts, Environment("env:1", "Game", "1.0") if env else None, Machine("machine:1", "test"))
+    return RunManifest("2", run, artifacts, Environment("env:1", application, "1.0") if env else None, Machine("machine:1", "test"))
 
 
 def _data(manifest, count=3):
@@ -147,6 +149,35 @@ def test_browser_rejects_duplicate_artifacts() -> None:
     )
     with pytest.raises(VisualizationError):
         build_session_browser((duplicate,))
+
+
+def test_history_filter_is_manifest_only_case_insensitive_and_time_bounded() -> None:
+    apex = build_session_browser((_manifest("run:apex", 2, application="APEX"),))[0]
+    other = build_session_browser((_manifest("run:other", 1, application="Other"),))[0]
+    missing_time = SessionBrowserItem("run:unknown", "analyzed", "APEX", None, None, None, None, None, 0, False, False)
+    after = datetime.fromtimestamp(1.5, tz=timezone.utc)
+    before = datetime.fromtimestamp(2.5, tz=timezone.utc)
+
+    filtered = filter_session_browser(
+        (other, missing_time, apex),
+        application_query="apex",
+        state="analyzed",
+        started_after=after,
+        started_before=before,
+    )
+
+    assert tuple(item.run_id for item in filtered) == ("run:apex",)
+
+
+def test_history_filter_rejects_naive_or_reversed_dates_and_duplicate_ids() -> None:
+    item = build_session_browser((_manifest(),))[0]
+    aware = datetime.fromtimestamp(1, tz=timezone.utc)
+    with pytest.raises(VisualizationError):
+        filter_session_browser((item,), started_after=datetime(2026, 1, 1))
+    with pytest.raises(VisualizationError):
+        filter_session_browser((item,), started_after=aware, started_before=datetime.fromtimestamp(0, tz=timezone.utc))
+    with pytest.raises(VisualizationError):
+        filter_session_browser((item, item))
 
 
 def test_comparison_view_retains_metrics_and_warnings_without_raw_access() -> None:

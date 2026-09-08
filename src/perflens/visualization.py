@@ -123,6 +123,55 @@ def build_session_browser(manifests: Iterable[RunManifest]) -> tuple[SessionBrow
     )))
 
 
+def filter_session_browser(
+    items: Iterable[SessionBrowserItem],
+    *,
+    application_query: str = "",
+    state: str | None = None,
+    started_after: datetime | None = None,
+    started_before: datetime | None = None,
+) -> tuple[SessionBrowserItem, ...]:
+    """Filter manifest projections without opening Raw artifacts."""
+
+    if not isinstance(application_query, str):
+        raise VisualizationError("application_queryは文字列である必要があります")
+    if state is not None and (not isinstance(state, str) or not state):
+        raise VisualizationError("stateは空でない文字列またはNoneである必要があります")
+    for name, value in (("started_after", started_after), ("started_before", started_before)):
+        if value is not None and (
+            not isinstance(value, datetime) or value.tzinfo is None or value.utcoffset() is None
+        ):
+            raise VisualizationError(f"{name}はtimezone付きdatetimeまたはNoneである必要があります")
+    if started_after is not None and started_before is not None and started_after > started_before:
+        raise VisualizationError("started_afterはstarted_before以前である必要があります")
+
+    normalized_query = application_query.strip().casefold()
+    selected: list[SessionBrowserItem] = []
+    seen: set[str] = set()
+    for item in items:
+        if not isinstance(item, SessionBrowserItem):
+            raise VisualizationError("session browser itemの型が不正です")
+        if not item.run_id or item.run_id in seen:
+            raise VisualizationError("session browser itemのRun IDが不正または重複しています")
+        seen.add(item.run_id)
+        if normalized_query and normalized_query not in item.application_name.casefold():
+            continue
+        if state is not None and item.state != state:
+            continue
+        if started_after is not None or started_before is not None:
+            if item.started_at is None:
+                continue
+            if started_after is not None and item.started_at < started_after:
+                continue
+            if started_before is not None and item.started_at > started_before:
+                continue
+        selected.append(item)
+    return tuple(sorted(selected, key=lambda item: (
+        -(item.started_at.timestamp() if item.started_at is not None else float("-inf")),
+        item.run_id,
+    )))
+
+
 def _metric_value(report: AnalysisReport, key: str) -> float | None:
     matches = [m for m in report.derived_metrics if m.key == key]
     if len(matches) > 1:
@@ -306,6 +355,7 @@ __all__ = [
     "FrameTimeView",
     "ComparisonView",
     "build_session_browser",
+    "filter_session_browser",
     "build_frame_time_view",
     "build_comparison_view",
 ]

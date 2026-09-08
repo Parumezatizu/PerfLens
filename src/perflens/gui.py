@@ -13,6 +13,7 @@ import os
 import queue
 import threading
 from ctypes import wintypes
+from datetime import datetime, time as datetime_time
 from pathlib import Path
 from time import monotonic
 from typing import Any, Literal
@@ -38,6 +39,7 @@ from .visualization import (
     SessionBrowserItem,
     VisualizationError,
     build_comparison_view,
+    filter_session_browser,
     build_session_browser,
 )
 
@@ -365,6 +367,11 @@ class PerfLensApp:
         self._history_window: Any = None
         self._history_tree: Any = None
         self._history_items: dict[str, SessionBrowserItem] = {}
+        self._history_all_items: tuple[SessionBrowserItem, ...] = ()
+        self._history_application_var: Any = None
+        self._history_state_var: Any = None
+        self._history_started_after_var: Any = None
+        self._history_started_before_var: Any = None
         self._history_open_button: Any = None
         self._history_compare_button: Any = None
         self._history_frame_time_canvas: Any = None
@@ -1435,6 +1442,54 @@ class PerfLensApp:
         )
         self._history_status.pack(anchor="w", pady=(0, 10))
 
+        filters = self._ttk.Frame(shell, style="App.TFrame")
+        filters.pack(fill="x", pady=(0, 10))
+        self._history_application_var = self._tk.StringVar(value="")
+        self._ttk.Label(filters, text="アプリ", style="Body.TLabel").pack(side="left")
+        self._ttk.Entry(
+            filters,
+            textvariable=self._history_application_var,
+            width=16,
+            style="Search.TEntry",
+        ).pack(side="left", padx=(5, 12))
+        self._history_state_var = self._tk.StringVar(value="すべて")
+        self._ttk.Label(filters, text="状態", style="Body.TLabel").pack(side="left")
+        self._ttk.Combobox(
+            filters,
+            textvariable=self._history_state_var,
+            values=("すべて", "planned", "collecting", "collected", "normalized", "analyzed", "failed"),
+            state="readonly",
+            width=13,
+        ).pack(side="left", padx=(5, 12))
+        self._history_started_after_var = self._tk.StringVar(value="")
+        self._ttk.Label(filters, text="開始日", style="Body.TLabel").pack(side="left")
+        self._ttk.Entry(
+            filters,
+            textvariable=self._history_started_after_var,
+            width=11,
+            style="Search.TEntry",
+        ).pack(side="left", padx=(5, 4))
+        self._ttk.Label(filters, text="〜", style="Body.TLabel").pack(side="left")
+        self._history_started_before_var = self._tk.StringVar(value="")
+        self._ttk.Entry(
+            filters,
+            textvariable=self._history_started_before_var,
+            width=11,
+            style="Search.TEntry",
+        ).pack(side="left", padx=(4, 12))
+        self._ttk.Button(
+            filters,
+            text="適用",
+            command=self._apply_history_filters,
+            style="Secondary.TButton",
+        ).pack(side="right")
+        self._ttk.Button(
+            filters,
+            text="クリア",
+            command=self._clear_history_filters,
+            style="Secondary.TButton",
+        ).pack(side="right", padx=(0, 6))
+
         card = self._ttk.Frame(shell, style="Card.TFrame", padding=8)
         card.pack(fill="both", expand=True)
         columns = ("application", "state", "started", "artifacts", "run_id")
@@ -1573,6 +1628,11 @@ class PerfLensApp:
         self._close_comparison_window()
         self._history_tree = None
         self._history_items.clear()
+        self._history_all_items = ()
+        self._history_application_var = None
+        self._history_state_var = None
+        self._history_started_after_var = None
+        self._history_started_before_var = None
         self._history_open_button = None
         self._history_compare_button = None
         self._history_frame_time_canvas = None
@@ -1607,6 +1667,7 @@ class PerfLensApp:
             manifests = FilesystemArtifactStore(default_platform_root()).list_manifests()
             items = build_session_browser(manifests)
         except (ArtifactStoreError, OSError, ValueError, VisualizationError) as exc:
+            self._history_all_items = ()
             self._history_items.clear()
             for item in tree.get_children():
                 tree.delete(item)
@@ -1618,10 +1679,61 @@ class PerfLensApp:
                     None,
                 )
             return
+        self._history_all_items = items
+        self._apply_history_filters()
+
+    def _apply_history_filters(self) -> None:
+        """Render a filtered manifest projection and invalidate old selection work."""
+
+        tree = self._history_tree
+        if tree is None:
+            return
+        self._history_loading_run_id = None
+        self._history_loading_run_ids = None
+        self._history_selected_run_id = None
+        self._history_selected_run_ids = ()
+        self._history_request_token += 1
+        if self._comparison_window is not None:
+            self._close_comparison_window()
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="disabled")
+        if self._history_compare_button is not None:
+            self._history_compare_button.configure(state="disabled")
+        try:
+            application_query = self._history_application_var.get() if self._history_application_var is not None else ""
+            state_value = self._history_state_var.get() if self._history_state_var is not None else "すべて"
+            started_after = self._parse_history_date(
+                self._history_started_after_var.get() if self._history_started_after_var is not None else "",
+            )
+            started_before = self._parse_history_date(
+                self._history_started_before_var.get() if self._history_started_before_var is not None else "",
+                end_of_day=True,
+            )
+            filtered = filter_session_browser(
+                self._history_all_items,
+                application_query=application_query,
+                state=None if state_value in {"", "すべて"} else state_value,
+                started_after=started_after,
+                started_before=started_before,
+            )
+        except (ValueError, VisualizationError) as exc:
+            self._history_items.clear()
+            for item in tree.get_children():
+                tree.delete(item)
+            self._history_status.configure(text=f"絞り込み条件が不正です: {exc}  ·  一覧をクリアしました")
+            self._history_detail.configure(text="日付はYYYY-MM-DD形式で入力してください。条件を修正して再度適用してください。")
+            if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+                self._draw_frame_time_canvas(
+                    self._history_frame_time_canvas,
+                    self._history_frame_time_summary,
+                    None,
+                )
+            return
+
         for item in tree.get_children():
             tree.delete(item)
-        self._history_items = {item.run_id: item for item in items}
-        for item in items:
+        self._history_items = {item.run_id: item for item in filtered}
+        for item in filtered:
             started = item.started_at.astimezone().strftime("%Y-%m-%d %H:%M") if item.started_at else "-"
             tree.insert(
                 "",
@@ -1629,7 +1741,12 @@ class PerfLensApp:
                 iid=item.run_id,
                 values=(item.application_name, item.state, started, item.artifact_count, item.run_id),
             )
-        self._history_status.configure(text=f"保存済みRun  {len(items)}件  ·  manifestのみ読み込み")
+        self._history_status.configure(
+            text=(
+                f"表示 {len(filtered)} / {len(self._history_all_items)}件  ·  "
+                "manifestのみ読み込み"
+            )
+        )
         self._history_detail.configure(text="一覧から計測を選ぶと、Runの保存状態を表示します。")
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
             self._draw_frame_time_canvas(
@@ -1637,6 +1754,36 @@ class PerfLensApp:
                 self._history_frame_time_summary,
                 None,
             )
+
+    def _clear_history_filters(self) -> None:
+        for variable in (
+            self._history_application_var,
+            self._history_started_after_var,
+            self._history_started_before_var,
+        ):
+            if variable is not None:
+                variable.set("")
+        if self._history_state_var is not None:
+            self._history_state_var.set("すべて")
+        self._apply_history_filters()
+
+    @staticmethod
+    def _parse_history_date(value: str, *, end_of_day: bool = False) -> datetime | None:
+        if not isinstance(value, str):
+            raise ValueError("日付は文字列で指定してください")
+        normalized = value.strip()
+        if not normalized:
+            return None
+        try:
+            day = datetime.strptime(normalized, "%Y-%m-%d").date()
+        except ValueError as exc:
+            raise ValueError("日付はYYYY-MM-DD形式で指定してください") from exc
+        local_timezone = datetime.now().astimezone().tzinfo
+        return datetime.combine(
+            day,
+            datetime_time.max if end_of_day else datetime_time.min,
+            tzinfo=local_timezone,
+        )
 
     def _on_history_selected(self, _event: Any = None) -> None:
         tree = self._history_tree

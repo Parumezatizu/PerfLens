@@ -162,6 +162,22 @@ def test_comparison_pair_uses_old_run_as_baseline_deterministically() -> None:
     assert gui.PerfLensApp._comparison_run_ids((new, old)) == ("run:old", "run:new")
 
 
+def test_history_date_parser_accepts_day_bounds() -> None:
+    start = gui.PerfLensApp._parse_history_date("2026-09-08")
+    end = gui.PerfLensApp._parse_history_date("2026-09-08", end_of_day=True)
+
+    assert start is not None and end is not None
+    assert start.tzinfo is not None and end > start
+    assert start.strftime("%Y-%m-%d") == "2026-09-08"
+
+
+def test_history_date_parser_rejects_invalid_text() -> None:
+    import pytest
+
+    with pytest.raises(ValueError):
+        gui.PerfLensApp._parse_history_date("2026/09/08")
+
+
 def test_stale_history_comparison_failure_is_ignored() -> None:
     app = SimpleNamespace(
         _history_loading_run_ids=("run:a", "run:b"),

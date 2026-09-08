@@ -87,6 +87,7 @@ from .visualization import (
     build_comparison_view,
     build_frame_time_view,
     build_session_browser,
+    filter_session_browser,
 )
 from .session import (
     SessionError,
@@ -199,6 +200,7 @@ __all__ = [
     "build_comparison_view",
     "build_frame_time_view",
     "build_session_browser",
+    "filter_session_browser",
     "WindowsProcessProvider",
     "get_metric_definition",
     "load_presentmon_bundle",
