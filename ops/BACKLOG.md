@@ -6,8 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `PERF-001` **READY** — Add a reproducible large-capture benchmark harness
-  for CSV normalization and deterministic analysis.
+- `PERF-002` **READY** — Use the benchmark evidence to profile CSV
+  normalization and define a safe performance-optimization boundary without
+  changing the public `CsvReader` contract or Raw semantics.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -109,3 +110,6 @@ hash and add the next task to `READY`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
+- `PERF-001` — Added a reproducible deterministic PresentMon-compatible CSV and
+  analysis benchmark, strict JSON output, bounded row input, and benchmark
+  regression tests, commit `acef3e7`.

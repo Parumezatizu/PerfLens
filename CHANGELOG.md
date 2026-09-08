@@ -93,7 +93,13 @@
   load rebuilds SQLite from validated manifests, later loads reconstruct
   metadata-only RunManifest projections, and catalog failures fall back to the
   filesystem source of truth. Raw bytes and CSV remain outside the catalog.
+- Added the reproducible CSV-path benchmark in commit `acef3e7`: deterministic
+  PresentMon-compatible synthetic input, separate CSV-read/analysis timings,
+  strict bounded JSON, explicit `tracemalloc` scope, and regression tests for
+  determinism and safe `--output` reporting. The local 100k/1M reference
+  numbers are documented as environment-dependent baselines, not release
+  guarantees.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `PERF-001`: add a reproducible large-capture
-  benchmark harness for CSV normalization and deterministic analysis.
+- The next executable task is `PERF-002`: profile CSV normalization and define
+  a safe optimization boundary from the benchmark evidence.

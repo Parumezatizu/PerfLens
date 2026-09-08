@@ -211,9 +211,12 @@ protection. The next desktop automation slice is `AUTO-007`: add the same
 user-selected AI prompt save action to the current completed-result page.
 `AUTO-007` is implemented in commit `d0f982e`: the completed-result page
 offers the same protected UTF-8 prompt file export while retaining the v0
-session fallback. The next executable slice is `PERF-001`: add a reproducible
-large-capture benchmark harness for CSV normalization and deterministic
-analysis.
+session fallback. `PERF-001` is implemented in commit `acef3e7`: a
+deterministic PresentMon-compatible CSV benchmark reports synthetic-write,
+CSV-read, and analysis timings, bounded strict JSON, and an explicitly scoped
+Python allocation peak. The next executable slice is `PERF-002`: use the
+measured evidence to profile CSV normalization and define a safe optimization
+boundary without changing the `CsvReader` contract.
 
 ## Phase 7 — optional distributed platform
 

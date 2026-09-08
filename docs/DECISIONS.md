@@ -504,3 +504,22 @@ initialization, schema, metadata, or query failure falls back to the
 filesystem store and can trigger a rebuild. Successful captures register their
 new immutable platform manifest when the catalog is active; the GUI closes the
 connection on exit. Server-side catalogs remain a later deployment boundary.
+
+## ADR-035: large-capture benchmarks separate measurement scope from guarantees
+
+**Status: accepted for the first CSV-path performance baseline.**
+
+The developer benchmark generates deterministic PresentMon-compatible CSV data
+and reports synthetic generation, `CsvReader.read` including file I/O, and
+`AnalysisPipeline.run` as separate stages. The benchmark retains the current
+in-memory normalization/analysis behavior; it does not silently replace the
+production reader with a special benchmark path. The JSON is strict, bounded
+by an explicit row limit, and omits source paths so results can be shared.
+
+The memory field is the combined Python allocation peak observed by
+`tracemalloc` across CSV read and analysis. It is not RSS, native allocation,
+or a release support guarantee. Reference values are recorded with Python,
+platform, CPU count, row count, and measurement scope; a future optimization
+must preserve the public `CsvReader` contract, Raw retention, normalization
+provenance, quality semantics, and deterministic analysis before it can replace
+the current path.

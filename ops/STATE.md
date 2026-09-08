@@ -10,7 +10,7 @@ PresentMon behind collector/normalizer adapters.
 
 ## Current phase
 
-Phase 1/2/4/5 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
+Phase 1/2/4/5/6 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
 `ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`,
 `INTEGRATE-001`, `COMPARE-001`, `VIZ-001`, `VIZ-002`, `VIZ-003`, and `VIZ-004` are complete:
 source-neutral domain contracts, immutable filesystem artifacts, versioned Run
@@ -25,26 +25,28 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
  filters, the first read-only automation slice, completed-result GUI Raw-free
  summary export, history comparison JSON export, historical single-Run JSON
  export, both historical/current AI prompt file exports, and the catalog-backed
- history metadata cache are in place. The next executable task is `PERF-001`
- in `ops/BACKLOG.md`: add a reproducible large-capture benchmark harness for
- CSV normalization and deterministic analysis. UI design is documented, and
- implementation can build on stable analysis/comparison/visualization
- contracts.
+ history metadata cache are in place. `PERF-001` is complete: the repository
+ now has a reproducible large-capture benchmark harness for CSV normalization
+ and deterministic analysis. The next executable task is `PERF-002` in
+ `ops/BACKLOG.md`: use that evidence to profile CSV normalization and define a
+ safe optimization boundary. UI design is documented, and implementation can
+ build on stable analysis/comparison/visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `0195673`.
-- Previous platform commit: `d0f982e`.
+- Last platform commit: `acef3e7`.
+- Previous platform commit: `0195673`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `352 passed, 1 skipped`; the
+- Existing verification from the last code change: `354 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `PERF-001`.
+  escalation rules are now committed. `PERF-001` is committed; the next task
+  is `PERF-002`.
 
 ## Design decisions in force
 
@@ -139,6 +141,10 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
+- `PERF-001` records CSV-path timings separately from synthetic generation and
+  labels the combined `tracemalloc` peak as Python allocations, not RSS or
+  native memory. Its Linux reference numbers are engineering baselines, not
+  release guarantees.
 
 ## Open evidence
 
@@ -200,6 +206,9 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
   destinations under the Platform root, unbounded limitations, and missing
   preset labels were addressed before the implementation commit; the remaining
   low-level `protected_roots` caller contract is documented.
+- The independent PERF-001 review found no critical, medium, or remaining light
+  issue after adding the `--output` path non-disclosure regression test. The
+  benchmark's large cases are intentionally manual and are not part of pytest.
 
 ## Resume command
 
