@@ -22,6 +22,7 @@ from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
 from .automation import (
     AutomationError,
     CapturePreset,
+    build_comparison_export,
     build_run_export,
     builtin_capture_presets,
     write_json_export,
@@ -405,6 +406,9 @@ class PerfLensApp:
         self._comparison_summary: Any = None
         self._comparison_detail: Any = None
         self._comparison_tree: Any = None
+        self._comparison_save_button: Any = None
+        self._comparison_view: ComparisonView | None = None
+        self._comparison_detail_base_text = ""
         self._stop_hotkey = _WindowsStopHotkey(
             lambda: self._worker_events.put(("stop_hotkey", None))
         )
@@ -1611,6 +1615,14 @@ class PerfLensApp:
             style="Status.TLabel",
         )
         self._comparison_summary.pack(side="right")
+        self._comparison_save_button = self._ttk.Button(
+            header,
+            text="比較JSONを保存",
+            command=self._save_comparison_json,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._comparison_save_button.pack(side="right", padx=(0, 10))
         self._comparison_detail = self._ttk.Label(
             shell,
             text=(
@@ -1623,6 +1635,11 @@ class PerfLensApp:
             justify="left",
         )
         self._comparison_detail.pack(fill="x", pady=(0, 12), padx=2)
+        self._comparison_detail_base_text = (
+            f"Baseline: {baseline_run_id}\n"
+            f"Target: {target_run_id}\n"
+            "Raw Runをworkerで再解析し、決定論的な比較結果を作成しています。"
+        )
 
         card = self._ttk.Frame(shell, style="Card.TFrame", padding=8)
         card.pack(fill="both", expand=True)
@@ -1653,6 +1670,9 @@ class PerfLensApp:
         self._comparison_summary = None
         self._comparison_detail = None
         self._comparison_tree = None
+        self._comparison_save_button = None
+        self._comparison_view = None
+        self._comparison_detail_base_text = ""
         self._history_request_token += 1
         if self._history_compare_button is not None:
             self._history_compare_button.configure(
@@ -2054,6 +2074,7 @@ class PerfLensApp:
         ):
             return
         self._history_loading_run_ids = None
+        self._comparison_view = view
         if self._history_window is None or self._comparison_window is None or self._comparison_tree is None:
             return
         baseline = self._history_items.get(view.baseline_run_id)
@@ -2086,14 +2107,15 @@ class PerfLensApp:
                 f"{'⚠' if warning.blocking else '・'} {warning.code}: {warning.message}"
                 for warning in view.warnings
             )
-        self._comparison_detail.configure(
-            text=(
-                f"Baseline  {baseline.application_name}  ({view.baseline_run_id})\n"
-                f"Target    {target.application_name}  ({view.target_run_id})\n"
-                f"{len(view.metrics)} metrics  ·  定義・単位・証拠を保持した比較結果"
-                f"{warning_text}"
-            )
+        self._comparison_detail_base_text = (
+            f"Baseline  {baseline.application_name}  ({view.baseline_run_id})\n"
+            f"Target    {target.application_name}  ({view.target_run_id})\n"
+            f"{len(view.metrics)} metrics  ·  定義・単位・証拠を保持した比較結果"
+            f"{warning_text}"
         )
+        self._comparison_detail.configure(text=self._comparison_detail_base_text)
+        if self._comparison_save_button is not None:
+            self._comparison_save_button.configure(state="normal")
         self._history_status.configure(text="Run比較が完了しました")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="normal")
@@ -2111,6 +2133,9 @@ class PerfLensApp:
         ):
             return
         self._history_loading_run_ids = None
+        self._comparison_view = None
+        if self._comparison_save_button is not None:
+            self._comparison_save_button.configure(state="disabled")
         if self._comparison_window is None:
             return
         if self._comparison_summary is not None:
@@ -2205,6 +2230,43 @@ class PerfLensApp:
         base_text = getattr(self, "_result_output_base_text", "")
         suffix = f"\n概要JSON  {output}"
         self._result_output.configure(text=f"{base_text}{suffix}")
+
+    def _save_comparison_json(self) -> None:
+        """Save the current validated comparison view without opening Raw Storage."""
+
+        view = getattr(self, "_comparison_view", None)
+        if view is None:
+            self._messagebox.showinfo(
+                "比較JSONを保存できません",
+                "比較が完了していないため、比較JSONを作成できません。",
+            )
+            return
+        try:
+            selected = self._filedialog.asksaveasfilename(
+                parent=self.root,
+                title="PerfLens比較JSONを保存",
+                defaultextension=".json",
+                filetypes=(("JSONファイル", "*.json"), ("すべてのファイル", "*.*")),
+                initialfile="perflens-comparison-summary.json",
+            )
+        except (OSError, self._tk.TclError) as exc:
+            self._messagebox.showerror("保存先を選べません", str(exc))
+            return
+        if not isinstance(selected, str) or not selected.strip():
+            return
+        try:
+            payload = build_comparison_export(view)
+            output = write_json_export(
+                selected,
+                payload,
+                protected_roots=(default_platform_root(), self._session_root),
+            )
+        except (AutomationError, OSError, TypeError, ValueError) as exc:
+            self._messagebox.showerror("比較JSONを保存できません", str(exc))
+            return
+        self._set_status(f"比較JSONを保存しました  ·  {output}")
+        base_text = getattr(self, "_comparison_detail_base_text", "")
+        self._comparison_detail.configure(text=f"{base_text}\n比較JSON  {output}")
 
     def _open_session_folder(self) -> None:
         result = self._last_result

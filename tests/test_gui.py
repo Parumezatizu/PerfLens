@@ -5,6 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 
 import perflens.gui as gui
+from perflens.comparison import ComparisonWarning, MetricComparison
 from perflens.visualization import ComparisonView, FrameTimePoint, FrameTimeView, SessionBrowserItem
 
 
@@ -89,6 +90,62 @@ def test_save_summary_json_refuses_v0_only_result_without_opening_dialog() -> No
     gui.PerfLensApp._save_summary_json(app)
 
     assert calls and "Platform解析結果がない" in calls[0][1]
+
+
+def test_save_comparison_json_uses_validated_view_and_protects_managed_roots(
+    monkeypatch, tmp_path: Path
+) -> None:
+    selected = tmp_path / "comparison.json"
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    view = ComparisonView(
+        "run:baseline",
+        "run:target",
+        True,
+        (MetricComparison("average_fps", "fps", "run", "1", 60.0, 72.0, 12.0, 0.2, (), ()),),
+        (),
+    )
+
+    def fake_build(value):
+        calls["view"] = value
+        return {"raw": {"raw_bytes_embedded": False}}
+
+    def fake_write(path, payload, *, protected_roots):
+        calls["write"] = (path, payload, tuple(protected_roots))
+        return Path(path)
+
+    monkeypatch.setattr(gui, "build_comparison_export", fake_build)
+    monkeypatch.setattr(gui, "write_json_export", fake_write)
+    app = SimpleNamespace(
+        _comparison_view=view,
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _set_status=lambda value: calls.__setitem__("status", value),
+        _comparison_detail_base_text="comparison details",
+        _comparison_detail=SimpleNamespace(configure=lambda **kwargs: calls.__setitem__("detail", kwargs)),
+    )
+
+    gui.PerfLensApp._save_comparison_json(app)
+
+    assert calls["view"] is view
+    assert calls["write"][0] == str(selected)
+    assert tmp_path / "sessions" in calls["write"][2]
+    assert "比較JSONを保存しました" in calls["status"]
 
 
 class _FakeCanvas:
@@ -210,12 +267,14 @@ def test_stale_history_comparison_result_is_ignored() -> None:
         _history_loading_run_ids=("run:a", "run:b"),
         _history_selected_run_ids=("run:c", "run:d"),
         _history_request_token=2,
+        _comparison_view="current",
     )
     view = ComparisonView("run:a", "run:b", True, (), ())
 
     gui.PerfLensApp._finish_history_comparison_succeeded(app, ("run:a", "run:b"), 1, view)
 
     assert app._history_loading_run_ids == ("run:a", "run:b")
+    assert app._comparison_view == "current"
 
 
 def test_comparison_pair_uses_old_run_as_baseline_deterministically() -> None:

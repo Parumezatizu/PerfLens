@@ -1,16 +1,19 @@
 from __future__ import annotations
 
 import json
+import math
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
 from perflens.artifact_store import RunManifest
+from perflens.comparison import ComparisonWarning, MetricComparison
 from perflens.automation import (
     AutomationError,
     CapturePreset,
     ThresholdRule,
+    build_comparison_export,
     build_run_export,
     builtin_capture_presets,
     evaluate_threshold_rules,
@@ -31,6 +34,7 @@ from perflens.domain import (
     Sample,
 )
 from perflens.reanalysis import ReanalysisResult
+from perflens.visualization import ComparisonView
 
 
 def _result() -> ReanalysisResult:
@@ -169,3 +173,84 @@ def test_run_export_is_bounded_raw_free_and_atomic(tmp_path: Path) -> None:
             payload,
             protected_roots=(tmp_path / "platform",),
         )
+
+
+def test_comparison_export_is_raw_free_and_preserves_semantics() -> None:
+    view = ComparisonView(
+        "run:baseline",
+        "run:target",
+        False,
+        (
+            MetricComparison(
+                "average_fps",
+                "fps",
+                "run",
+                "1",
+                60.0,
+                72.0,
+                12.0,
+                0.2,
+                ("artifact:baseline",),
+                ("artifact:target",),
+                ("event:baseline",),
+                ("event:target",),
+            ),
+        ),
+        (ComparisonWarning("MACHINE_MISMATCH", "Machine snapshots are incompatible"),),
+    )
+
+    payload = build_comparison_export(view)
+    encoded = json.dumps(payload, ensure_ascii=False, allow_nan=False)
+
+    assert payload["comparison"]["baseline_run_id"] == "run:baseline"
+    assert payload["metrics"][0]["delta"] == 12.0
+    assert payload["warnings"][0]["blocking"] is True
+    assert payload["raw"]["raw_bytes_embedded"] is False
+    assert payload["raw"]["paths_embedded"] is False
+    assert "capture.csv" not in encoded
+
+
+def test_comparison_export_rejects_inconsistent_compatibility() -> None:
+    view = ComparisonView(
+        "run:baseline",
+        "run:target",
+        True,
+        (),
+        (ComparisonWarning("MACHINE_MISMATCH", "Machine snapshots are incompatible"),),
+    )
+
+    with pytest.raises(AutomationError):
+        build_comparison_export(view)
+
+
+@pytest.mark.parametrize("value", [math.nan, math.inf, -math.inf, True])
+def test_comparison_export_rejects_non_finite_or_bool_metric_values(value: object) -> None:
+    view = ComparisonView(
+        "run:baseline",
+        "run:target",
+        True,
+        (MetricComparison("fps", "fps", "run", "1", value, 60.0, None, None, (), ()),),  # type: ignore[arg-type]
+        (),
+    )
+
+    with pytest.raises(AutomationError):
+        build_comparison_export(view)
+
+
+def test_comparison_export_keeps_missing_values_and_bounds_metrics_and_warnings() -> None:
+    metrics = tuple(
+        MetricComparison(f"metric-{index}", "unit", "run", "1", None, None, None, None, (), ())
+        for index in range(300)
+    )
+    warnings = tuple(
+        ComparisonWarning(f"INFO-{index}", f"warning-{index}", blocking=False)
+        for index in range(70)
+    )
+
+    payload = build_comparison_export(ComparisonView("run:baseline", "run:target", True, metrics, warnings))
+
+    assert len(payload["metrics"]) == 256
+    assert payload["metrics_omitted"] == 44
+    assert payload["metrics"][0]["baseline_value"] is None
+    assert len(payload["warnings"]) == 64
+    assert payload["warnings_omitted"] == 6

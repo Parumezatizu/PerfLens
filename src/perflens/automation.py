@@ -18,8 +18,10 @@ from datetime import datetime
 from pathlib import Path
 from typing import Literal
 
+from .comparison import ComparisonWarning, MetricComparison
 from .domain import AnalysisReport, DerivedMetric, Environment, Event, Machine, Run
 from .reanalysis import ReanalysisResult
+from .visualization import ComparisonView
 
 
 class AutomationError(ValueError):
@@ -39,6 +41,7 @@ _MAX_EXPORT_EVENTS = 256
 _MAX_EXPORT_MAPPING_ITEMS = 64
 _MAX_EXPORT_LIMITATIONS = 64
 _MAX_EXPORT_TEXT = 512
+_MAX_COMPARISON_WARNINGS = 64
 
 
 @dataclass(frozen=True, slots=True)
@@ -259,6 +262,45 @@ def build_run_export(
     }
 
 
+def build_comparison_export(view: ComparisonView) -> dict[str, object]:
+    """Build a bounded, Raw-free JSON summary from a validated comparison view."""
+
+    if not isinstance(view, ComparisonView):
+        raise AutomationError("viewはComparisonViewである必要があります")
+    if not view.baseline_run_id or not view.target_run_id or view.baseline_run_id == view.target_run_id:
+        raise AutomationError("comparisonのRun IDが不正です")
+    if not isinstance(view.compatible, bool):
+        raise AutomationError("comparisonのcompatibleが不正です")
+    if not isinstance(view.metrics, tuple) or not all(isinstance(item, MetricComparison) for item in view.metrics):
+        raise AutomationError("comparisonのmetricsが不正です")
+    metrics = sorted(view.metrics, key=lambda item: getattr(item, "key", ""))
+    if len({metric.key for metric in metrics}) != len(metrics):
+        raise AutomationError("comparison metric keyが重複しています")
+    if not isinstance(view.warnings, tuple):
+        raise AutomationError("comparisonのwarningsが不正です")
+    if not all(isinstance(warning, ComparisonWarning) for warning in view.warnings):
+        raise AutomationError("comparison warningが不正です")
+    if view.compatible == any(warning.blocking for warning in view.warnings):
+        raise AutomationError("comparisonのcompatibleとwarningが不整合です")
+    warnings = sorted(view.warnings, key=lambda item: (item.code, item.message))
+    return {
+        "schema_version": 1,
+        "comparison": {
+            "baseline_run_id": view.baseline_run_id,
+            "target_run_id": view.target_run_id,
+            "compatible": view.compatible,
+        },
+        "raw": {
+            "raw_bytes_embedded": False,
+            "paths_embedded": False,
+        },
+        "metrics": [_comparison_metric_json(metric) for metric in metrics[:_MAX_EXPORT_METRICS]],
+        "metrics_omitted": max(0, len(metrics) - _MAX_EXPORT_METRICS),
+        "warnings": [_comparison_warning_json(warning) for warning in warnings[:_MAX_COMPARISON_WARNINGS]],
+        "warnings_omitted": max(0, len(warnings) - _MAX_COMPARISON_WARNINGS),
+    }
+
+
 def write_json_export(
     path: str | Path,
     payload: Mapping[str, object],
@@ -420,6 +462,73 @@ def _evaluation_json(evaluation: RuleEvaluation) -> dict[str, object]:
     }
 
 
+def _comparison_metric_json(metric: object) -> dict[str, object]:
+    for name in ("key", "unit", "scope", "definition_version"):
+        value = getattr(metric, name, None)
+        if not isinstance(value, str) or not value:
+            raise AutomationError(f"comparison metricの{name}が不正です")
+    optional_fields = (
+        "baseline_unit",
+        "target_unit",
+        "baseline_scope",
+        "target_scope",
+        "baseline_definition_version",
+        "target_definition_version",
+    )
+    for name in optional_fields:
+        value = getattr(metric, name, None)
+        if value is not None and (not isinstance(value, str) or not value):
+            raise AutomationError(f"comparison metricの{name}が不正です")
+    result: dict[str, object] = {
+        "key": metric.key,
+        "unit": metric.unit,
+        "scope": metric.scope,
+        "definition_version": metric.definition_version,
+        "baseline_value": _comparison_number(metric.baseline_value, "baseline_value"),
+        "target_value": _comparison_number(metric.target_value, "target_value"),
+        "delta": _comparison_number(metric.delta, "delta"),
+        "relative_delta": _comparison_number(metric.relative_delta, "relative_delta"),
+        "baseline_unit": metric.baseline_unit,
+        "target_unit": metric.target_unit,
+        "baseline_scope": metric.baseline_scope,
+        "target_scope": metric.target_scope,
+        "baseline_definition_version": metric.baseline_definition_version,
+        "target_definition_version": metric.target_definition_version,
+        "evidence": {
+            "baseline_artifact_ids": _comparison_strings(metric.baseline_evidence_artifact_ids, "baseline artifact IDs"),
+            "target_artifact_ids": _comparison_strings(metric.target_evidence_artifact_ids, "target artifact IDs"),
+            "baseline_event_ids": _comparison_strings(metric.baseline_evidence_event_ids, "baseline event IDs"),
+            "target_event_ids": _comparison_strings(metric.target_evidence_event_ids, "target event IDs"),
+        },
+    }
+    return result
+
+
+def _comparison_warning_json(warning: object) -> dict[str, object]:
+    code = getattr(warning, "code", None)
+    message = getattr(warning, "message", None)
+    blocking = getattr(warning, "blocking", None)
+    if not isinstance(code, str) or not code or not isinstance(message, str) or not message:
+        raise AutomationError("comparison warningの内容が不正です")
+    if not isinstance(blocking, bool):
+        raise AutomationError("comparison warningのblockingが不正です")
+    return {"code": code[:_MAX_EXPORT_TEXT], "message": message[:_MAX_EXPORT_TEXT], "blocking": blocking}
+
+
+def _comparison_number(value: object, name: str) -> int | float | None:
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float)) or not math.isfinite(float(value)):
+        raise AutomationError(f"comparison metricの{name}が不正です")
+    return value
+
+
+def _comparison_strings(values: object, name: str) -> list[str]:
+    if not isinstance(values, tuple) or any(not isinstance(value, str) or not value for value in values):
+        raise AutomationError(f"comparisonの{name}が不正です")
+    return [value[:_MAX_EXPORT_TEXT] for value in values[:_MAX_EXPORT_MAPPING_ITEMS]]
+
+
 def _bounded_mapping(values: Mapping[str, str]) -> dict[str, str]:
     return {
         str(key)[:_MAX_EXPORT_TEXT]: str(value)[:_MAX_EXPORT_TEXT]
@@ -436,6 +545,7 @@ __all__ = [
     "CapturePreset",
     "RuleEvaluation",
     "ThresholdRule",
+    "build_comparison_export",
     "build_run_export",
     "builtin_capture_presets",
     "evaluate_threshold_rules",
