@@ -21,6 +21,7 @@ from .analysis import AnalysisResult, AnalysisSummary, StutterCandidate
 from .collector import CaptureArtifact
 from .diagnostics import BottleneckDiagnostic
 from .models import CaptureData, DetectedColumns, FrameSample
+from .reanalysis import ReanalysisResult
 
 
 DEFAULT_MAX_SLOW_FRAMES = 20
@@ -42,6 +43,9 @@ _MAX_SOURCE_HEADER_CHARS = 512
 _MAX_DIAGNOSTIC_ITEMS = 100
 _MAX_STATUS_DEPTH = 8
 _MAX_STATUS_ITEMS = 1_000
+_MAX_REANALYSIS_TEXT_CHARS = 512
+_MAX_REANALYSIS_DEPTH = 8
+_MAX_REANALYSIS_ITEMS = 1_024
 
 _WINDOWS_ABSOLUTE_PATH = re.compile(
     r"(?<![A-Za-z0-9_])(?:(?:[A-Za-z]:[\\/])|(?:\\\\))[^\r\n\"'<>`]+"
@@ -287,6 +291,117 @@ def generate_ai_prompt(
         allow_nan=False,
     )
     return _render_markdown(encoded, resolved_options)
+
+
+def build_reanalysis_ai_payload(result: ReanalysisResult) -> dict[str, Any]:
+    """Build a bounded AI handoff from source-neutral deterministic analysis."""
+
+    from .automation import AutomationError, build_run_export
+
+    if not isinstance(result, ReanalysisResult):
+        raise AiPromptError("resultはReanalysisResultである必要があります")
+    try:
+        summary = build_run_export(result)
+    except AutomationError as exc:
+        raise AiPromptError(f"保存済みRunのAI分析データを作成できません: {exc}") from exc
+    payload = {
+        "schema_version": 1,
+        "export": {
+            "purpose": "PerfLens保存済みRunの外部AI向け詳細分析",
+            "source_paths_included": False,
+            "raw_csv_rows_included": False,
+            "deterministic_analysis_only": True,
+            "note": "Raw本体ではなく、正規化件数と決定論的AnalysisReportを含みます。",
+        },
+        "run": summary["run"],
+        "environment": summary["environment"],
+        "machine": summary["machine"],
+        "raw": summary["raw"],
+        "normalization": summary["normalization"],
+        "analysis": summary["analysis"],
+        "threshold_rules": summary["threshold_rules"],
+    }
+    try:
+        sanitizer = _Sanitizer()
+        safe_payload = _sanitize_reanalysis_value(payload, sanitizer, depth=0)
+        if not isinstance(safe_payload, dict):
+            raise TypeError("AI handoffのルートがobjectではありません")
+        json.dumps(safe_payload, ensure_ascii=False, allow_nan=False)
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise AiPromptError("保存済みRunのAI分析データをJSON化できません") from exc
+    return safe_payload
+
+
+def generate_reanalysis_ai_prompt(
+    result: ReanalysisResult,
+    *,
+    options: AiExportOptions | None = None,
+) -> str:
+    """Render a deterministic, offline prompt for a historical Run."""
+
+    try:
+        resolved_options = _resolve_options(
+            options,
+            max_slow_frames=None,
+            max_stutter_candidates=None,
+            max_log_chars=None,
+            max_status_chars=None,
+            max_prompt_chars=None,
+            include_collector_logs=None,
+        )
+        payload = build_reanalysis_ai_payload(result)
+        encoded = json.dumps(
+            payload,
+            ensure_ascii=False,
+            indent=2,
+            sort_keys=True,
+            allow_nan=False,
+        )
+        return _render_markdown(encoded, resolved_options)
+    except AiPromptError:
+        raise
+    except (TypeError, ValueError, OverflowError) as exc:
+        raise AiPromptError(f"保存済みRunのAI分析プロンプトを生成できません: {exc}") from exc
+
+
+def _sanitize_reanalysis_value(
+    value: object,
+    sanitizer: _Sanitizer,
+    *,
+    depth: int,
+) -> Any:
+    """Sanitize persisted metadata before putting it in a Markdown JSON fence."""
+
+    if depth > _MAX_REANALYSIS_DEPTH:
+        return None
+    if value is None or isinstance(value, bool):
+        return value
+    if isinstance(value, str):
+        return sanitizer.text(value, limit=_MAX_REANALYSIS_TEXT_CHARS, redact_paths=True)
+    if isinstance(value, Real):
+        return sanitizer.number(value)
+    if isinstance(value, Mapping):
+        result: dict[str, Any] = {}
+        for key, item in list(value.items())[:_MAX_REANALYSIS_ITEMS]:
+            safe_key = sanitizer.text(
+                key,
+                limit=_MAX_REANALYSIS_TEXT_CHARS,
+                redact_paths=True,
+            )
+            if safe_key is None:
+                continue
+            result[safe_key] = _sanitize_reanalysis_value(
+                item,
+                sanitizer,
+                depth=depth + 1,
+            )
+        return result
+    if isinstance(value, (list, tuple)):
+        return [
+            _sanitize_reanalysis_value(item, sanitizer, depth=depth + 1)
+            for item in value[:_MAX_REANALYSIS_ITEMS]
+        ]
+    return None
 
 
 def build_ai_export_payload(
@@ -986,6 +1101,8 @@ __all__ = [
     "AiPromptOptions",
     "build_ai_export_payload",
     "build_ai_prompt",
+    "build_reanalysis_ai_payload",
     "generate_ai_prompt",
+    "generate_reanalysis_ai_prompt",
     "generate_prompt",
 ]

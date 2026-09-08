@@ -199,6 +199,42 @@ def test_history_run_json_uses_worker_result_and_protects_managed_roots(
     assert "Run JSONを保存しました" in calls["status"]
 
 
+def test_history_ai_prompt_uses_retained_reanalysis_without_raw_access(monkeypatch) -> None:
+    calls: dict[str, object] = {}
+
+    class _Root:
+        def clipboard_clear(self):
+            calls["cleared"] = True
+
+        def clipboard_append(self, value):
+            calls["prompt"] = value
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    reanalysis = object()
+    monkeypatch.setattr(gui, "generate_reanalysis_ai_prompt", lambda value: calls.__setitem__("input", value) or "# prompt")
+    app = SimpleNamespace(
+        _history_reanalysis=reanalysis,
+        root=_Root(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        _set_status=lambda value: calls.__setitem__("status", value),
+    )
+
+    gui.PerfLensApp._copy_history_ai_prompt(app)
+
+    assert calls["input"] is reanalysis
+    assert calls["cleared"] is True
+    assert calls["prompt"] == "# prompt"
+    assert "AI分析文をクリップボードへコピーしました" in calls["status"]
+    assert "error" not in calls
+
+
 def test_history_run_reanalysis_enables_export_only_after_success() -> None:
     class _Tree:
         def get_children(self):

@@ -9,7 +9,9 @@ from .ai_export import (
     AiPromptOptions,
     build_ai_export_payload,
     build_ai_prompt,
+    build_reanalysis_ai_payload,
     generate_ai_prompt,
+    generate_reanalysis_ai_prompt,
     generate_prompt,
 )
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
@@ -148,6 +150,7 @@ __all__ = [
     "BundleError",
     "build_ai_export_payload",
     "build_ai_prompt",
+    "build_reanalysis_ai_payload",
     "CaptureData",
     "CaptureQuality",
     "QualityIssue",
@@ -184,6 +187,7 @@ __all__ = [
     "Event",
     "FrameSample",
     "generate_ai_prompt",
+    "generate_reanalysis_ai_prompt",
     "generate_prompt",
     "PresentMonCliCollector",
     "PresentMonBundle",

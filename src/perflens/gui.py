@@ -19,6 +19,7 @@ from time import monotonic
 from typing import Any, Literal
 
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
+from .ai_export import AiPromptError, generate_reanalysis_ai_prompt
 from .automation import (
     AutomationError,
     CapturePreset,
@@ -395,6 +396,7 @@ class PerfLensApp:
         self._history_started_before_var: Any = None
         self._history_open_button: Any = None
         self._history_export_button: Any = None
+        self._history_ai_prompt_button: Any = None
         self._history_compare_button: Any = None
         self._history_frame_time_canvas: Any = None
         self._history_frame_time_summary: Any = None
@@ -1496,6 +1498,14 @@ class PerfLensApp:
             state="disabled",
         )
         self._history_export_button.pack(side="right", padx=(0, 8))
+        self._history_ai_prompt_button = self._ttk.Button(
+            header,
+            text="AI分析文をコピー",
+            command=self._copy_history_ai_prompt,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._history_ai_prompt_button.pack(side="right", padx=(0, 8))
         self._history_compare_button = self._ttk.Button(
             header,
             text="2件を比較",
@@ -1720,6 +1730,7 @@ class PerfLensApp:
         self._history_started_before_var = None
         self._history_open_button = None
         self._history_export_button = None
+        self._history_ai_prompt_button = None
         self._history_compare_button = None
         self._history_frame_time_canvas = None
         self._history_frame_time_summary = None
@@ -1751,6 +1762,8 @@ class PerfLensApp:
             self._history_open_button.configure(state="disabled")
         if self._history_export_button is not None:
             self._history_export_button.configure(state="disabled")
+        if self._history_ai_prompt_button is not None:
+            self._history_ai_prompt_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
         try:
@@ -1790,6 +1803,8 @@ class PerfLensApp:
             self._history_open_button.configure(state="disabled")
         if self._history_export_button is not None:
             self._history_export_button.configure(state="disabled")
+        if self._history_ai_prompt_button is not None:
+            self._history_ai_prompt_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
         try:
@@ -1901,6 +1916,9 @@ class PerfLensApp:
                 self._history_open_button.configure(state="disabled")
             if history_export_button is not None:
                 history_export_button.configure(state="disabled")
+            history_ai_prompt_button = getattr(self, "_history_ai_prompt_button", None)
+            if history_ai_prompt_button is not None:
+                history_ai_prompt_button.configure(state="disabled")
             if self._history_compare_button is not None:
                 self._history_compare_button.configure(state="disabled")
             return
@@ -1911,6 +1929,9 @@ class PerfLensApp:
             self._history_open_button.configure(state="normal" if can_open else "disabled")
         if history_export_button is not None:
             history_export_button.configure(state="disabled")
+        history_ai_prompt_button = getattr(self, "_history_ai_prompt_button", None)
+        if history_ai_prompt_button is not None:
+            history_ai_prompt_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="normal" if can_compare else "disabled")
         if len(selected) == 1:
@@ -1946,6 +1967,8 @@ class PerfLensApp:
         self._history_reanalysis = None
         if self._history_export_button is not None:
             self._history_export_button.configure(state="disabled")
+        if self._history_ai_prompt_button is not None:
+            self._history_ai_prompt_button.configure(state="disabled")
         request_token = self._history_request_token
         self._history_loading_run_id = item.run_id
         self._history_loading_run_ids = (item.run_id,)
@@ -2077,6 +2100,9 @@ class PerfLensApp:
         history_export_button = getattr(self, "_history_export_button", None)
         if history_export_button is not None:
             history_export_button.configure(state="normal" if reanalysis is not None else "disabled")
+        history_ai_prompt_button = getattr(self, "_history_ai_prompt_button", None)
+        if history_ai_prompt_button is not None:
+            history_ai_prompt_button.configure(state="normal" if reanalysis is not None else "disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(
                 state="normal"
@@ -2217,6 +2243,9 @@ class PerfLensApp:
             self._history_open_button.configure(state="normal")
         if self._history_export_button is not None:
             self._history_export_button.configure(state="disabled")
+        history_ai_prompt_button = getattr(self, "_history_ai_prompt_button", None)
+        if history_ai_prompt_button is not None:
+            history_ai_prompt_button.configure(state="disabled")
         self._history_status.configure(text="履歴の再解析に失敗しました")
         self._history_detail.configure(text=f"Run ID: {run_id}\n{error}")
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
@@ -2314,6 +2343,25 @@ class PerfLensApp:
         history_status = getattr(self, "_history_status", None)
         if history_status is not None:
             history_status.configure(text=f"Run JSONを保存しました  ·  {output}")
+
+    def _copy_history_ai_prompt(self) -> None:
+        """Copy a source-neutral historical Run prompt without rereading Raw."""
+
+        reanalysis = getattr(self, "_history_reanalysis", None)
+        if reanalysis is None:
+            self._messagebox.showinfo(
+                "AI分析文をコピーできません",
+                "単一Runの再解析が完了していないため、AI分析文を作成できません。",
+            )
+            return
+        try:
+            prompt = generate_reanalysis_ai_prompt(reanalysis)
+            self.root.clipboard_clear()
+            self.root.clipboard_append(prompt)
+        except (AiPromptError, OSError, UnicodeError, self._tk.TclError) as exc:
+            self._messagebox.showerror("AI分析文をコピーできません", str(exc))
+            return
+        self._set_status("履歴RunのAI分析文をクリップボードへコピーしました")
 
     def _save_comparison_json(self) -> None:
         """Save the current validated comparison view without opening Raw Storage."""
