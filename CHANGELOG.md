@@ -102,8 +102,9 @@
 - Profiled the CSV path for `PERF-002`: an untraced 100k-row run measured about
   0.997 s for CSV read and 0.202 s for analysis, and the documented first
   optimization boundary is limited to internal row-processing mechanics. No
-  production behavior changed; Windows capture and packaging verification
-  remain external gates.
+  production behavior changed; the profile procedure and boundary are recorded
+  in commit `b3f12ee`. Windows capture and packaging verification remain
+  external gates.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
 - Local performance investigation is complete. The next acceptance tasks are

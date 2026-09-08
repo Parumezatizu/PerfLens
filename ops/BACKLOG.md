@@ -112,4 +112,4 @@ hash and add the next task to `READY`.
   regression tests, commit `acef3e7`.
 - `PERF-002` — Profiled the CSV path with traced and untraced measurements and
   documented a contract-preserving row-processing optimization boundary,
-  commit `TBD`.
+  commit `b3f12ee`.
