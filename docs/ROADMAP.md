@@ -17,18 +17,23 @@ starts only when its contract is testable.
 Known gates are Windows real-game capture, installer compilation, signature/DLL
 verification, and a real PresentMon CSV acceptance run.
 
-## Phase 1 — domain and ports (next)
+## Phase 1 — domain and ports (in progress)
 
 Introduce small source-neutral models and ports while retaining the current
 public APIs through compatibility facades:
 
 - `Run`, `Environment`, `Machine`, `Artifact`, `Sample`, `Event`, and
   `DerivedMetric` models;
-- `Collector`, `RawStore`, `Normalizer`, `AnalysisEngine`, and
+- `Collector`, `ArtifactStore`, `Normalizer`, `AnalysisEngine`, and
   `ComparisonEngine` protocols;
 - a `PresentMonCollector` adapter around the current `CaptureBackend`;
 - a `PresentMonNormalizer` adapter around the current `CsvReader`;
 - explicit metric IDs, units, timebase, provenance, and schema versions.
+
+The first additive slice is complete in `19dddd4`: the domain models, ports,
+legacy frame/process/artifact mappings, validation, and contract tests exist
+without changing the current capture or analysis path. The collector and
+normalizer adapters, plus an end-to-end Run service, remain in this phase.
 
 Exit condition: existing session/CSV tests pass unchanged, and one end-to-end
 Run can be represented through the new contracts without changing the user's

@@ -6,11 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `PLAT-001` **IN PROGRESS** — Add source-neutral Phase 1 domain models and ports
-  (`Run`, `Environment`, `Machine`, `Artifact`, `Sample`, `Event`,
-  `DerivedMetric`) with compatibility mappings for the existing session,
-  `CaptureData`, and `AnalysisResult`. Keep the write set small and add mapping
-  tests.
+- `PLAT-002` **READY** — Add a filesystem `ArtifactStore` and versioned Run
+  manifest while preserving v0 session directories. Keep raw artifacts
+  immutable and make re-analysis possible from a manifest.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -18,8 +16,6 @@ starting point when no human decision is required.
 
 ## P1
 
-- `PLAT-002` — Add filesystem `ArtifactStore` and versioned Run manifest while
-  preserving v0 session directories.
 - `PLAT-003` — Add SQLite rebuildable catalog for Run/Artifact/Environment/
   Machine search; keep raw files authoritative.
 - `ANALYSIS-001` — Expose versioned metric definitions and evidence-backed
@@ -48,3 +44,5 @@ hash and add the next task to `READY`.
   tests, commit `f313c2c`.
 - `DOCS-001` — Platform architecture proposal and autonomous project records,
   commit `8442c0c`.
+- `PLAT-001` — Source-neutral domain models, pipeline ports, legacy mappings,
+  validation, and contract tests, commit `19dddd4`.
