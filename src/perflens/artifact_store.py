@@ -321,6 +321,7 @@ class FilesystemArtifactStore:
         fd, temporary = tempfile.mkstemp(prefix=".artifact-", dir=path.parent)
         digest = hashlib.sha256()
         size = 0
+        placed_new_file = False
         try:
             with os.fdopen(fd, "wb") as target:
                 while chunk := source.read(1024 * 1024):
@@ -357,13 +358,20 @@ class FilesystemArtifactStore:
                     raise ArtifactStoreError("artifact内容は上書きできません")
             else:
                 os.replace(temporary, path)
+                placed_new_file = True
             updated_run = replace(
                 manifest.run,
                 artifact_ids=tuple(dict.fromkeys((*manifest.run.artifact_ids, canonical.artifact_id))),
             )
             self._write(RunManifest(self._SCHEMA_VERSION, updated_run, manifest.artifacts + (canonical,), manifest.environment, manifest.machine))
             return canonical
-        except (OSError, ValueError, AttributeError) as exc:
+        except (ArtifactStoreError, OSError, ValueError, AttributeError) as exc:
+            if placed_new_file:
+                try:
+                    if path.is_file() and not path.is_symlink():
+                        path.unlink()
+                except OSError:
+                    pass
             if isinstance(exc, ArtifactStoreError):
                 raise
             raise ArtifactStoreError("artifactを保存できません") from exc
@@ -373,6 +381,49 @@ class FilesystemArtifactStore:
                     os.unlink(temporary)
                 except OSError:
                     pass
+
+    def remove_derived_artifact(self, artifact: Artifact) -> None:
+        """Remove one newly-created derived artifact during a failed batch.
+
+        Raw artifacts are intentionally outside this narrow rollback operation.
+        The manifest is updated before the exact derived file is unlinked, so
+        a cleanup failure can leave an unreachable derived file but never a
+        Run manifest that references a missing raw or derived input.
+        """
+        if not isinstance(artifact, Artifact) or artifact.role not in {"normalized", "analysis"}:
+            raise ArtifactStoreError("ロールバック対象はnormalizedまたはanalysis artifactに限られます")
+        manifest = self._read(artifact.run_id)
+        registered = next((item for item in manifest.artifacts if item.artifact_id == artifact.artifact_id), None)
+        if registered is None:
+            return
+        if registered != artifact:
+            raise ArtifactStoreError("ロールバック対象artifactのメタデータが一致しません")
+        path = self._artifact_path(registered)
+        if path.is_symlink():
+            raise ArtifactStoreError("ロールバック対象artifact pathがsymlinkです")
+        if path.is_file():
+            _verify_artifact_file(path, registered)
+        elif path.exists():
+            raise ArtifactStoreError("ロールバック対象artifact pathが通常ファイルではありません")
+        updated_artifacts = tuple(item for item in manifest.artifacts if item.artifact_id != artifact.artifact_id)
+        updated_run = replace(
+            manifest.run,
+            artifact_ids=tuple(item for item in manifest.run.artifact_ids if item != artifact.artifact_id),
+        )
+        self._write(
+            RunManifest(
+                self._SCHEMA_VERSION,
+                updated_run,
+                updated_artifacts,
+                manifest.environment,
+                manifest.machine,
+            )
+        )
+        try:
+            if path.exists() or path.is_symlink():
+                path.unlink()
+        except OSError as exc:
+            raise ArtifactStoreError("Derived Artifactのファイルをロールバックできません") from exc
 
     def open(self, artifact: Artifact) -> BinaryIO:
         try:

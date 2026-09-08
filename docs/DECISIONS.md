@@ -233,3 +233,21 @@ separate `FilesystemArtifactStore`, and preserves the legacy files unchanged.
 Source/target overlap is rejected. Optional status, analysis, and AI prompt
 files are retained as artifacts when present; the new Run manifest is the
 authoritative metadata for subsequent reanalysis.
+
+## ADR-019: deterministic Derived Artifacts are separate from Raw Storage
+
+**Status: accepted for the first persistence path.**
+
+`DerivedArtifactService` serializes the `NormalizedDataset` and
+`AnalysisReport` returned by `ReanalysisService` into two UTF-8 JSON Artifacts
+with explicit format/schema fields, complete sample/event/metric provenance,
+and stable Run-scoped content IDs. The original Raw Artifact remains the
+authoritative input and is never replaced or deleted. Repeating the same
+reanalysis reuses the immutable Artifact IDs; changing the content or version
+creates a new Derived Artifact instead of overwriting history.
+
+The local filesystem adapter rolls back only Derived Artifacts created by the
+current two-stage persistence attempt. Raw roles cannot be passed to the
+rollback operation. A future transactional remote store may provide a stronger
+batch primitive, but the local path must already leave the raw Run valid after
+normal write failures.

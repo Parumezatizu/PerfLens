@@ -62,9 +62,13 @@ Run manifest is read, its raw PresentMon Artifact is normalized, and the
 versioned AnalysisReport is regenerated without changing raw bytes or the
 manifest. `IMPORT-001` adds a read-only bridge from v0 SessionStore files to a
 new Run/Artifact manifest; legacy files are never overwritten or deleted.
+`REPORT-001` adds deterministic, versioned `normalized` and `analysis` JSON
+Derived Artifacts with Run-scoped content IDs, provenance retention, and
+failure rollback that never targets Raw Artifacts.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
-analysis output can be regenerated from a raw Run with the same engine version.
+analysis output can be regenerated from a raw Run with the same engine version
+and persisted again without duplicate or conflicting Derived Artifacts.
 
 ## Phase 3 — multi-source normalization
 

@@ -35,6 +35,7 @@ standard-library Python application:
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
 | Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
 | Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
+| Derived result persistence | `derived_artifacts.py` | deterministic normalized/analysis JSON Artifacts with Raw separation |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
@@ -50,8 +51,11 @@ visualization model yet.
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
 immutable Environment snapshot, and invokes the Normalizer and Analysis Engine
-without writing Raw Storage. Its result is an in-memory read model for now;
-persisted derived report artifacts remain later work. `LegacySessionImporter`
+without writing Raw Storage. Its result is an in-memory read model;
+`DerivedArtifactService` persists that result as deterministic, versioned
+`normalized` and `analysis` JSON Artifacts without replacing Raw Storage.
+Repeated persistence is content-addressed and idempotent; a failed two-stage
+write rolls back only newly created Derived Artifacts. `LegacySessionImporter`
 bridges an old SessionStore directory into a separate ArtifactStore without
 touching the source files.
 

@@ -31,6 +31,7 @@ from .diagnostics import (
     DiagnosticEvidence,
     DiagnosticKind,
 )
+from .derived_artifacts import DerivedArtifactError, DerivedArtifactResult, DerivedArtifactService
 from .domain import (
     AnalysisReport,
     Artifact,
@@ -121,6 +122,9 @@ __all__ = [
     "DiagnosticKind",
     "DetectedColumns",
     "DerivedMetric",
+    "DerivedArtifactError",
+    "DerivedArtifactResult",
+    "DerivedArtifactService",
     "ANALYSIS_DEFINITION_VERSION",
     "METRIC_DEFINITIONS",
     "MetricDefinition",
