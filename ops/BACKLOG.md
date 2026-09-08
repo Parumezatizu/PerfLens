@@ -6,8 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `VIZ-005` **READY** — Render the deterministic Comparison read model for two
-  selected Runs without opening Raw Storage in the UI.
+- `VIZ-006` **READY** — Filter manifest-backed history by application, state,
+  and time without opening Raw artifacts; preserve deterministic ordering and
+  invalidate stale selections.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -75,6 +76,9 @@ hash and add the next task to `READY`.
 - `VIZ-004` — Worker-backed historical Run reanalysis with the shared bounded
   frame-time view and request-token protection against stale UI results,
   commit `3973d90`.
+- `VIZ-005` — Two-Run comparison UI with one-worker reanalysis, deterministic
+  Baseline/Target ordering, validated `ComparisonView`, compatibility warning
+  rendering, and stale-result protection, commit `7a8e8c6`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

@@ -20,27 +20,27 @@ read-only reanalysis service, a safe v0 compatibility importer, deterministic
 Derived Artifact persistence, the end-to-end capture bridge, and a
 Raw-independent same-machine comparison read model, plus validated
 source-neutral visualization read models, the first post-capture frame-time
-chart, a manifest-backed local history browser, and worker-backed historical
-Run reanalysis are in place. The next executable task is `VIZ-005` in
-`ops/BACKLOG.md`: render the deterministic Comparison read model for two
-selected Runs without opening Raw Storage in the UI. UI design is documented,
-and implementation can build on stable analysis/comparison/visualization
-contracts.
+chart, a manifest-backed local history browser, worker-backed historical Run
+reanalysis, and the first two-Run comparison workflow are in place. The next
+executable task is `VIZ-006` in `ops/BACKLOG.md`: filter manifest-backed
+history by application, state, and time without opening Raw artifacts. UI
+design is documented, and implementation can build on stable
+analysis/comparison/visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `3973d90`.
-- Previous platform commit: `7028d37`.
+- Last platform commit: `7a8e8c6`.
+- Previous platform commit: `3973d90`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `312 passed, 1 skipped`; the
+- Existing verification from the last code change: `319 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `VIZ-001`.
+  escalation rules are now committed. The next task is `VIZ-006`.
 
 ## Design decisions in force
 
@@ -94,6 +94,10 @@ contracts.
 - `VIZ-004` reanalyzes a selected historical Run in a daemon worker and accepts
   the result only when its Run ID and request token still match the selection.
   Tk remains the only thread that updates the history Canvas.
+- `VIZ-005` reanalyzes two selected Raw-backed Runs in one daemon worker,
+  creates `ComparisonInput` only from returned manifests/reports, and renders a
+  validated `ComparisonView`. The older Run is Baseline, the newer is Target;
+  ordered pair and token checks discard stale results.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -146,6 +150,11 @@ contracts.
 - The independent VIZ-004 review found and verified the fix for stale worker
   results after Run changes, refresh, close/reopen, and repeated requests. No
   critical, major, or minor issue remains.
+- The independent VIZ-005 review found no critical issue. It identified missing
+  comparison failure/order integration coverage and shallow view validation;
+  these were addressed with deterministic pair helper tests, worker failure and
+  stale-failure tests, and strict metric/warning/evidence validation before the
+  implementation commit.
 
 ## Resume command
 

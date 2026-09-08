@@ -201,7 +201,15 @@ analysis. The selecting page can open a small manifest-backed session browser
 that shows Run/Environment/Machine/Artifact metadata without reading Raw data.
 A selected historical Run can be reanalyzed in a worker and rendered through
 the same bounded view; stale results are discarded when selection changes.
-Telemetry overlays and A/B charts are later views over the same read models.
+The history browser can select two Runs; a single worker rebuilds both reports,
+passes them to `DeterministicComparisonEngine`, and renders a validated
+`ComparisonView` with Baseline/Target values, deltas, definitions, and
+compatibility warnings. The older Run is the deterministic Baseline and the
+newer Run is the Target. Comparison completion is accepted only when the pair,
+history selection, and request token still match. The UI never parses CSV or
+opens Raw Storage directly; reanalysis remains behind the application service.
+Telemetry overlays and richer A/B charts are later views over the same read
+models.
 
 ### Automation
 

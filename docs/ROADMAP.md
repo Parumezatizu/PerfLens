@@ -142,8 +142,24 @@ used by a new capture, and drawn on the history window. Request tokens prevent
 stale results from another Run, an earlier refresh, or a closed/reopened window
 from appearing in the UI. The UI still never parses CSV itself.
 
+`VIZ-005` completes the first comparison workflow. The history browser selects
+two Runs, orders the older one as Baseline and the newer one as Target, and
+reanalyzes both in one worker before invoking the deterministic comparison
+engine. The resulting `ComparisonView` renders values, deltas, relative deltas,
+definition versions, and blocking/non-blocking warnings in a separate window.
+Run/Environment/Machine snapshots and evidence remain owned by the comparison
+read model; the UI does not reconstruct them from display strings or open Raw
+Storage itself. Stale pair/token results are discarded, and comparison errors
+remain visible without changing the source Runs.
+
+The next executable slice is `VIZ-006`: filter the manifest-backed history by
+application, state, and time without reading Raw artifacts. This keeps the
+history catalog useful before telemetry overlays are introduced.
+
 Exit condition: a user can compare two completed Runs and trace every displayed
-metric back to its definition and source artifact.
+metric back to its definition and source artifact. This condition is met for
+the first local desktop comparison path; repeat-run aggregation and richer
+charts remain later work.
 
 ## Phase 6 — automation and packaging
 

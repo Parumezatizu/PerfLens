@@ -343,3 +343,22 @@ updates the history Canvas. Each request carries a monotonically increasing
 token and selected Run ID; completion is accepted only when both still match,
 so a previous Run, refresh, close/reopen, or repeated request cannot overwrite
 the current selection.
+
+## ADR-026: two-Run comparison is one worker request
+
+**Status: accepted for the first desktop comparison workflow.**
+
+The history browser selects exactly two Raw-backed Runs and starts one worker
+request. The worker reanalyzes both Runs through `ReanalysisService`, creates
+`ComparisonInput` only from each returned manifest snapshot and report, invokes
+`DeterministicComparisonEngine`, and converts the result to a validated
+`ComparisonView` before sending one immutable event to the Tk thread. This
+prevents a half-complete comparison from being displayed and keeps Raw access
+out of the UI and comparison engine.
+
+Baseline/Target ordering is deterministic: the older `started_at` is
+Baseline, the newer is Target, with Run ID as the tie-breaker. The request
+token and ordered pair must still match the current history selection when the
+event arrives. Closing the comparison window, refreshing history, starting a
+new capture, or selecting another pair invalidates the result. The first UI
+does not offer role swapping; that is a later usability enhancement.

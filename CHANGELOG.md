@@ -52,7 +52,13 @@
 - Added worker-backed historical Run reanalysis with the shared frame-time
   view, UI-thread-only Canvas updates, and request-token protection against
   stale results in commit `3973d90`.
+- Added a two-Run history comparison workflow in commit `7a8e8c6`: one worker
+  reanalyzes both selected Runs, the deterministic Comparison Engine produces a
+  validated `ComparisonView`, and the UI renders Baseline/Target values,
+  deltas, definitions, and compatibility warnings without parsing CSV or
+  opening Raw Storage in the UI. Ordered pair/token checks discard stale
+  results.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `VIZ-005`: render the deterministic Comparison
-  read model for two selected Runs without opening Raw Storage in the UI.
+- The next executable task is `VIZ-006`: filter manifest-backed history by
+  application, state, and time without opening Raw artifacts.
