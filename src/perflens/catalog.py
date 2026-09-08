@@ -130,6 +130,10 @@ class SQLiteCatalog:
     def _upsert_manifest(self, db: sqlite3.Connection, manifest: RunManifest) -> None:
         run = manifest.run
         db.execute(
+            "INSERT OR REPLACE INTO catalog_meta(key, value) VALUES(?, ?)",
+            (f"manifest_schema:{run.run_id}", manifest.schema_version),
+        )
+        db.execute(
             """INSERT INTO runs
             (run_id,state,started_at,ended_at,environment_id,machine_id,collector_id,schema_version)
             VALUES(?,?,?,?,?,?,?,?)
@@ -335,6 +339,40 @@ class SQLiteCatalog:
             return tuple(self._run_from_row(row) for row in rows)
         except (sqlite3.Error, TypeError, ValueError, OverflowError) as exc:
             raise CatalogError("Run一覧を読み取れません") from exc
+
+    def list_manifests(self, limit: int = 10000) -> tuple[RunManifest, ...]:
+        """Rebuild manifest read models from catalog metadata, never Raw bytes."""
+
+        if not isinstance(limit, int) or isinstance(limit, bool) or not 0 < limit <= 10000:
+            raise CatalogError("limitは1..10000の整数である必要があります")
+        try:
+            rows = self._check().execute(
+                "SELECT * FROM runs ORDER BY run_id LIMIT ?",
+                (limit,),
+            ).fetchall()
+            manifests: list[RunManifest] = []
+            for row in rows:
+                run = self._run_from_row(row)
+                artifacts = self.list_artifacts(run.run_id)
+                environment = self.get_environment(run.environment_id) if run.environment_id else None
+                machine = self.get_machine(run.machine_id) if run.machine_id else None
+                schema_row = self._check().execute(
+                    "SELECT value FROM catalog_meta WHERE key=?",
+                    (f"manifest_schema:{run.run_id}",),
+                ).fetchone()
+                if schema_row is None:
+                    raise CatalogError(
+                        "manifest schema metadataがありません。Filesystem manifestから再構築してください"
+                    )
+                manifest_schema = schema_row["value"]
+                if manifest_schema not in {"1", "2"}:
+                    raise CatalogError("manifest schema versionが不正です")
+                manifests.append(
+                    RunManifest(manifest_schema, run, artifacts, environment, machine)
+                )
+            return tuple(manifests)
+        except (sqlite3.Error, TypeError, ValueError, OverflowError, json.JSONDecodeError) as exc:
+            raise CatalogError("manifest一覧をcatalogから読み取れません") from exc
 
     def get_artifact(self, artifact_id: str) -> Artifact | None:
         try:

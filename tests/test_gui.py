@@ -160,6 +160,42 @@ def test_save_current_ai_prompt_requires_result_without_opening_dialog() -> None
     assert calls and "計測結果がない" in calls[0][1]
 
 
+def test_history_manifest_loader_rebuilds_once_then_uses_catalog(monkeypatch, tmp_path: Path) -> None:
+    manifest = object()
+    calls: dict[str, object] = {"store_list": 0, "rebuild": 0, "catalog_list": 0}
+
+    class _Store:
+        def __init__(self, root):
+            calls["root"] = root
+
+        def list_manifests(self):
+            calls["store_list"] += 1
+            return (manifest,)
+
+    class _Catalog:
+        def __init__(self, path):
+            calls["catalog_path"] = path
+
+        def rebuild(self, manifests):
+            calls["rebuild"] += 1
+            calls["rebuilt"] = tuple(manifests)
+
+        def list_manifests(self):
+            calls["catalog_list"] += 1
+            return (manifest,)
+
+    monkeypatch.setattr(gui, "default_platform_root", lambda: tmp_path / "platform")
+    monkeypatch.setattr(gui, "FilesystemArtifactStore", _Store)
+    monkeypatch.setattr(gui, "SQLiteCatalog", _Catalog)
+    app = SimpleNamespace(_history_catalog=None, _history_catalog_ready=False)
+
+    assert gui.PerfLensApp._load_history_manifests(app) == (manifest,)
+    assert gui.PerfLensApp._load_history_manifests(app) == (manifest,)
+    assert calls["store_list"] == 1
+    assert calls["rebuild"] == 1
+    assert calls["catalog_list"] == 1
+
+
 def test_save_comparison_json_uses_validated_view_and_protects_managed_roots(
     monkeypatch, tmp_path: Path
 ) -> None:

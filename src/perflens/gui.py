@@ -18,8 +18,9 @@ from pathlib import Path
 from time import monotonic
 from typing import Any, Literal
 
-from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
+from .artifact_store import ArtifactStoreError, FilesystemArtifactStore, RunManifest
 from .ai_export import AiPromptError, generate_reanalysis_ai_prompt
+from .catalog import CatalogError, SQLiteCatalog
 from .automation import (
     AutomationError,
     CapturePreset,
@@ -406,6 +407,8 @@ class PerfLensApp:
         self._history_loading_run_id: str | None = None
         self._history_loading_run_ids: tuple[str, ...] | None = None
         self._history_reanalysis: ReanalysisResult | None = None
+        self._history_catalog: SQLiteCatalog | None = None
+        self._history_catalog_ready = False
         self._history_selected_run_id: str | None = None
         self._history_selected_run_ids: tuple[str, ...] = ()
         self._history_request_token = 0
@@ -1314,6 +1317,7 @@ class PerfLensApp:
     def _finish_succeeded(self, result: SessionResult) -> None:
         self._restore_window()
         self._last_result = result
+        self._register_history_manifest(result.platform_manifest)
         summary = result.analysis.summary
         evidence = "\n".join(f"• {item.message}" for item in result.diagnostic.evidence[:5])
         limitations = "\n".join(f"• {item}" for item in result.diagnostic.limitations[:4])
@@ -1799,9 +1803,9 @@ class PerfLensApp:
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
         try:
-            manifests = FilesystemArtifactStore(default_platform_root()).list_manifests()
+            manifests = self._load_history_manifests()
             items = build_session_browser(manifests)
-        except (ArtifactStoreError, OSError, ValueError, VisualizationError) as exc:
+        except (ArtifactStoreError, CatalogError, OSError, ValueError, VisualizationError) as exc:
             self._history_all_items = ()
             self._history_items.clear()
             for item in tree.get_children():
@@ -1816,6 +1820,50 @@ class PerfLensApp:
             return
         self._history_all_items = items
         self._apply_history_filters()
+
+    def _load_history_manifests(self) -> tuple[RunManifest, ...]:
+        """Load history from the metadata catalog, rebuilding it from manifests when needed."""
+
+        platform_root = default_platform_root()
+        store = FilesystemArtifactStore(platform_root)
+        if self._history_catalog is None:
+            try:
+                self._history_catalog = SQLiteCatalog(platform_root / "catalog.sqlite")
+            except CatalogError:
+                self._history_catalog = None
+                return store.list_manifests()
+
+        catalog = self._history_catalog
+        if not self._history_catalog_ready:
+            manifests = store.list_manifests()
+            try:
+                catalog.rebuild(manifests)
+            except CatalogError:
+                self._history_catalog_ready = False
+                return manifests
+            self._history_catalog_ready = True
+            return manifests
+        try:
+            return catalog.list_manifests()
+        except CatalogError:
+            manifests = store.list_manifests()
+            try:
+                catalog.rebuild(manifests)
+            except CatalogError:
+                self._history_catalog_ready = False
+            else:
+                self._history_catalog_ready = True
+            return manifests
+
+    def _register_history_manifest(self, manifest: RunManifest | None) -> None:
+        """Keep an initialized history catalog current after a successful capture."""
+
+        if manifest is None or self._history_catalog is None or not self._history_catalog_ready:
+            return
+        try:
+            self._history_catalog.register_manifest(manifest)
+        except CatalogError:
+            self._history_catalog_ready = False
 
     def _apply_history_filters(self) -> None:
         """Render a filtered manifest projection and invalidate old selection work."""
@@ -2684,6 +2732,10 @@ class PerfLensApp:
         self._stop_hotkey.stop()
         if self._history_window is not None:
             self._close_history_browser()
+        if self._history_catalog is not None:
+            self._history_catalog.close()
+            self._history_catalog = None
+            self._history_catalog_ready = False
         if self._worker_poll_after_id is not None:
             try:
                 self.root.after_cancel(self._worker_poll_after_id)

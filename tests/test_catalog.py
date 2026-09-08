@@ -31,6 +31,24 @@ def test_register_round_trip_and_filters() -> None:
         assert catalog.find_runs(state="collected", application_name="APEX", limit=1) == (item.run,)
 
 
+def test_list_manifests_reconstructs_metadata_without_raw() -> None:
+    item = manifest()
+    with SQLiteCatalog(":memory:") as catalog:
+        catalog.register_manifest(item)
+
+        assert catalog.list_manifests() == (item,)
+        with pytest.raises(CatalogError):
+            catalog.list_manifests(0)
+
+        catalog._connection.execute(
+            "DELETE FROM catalog_meta WHERE key=?",
+            ("manifest_schema:run:catalog",),
+        )
+        catalog._connection.commit()
+        with pytest.raises(CatalogError, match="再構築"):
+            catalog.list_manifests()
+
+
 def test_rebuild_is_repeatable_and_does_not_touch_raw(tmp_path: Path) -> None:
     database = tmp_path / "catalog.sqlite"
     raw = tmp_path / "raw.csv"
