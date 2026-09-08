@@ -60,7 +60,8 @@ schemas are rejected and rebuilt from manifests rather than treated as raw
 data. `REANALYZE-001` adds the first in-process reanalysis service: an existing
 Run manifest is read, its raw PresentMon Artifact is normalized, and the
 versioned AnalysisReport is regenerated without changing raw bytes or the
-manifest. A v0 importer remains in this phase.
+manifest. `IMPORT-001` adds a read-only bridge from v0 SessionStore files to a
+new Run/Artifact manifest; legacy files are never overwritten or deleted.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
 analysis output can be regenerated from a raw Run with the same engine version.

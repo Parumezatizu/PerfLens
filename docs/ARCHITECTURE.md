@@ -35,6 +35,7 @@ standard-library Python application:
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
 | Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
 | Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
+| Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
 | Presentation | `gui.py`, `cli.py` | application-facing result view |
@@ -50,8 +51,9 @@ visualization model yet.
 an existing Run manifest through a read-only storage boundary, selects the
 immutable Environment snapshot, and invokes the Normalizer and Analysis Engine
 without writing Raw Storage. Its result is an in-memory read model for now;
-persisted derived report artifacts and the v0 session importer remain later
-work.
+persisted derived report artifacts remain later work. `LegacySessionImporter`
+bridges an old SessionStore directory into a separate ArtifactStore without
+touching the source files.
 
 ## Target boundaries
 

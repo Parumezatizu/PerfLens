@@ -221,3 +221,15 @@ the stored snapshot exactly; otherwise historical analysis conditions could be
 silently changed. Dataset and report evidence references must remain inside the
 Run's Manifest artifacts. The result is returned in memory until derived-report
 artifact persistence and a v0 session importer are designed.
+
+## ADR-018: legacy session import is additive and source-read-only
+
+**Status: accepted for the v0 compatibility path.**
+
+`LegacySessionImporter` treats a v0 SessionStore directory as an external
+read-only source. It validates the legacy manifest and known files, maps the
+capture to the stable `presentmon` source boundary, copies bytes into a
+separate `FilesystemArtifactStore`, and preserves the legacy files unchanged.
+Source/target overlap is rejected. Optional status, analysis, and AI prompt
+files are retained as artifacts when present; the new Run manifest is the
+authoritative metadata for subsequent reanalysis.

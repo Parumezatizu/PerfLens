@@ -59,6 +59,7 @@ from .metrics import (
     MetricDefinition,
     get_metric_definition,
 )
+from .legacy_import import LegacyImportError, LegacySessionImporter
 from .processes import (
     ProcessCandidate,
     ProcessDiscoveryError,
@@ -163,4 +164,6 @@ __all__ = [
     "WindowsProcessProvider",
     "get_metric_definition",
     "load_presentmon_bundle",
+    "LegacyImportError",
+    "LegacySessionImporter",
 ]
