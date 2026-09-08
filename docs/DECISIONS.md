@@ -281,3 +281,23 @@ unit, scope, or required values do not match. Missing metric keys are retained
 in the result with unknown metadata and explicit warnings instead of being
 dropped. Environment IDs are snapshot identifiers and may differ when their
 comparable values match; such differences are informational and preserved.
+
+## ADR-022: visualization is a validated read-model boundary
+
+**Status: accepted for the first visualization slice.**
+
+Visualization code consumes `RunManifest`, `NormalizedDataset`, and
+`AnalysisReport` only. It does not parse CSV, open an ArtifactStore, invoke a
+collector, or depend on Tkinter. A session-browser item is a deterministic
+projection of Run metadata and immutable artifact roles. A frame-time view
+retains canonical millisecond values, Sample quality flags, and stutter Event
+markers, while percentile values come only from the versioned report rather
+than being silently recomputed in the presentation layer.
+
+The view boundary validates Run/artifact/snapshot consistency, provenance,
+metric definitions, finite values, and bounded sample selection. When a view
+exceeds its point budget, it uses deterministic endpoint-preserving decimation;
+it does not claim that omitted points were absent. Invalid or ambiguous input
+is rejected rather than guessed. Rendering and session discovery are separate
+follow-up adapters so the same read models can serve Tkinter, CLI, or a future
+web UI.

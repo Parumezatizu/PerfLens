@@ -1,0 +1,225 @@
+"""Pure, source-neutral read models for the PerfLens visualisation layer."""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Iterable
+
+from .artifact_store import RunManifest
+from .domain import (
+    AnalysisReport,
+    Artifact,
+    DerivedMetric,
+    Environment,
+    Event,
+    Machine,
+    NormalizedDataset,
+    Run,
+    Sample,
+)
+
+
+class VisualizationError(RuntimeError):
+    """Raised when visualization inputs are inconsistent or unsafe to display."""
+
+
+@dataclass(frozen=True, slots=True)
+class SessionBrowserItem:
+    run_id: str
+    state: str
+    application_name: str
+    application_version: str | None
+    started_at: datetime | None
+    ended_at: datetime | None
+    machine_id: str | None
+    environment_id: str | None
+    artifact_count: int
+    has_raw_capture: bool
+    has_analysis: bool
+
+
+@dataclass(frozen=True, slots=True)
+class FrameTimePoint:
+    sample_index: int
+    timestamp_ns: int
+    frame_time_ms: float
+    quality_flags: tuple[str, ...]
+    stutter_candidate: bool
+
+
+@dataclass(frozen=True, slots=True)
+class FrameTimeView:
+    run_id: str
+    points: tuple[FrameTimePoint, ...]
+    total_samples: int
+    downsampled: bool
+    frame_time_p50_ms: float | None
+    frame_time_p95_ms: float | None
+    frame_time_p99_ms: float | None
+
+
+def _validate_manifest(manifest: RunManifest) -> None:
+    if not isinstance(manifest, RunManifest) or not isinstance(manifest.run, Run):
+        raise VisualizationError("manifestの型が不正です")
+    if manifest.schema_version not in {"1", "2"}:
+        raise VisualizationError("manifestのschema_versionが不正です")
+    run = manifest.run
+    artifacts = manifest.artifacts
+    if not isinstance(artifacts, tuple) or not all(isinstance(a, Artifact) for a in artifacts):
+        raise VisualizationError("manifest.artifactsの型が不正です")
+    ids = tuple(a.artifact_id for a in artifacts)
+    if len(ids) != len(set(ids)) or len(ids) != len(run.artifact_ids) or set(ids) != set(run.artifact_ids):
+        raise VisualizationError("manifest.runとartifactsの整合性が不正です")
+    if any(a.run_id != run.run_id for a in artifacts):
+        raise VisualizationError("artifactのrun_idが不一致です")
+    if manifest.environment is not None:
+        if not isinstance(manifest.environment, Environment):
+            raise VisualizationError("environment snapshotの型が不正です")
+        if manifest.environment.environment_id != run.environment_id:
+            raise VisualizationError("environment snapshotが不一致です")
+    if manifest.machine is not None:
+        if not isinstance(manifest.machine, Machine):
+            raise VisualizationError("machine snapshotの型が不正です")
+        if manifest.machine.machine_id != run.machine_id:
+            raise VisualizationError("machine snapshotが不一致です")
+
+
+def build_session_browser(manifests: Iterable[RunManifest]) -> tuple[SessionBrowserItem, ...]:
+    items: list[SessionBrowserItem] = []
+    seen: set[str] = set()
+    for manifest in manifests:
+        _validate_manifest(manifest)
+        run = manifest.run
+        if run.run_id in seen:
+            raise VisualizationError("manifestのrun_idが重複しています")
+        seen.add(run.run_id)
+        env = manifest.environment
+        items.append(SessionBrowserItem(
+            run.run_id, run.state,
+            env.application_name if env else "Unknown",
+            env.application_version if env else None,
+            run.started_at, run.ended_at, run.machine_id, run.environment_id,
+            len(manifest.artifacts),
+            any(a.role == "raw_capture" for a in manifest.artifacts),
+            any(a.role == "analysis" for a in manifest.artifacts),
+        ))
+    return tuple(sorted(items, key=lambda item: (
+        -(item.started_at.timestamp() if item.started_at is not None else float("-inf")),
+        item.run_id,
+    )))
+
+
+def _metric_value(report: AnalysisReport, key: str) -> float | None:
+    matches = [m for m in report.derived_metrics if m.key == key]
+    if len(matches) > 1:
+        raise VisualizationError(f"reportにmetric {key}が重複しています")
+    if not matches:
+        return None
+    metric = matches[0]
+    if not isinstance(metric, DerivedMetric) or metric.unit != "ms" or metric.scope != "run":
+        raise VisualizationError(f"metric {key}の定義がframe-time viewと一致しません")
+    value = metric.value
+    return float(value) if isinstance(value, (int, float)) and not isinstance(value, bool) and math.isfinite(float(value)) else None
+
+
+def build_frame_time_view(manifest: RunManifest, dataset: NormalizedDataset, report: AnalysisReport, max_points: int = 1200) -> FrameTimeView:
+    if not isinstance(max_points, int) or isinstance(max_points, bool) or max_points < 1:
+        raise VisualizationError("max_pointsは1以上の整数である必要があります")
+    _validate_manifest(manifest)
+    if not isinstance(dataset, NormalizedDataset) or not isinstance(report, AnalysisReport):
+        raise VisualizationError("dataset/reportの型が不正です")
+    run_id = manifest.run.run_id
+    if dataset.run_id != run_id or report.run_id != run_id:
+        raise VisualizationError("run_idのprovenanceが不一致です")
+    artifact_ids = {a.artifact_id for a in manifest.artifacts}
+    if (
+        not dataset.source_artifact_ids
+        or len(dataset.source_artifact_ids) != len(set(dataset.source_artifact_ids))
+        or not set(dataset.source_artifact_ids).issubset(artifact_ids)
+    ):
+        raise VisualizationError("datasetがmanifest外のArtifactを参照しています")
+    if not all(isinstance(item, Sample) for item in dataset.samples) or not all(
+        isinstance(item, Event) for item in dataset.events
+    ):
+        raise VisualizationError("dataset内の観測型が不正です")
+    sample_ids = tuple(item.sample_id for item in dataset.samples)
+    if len(sample_ids) != len(set(sample_ids)):
+        raise VisualizationError("datasetのsample_idが重複しています")
+    dataset_event_ids = tuple(item.event_id for item in dataset.events)
+    if len(dataset_event_ids) != len(set(dataset_event_ids)):
+        raise VisualizationError("datasetのevent_idが重複しています")
+    if any(
+        item.run_id != run_id
+        or (item.source_artifact_id is not None and item.source_artifact_id not in artifact_ids)
+        for item in (*dataset.samples, *dataset.events)
+    ):
+        raise VisualizationError("dataset内のprovenanceが不正です")
+    report_event_ids: set[str] = set()
+    for event in report.events:
+        if not isinstance(event, Event) or event.run_id != run_id:
+            raise VisualizationError("report eventのprovenanceが不正です")
+        if event.event_id in report_event_ids:
+            raise VisualizationError("report event_idが重複しています")
+        report_event_ids.add(event.event_id)
+        if event.source_artifact_id is not None and event.source_artifact_id not in artifact_ids:
+            raise VisualizationError("report eventがmanifest外のArtifactを参照しています")
+    if not all(isinstance(metric, DerivedMetric) for metric in report.derived_metrics):
+        raise VisualizationError("report metricの型が不正です")
+    metric_ids = tuple(metric.metric_id for metric in report.derived_metrics)
+    metric_keys = tuple(metric.key for metric in report.derived_metrics)
+    if len(metric_ids) != len(set(metric_ids)):
+        raise VisualizationError("reportのmetric_idが重複しています")
+    if len(metric_keys) != len(set(metric_keys)):
+        raise VisualizationError("reportのmetric keyが重複しています")
+    for metric in report.derived_metrics:
+        if not isinstance(metric, DerivedMetric) or metric.run_id != run_id:
+            raise VisualizationError("report metricのprovenanceが不正です")
+        if not set(metric.evidence_artifact_ids).issubset(artifact_ids):
+            raise VisualizationError("reportがmanifest外のArtifactを参照しています")
+        if len(metric.evidence_artifact_ids) != len(set(metric.evidence_artifact_ids)):
+            raise VisualizationError("reportのevidence Artifact参照が重複しています")
+        if len(metric.evidence_event_ids) != len(set(metric.evidence_event_ids)):
+            raise VisualizationError("reportのevidence Event参照が重複しています")
+        if not set(metric.evidence_event_ids).issubset(report_event_ids):
+            raise VisualizationError("reportが存在しないEventを参照しています")
+    if not dataset.samples:
+        raise VisualizationError("dataset.samplesが空です")
+    flags: dict[int, bool] = {}
+    for event in report.events:
+        if event.kind != "stutter_candidate":
+            continue
+        raw = event.attributes.get("frame_index")
+        if raw is None or not isinstance(raw, str) or (
+            not raw.isdecimal() or (len(raw) > 1 and raw.startswith("0"))
+        ):
+            raise VisualizationError("stutter eventのframe_indexが不正です")
+        index = int(raw)
+        if index < 0 or index >= len(dataset.samples):
+            raise VisualizationError("stutter eventのframe_indexが範囲外です")
+        flags[index] = True
+    points: list[FrameTimePoint] = []
+    for index, sample in enumerate(dataset.samples):
+        value = sample.values.get("frame_time")
+        if sample.units.get("frame_time") != "ms" or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or value <= 0:
+            raise VisualizationError("frame_timeは有限の正のms値である必要があります")
+        quality_flags = tuple(sample.quality_flags)
+        if any(not isinstance(flag, str) or not flag for flag in quality_flags):
+            raise VisualizationError("sampleのquality_flagsが不正です")
+        points.append(FrameTimePoint(index, sample.timestamp_ns, float(value), quality_flags, flags.get(index, False)))
+    total = len(points)
+    downsampled = total > max_points
+    if downsampled:
+        points = [points[(i * (total - 1)) // (max_points - 1)] for i in range(max_points)] if max_points > 1 else [points[0]]
+    metrics = (
+        _metric_value(report, "frame_time_p50_ms"),
+        _metric_value(report, "frame_time_p95_ms"),
+        _metric_value(report, "frame_time_p99_ms"),
+    )
+    if any(value is not None and value < 0 for value in metrics):
+        raise VisualizationError("frame-time percentileは0以上である必要があります")
+    return FrameTimeView(run_id, tuple(points), total, downsampled, *metrics)
+
+
+__all__ = ["VisualizationError", "SessionBrowserItem", "FrameTimePoint", "FrameTimeView", "build_session_browser", "build_frame_time_view"]

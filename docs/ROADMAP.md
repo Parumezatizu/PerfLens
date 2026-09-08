@@ -118,6 +118,13 @@ Run/Environment/Machine snapshots and versioned AnalysisReport metrics without
 opening Raw Artifacts, preserves evidence IDs, and returns explicit warnings
 for missing or incompatible values.
 
+`VIZ-001` adds source-neutral visualization read models. Session browser items
+are built from immutable Run manifests, and frame-time points are built from
+canonical Samples plus AnalysisReport metrics/events. The view builder keeps
+quality flags and stutter markers, applies deterministic bounded decimation,
+and rejects invalid provenance; it never opens a CSV or starts collection.
+Rendering these models in the desktop result page is the next UI slice.
+
 Exit condition: a user can compare two completed Runs and trace every displayed
 metric back to its definition and source artifact.
 

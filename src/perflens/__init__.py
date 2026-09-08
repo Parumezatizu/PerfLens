@@ -78,6 +78,14 @@ from .processes import (
     score_process_candidate,
 )
 from .reanalysis import ReanalysisError, ReanalysisResult, ReanalysisService, RunArtifactStore
+from .visualization import (
+    FrameTimePoint,
+    FrameTimeView,
+    SessionBrowserItem,
+    VisualizationError,
+    build_frame_time_view,
+    build_session_browser,
+)
 from .session import (
     SessionError,
     SessionHandle,
@@ -181,6 +189,12 @@ __all__ = [
     "Run",
     "RunManifest",
     "Sample",
+    "SessionBrowserItem",
+    "FrameTimePoint",
+    "FrameTimeView",
+    "VisualizationError",
+    "build_frame_time_view",
+    "build_session_browser",
     "WindowsProcessProvider",
     "get_metric_definition",
     "load_presentmon_bundle",

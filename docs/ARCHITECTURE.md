@@ -37,6 +37,7 @@ standard-library Python application:
 | Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
 | Derived result persistence | `derived_artifacts.py` | deterministic normalized/analysis JSON Artifacts with Raw separation |
 | Comparison read model | `comparison.py` | same-machine A/B metric comparison with explicit compatibility warnings |
+| Visualization read models | `visualization.py` | deterministic session-browser and frame-time views over Run/Analysis data |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | Status input | `status_reader.py` | bounded, safe status parsing |
@@ -47,8 +48,9 @@ standard-library Python application:
 store is injected, adds the compatibility bridge after the v0 files are
 complete. The GUI and CLI inject a separate default platform root; the v0
 session directory remains readable and authoritative for the legacy workflow.
-There is no comparison engine, general artifact catalog, normalized cross-source
-dataset, or real visualization model yet.
+The comparison engine and first visualization read models are now present. A
+general artifact catalog, normalized cross-source dataset, and rendered session
+browser remain later work.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
@@ -187,9 +189,14 @@ rules come later.
 ### Visualization
 
 Visualization consumes read-only view models from Analysis and Comparison.
-Charts must not parse CSV or call a collector. The current Tkinter result page
-can remain the v0.x desktop view. A session browser, frame-time timeline,
-telemetry overlays, and A/B charts are later views over the same read models.
+Charts must not parse CSV or call a collector. `visualization.py` currently
+builds a deterministic session-browser model from Run manifests and a bounded
+frame-time view from `NormalizedDataset` plus `AnalysisReport`. It preserves
+quality flags, stutter-event markers, derived percentile values, and source
+provenance; it rejects incompatible or ambiguous input instead of guessing.
+The current Tkinter result page can remain the v0.x desktop view while the
+next UI slice renders these models. Telemetry overlays and A/B charts are later
+views over the same read models.
 
 ### Automation
 
