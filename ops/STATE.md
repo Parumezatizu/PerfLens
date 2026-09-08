@@ -10,28 +10,29 @@ PresentMon behind collector/normalizer adapters.
 
 ## Current phase
 
-Phase 2 is in progress. `PLAT-001`, `PLAT-002`, and `PLAT-003` are complete:
-source-neutral domain contracts, immutable filesystem artifacts, versioned Run
-manifests, and a disposable SQLite metadata catalog are in place. The next
-executable task is `ANALYSIS-002` in `ops/BACKLOG.md`: expose versioned metric
-definitions and evidence-backed `DerivedMetric`/`Event` read models. UI design
-is documented, but UI code changes are deliberately deferred until the read
-models stabilize.
+Phase 1/2/4 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
+and `ANALYSIS-002` are complete: source-neutral domain contracts, immutable
+filesystem artifacts, versioned Run manifests, a disposable SQLite metadata
+catalog, and a deterministic versioned analysis report boundary are in place.
+The next executable task is `NORM-001` in `ops/BACKLOG.md`: connect the
+existing PresentMon CSV normalizer to `NormalizedDataset` while retaining raw
+and quality provenance. UI design is documented, but UI code changes are
+deliberately deferred until the read models stabilize.
 
 ## Baseline
 
-- Last platform commit: `ba22abd`.
-- Previous platform commit: `f14799c`.
+- Last platform commit: `1e567a2`.
+- Previous platform commit: `ba22abd`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `223 passed, 1 skipped`; the
+- Existing verification from the last code change: `232 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `ANALYSIS-002`.
+  escalation rules are now committed. The next task is `NORM-001`.
 
 ## Design decisions in force
 
@@ -52,6 +53,9 @@ models stabilize.
 - `PLAT-003` keeps SQLite as a disposable metadata/search read model. It stores
   no raw bytes, rejects incompatible schema versions, preserves artifact order,
   and rejects cross-Run artifact reuse or conflicting historical snapshots.
+- `ANALYSIS-002` keeps `AnalysisPipeline` as a v0 compatibility facade while
+  exposing a source-neutral `DeterministicAnalysisEngine`; unavailable
+  normalized quality facts remain `None` rather than guessed values.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -69,6 +73,9 @@ models stabilize.
 - The independent PLAT-003 review found no major or medium risk after checking
   artifact/snapshot immutability, transactional rebuild, schema rejection, and
   raw-data separation.
+- The independent ANALYSIS-002 review found and verified the fix for preserving
+  normalized input Events without silently attributing them to metrics; no
+  major or medium risk remains.
 
 ## Resume command
 

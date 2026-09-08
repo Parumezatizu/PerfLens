@@ -16,7 +16,11 @@
 - Added a disposable SQLite metadata catalog for Run/Artifact/Environment/
   Machine search and rebuild, with schema rejection, transactional updates,
   and no raw bytes in the database in commit `ba22abd`.
+- Added immutable versioned metric definitions and a source-neutral
+  `NormalizedDataset` → `AnalysisReport` engine with evidence-backed derived
+  metrics, stutter events, and explicit missing-quality limitations in commit
+  `1e567a2`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `ANALYSIS-002`: expose versioned metric
-  definitions and evidence-backed `DerivedMetric`/`Event` read models.
+- The next executable task is `NORM-001`: connect PresentMon CSV normalization
+  to the source-neutral `NormalizedDataset` boundary.

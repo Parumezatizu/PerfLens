@@ -6,10 +6,9 @@ starting point when no human decision is required.
 
 ## P0
 
-- `ANALYSIS-002` **READY** — Expose versioned metric definitions and
-  evidence-backed `DerivedMetric`/`Event` read models from the existing
-  deterministic PresentMon analysis without bypassing the source-neutral
-  domain boundary.
+- `NORM-001` **READY** — Add a PresentMon normalizer adapter from the existing
+  `CsvReader`/`CaptureData` boundary to `NormalizedDataset`, preserving source
+  artifact references, canonical units, timestamps, and measured quality.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -48,6 +47,9 @@ hash and add the next task to `READY`.
 - `PLAT-003` — Rebuildable SQLite Run/Artifact/Environment/Machine metadata
   catalog with schema rejection, transactional rebuild, and no raw bytes in
   the database, commit `ba22abd`.
+- `ANALYSIS-002` — Versioned metric definitions and a deterministic
+  `NormalizedDataset` → `AnalysisReport` adapter with evidence-backed
+  `DerivedMetric`/`Event` read models, commit `1e567a2`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
