@@ -15,6 +15,14 @@ from .ai_export import (
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .catalog import CatalogError, SQLiteCatalog
 from .analysis_engine import DeterministicAnalysisEngine
+from .comparison import (
+    ComparisonError,
+    ComparisonInput,
+    ComparisonResult,
+    ComparisonWarning,
+    DeterministicComparisonEngine,
+    MetricComparison,
+)
 from .collector import (
     CaptureArtifact,
     CaptureBackend,
@@ -116,6 +124,11 @@ __all__ = [
     "CollectionResult",
     "Collector",
     "ComparisonEngine",
+    "ComparisonError",
+    "ComparisonInput",
+    "ComparisonResult",
+    "ComparisonWarning",
+    "DeterministicComparisonEngine",
     "CsvReadError",
     "CsvReader",
     "DiagnosticConfidence",
@@ -129,6 +142,7 @@ __all__ = [
     "ANALYSIS_DEFINITION_VERSION",
     "METRIC_DEFINITIONS",
     "MetricDefinition",
+    "MetricComparison",
     "Environment",
     "Event",
     "FrameSample",

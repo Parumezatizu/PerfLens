@@ -36,6 +36,7 @@ standard-library Python application:
 | Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
 | Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
 | Derived result persistence | `derived_artifacts.py` | deterministic normalized/analysis JSON Artifacts with Raw separation |
+| Comparison read model | `comparison.py` | same-machine A/B metric comparison with explicit compatibility warnings |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | Status input | `status_reader.py` | bounded, safe status parsing |
@@ -173,11 +174,15 @@ provenance rules are defined.
 
 ### Comparison
 
-`ComparisonEngine` consumes completed Runs and selected derived metric IDs. It
-must compare compatible definitions, units, time windows, and Environments.
-It reports missing or incompatible data instead of silently mixing it. Initial
-comparisons are same-machine A/B runs; cross-machine normalization and
-confidence rules come later.
+`DeterministicComparisonEngine` consumes two `ComparisonInput` read models
+containing a Run, Environment/Machine snapshots, and an `AnalysisReport`. It
+does not open Raw Storage. Same-machine identity and comparable Environment
+values are checked before comparing selected metric keys; definition, unit,
+scope, evidence, and both-side missing values remain visible in the result.
+Environment snapshot IDs may differ when their comparable values match, but
+that fact is retained as a non-blocking warning. Missing or incompatible data
+never becomes a guessed delta. Cross-machine normalization and confidence
+rules come later.
 
 ### Visualization
 

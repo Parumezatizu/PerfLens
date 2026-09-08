@@ -105,13 +105,18 @@ remain explicitly unavailable rather than inferred.
 Exit condition: the same raw artifact, engine version, and config produce a
 stable report across Windows and Linux test runs.
 
-## Phase 5 — comparison and visualization
+## Phase 5 — comparison and visualization (in progress)
 
 - Add Run filtering by game, Environment, Machine, collector, and time.
 - Add same-machine A/B and repeated-run comparisons with compatibility checks.
 - Add session browser, frame-time distribution/timeline, telemetry overlays,
   stutter event markers, and comparison charts.
 - Keep the UI dependent on read models, never on CSV parsing.
+
+`COMPARE-001` adds the first pure comparison read model. It compares
+Run/Environment/Machine snapshots and versioned AnalysisReport metrics without
+opening Raw Artifacts, preserves evidence IDs, and returns explicit warnings
+for missing or incompatible values.
 
 Exit condition: a user can compare two completed Runs and trace every displayed
 metric back to its definition and source artifact.

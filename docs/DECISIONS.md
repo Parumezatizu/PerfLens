@@ -268,3 +268,16 @@ and does not rewrite a completed v0 session as failed. This preserves the
 user-visible local result while making platform persistence retryable from the
 unchanged session directory. The bridge runs in the existing stop worker path,
 not in the Tk event loop.
+
+## ADR-021: comparison is a Raw-independent read model
+
+**Status: accepted for the first A/B comparison path.**
+
+`DeterministicComparisonEngine` receives `ComparisonInput` objects containing
+Run identity, Environment/Machine snapshots, and an `AnalysisReport`. It never
+parses CSV or opens Raw Storage. A comparison is blocking-incompatible when
+machine identity/snapshot, comparable environment values, metric definition,
+unit, scope, or required values do not match. Missing metric keys are retained
+in the result with unknown metadata and explicit warnings instead of being
+dropped. Environment IDs are snapshot identifiers and may differ when their
+comparable values match; such differences are informational and preserved.

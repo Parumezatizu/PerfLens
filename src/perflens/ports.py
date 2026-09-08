@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import BinaryIO, Protocol
 
+from .comparison import ComparisonInput, ComparisonResult
 from .domain import (
     AnalysisReport,
     Artifact,
@@ -80,7 +81,12 @@ class AnalysisEngine(Protocol):
 class ComparisonEngine(Protocol):
     """Compare completed reports after checking metric compatibility."""
 
-    def compare(self, baseline: AnalysisReport, target: AnalysisReport) -> object:
+    def compare(
+        self,
+        baseline: ComparisonInput,
+        target: ComparisonInput,
+        metric_keys: tuple[str, ...] | None = None,
+    ) -> ComparisonResult:
         ...
 
 
@@ -91,5 +97,7 @@ __all__ = [
     "CollectionResult",
     "Collector",
     "ComparisonEngine",
+    "ComparisonInput",
+    "ComparisonResult",
     "Normalizer",
 ]
