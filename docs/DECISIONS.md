@@ -168,3 +168,24 @@ limited to abstract, non-character backgrounds for launch/result surfaces;
 they are disabled during capture and must not be required for the UI to be
 understandable. The design and asset ledger live in `docs/UI_DESIGN.md` and
 `docs/UI_ASSETS.md`.
+
+## ADR-015: versioned deterministic analysis read models
+
+**Status: accepted for the first source-neutral analysis slice.**
+
+`DeterministicAnalysisEngine` accepts `Run`, `NormalizedDataset`, and
+`Environment`, not CSV paths or PresentMon column names. It reuses the existing
+deterministic calculation through an internal compatibility mapping, then
+publishes `AnalysisReport` values as versioned `DerivedMetric`s and stutter
+candidate `Event`s. `MetricDefinition` is immutable and the public registry is
+read-only so a report's key, unit, scope, and meaning cannot be changed by a
+caller at runtime.
+
+Raw artifact IDs are carried as metric evidence. Derived event IDs are linked
+only where they support an event-related result; missing normalized quality
+facts such as source-parser skipped-row counts remain `None` and are called out
+as limitations. This keeps the report honest until the normalized quality
+contract is extended. Normalized input events are retained in the report, with
+duplicate or derived-ID collisions rejected; they are not automatically
+attached to metrics without a metric-specific provenance rule. This preserves
+the legacy `AnalysisPipeline`/summary API for v0 clients.

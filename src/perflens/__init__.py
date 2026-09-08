@@ -14,6 +14,7 @@ from .ai_export import (
 )
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .catalog import CatalogError, SQLiteCatalog
+from .analysis_engine import DeterministicAnalysisEngine
 from .collector import (
     CaptureArtifact,
     CaptureBackend,
@@ -51,6 +52,12 @@ from .ports import (
     Normalizer,
 )
 from .models import CaptureData, CaptureQuality, DetectedColumns, FrameSample, QualityIssue
+from .metrics import (
+    ANALYSIS_DEFINITION_VERSION,
+    METRIC_DEFINITIONS,
+    MetricDefinition,
+    get_metric_definition,
+)
 from .processes import (
     ProcessCandidate,
     ProcessDiscoveryError,
@@ -77,6 +84,7 @@ __all__ = [
     "AnalysisSummary",
     "ArtifactStoreError",
     "AnalysisEngine",
+    "DeterministicAnalysisEngine",
     "AnalysisReport",
     "Artifact",
     "ArtifactStore",
@@ -110,6 +118,9 @@ __all__ = [
     "DiagnosticKind",
     "DetectedColumns",
     "DerivedMetric",
+    "ANALYSIS_DEFINITION_VERSION",
+    "METRIC_DEFINITIONS",
+    "MetricDefinition",
     "Environment",
     "Event",
     "FrameSample",
@@ -142,5 +153,6 @@ __all__ = [
     "RunManifest",
     "Sample",
     "WindowsProcessProvider",
+    "get_metric_definition",
     "load_presentmon_bundle",
 ]

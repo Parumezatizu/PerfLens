@@ -82,6 +82,12 @@ only in provenance/extensions.
   trim captures.
 - Add bounded, source-neutral analysis exports for AI interpretation.
 
+`ANALYSIS-002` is the first additive slice: the source-neutral
+`DeterministicAnalysisEngine` now publishes an immutable, versioned metric
+registry plus `DerivedMetric` and stutter `Event` read models while reusing the
+existing v0 calculations. Quality fields not yet present on `NormalizedDataset`
+remain explicitly unavailable rather than inferred.
+
 Exit condition: the same raw artifact, engine version, and config produce a
 stable report across Windows and Linux test runs.
 

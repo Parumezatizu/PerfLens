@@ -33,7 +33,7 @@ standard-library Python application:
 | Rebuildable metadata catalog | `artifact_store.py`, `catalog.py` | `FilesystemArtifactStore`, `SQLiteCatalog` |
 | PresentMon ingestion | `csv_reader.py` | `CsvReader.read()` and `CaptureData` |
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
-| Deterministic analysis | `analysis.py`, `diagnostics.py` | `AnalysisPipeline`, evidence and limitations |
+| Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
 | Presentation | `gui.py`, `cli.py` | application-facing result view |
@@ -132,6 +132,18 @@ dataset, Environment, and analysis configuration and produces:
 The existing frame-time statistics and `BottleneckAnalyzer` become the first
 engine implementation behind this contract. Existing summary JSON remains a
 legacy read model while the new report is introduced.
+
+The current additive slice is `DeterministicAnalysisEngine`. It accepts only a
+`Run`, `NormalizedDataset`, and `Environment`, maps canonical sample metrics to
+the existing deterministic calculation once, and publishes an
+`AnalysisReport`. `MetricDefinition` and `METRIC_DEFINITIONS` give each
+published value an explicit key, unit, scope, description, and definition
+version. Stutter candidates are derived `Event`s; their IDs and metric IDs are
+stable and bounded by the domain ID limit. A normalized dataset does not yet
+carry source parser skip counts, so that metric remains `None` rather than
+being reported as zero. Normalized input events are preserved in the report,
+but are not automatically attributed to every metric until event-to-metric
+provenance rules are defined.
 
 ### Comparison
 
