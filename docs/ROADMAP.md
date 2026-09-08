@@ -178,6 +178,13 @@ charts remain later work.
 Exit condition: a non-developer can install, capture, re-open, compare, and
 export results without command-line setup.
 
+`AUTO-001` adds named standard/compatibility CapturePresets to the GUI and CLI,
+Raw-free bounded JSON export, and deterministic threshold rules. Export is
+atomic, rejects symlink/Platform-root destinations, and treats missing metrics
+as unavailable. Threshold evaluation never runs an external action. The next
+desktop usability slice is `AUTO-002`: expose the same safe summary export from
+the completed-result GUI.
+
 ## Phase 7 — optional distributed platform
 
 - Split the Windows Collector Agent from the Linux Analysis/Storage service.

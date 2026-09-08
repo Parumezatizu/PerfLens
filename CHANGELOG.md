@@ -62,8 +62,11 @@
   application matching, exact Run-state matching, inclusive timezone-aware
   start-date bounds, deterministic ordering, and request invalidation. Invalid
   date input clears the visible list instead of showing stale rows.
+- Added read-only local automation in commit `326389b`: named GUI/CLI
+  CapturePresets, bounded Raw-free JSON export, deterministic threshold rules,
+  atomic writes, and Platform-root protection. Rules report missing metrics as
+  `unavailable` and cannot execute external actions.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `AUTO-001`: add repeatable capture presets, safe
-  local exports, and deterministic threshold rules without arbitrary shell
-  execution or graphics setting changes.
+- The next executable task is `AUTO-002`: add a GUI action to save the current
+  completed Run's Raw-free summary JSON without requiring a command line.

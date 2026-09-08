@@ -21,27 +21,27 @@ Derived Artifact persistence, the end-to-end capture bridge, and a
 Raw-independent same-machine comparison read model, plus validated
 source-neutral visualization read models, the first post-capture frame-time
 chart, a manifest-backed local history browser, worker-backed historical Run
-reanalysis, the first two-Run comparison workflow, and manifest-only history
-filters are in place. The next executable task is `AUTO-001` in
-`ops/BACKLOG.md`: add repeatable capture presets, safe local exports, and
-deterministic threshold rules without arbitrary shell execution or graphics
-setting changes. UI design is documented, and implementation can build on
-stable analysis/comparison/visualization contracts.
+reanalysis, the first two-Run comparison workflow, manifest-only history
+filters, and the first read-only automation slice are in place. The next
+executable task is `AUTO-002` in `ops/BACKLOG.md`: add a GUI action to save a
+completed Run's Raw-free summary JSON without requiring a command line. UI
+design is documented, and implementation can build on stable
+analysis/comparison/visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `36fa1a7`.
-- Previous platform commit: `7a8e8c6`.
+- Last platform commit: `326389b`.
+- Previous platform commit: `36fa1a7`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `323 passed, 1 skipped`; the
+- Existing verification from the last code change: `328 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-001`.
+  escalation rules are now committed. The next task is `AUTO-002`.
 
 ## Design decisions in force
 
@@ -103,6 +103,9 @@ stable analysis/comparison/visualization contracts.
   application, exact state, and inclusive timezone-aware start-date bounds.
   Filter changes clear selections and invalidate all historical worker results;
   malformed dates clear the visible list rather than showing stale rows.
+- `AUTO-001` adds named CapturePresets, safe Raw-free JSON export, and pure
+  threshold evaluation. The GUI offers built-in Presets; CLI export protects
+  the Platform root and threshold rules have no executable action fields.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -163,6 +166,10 @@ stable analysis/comparison/visualization contracts.
 - The independent VIZ-006 review found no critical or medium issue. It noted
   only that invalid filter input should not leave a misleading old list; the
   UI now clears the rows and explains the required date format.
+- The independent AUTO-001 review found no critical or medium issue. Export
+  destinations under the Platform root, unbounded limitations, and missing
+  preset labels were addressed before the implementation commit; the remaining
+  low-level `protected_roots` caller contract is documented.
 
 ## Resume command
 

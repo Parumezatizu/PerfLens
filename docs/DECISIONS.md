@@ -379,3 +379,21 @@ same request generation used by historical reanalysis and comparison. A
 malformed date clears the visible list and explains the required format rather
 than presenting a list that does not match the entered condition. The filter
 does not open Raw artifacts, parse CSV, or create a mandatory catalog.
+
+## ADR-028: initial automation is read-only and local
+
+**Status: accepted for the first automation slice.**
+
+PerfLens automation begins with three bounded capabilities: named capture
+presets, Raw-free JSON summaries, and deterministic threshold evaluation.
+Capture presets only select PresentMon flags and are recorded in the legacy
+session manifest. Export contains Run snapshots, normalized counts, derived
+metrics/events, and rule outcomes; it never embeds Raw bytes or collector paths.
+The CLI protects the Platform root from export destinations and the writer can
+receive additional protected roots for callers that know other managed stores.
+
+Threshold rules have no action field and therefore cannot execute a shell,
+modify graphics settings, or upload data. A missing or null metric is reported
+as `unavailable`, not converted into a guessed value. Notifications, batch
+orchestration, and user-configurable actions require a separate security and
+UX decision.

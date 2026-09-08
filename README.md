@@ -11,6 +11,7 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 UIの状態遷移・視覚設計は[docs/UI_DESIGN.md](docs/UI_DESIGN.md)、非キャラクター装飾と生成アセットの採用条件は[docs/UI_ASSETS.md](docs/UI_ASSETS.md)に記録しています。計測中は装飾の読み込みやアニメーションを行いません。
 
 CSV基盤の変更方針は[CSV_REDESIGN_PLAN.md](CSV_REDESIGN_PLAN.md)、対応形式・解析指標の定義・実測CSVの試験手順は[CSV_ANALYSIS.md](docs/CSV_ANALYSIS.md)を参照してください。
+ローカルPreset、Raw-free JSON export、閾値ルールは[docs/AUTOMATION.md](docs/AUTOMATION.md)を参照してください。
 
 ## 利用者向け: Windows版の導入（コマンド不要）
 
@@ -60,6 +61,11 @@ perflens processes
 perflens processes --all
 perflens gui
 ```
+
+GUIには標準/互換の計測Presetがあり、選択したPresetはセッションへ記録されます。
+保存済みRunの詳細JSON exportと閾値評価は、必要な場合だけCLIから実行できます。
+exportはRaw CSVを含めず、PerfLens管理領域への上書きを拒否します。形式は
+[docs/AUTOMATION.md](docs/AUTOMATION.md)を参照してください。
 
 PIDを指定して計測する場合は次の形式です。`--presentmon`は開発・検証時の明示指定で、通常は内包されたPresentMonを自動検出します。
 
@@ -126,7 +132,6 @@ StatusReaderは、過大な入力による負荷を避けるため、既定でst
 
 - Windows実機でのプロセス列挙・PresentMon CLIの実計測
 - Windows実機での内包PresentMonの署名・DLL依存・クリーン環境確認
-- デスクトップUIとグラフ表示
 - より詳細なハードウェアテレメトリ（温度、電力、VRAMなど）
 - Service/SDKを利用した高度な収集
 - AI向け詳細分析文の内容・回答フォーマットの継続改善

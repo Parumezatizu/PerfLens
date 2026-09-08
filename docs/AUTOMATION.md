@@ -1,0 +1,70 @@
+# Local automation
+
+PerfLensの初期automationは、計測設定の再利用、Rawを含まないローカルexport、
+決定論的な閾値評価に限定します。外部コマンド、PowerShell、GPU設定変更、
+クラウド送信は実行しません。
+
+## CapturePreset
+
+GUIの計測設定から次の組み込みPresetを選べます。
+
+- `standard`: v2メトリクスを有効化し、ゲーム終了時にPresentMonを終了する。
+- `compatibility`: v2メトリクスを無効化し、互換性を優先する。
+
+Preset ID、表示名、PresentMonフラグはlegacy sessionの`manifest.json`へ保存
+されます。CLIでは組み込みPresetまたは、同じ項目を持つローカルJSONを指定できます。
+
+```powershell
+perflens capture --pid 1234 --preset standard
+perflens capture --pid 1234 --preset-file .\preset.json
+```
+
+## Safe JSON export
+
+保存済みRunを再解析し、Run/Environment/Machine、正規化件数、boundedなDerived
+Metric/Event、閾値評価をJSONへ出力できます。Raw CSVの内容やファイルパスは含めません。
+CLIはPerfLensのPlatform保存領域配下への出力を拒否します。出力先は別のユーザー
+指定ディレクトリにしてください。
+
+```powershell
+perflens export `
+  --run-id "legacy:20260908T010203Z_game.exe_ab12cd34" `
+  --output "$env:USERPROFILE\Desktop\perflens-summary.json" `
+  --rules "$env:USERPROFILE\Desktop\perflens-rules.json"
+```
+
+## Threshold rules
+
+ルールはmetric値を比較するだけで、条件成立時にプロセスやシェルを起動しません。
+欠損metricや`None`値は`unavailable`となり、0や正常値に推測しません。
+
+```json
+{
+  "rules": [
+    {
+      "rule_id": "low-fps",
+      "metric_key": "average_fps",
+      "operator": "lt",
+      "threshold": 60,
+      "severity": "warning",
+      "message": "平均FPSが目標を下回っています"
+    },
+    {
+      "rule_id": "high-frame-time",
+      "metric_key": "frame_time_p95_ms",
+      "operator": "gt",
+      "threshold": 33.3,
+      "severity": "critical"
+    }
+  ]
+}
+```
+
+`operator`は`lt`、`lte`、`gt`、`gte`、`eq`、`ne`のいずれかです。
+
+## API boundary
+
+`build_run_export()`は`ReanalysisResult`からRaw-freeなdictを作り、
+`write_json_export()`がatomic replaceでローカル保存します。低レベルwriterを
+直接呼ぶ場合は、上書き禁止対象を`protected_roots`へ必ず渡してください。CLIの
+高レベルexportはPlatform rootを自動的に保護します。

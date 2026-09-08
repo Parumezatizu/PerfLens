@@ -42,6 +42,7 @@ standard-library Python application:
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
+| Local automation | `automation.py`, `cli.py`, `gui.py` | named capture presets, Raw-free JSON export, deterministic threshold evaluation |
 | Presentation | `gui.py`, `cli.py` | post-capture result view over source-neutral read models |
 
 `SessionOrchestrator` currently connects the v0 concerns and, when a platform
@@ -49,9 +50,10 @@ store is injected, adds the compatibility bridge after the v0 files are
 complete. The GUI and CLI inject a separate default platform root; the v0
 session directory remains readable and authoritative for the legacy workflow.
 The comparison engine, first visualization read models, a manifest-backed
-session browser, and worker-backed historical Run reanalysis are now present.
-A general artifact catalog, normalized cross-source dataset, and rendered A/B
-comparison workflow remain later work.
+session browser, worker-backed historical Run reanalysis, manifest filters, and
+the first rendered A/B comparison workflow are now present. A general artifact
+catalog, normalized cross-source dataset, and richer telemetry overlays remain
+later work.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
@@ -219,9 +221,11 @@ models.
 ### Automation
 
 Automation is a consumer of Run state and derived metrics. The first safe
-features are repeatable capture presets, export commands, and threshold-based
-notifications. Arbitrary shell execution, graphics-setting changes, cloud
-uploads, and anti-cheat interaction are outside the initial automation scope.
+features are repeatable capture presets, Raw-free local export, and threshold
+evaluation. Presets are stored as capture configuration, exports are bounded
+and atomic, and a threshold match is a read-only result. Arbitrary shell
+execution, graphics-setting changes, cloud uploads, and anti-cheat interaction
+are outside the initial automation scope.
 
 ### AI interpretation
 
