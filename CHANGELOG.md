@@ -20,7 +20,10 @@
   `NormalizedDataset` → `AnalysisReport` engine with evidence-backed derived
   metrics, stutter events, and explicit missing-quality limitations in commit
   `1e567a2`.
+- Added a PresentMon stream normalizer that maps Raw Artifacts to canonical
+  Samples, provenance, grouped quality flags, and a bounded normalization
+  quality Event without rewriting raw bytes in commit `8d1e97c`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `NORM-001`: connect PresentMon CSV normalization
-  to the source-neutral `NormalizedDataset` boundary.
+- The next executable task is `REANALYZE-001`: connect Raw Artifact loading,
+  normalization, and deterministic analysis into a reproducible service.

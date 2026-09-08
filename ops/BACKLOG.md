@@ -6,9 +6,10 @@ starting point when no human decision is required.
 
 ## P0
 
-- `NORM-001` **READY** — Add a PresentMon normalizer adapter from the existing
-  `CsvReader`/`CaptureData` boundary to `NormalizedDataset`, preserving source
-  artifact references, canonical units, timestamps, and measured quality.
+- `REANALYZE-001` **READY** — Add an application-level reanalysis service that
+  loads an existing Run's raw PresentMon Artifact, normalizes it, runs the
+  deterministic engine, and produces a reproducible AnalysisReport without
+  rewriting Raw Storage.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -50,6 +51,9 @@ hash and add the next task to `READY`.
 - `ANALYSIS-002` — Versioned metric definitions and a deterministic
   `NormalizedDataset` → `AnalysisReport` adapter with evidence-backed
   `DerivedMetric`/`Event` read models, commit `1e567a2`.
+- `NORM-001` — PresentMon CSV stream normalizer to canonical Samples with raw
+  Artifact provenance and bounded normalization quality Event, commit
+  `8d1e97c`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.

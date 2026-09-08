@@ -11,28 +11,28 @@ PresentMon behind collector/normalizer adapters.
 ## Current phase
 
 Phase 1/2/4 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
-and `ANALYSIS-002` are complete: source-neutral domain contracts, immutable
-filesystem artifacts, versioned Run manifests, a disposable SQLite metadata
-catalog, and a deterministic versioned analysis report boundary are in place.
-The next executable task is `NORM-001` in `ops/BACKLOG.md`: connect the
-existing PresentMon CSV normalizer to `NormalizedDataset` while retaining raw
-and quality provenance. UI design is documented, but UI code changes are
-deliberately deferred until the read models stabilize.
+`ANALYSIS-002`, and `NORM-001` are complete: source-neutral domain contracts,
+immutable filesystem artifacts, versioned Run manifests, a disposable SQLite
+metadata catalog, a deterministic versioned analysis report boundary, and a
+PresentMon-to-NormalizedDataset adapter are in place. The next executable task
+is `REANALYZE-001` in `ops/BACKLOG.md`: connect these parts into an
+application-level Raw→Normalize→Analyze service. UI design is documented, but
+UI code changes are deliberately deferred until the read models stabilize.
 
 ## Baseline
 
-- Last platform commit: `1e567a2`.
-- Previous platform commit: `ba22abd`.
+- Last platform commit: `8d1e97c`.
+- Previous platform commit: `1e567a2`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `232 passed, 1 skipped`; the
+- Existing verification from the last code change: `242 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `NORM-001`.
+  escalation rules are now committed. The next task is `REANALYZE-001`.
 
 ## Design decisions in force
 
@@ -56,6 +56,9 @@ deliberately deferred until the read models stabilize.
 - `ANALYSIS-002` keeps `AnalysisPipeline` as a v0 compatibility facade while
   exposing a source-neutral `DeterministicAnalysisEngine`; unavailable
   normalized quality facts remain `None` rather than guessed values.
+- `NORM-001` reuses `CsvReader` through an explicit binary stream boundary and
+  retains parser quality as source-neutral data; the Raw Artifact is never
+  rewritten.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -76,6 +79,9 @@ deliberately deferred until the read models stabilize.
 - The independent ANALYSIS-002 review found and verified the fix for preserving
   normalized input Events without silently attributing them to metrics; no
   major or medium risk remains.
+- The independent NORM-001 review found no major or medium risk; the only
+  deferred improvement is per-row quality attribution beyond the current
+  bounded aggregate Event.
 
 ## Resume command
 
