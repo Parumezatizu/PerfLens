@@ -6,9 +6,10 @@ starting point when no human decision is required.
 
 ## P0
 
-- `PLAT-003` **READY** — Add a SQLite rebuildable catalog for Run/Artifact/
-  Environment/Machine search. Keep raw files and manifests authoritative; the
-  catalog must be disposable and reconstructible.
+- `ANALYSIS-002` **READY** — Expose versioned metric definitions and
+  evidence-backed `DerivedMetric`/`Event` read models from the existing
+  deterministic PresentMon analysis without bypassing the source-neutral
+  domain boundary.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -16,8 +17,6 @@ starting point when no human decision is required.
 
 ## P1
 
-- `ANALYSIS-001` — Expose versioned metric definitions and evidence-backed
-  `DerivedMetric`/`Event` read models.
 - `COMPARE-001` — Implement same-machine A/B comparison with compatibility
   checks and explicit missing-data warnings.
 - `VIZ-001` — Add read-model-based session browser and frame-time charts.
@@ -46,6 +45,9 @@ hash and add the next task to `READY`.
   validation, and contract tests, commit `19dddd4`.
 - `PLAT-002` — Immutable filesystem ArtifactStore, versioned Run manifest,
   SHA-256/size revalidation, and safe URI handling, commit `f14799c`.
+- `PLAT-003` — Rebuildable SQLite Run/Artifact/Environment/Machine metadata
+  catalog with schema rejection, transactional rebuild, and no raw bytes in
+  the database, commit `ba22abd`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
