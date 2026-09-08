@@ -44,6 +44,52 @@ The first result shows that the current CSV reader dominates this workload;
 columnar/streaming normalization remains a future optimization. Do not run the
 1M case as part of the normal pytest gate.
 
+## PERF-002 profile boundary
+
+A separate untraced 100,000-row run on the same Linux/CPython 3.12 environment
+measured approximately 0.997 s for `CsvReader.read` and 0.202 s for
+`AnalysisPipeline.run`. A `cProfile` run of the reader made about 11.2 million
+function calls; the largest cumulative areas were the per-row `_validated_metric`
+calls, `FrameSample.__post_init__`, `_missing`, CSV row iteration, and numeric
+conversion. The traced benchmark timings above intentionally should not be
+treated as equivalent to uninstrumented throughput.
+
+The profile was reproduced from the repository root with this command. The
+temporary fixture is 100,000 rows, and the profiled interval contains only
+`CsvReader.read`; synthetic generation and module import are outside it.
+
+```bash
+python - <<'PY'
+import cProfile
+import pstats
+import tempfile
+from pathlib import Path
+
+from perflens import CsvReader
+from tools.benchmark_pipeline import write_synthetic_csv
+
+with tempfile.TemporaryDirectory(prefix="perflens-profile-") as directory:
+    path = Path(directory) / "capture.csv"
+    write_synthetic_csv(path, 100_000)
+    profile = cProfile.Profile()
+    profile.runcall(CsvReader().read, path)
+    pstats.Stats(profile).strip_dirs().sort_stats("cumulative").print_stats(20)
+PY
+```
+
+The first optimization boundary is therefore an internal row-processing change
+that preserves the public `CsvReader.read`/`read_stream` contract and exact
+quality behavior. An indexed CSV-row representation or equivalent reduction
+of repeated dictionary lookups is a candidate. Any such change must retain
+legacy and v2 column aliases, missing/invalid telemetry handling, skipped-row
+and issue counts, PID/swap-chain validation, unit/timebase detection, and
+deterministic `FrameSample` output. It must not bypass the model's public
+validation, rewrite Raw data, or move collector-specific fields into Analysis.
+
+Streaming or columnar storage, lazy samples, and removal of validation are
+outside this boundary because they change memory/ownership or error semantics.
+They require a separate contract decision and representative Windows data.
+
 ## Initial targets
 
 - Deterministic analysis: same raw artifact, engine version, and configuration

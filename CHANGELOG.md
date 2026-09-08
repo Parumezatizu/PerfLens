@@ -99,7 +99,12 @@
   determinism and safe `--output` reporting. The local 100k/1M reference
   numbers are documented as environment-dependent baselines, not release
   guarantees.
+- Profiled the CSV path for `PERF-002`: an untraced 100k-row run measured about
+  0.997 s for CSV read and 0.202 s for analysis, and the documented first
+  optimization boundary is limited to internal row-processing mechanics. No
+  production behavior changed; Windows capture and packaging verification
+  remain external gates.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `PERF-002`: profile CSV normalization and define
-  a safe optimization boundary from the benchmark evidence.
+- Local performance investigation is complete. The next acceptance tasks are
+  the blocked Windows real-capture and installer verification.

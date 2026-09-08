@@ -523,3 +523,23 @@ platform, CPU count, row count, and measurement scope; a future optimization
 must preserve the public `CsvReader` contract, Raw retention, normalization
 provenance, quality semantics, and deterministic analysis before it can replace
 the current path.
+
+## ADR-036: CSV performance work starts inside the normalization boundary
+
+**Status: accepted for the first performance investigation.**
+
+The PERF-002 profile identifies per-row dictionary access, metric validation,
+model validation, and CSV iteration as the current hot path. The first
+optimization may change only the internal row representation or equivalent
+lookup mechanics while preserving `CsvReader.read` and `read_stream`, legacy
+and v2 aliases, quality counts/issues, identity checks, unit/timebase
+detection, and deterministic `FrameSample` values. Raw artifacts remain
+unchanged and collector-specific fields still end at normalization.
+
+The benchmark's `tracemalloc` timings and peak are instrumentation-aware
+measurements, not release throughput or RSS guarantees. A future optimization
+must be measured both with and without instrumentation and validated against
+representative old-format, missing-value, abnormal-value, and real Windows
+captures. Changes to lazy/columnar ownership, validation semantics, or public
+compatibility require a new decision rather than being smuggled into this
+internal optimization.

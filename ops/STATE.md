@@ -25,12 +25,13 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
  filters, the first read-only automation slice, completed-result GUI Raw-free
  summary export, history comparison JSON export, historical single-Run JSON
  export, both historical/current AI prompt file exports, and the catalog-backed
- history metadata cache are in place. `PERF-001` is complete: the repository
- now has a reproducible large-capture benchmark harness for CSV normalization
- and deterministic analysis. The next executable task is `PERF-002` in
- `ops/BACKLOG.md`: use that evidence to profile CSV normalization and define a
- safe optimization boundary. UI design is documented, and implementation can
- build on stable analysis/comparison/visualization contracts.
+ history metadata cache are in place. `PERF-001` and `PERF-002` are complete:
+ the repository has a reproducible large-capture benchmark, and the CSV
+ profile now defines a contract-preserving optimization boundary. The next
+ acceptance tasks are `WIN-001` and `PKG-001`, but both require Windows
+ evidence unavailable in this Linux workspace. UI design is documented, and
+ implementation can build on stable analysis/comparison/visualization
+ contracts.
 
 ## Baseline
 
@@ -45,8 +46,8 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
 - Existing verification from the last code change: `354 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. `PERF-001` is committed; the next task
-  is `PERF-002`.
+  escalation rules are now committed. Local performance investigation is
+  complete; the next task is the blocked Windows capture/packaging evidence.
 
 ## Design decisions in force
 
@@ -145,6 +146,10 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
   labels the combined `tracemalloc` peak as Python allocations, not RSS or
   native memory. Its Linux reference numbers are engineering baselines, not
   release guarantees.
+- `PERF-002` measured the same 100k case without tracing at about 0.997 s for
+  CSV read and 0.202 s for analysis. It limits the next optimization to
+  internal row-processing mechanics and preserves public reader, quality,
+  identity, unit, and model-validation behavior.
 
 ## Open evidence
 
@@ -209,6 +214,9 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
 - The independent PERF-001 review found no critical, medium, or remaining light
   issue after adding the `--output` path non-disclosure regression test. The
   benchmark's large cases are intentionally manual and are not part of pytest.
+- PERF-002 was a read-only profile/documentation task; its cProfile evidence
+  and optimization boundary are recorded in `docs/PERFORMANCE_TARGETS.md` and
+  ADR-036. No production behavior changed.
 
 ## Resume command
 

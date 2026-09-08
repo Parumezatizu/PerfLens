@@ -214,9 +214,9 @@ offers the same protected UTF-8 prompt file export while retaining the v0
 session fallback. `PERF-001` is implemented in commit `acef3e7`: a
 deterministic PresentMon-compatible CSV benchmark reports synthetic-write,
 CSV-read, and analysis timings, bounded strict JSON, and an explicitly scoped
-Python allocation peak. The next executable slice is `PERF-002`: use the
-measured evidence to profile CSV normalization and define a safe optimization
-boundary without changing the `CsvReader` contract.
+Python allocation peak. `PERF-002` is complete as a profile and boundary
+decision: the next work requiring acceptance evidence is the blocked Windows
+real-capture and installer verification.
 
 ## Phase 7 — optional distributed platform
 
