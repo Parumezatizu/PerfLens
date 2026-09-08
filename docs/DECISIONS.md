@@ -314,3 +314,19 @@ state; a platform/view failure leaves the existing v0 statistics and AI export
 available and presents a compact fallback message. This keeps focus and
 frame-rate impact out of the measurement interval while allowing the same view
 contract to serve other clients later.
+
+## ADR-024: session history starts from manifests
+
+**Status: accepted for the first local history browser.**
+
+The first history view enumerates validated `RunManifest` files from the local
+FilesystemArtifactStore. It displays only immutable Run, Environment, Machine,
+and Artifact metadata through `SessionBrowserItem`; it does not open Raw
+Artifact bytes, parse CSV, or silently re-run analysis. The browser is a
+separate Tkinter window and is closed before a new capture starts, so history
+inspection cannot remain over the game during measurement.
+
+The initial enumeration scans manifest files to preserve deterministic Run-ID
+ordering and reject corrupt/symlinked entries. A future catalog/index may make
+large-history queries incremental, but it must remain rebuildable from the
+same manifests and must not become the Raw source of truth.

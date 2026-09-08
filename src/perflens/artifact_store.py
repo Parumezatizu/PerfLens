@@ -173,8 +173,7 @@ class FilesystemArtifactStore:
             if self._canonical_uri(artifact.uri) != self._expected_uri(artifact.artifact_id):
                 raise ArtifactStoreError("artifact URIとartifact_idが一致しません")
 
-    def _read(self, run_id: str) -> RunManifest:
-        path = self._manifest_path(run_id)
+    def _read_path(self, path: Path, expected_run_id: str | None = None) -> RunManifest:
         try:
             if path.is_symlink():
                 raise ArtifactStoreError("manifest pathがsymlinkです")
@@ -190,14 +189,17 @@ class FilesystemArtifactStore:
             environment = _parse_environment(data.get("environment"))
             machine = _parse_machine(data.get("machine"))
             manifest = RunManifest(version, _parse_run(data.get("run")), artifacts, environment, machine)
-            if manifest.run.run_id != run_id:
+            if expected_run_id is not None and manifest.run.run_id != expected_run_id:
                 raise ArtifactStoreError("manifestのID整合性が不正です")
             self._validate_manifest(manifest)
             return manifest
         except ArtifactStoreError:
             raise
         except (OSError, json.JSONDecodeError, TypeError, ValueError) as exc:
-            raise ArtifactStoreError(f"manifestを読み込めません: {run_id}") from exc
+            raise ArtifactStoreError(f"manifestを読み込めません: {path}") from exc
+
+    def _read(self, run_id: str) -> RunManifest:
+        return self._read_path(self._manifest_path(run_id), run_id)
 
     def _write(self, manifest: RunManifest) -> None:
         directory = self._run_dir(manifest.run.run_id)
@@ -305,6 +307,31 @@ class FilesystemArtifactStore:
 
     def read_manifest(self, run_id: str) -> RunManifest:
         return self._read(run_id)
+
+    def list_manifests(self, limit: int = 1000) -> tuple[RunManifest, ...]:
+        if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
+            raise ArtifactStoreError("manifest一覧のlimitが不正です")
+        manifests: list[RunManifest] = []
+        try:
+            entries = sorted(self._runs_root.iterdir(), key=lambda item: item.name)
+        except OSError as exc:
+            raise ArtifactStoreError("Run一覧を読み込めません") from exc
+        for directory in entries:
+            if directory.is_symlink():
+                raise ArtifactStoreError("Runの保存先にsymlinkが含まれています")
+            if not directory.is_dir() or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None:
+                continue
+            manifest_path = directory / "run.manifest.json"
+            if not manifest_path.exists() and not manifest_path.is_symlink():
+                continue
+            if manifest_path.is_symlink():
+                raise ArtifactStoreError("manifest pathがsymlinkです")
+            manifest = self._read_path(manifest_path)
+            expected_directory = hashlib.sha256(manifest.run.run_id.encode("utf-8")).hexdigest()
+            if expected_directory != directory.name:
+                raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
+            manifests.append(manifest)
+        return tuple(sorted(manifests, key=lambda item: item.run.run_id)[:limit])
 
     def put(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         if not isinstance(artifact, Artifact) or not hasattr(source, "read"):

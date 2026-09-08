@@ -29,6 +29,54 @@ def test_manifest_round_trip_and_safe_ids(tmp_path: Path) -> None:
     assert (tmp_path / "runs").is_dir()
 
 
+def test_list_manifests_is_deterministic_and_ignores_orphans(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    store.register_run(Run("run:b"))
+    store.register_run(Run("run:a"))
+    (tmp_path / "runs" / ("0" * 64)).mkdir()
+
+    assert tuple(manifest.run.run_id for manifest in store.list_manifests()) == ("run:a", "run:b")
+    assert len(store.list_manifests(limit=1)) == 1
+
+
+@pytest.mark.parametrize("limit", [True, 0, 10001, "1"])
+def test_list_manifests_rejects_invalid_limit(tmp_path: Path, limit: object) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    with pytest.raises(ArtifactStoreError):
+        store.list_manifests(limit)  # type: ignore[arg-type]
+
+
+@pytest.mark.parametrize("kind", ["mismatch", "broken"])
+def test_list_manifests_rejects_invalid_canonical_manifest(tmp_path: Path, kind: str) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    store.register_run(Run("run:listed"))
+    directory = next((tmp_path / "runs").iterdir())
+    manifest_path = directory / "run.manifest.json"
+    if kind == "mismatch":
+        payload = json.loads(manifest_path.read_text(encoding="utf-8"))
+        payload["run"]["run_id"] = "run:other"
+        manifest_path.write_text(json.dumps(payload), encoding="utf-8")
+    else:
+        manifest_path.write_text("not-json", encoding="utf-8")
+    with pytest.raises(ArtifactStoreError):
+        store.list_manifests()
+
+
+def test_list_manifests_rejects_symlink(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    store.register_run(Run("run:listed"))
+    directory = next((tmp_path / "runs").iterdir())
+    target = tmp_path / "manifest-target"
+    target.mkdir()
+    try:
+        (directory / "run.manifest.json").unlink()
+        (directory / "run.manifest.json").symlink_to(target / "run.manifest.json")
+    except OSError:
+        pytest.skip("symlink作成権限がありません")
+    with pytest.raises(ArtifactStoreError):
+        store.list_manifests()
+
+
 def test_manifest_round_trip_preserves_environment_and_machine(tmp_path: Path) -> None:
     store = FilesystemArtifactStore(tmp_path)
     run = Run("run:snapshot", environment_id="env:game", machine_id="machine:1")

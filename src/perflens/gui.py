@@ -30,7 +30,12 @@ from .session import (
     default_platform_root,
     default_session_root,
 )
-from .visualization import FrameTimeView
+from .visualization import (
+    FrameTimeView,
+    SessionBrowserItem,
+    VisualizationError,
+    build_session_browser,
+)
 
 
 UiState = Literal["selecting", "preparing", "capturing", "analyzing", "results"]
@@ -353,6 +358,9 @@ class PerfLensApp:
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
         self._capture_focus_warning: str | None = None
+        self._history_window: Any = None
+        self._history_tree: Any = None
+        self._history_items: dict[str, SessionBrowserItem] = {}
         self._stop_hotkey = _WindowsStopHotkey(
             lambda: self._worker_events.put(("stop_hotkey", None))
         )
@@ -646,6 +654,13 @@ class PerfLensApp:
             style="Secondary.TButton",
         )
         self._refresh_button.pack(side="right")
+        self._history_button = self._ttk.Button(
+            toolbar,
+            text="保存済み計測を見る",
+            command=self._open_history_browser,
+            style="Secondary.TButton",
+        )
+        self._history_button.pack(side="right", padx=(8, 0))
 
         table_card = self._ttk.Frame(page, style="Card.TFrame", padding=10)
         table_card.pack(fill="both", expand=True)
@@ -982,6 +997,8 @@ class PerfLensApp:
             return
         if self._provider is None:
             return
+        if self._history_window is not None:
+            self._close_history_browser()
         try:
             bundle = _find_bundled_presentmon()
             collector = PresentMonCliCollector(
@@ -1301,6 +1318,135 @@ class PerfLensApp:
         self._set_status("次の計測対象を選択してください")
         self._refresh()
 
+    def _open_history_browser(self) -> None:
+        """Show manifest-backed history without opening Raw or CSV data."""
+
+        if self._state != "selecting":
+            return
+        if self._history_window is not None:
+            try:
+                self._history_window.deiconify()
+                self._history_window.lift()
+            except self._tk.TclError:
+                self._history_window = None
+            else:
+                self._refresh_history_browser()
+                return
+
+        window = self._tk.Toplevel(self.root)
+        window.title("保存済みの計測  /  PerfLens")
+        window.geometry("820x480")
+        window.minsize(680, 360)
+        window.transient(self.root)
+        self._history_window = window
+
+        shell = self._ttk.Frame(window, style="App.TFrame", padding=(18, 16))
+        shell.pack(fill="both", expand=True)
+        header = self._ttk.Frame(shell, style="App.TFrame")
+        header.pack(fill="x", pady=(0, 10))
+        self._ttk.Label(header, text="保存済みの計測", style="PageTitle.TLabel").pack(side="left")
+        self._ttk.Button(
+            header,
+            text="↻ 更新",
+            command=self._refresh_history_browser,
+            style="Secondary.TButton",
+        ).pack(side="right")
+        self._history_status = self._ttk.Label(
+            shell,
+            text="Run manifestから読み込みます。CSVは開きません。",
+            style="Body.TLabel",
+        )
+        self._history_status.pack(anchor="w", pady=(0, 10))
+
+        card = self._ttk.Frame(shell, style="Card.TFrame", padding=8)
+        card.pack(fill="both", expand=True)
+        columns = ("application", "state", "started", "artifacts", "run_id")
+        tree = self._ttk.Treeview(card, columns=columns, show="headings", selectmode="browse")
+        headings = {
+            "application": "アプリケーション",
+            "state": "状態",
+            "started": "開始時刻",
+            "artifacts": "Artifact",
+            "run_id": "Run ID",
+        }
+        widths = {"application": 190, "state": 92, "started": 165, "artifacts": 72, "run_id": 245}
+        for column in columns:
+            tree.heading(column, text=headings[column])
+            tree.column(column, width=widths[column], anchor="w", stretch=column in {"application", "run_id"})
+        tree.bind("<<TreeviewSelect>>", self._on_history_selected)
+        scrollbar = self._ttk.Scrollbar(card, orient="vertical", command=tree.yview)
+        tree.configure(yscrollcommand=scrollbar.set)
+        tree.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+        self._history_tree = tree
+
+        self._history_detail = self._ttk.Label(
+            shell,
+            text="一覧から計測を選ぶと、Runの保存状態を表示します。",
+            style="InsetBody.TLabel",
+            wraplength=760,
+        )
+        self._history_detail.pack(fill="x", pady=(10, 0), padx=2)
+        window.protocol("WM_DELETE_WINDOW", self._close_history_browser)
+        self._refresh_history_browser()
+
+    def _close_history_browser(self) -> None:
+        window = self._history_window
+        self._history_window = None
+        self._history_tree = None
+        self._history_items.clear()
+        if window is not None:
+            try:
+                window.destroy()
+            except self._tk.TclError:
+                pass
+
+    def _refresh_history_browser(self) -> None:
+        tree = self._history_tree
+        if tree is None:
+            return
+        try:
+            manifests = FilesystemArtifactStore(default_platform_root()).list_manifests()
+            items = build_session_browser(manifests)
+        except (ArtifactStoreError, OSError, ValueError, VisualizationError) as exc:
+            self._history_items.clear()
+            for item in tree.get_children():
+                tree.delete(item)
+            self._history_status.configure(text=f"履歴を読み込めません: {exc}")
+            return
+        for item in tree.get_children():
+            tree.delete(item)
+        self._history_items = {item.run_id: item for item in items}
+        for item in items:
+            started = item.started_at.astimezone().strftime("%Y-%m-%d %H:%M") if item.started_at else "-"
+            tree.insert(
+                "",
+                "end",
+                iid=item.run_id,
+                values=(item.application_name, item.state, started, item.artifact_count, item.run_id),
+            )
+        self._history_status.configure(text=f"保存済みRun  {len(items)}件  ·  manifestのみ読み込み")
+        self._history_detail.configure(text="一覧から計測を選ぶと、Runの保存状態を表示します。")
+
+    def _on_history_selected(self, _event: Any = None) -> None:
+        tree = self._history_tree
+        if tree is None:
+            return
+        selection = tree.selection()
+        item = self._history_items.get(selection[0]) if selection else None
+        if item is None:
+            return
+        environment = item.environment_id or "なし"
+        machine = item.machine_id or "なし"
+        self._history_detail.configure(
+            text=(
+                f"{item.application_name}  ·  状態 {item.state}  ·  "
+                f"Artifact {item.artifact_count}件  ·  Raw {'あり' if item.has_raw_capture else 'なし'}  ·  "
+                f"Analysis {'あり' if item.has_analysis else 'なし'}  ·  Environment {environment}  ·  Machine {machine}\n"
+                f"Run ID: {item.run_id}"
+            )
+        )
+
     def _copy_ai_prompt(self) -> None:
         result = self._last_result
         if result is None:
@@ -1454,6 +1600,8 @@ class PerfLensApp:
         if self._state == "preparing":
             self._cancel_preparing_capture()
         self._stop_hotkey.stop()
+        if self._history_window is not None:
+            self._close_history_browser()
         if self._worker_poll_after_id is not None:
             try:
                 self.root.after_cancel(self._worker_poll_after_id)

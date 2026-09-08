@@ -130,6 +130,12 @@ bounded view; the UI draws it only after capture has ended. Platform bridge or
 view failures keep the v0 result usable and show a compact fallback message.
 The capture page remains quiet and does not refresh a chart.
 
+`VIZ-003` adds the first local history browser. `FilesystemArtifactStore`
+enumerates validated Run manifests in a deterministic order, and the Tkinter
+selection page shows only Run/Environment/Machine/Artifact metadata. The
+browser does not read Raw bytes or CSV; opening a historical frame-time report
+is intentionally a later worker-backed read-model task.
+
 Exit condition: a user can compare two completed Runs and trace every displayed
 metric back to its definition and source artifact.
 
