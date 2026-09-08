@@ -43,7 +43,7 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `354 passed, 1 skipped`; the
+- Existing verification from the last code change: `355 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are now committed. Local performance investigation is
