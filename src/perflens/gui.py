@@ -22,6 +22,7 @@ from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .collector import CaptureError, PresentMonCliCollector
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
+from .reanalysis import ReanalysisService
 from .session import (
     SessionError,
     SessionHandle,
@@ -361,6 +362,12 @@ class PerfLensApp:
         self._history_window: Any = None
         self._history_tree: Any = None
         self._history_items: dict[str, SessionBrowserItem] = {}
+        self._history_open_button: Any = None
+        self._history_frame_time_canvas: Any = None
+        self._history_frame_time_summary: Any = None
+        self._history_loading_run_id: str | None = None
+        self._history_selected_run_id: str | None = None
+        self._history_request_token = 0
         self._stop_hotkey = _WindowsStopHotkey(
             lambda: self._worker_events.put(("stop_hotkey", None))
         )
@@ -1166,6 +1173,23 @@ class PerfLensApp:
                     self._cancel_preparing_capture()
             elif event == "succeeded" and isinstance(value, SessionResult):
                 self._finish_succeeded(value)
+            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) == 3:
+                run_id, token, view = value
+                if isinstance(run_id, str) and isinstance(token, int) and isinstance(view, FrameTimeView):
+                    self._finish_history_succeeded(run_id, token, view)
+                else:
+                    self._finish_history_failed(
+                        run_id if isinstance(run_id, str) else "",
+                        token if isinstance(token, int) else -1,
+                        RuntimeError("履歴workerの結果が不正です"),
+                    )
+            elif event == "history_failed" and isinstance(value, tuple) and len(value) == 3:
+                run_id, token, error = value
+                self._finish_history_failed(
+                    run_id if isinstance(run_id, str) else "",
+                    token if isinstance(token, int) else -1,
+                    error if isinstance(error, BaseException) else RuntimeError("履歴workerのエラーが不正です"),
+                )
             elif event == "failed" and isinstance(value, BaseException):
                 self._finish_failed(value)
             else:
@@ -1218,10 +1242,14 @@ class PerfLensApp:
     def _draw_frame_time_view(self, view: FrameTimeView | None) -> None:
         """Render a bounded post-capture view; never run this during capture."""
 
-        canvas = self._frame_time_canvas
+        self._draw_frame_time_canvas(self._frame_time_canvas, self._frame_time_summary, view)
+
+    def _draw_frame_time_canvas(self, canvas: Any, summary_label: Any, view: FrameTimeView | None) -> None:
+        """Render one immutable view into a supplied, already-created Canvas."""
+
         canvas.delete("all")
         if view is None or not view.points:
-            self._frame_time_summary.configure(text="保存済みの可視化データがありません")
+            summary_label.configure(text="保存済みの可視化データがありません")
             canvas.create_text(
                 18,
                 78,
@@ -1291,7 +1319,7 @@ class PerfLensApp:
                 dash=(4, 3),
                 width=1,
             )
-        self._frame_time_summary.configure(
+        summary_label.configure(
             text=f"{view.total_samples:,} samples  /  p95 {view.frame_time_p95_ms:.1f} ms"
             if view.frame_time_p95_ms is not None
             else f"{view.total_samples:,} samples"
@@ -1335,8 +1363,8 @@ class PerfLensApp:
 
         window = self._tk.Toplevel(self.root)
         window.title("保存済みの計測  /  PerfLens")
-        window.geometry("820x480")
-        window.minsize(680, 360)
+        window.geometry("820x620")
+        window.minsize(680, 500)
         window.transient(self.root)
         self._history_window = window
 
@@ -1351,6 +1379,14 @@ class PerfLensApp:
             command=self._refresh_history_browser,
             style="Secondary.TButton",
         ).pack(side="right")
+        self._history_open_button = self._ttk.Button(
+            header,
+            text="再解析して表示",
+            command=self._open_selected_history,
+            style="Primary.TButton",
+            state="disabled",
+        )
+        self._history_open_button.pack(side="right", padx=(0, 8))
         self._history_status = self._ttk.Label(
             shell,
             text="Run manifestから読み込みます。CSVは開きません。",
@@ -1387,6 +1423,23 @@ class PerfLensApp:
             wraplength=760,
         )
         self._history_detail.pack(fill="x", pady=(10, 0), padx=2)
+        chart_header = self._ttk.Frame(shell, style="App.TFrame")
+        chart_header.pack(fill="x", pady=(12, 0))
+        self._ttk.Label(chart_header, text="フレームタイム推移", style="Body.TLabel").pack(side="left")
+        self._history_frame_time_summary = self._ttk.Label(
+            chart_header,
+            text="履歴を選んで再解析してください",
+            style="Subtitle.TLabel",
+        )
+        self._history_frame_time_summary.pack(side="right")
+        self._history_frame_time_canvas = self._tk.Canvas(
+            shell,
+            height=156,
+            background=_COLORS["surface"],
+            highlightthickness=0,
+            borderwidth=0,
+        )
+        self._history_frame_time_canvas.pack(fill="x", pady=(7, 0))
         window.protocol("WM_DELETE_WINDOW", self._close_history_browser)
         self._refresh_history_browser()
 
@@ -1395,6 +1448,12 @@ class PerfLensApp:
         self._history_window = None
         self._history_tree = None
         self._history_items.clear()
+        self._history_open_button = None
+        self._history_frame_time_canvas = None
+        self._history_frame_time_summary = None
+        self._history_loading_run_id = None
+        self._history_selected_run_id = None
+        self._history_request_token += 1
         if window is not None:
             try:
                 window.destroy()
@@ -1405,6 +1464,11 @@ class PerfLensApp:
         tree = self._history_tree
         if tree is None:
             return
+        self._history_loading_run_id = None
+        self._history_selected_run_id = None
+        self._history_request_token += 1
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="disabled")
         try:
             manifests = FilesystemArtifactStore(default_platform_root()).list_manifests()
             items = build_session_browser(manifests)
@@ -1413,6 +1477,12 @@ class PerfLensApp:
             for item in tree.get_children():
                 tree.delete(item)
             self._history_status.configure(text=f"履歴を読み込めません: {exc}")
+            if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+                self._draw_frame_time_canvas(
+                    self._history_frame_time_canvas,
+                    self._history_frame_time_summary,
+                    None,
+                )
             return
         for item in tree.get_children():
             tree.delete(item)
@@ -1427,6 +1497,12 @@ class PerfLensApp:
             )
         self._history_status.configure(text=f"保存済みRun  {len(items)}件  ·  manifestのみ読み込み")
         self._history_detail.configure(text="一覧から計測を選ぶと、Runの保存状態を表示します。")
+        if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+            self._draw_frame_time_canvas(
+                self._history_frame_time_canvas,
+                self._history_frame_time_summary,
+                None,
+            )
 
     def _on_history_selected(self, _event: Any = None) -> None:
         tree = self._history_tree
@@ -1435,9 +1511,17 @@ class PerfLensApp:
         selection = tree.selection()
         item = self._history_items.get(selection[0]) if selection else None
         if item is None:
+            self._history_selected_run_id = None
+            self._history_request_token += 1
             return
+        self._history_selected_run_id = item.run_id
+        self._history_request_token += 1
         environment = item.environment_id or "なし"
         machine = item.machine_id or "なし"
+        if self._history_open_button is not None:
+            self._history_open_button.configure(
+                state="normal" if item.has_raw_capture else "disabled"
+            )
         self._history_detail.configure(
             text=(
                 f"{item.application_name}  ·  状態 {item.state}  ·  "
@@ -1446,6 +1530,101 @@ class PerfLensApp:
                 f"Run ID: {item.run_id}"
             )
         )
+
+    def _open_selected_history(self) -> None:
+        tree = self._history_tree
+        if tree is None:
+            return
+        selection = tree.selection()
+        item = self._history_items.get(selection[0]) if selection else None
+        if item is None or not item.has_raw_capture:
+            return
+        self._history_request_token += 1
+        request_token = self._history_request_token
+        self._history_loading_run_id = item.run_id
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="disabled")
+        self._history_status.configure(text=f"{item.application_name} を再解析しています…")
+        self._history_detail.configure(
+            text="Raw Runをworkerで再解析しています。CSVの読み込みはUIスレッドで行いません。"
+        )
+        if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+            self._draw_frame_time_canvas(
+                self._history_frame_time_canvas,
+                self._history_frame_time_summary,
+                None,
+            )
+        worker = threading.Thread(
+            target=self._load_history_run,
+            args=(item.run_id, request_token),
+            name="PerfLensHistoryAnalysis",
+            daemon=True,
+        )
+        worker.start()
+
+    def _load_history_run(self, run_id: str, request_token: int) -> None:
+        try:
+            from .visualization import build_frame_time_view
+
+            store = FilesystemArtifactStore(default_platform_root())
+            result = ReanalysisService(store).analyze(run_id)
+            view = build_frame_time_view(result.manifest, result.dataset, result.report)
+        except Exception as exc:
+            self._worker_events.put(("history_failed", (run_id, request_token, exc)))
+        else:
+            self._worker_events.put(("history_succeeded", (run_id, request_token, view)))
+
+    def _finish_history_succeeded(self, run_id: str, request_token: int, view: FrameTimeView) -> None:
+        if (
+            self._history_loading_run_id != run_id
+            or self._history_selected_run_id != run_id
+            or self._history_request_token != request_token
+        ):
+            return
+        self._history_loading_run_id = None
+        if self._history_window is None or self._history_tree is None:
+            return
+        item = self._history_items.get(run_id)
+        if item is None:
+            return
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="normal")
+        self._history_status.configure(text=f"{item.application_name} の再解析が完了しました")
+        self._history_detail.configure(
+            text=(
+                f"Run ID: {run_id}  ·  {view.total_samples:,} samples  ·  "
+                f"p95 {view.frame_time_p95_ms:.1f} ms"
+                if view.frame_time_p95_ms is not None
+                else f"Run ID: {run_id}  ·  {view.total_samples:,} samples"
+            )
+        )
+        if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+            self._draw_frame_time_canvas(
+                self._history_frame_time_canvas,
+                self._history_frame_time_summary,
+                view,
+            )
+
+    def _finish_history_failed(self, run_id: str, request_token: int, error: BaseException) -> None:
+        if (
+            self._history_loading_run_id != run_id
+            or self._history_selected_run_id != run_id
+            or self._history_request_token != request_token
+        ):
+            return
+        self._history_loading_run_id = None
+        if self._history_window is None:
+            return
+        if self._history_open_button is not None:
+            self._history_open_button.configure(state="normal")
+        self._history_status.configure(text="履歴の再解析に失敗しました")
+        self._history_detail.configure(text=f"Run ID: {run_id}\n{error}")
+        if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
+            self._draw_frame_time_canvas(
+                self._history_frame_time_canvas,
+                self._history_frame_time_summary,
+                None,
+            )
 
     def _copy_ai_prompt(self) -> None:
         result = self._last_result

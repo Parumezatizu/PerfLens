@@ -48,10 +48,10 @@ standard-library Python application:
 store is injected, adds the compatibility bridge after the v0 files are
 complete. The GUI and CLI inject a separate default platform root; the v0
 session directory remains readable and authoritative for the legacy workflow.
-The comparison engine, first visualization read models, and a manifest-backed
-session browser are now present. A general artifact catalog, normalized
-cross-source dataset, and historical report-opening workflow remain later
-work.
+The comparison engine, first visualization read models, a manifest-backed
+session browser, and worker-backed historical Run reanalysis are now present.
+A general artifact catalog, normalized cross-source dataset, and rendered A/B
+comparison workflow remain later work.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the
@@ -199,8 +199,9 @@ The Tkinter result page now renders the bounded frame-time view only after the
 capture worker completes. During capture it does not update a chart or run
 analysis. The selecting page can open a small manifest-backed session browser
 that shows Run/Environment/Machine/Artifact metadata without reading Raw data.
-Historical report opening, telemetry overlays, and A/B charts are later views
-over the same read models.
+A selected historical Run can be reanalyzed in a worker and rendered through
+the same bounded view; stale results are discarded when selection changes.
+Telemetry overlays and A/B charts are later views over the same read models.
 
 ### Automation
 

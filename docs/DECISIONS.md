@@ -330,3 +330,16 @@ The initial enumeration scans manifest files to preserve deterministic Run-ID
 ordering and reject corrupt/symlinked entries. A future catalog/index may make
 large-history queries incremental, but it must remain rebuildable from the
 same manifests and must not become the Raw source of truth.
+
+## ADR-025: historical Runs reanalyze off the Tk thread
+
+**Status: accepted for the first historical-open workflow.**
+
+Selecting a history row does not make the UI parse CSV or open Raw bytes. An
+explicit reanalyze action starts a daemon worker that invokes
+`ReanalysisService`, builds the validated `FrameTimeView`, and sends only an
+immutable result through the existing UI queue. The Tk main thread alone
+updates the history Canvas. Each request carries a monotonically increasing
+token and selected Run ID; completion is accepted only when both still match,
+so a previous Run, refresh, close/reopen, or repeated request cannot overwrite
+the current selection.
