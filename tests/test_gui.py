@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime, timezone
+from pathlib import Path
 from types import SimpleNamespace
 
 import perflens.gui as gui
@@ -20,6 +21,74 @@ def test_stop_hotkey_is_not_registered_off_windows(monkeypatch) -> None:
     assert hotkey.start() is False
     assert hotkey.available is False
     hotkey.stop()
+
+
+def test_save_summary_json_uses_raw_free_export_and_protects_local_roots(monkeypatch, tmp_path: Path) -> None:
+    selected = tmp_path / "summary.json"
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+        def showinfo(self, title, message):
+            calls["info"] = (title, message)
+
+    def fake_build(result):
+        calls["reanalysis"] = result
+        return {"raw": {"raw_bytes_embedded": False}}
+
+    def fake_write(path, payload, *, protected_roots):
+        calls["write"] = (path, payload, tuple(protected_roots))
+        return Path(path)
+
+    monkeypatch.setattr(gui, "build_run_export", fake_build)
+    monkeypatch.setattr(gui, "write_json_export", fake_write)
+    reanalysis = object()
+    session_directory = tmp_path / "sessions" / "session-1"
+    app = SimpleNamespace(
+        _last_result=SimpleNamespace(
+            platform_reanalysis=reanalysis,
+            paths=SimpleNamespace(session_id="session-1", directory=session_directory),
+        ),
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _set_status=lambda value: calls.__setitem__("status", value),
+        _result_output=SimpleNamespace(configure=lambda **kwargs: calls.__setitem__("output", kwargs)),
+    )
+
+    gui.PerfLensApp._save_summary_json(app)
+
+    assert calls["reanalysis"] is reanalysis
+    assert calls["write"][0] == str(selected)
+    assert tmp_path / "sessions" in calls["write"][2]
+    assert calls["write"][2][-1] == session_directory
+    assert "概要JSONを保存しました" in calls["status"]
+
+
+def test_save_summary_json_refuses_v0_only_result_without_opening_dialog() -> None:
+    calls: list[tuple[str, str]] = []
+
+    class _MessageBox:
+        def showinfo(self, title, message):
+            calls.append((title, message))
+
+    app = SimpleNamespace(
+        _last_result=SimpleNamespace(platform_reanalysis=None),
+        _messagebox=_MessageBox(),
+    )
+
+    gui.PerfLensApp._save_summary_json(app)
+
+    assert calls and "Platform解析結果がない" in calls[0][1]
 
 
 class _FakeCanvas:

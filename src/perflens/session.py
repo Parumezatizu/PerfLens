@@ -28,6 +28,7 @@ from .derived_artifacts import DerivedArtifactService
 from .legacy_import import LegacySessionImporter
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
+from .reanalysis import ReanalysisResult
 from .status_reader import StatusReadError, StatusReader
 from .visualization import FrameTimeView, build_frame_time_view
 
@@ -102,6 +103,7 @@ class SessionResult:
     warnings: tuple[str, ...] = ()
     platform_manifest: RunManifest | None = None
     frame_time_view: FrameTimeView | None = None
+    platform_reanalysis: ReanalysisResult | None = None
 
 
 class SessionStore:
@@ -405,6 +407,7 @@ class SessionOrchestrator:
             )
             platform_manifest: RunManifest | None = None
             frame_time_view: FrameTimeView | None = None
+            platform_reanalysis: ReanalysisResult | None = None
             if self.platform_store is not None:
                 try:
                     imported = LegacySessionImporter(self.platform_store).import_session(
@@ -412,6 +415,7 @@ class SessionOrchestrator:
                     )
                     persisted = DerivedArtifactService(self.platform_store).persist(imported.run.run_id)
                     platform_manifest = persisted.manifest
+                    platform_reanalysis = persisted.reanalysis
                     if persisted.reanalysis is not None:
                         try:
                             frame_time_view = build_frame_time_view(
@@ -436,6 +440,7 @@ class SessionOrchestrator:
                 warnings,
                 platform_manifest,
                 frame_time_view,
+                platform_reanalysis,
             )
         except Exception as exc:
             handle.state = "failed"

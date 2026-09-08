@@ -19,7 +19,13 @@ from time import monotonic
 from typing import Any, Literal
 
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
-from .automation import CapturePreset, builtin_capture_presets
+from .automation import (
+    AutomationError,
+    CapturePreset,
+    build_run_export,
+    builtin_capture_presets,
+    write_json_export,
+)
 from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .comparison import ComparisonInput, DeterministicComparisonEngine
@@ -72,6 +78,7 @@ def run_gui(session_root: str | Path | None = None) -> int:
 
     try:
         import tkinter as tk
+        from tkinter import filedialog
         from tkinter import messagebox
         from tkinter import ttk
     except ImportError as exc:
@@ -82,6 +89,7 @@ def run_gui(session_root: str | Path | None = None) -> int:
         root,
         session_root or default_session_root(),
         tk=tk,
+        filedialog=filedialog,
         messagebox=messagebox,
         ttk=ttk,
     )
@@ -342,11 +350,13 @@ class PerfLensApp:
         session_root: str | Path | None,
         *,
         tk: Any,
+        filedialog: Any,
         messagebox: Any,
         ttk: Any,
     ) -> None:
         self.root = root
         self._tk = tk
+        self._filedialog = filedialog
         self._messagebox = messagebox
         self._ttk = ttk
         self._session_root = Path(session_root or default_session_root()).expanduser()
@@ -365,6 +375,7 @@ class PerfLensApp:
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
         self._capture_focus_warning: str | None = None
+        self._result_output_base_text = ""
         self._capture_presets: dict[str, CapturePreset] = {
             preset.preset_id: preset for preset in builtin_capture_presets()
         }
@@ -902,6 +913,14 @@ class PerfLensApp:
             style="Secondary.TButton",
         )
         self._copy_prompt_button.pack(side="left", padx=(8, 0))
+        self._save_summary_button = self._ttk.Button(
+            output_actions,
+            text="概要JSONを保存",
+            command=self._save_summary_json,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._save_summary_button.pack(side="left", padx=(8, 0))
         self._open_folder_button = self._ttk.Button(
             output_actions,
             text="フォルダーを開く",
@@ -1291,12 +1310,14 @@ class PerfLensApp:
         warning_text = ""
         if warnings:
             warning_text = "\n警告: " + " / ".join(warnings)
-        self._result_output.configure(
-            text=(
-                f"AI詳細分析文  {result.paths.ai_prompt_path}"
-                f"\nCSV  {result.paths.capture_path}"
-                f"{warning_text}"
-            )
+        self._result_output_base_text = (
+            f"AI詳細分析文  {result.paths.ai_prompt_path}"
+            f"\nCSV  {result.paths.capture_path}"
+            f"{warning_text}"
+        )
+        self._result_output.configure(text=self._result_output_base_text)
+        self._save_summary_button.configure(
+            state="normal" if result.platform_reanalysis is not None else "disabled"
         )
         self._set_state("results")
         self._set_status("解析完了")
@@ -2145,6 +2166,45 @@ class PerfLensApp:
             self._set_status("AI分析文をクリップボードへコピーしました")
         except (OSError, UnicodeError, self._tk.TclError) as exc:
             self._messagebox.showerror("コピーできません", str(exc))
+
+    def _save_summary_json(self) -> None:
+        """Save the completed Run's bounded, Raw-free summary from the GUI."""
+
+        result = self._last_result
+        reanalysis = result.platform_reanalysis if result is not None else None
+        if result is None or reanalysis is None:
+            self._messagebox.showinfo(
+                "概要JSONを保存できません",
+                "Platform解析結果がないため、Raw-free概要JSONを作成できません。",
+            )
+            return
+        try:
+            selected = self._filedialog.asksaveasfilename(
+                parent=self.root,
+                title="PerfLens概要JSONを保存",
+                defaultextension=".json",
+                filetypes=(("JSONファイル", "*.json"), ("すべてのファイル", "*.*")),
+                initialfile=f"{result.paths.session_id}-summary.json",
+            )
+        except (OSError, self._tk.TclError) as exc:
+            self._messagebox.showerror("保存先を選べません", str(exc))
+            return
+        if not isinstance(selected, str) or not selected.strip():
+            return
+        try:
+            payload = build_run_export(reanalysis)
+            output = write_json_export(
+                selected,
+                payload,
+                protected_roots=(default_platform_root(), self._session_root, result.paths.directory),
+            )
+        except (AutomationError, OSError, TypeError, ValueError) as exc:
+            self._messagebox.showerror("概要JSONを保存できません", str(exc))
+            return
+        self._set_status(f"概要JSONを保存しました  ·  {output}")
+        base_text = getattr(self, "_result_output_base_text", "")
+        suffix = f"\n概要JSON  {output}"
+        self._result_output.configure(text=f"{base_text}{suffix}")
 
     def _open_session_folder(self) -> None:
         result = self._last_result
