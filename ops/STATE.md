@@ -12,30 +12,31 @@ PresentMon behind collector/normalizer adapters.
 
 Phase 1/2/4/5 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
 `ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`,
-`INTEGRATE-001`, `COMPARE-001`, `VIZ-001`, and `VIZ-002` are complete:
+`INTEGRATE-001`, `COMPARE-001`, `VIZ-001`, `VIZ-002`, and `VIZ-003` are complete:
 source-neutral domain contracts, immutable filesystem artifacts, versioned Run
 manifests, a disposable SQLite metadata catalog, a deterministic versioned
 analysis report boundary, a PresentMon-to-NormalizedDataset adapter, a
 read-only reanalysis service, a safe v0 compatibility importer, deterministic
 Derived Artifact persistence, the end-to-end capture bridge, and a
 Raw-independent same-machine comparison read model, plus validated
-source-neutral visualization read models and the first post-capture frame-time
-chart are in place. The next executable task is `VIZ-003` in `ops/BACKLOG.md`:
-add a local session browser backed by Run manifests and read models. UI design
-is documented, and implementation can build on stable analysis/comparison/
+source-neutral visualization read models, the first post-capture frame-time
+chart, and a manifest-backed local history browser are in place. The next
+executable task is `VIZ-004` in `ops/BACKLOG.md`: open a selected completed Run
+in a worker and show its regenerated frame-time read model. UI design is
+documented, and implementation can build on stable analysis/comparison/
 visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `b4ab9d6`.
-- Previous platform commit: `9bc21fc`.
+- Last platform commit: `7028d37`.
+- Previous platform commit: `9218181`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `302 passed, 1 skipped`; the
+- Existing verification from the last code change: `311 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are now committed. The next task is `VIZ-001`.
@@ -87,6 +88,8 @@ visualization contracts.
   frame-time view after optional platform reanalysis, and Tkinter draws it only
   on the post-capture result page. v0 statistics and AI output remain usable
   if platform persistence or view construction fails.
+- `VIZ-003` starts history from validated Run manifests. The UI shows metadata
+  only, does not parse CSV, and closes the history window before a new capture.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -132,6 +135,10 @@ visualization contracts.
 - The independent VIZ-002 review found no critical or major issue. It noted
   only optional future coverage for direct Tk rendering and view-construction
   failure; both the fallback test and no-Tk fake-canvas test are now present.
+- The independent VIZ-003 review found no critical or major issue. It noted
+  that manifest enumeration currently scans all manifest files before applying
+  the display limit; this is retained for deterministic Run-ID ordering and is
+  a future catalog/index optimization, not a Raw-data risk.
 
 ## Resume command
 

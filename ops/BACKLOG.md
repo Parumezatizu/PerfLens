@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `VIZ-003` **READY** — Add a local session browser backed by Run manifests and
-  read models; selecting a completed session must not parse CSV in the UI.
+- `VIZ-004` **READY** — Open a selected completed Run in a worker and show its
+  regenerated frame-time read model without parsing CSV in the UI.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -69,6 +69,9 @@ hash and add the next task to `READY`.
 - `VIZ-002` — Post-capture Tkinter frame-time chart over the immutable read
   model, with v0 fallback on platform/view failure and no capture-time drawing,
   commit `b4ab9d6`.
+- `VIZ-003` — Manifest-backed local session browser that displays only
+  Run/Environment/Machine/Artifact metadata and closes before capture, commits
+  `9218181` and `7028d37`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
