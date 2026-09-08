@@ -1,0 +1,115 @@
+# PerfLens Roadmap
+
+The roadmap grows the existing Windows desktop workflow into the platform
+pipeline without making the first release depend on a server or a specific
+database. Each phase has a boundary and an exit condition; the next phase
+starts only when its contract is testable.
+
+## Phase 0 — current v0.2 foundation (implemented)
+
+- Select a Windows process candidate and revalidate its identity.
+- Capture with the bundled, version-pinned PresentMon CLI.
+- Preserve raw CSV, status, logs, manifest, analysis, and AI handoff.
+- Normalize legacy and v2-like PresentMon CSV forms with quality metadata.
+- Produce deterministic frame statistics and conservative bottleneck evidence.
+- Provide a simple Tkinter/CLI flow and Windows packaging definitions.
+
+Known gates are Windows real-game capture, installer compilation, signature/DLL
+verification, and a real PresentMon CSV acceptance run.
+
+## Phase 1 — domain and ports (next)
+
+Introduce small source-neutral models and ports while retaining the current
+public APIs through compatibility facades:
+
+- `Run`, `Environment`, `Machine`, `Artifact`, `Sample`, `Event`, and
+  `DerivedMetric` models;
+- `Collector`, `RawStore`, `Normalizer`, `AnalysisEngine`, and
+  `ComparisonEngine` protocols;
+- a `PresentMonCollector` adapter around the current `CaptureBackend`;
+- a `PresentMonNormalizer` adapter around the current `CsvReader`;
+- explicit metric IDs, units, timebase, provenance, and schema versions.
+
+Exit condition: existing session/CSV tests pass unchanged, and one end-to-end
+Run can be represented through the new contracts without changing the user's
+workflow or the raw capture.
+
+## Phase 2 — local Run and Artifact catalog
+
+- Make the filesystem artifact store the source of truth for raw files.
+- Add a versioned Run manifest and artifact digest index.
+- Add SQLite only as a rebuildable local catalog for Run/Artifact/Environment/
+  Machine metadata and search.
+- Add `analyze-run`/reanalysis from an existing raw artifact.
+- Keep v0 session directories readable through a compatibility importer.
+
+Exit condition: deleting the derived catalog does not delete raw artifacts, and
+analysis output can be regenerated from a raw Run with the same engine version.
+
+## Phase 3 — multi-source normalization
+
+- Add a normalizer registry keyed by collector and source schema.
+- Complete PresentMon schema coverage and provenance.
+- Add an import-only HWiNFO adapter after its export formats and redistribution
+  constraints are understood.
+- Add an ETW adapter behind a Windows-specific boundary.
+- Add a Linux collector/fixture path without coupling it to Windows process APIs.
+
+Exit condition: at least two independent source families produce the same
+canonical metric IDs and quality model, with source-specific fields retained
+only in provenance/extensions.
+
+## Phase 4 — deterministic analysis engine
+
+- Turn current summary and bottleneck logic into versioned analysis modules.
+- Add a metric registry and explicit definitions for frame pacing, low FPS,
+  utilization evidence, waits, and confidence.
+- Emit Derived Metrics and Events with evidence references.
+- Add time-window selection and optional user-visible ranges; do not silently
+  trim captures.
+- Add bounded, source-neutral analysis exports for AI interpretation.
+
+Exit condition: the same raw artifact, engine version, and config produce a
+stable report across Windows and Linux test runs.
+
+## Phase 5 — comparison and visualization
+
+- Add Run filtering by game, Environment, Machine, collector, and time.
+- Add same-machine A/B and repeated-run comparisons with compatibility checks.
+- Add session browser, frame-time distribution/timeline, telemetry overlays,
+  stutter event markers, and comparison charts.
+- Keep the UI dependent on read models, never on CSV parsing.
+
+Exit condition: a user can compare two completed Runs and trace every displayed
+metric back to its definition and source artifact.
+
+## Phase 6 — automation and packaging
+
+- Add repeatable capture presets and safe batch/export commands.
+- Add threshold-based local notifications and report generation.
+- Finalize installer, upgrade path, crash/collector cleanup, and signed release
+  verification.
+- Add performance budgets for large imports and bounded UI work.
+
+Exit condition: a non-developer can install, capture, re-open, compare, and
+export results without command-line setup.
+
+## Phase 7 — optional distributed platform
+
+- Split the Windows Collector Agent from the Linux Analysis/Storage service.
+- Use versioned HTTPS JSON metadata operations and resumable artifact upload.
+- Add authentication, explicit opt-in remote storage, retention controls, and
+  server-side Run/Artifact cataloging.
+- Add a web UI over comparison and visualization read APIs.
+- Keep the local-only workflow fully functional without the server.
+
+Exit condition: a collector can finish offline and upload later, while the
+server can reproduce analysis from the uploaded raw artifacts and versions.
+
+## Priorities and non-goals
+
+The immediate work is Phase 1 design and a small compatibility layer. Do not
+start a Python-to-Rust rewrite, a GUI rewrite, a mandatory database, or a
+network service before the domain contracts and raw-artifact invariants are
+tested. Live overlays, automatic tuning, cloud accounts, and anti-cheat
+bypass remain outside the initial product boundary.

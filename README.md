@@ -4,7 +4,9 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 現在は、オフライン解析基盤と、Windows向けのプロセス候補・PresentMon実行・セッション統合の初期実装を進めています。PresentMon v2.5.1 x64 CLI、公式通知ファイル、ハッシュ付きマニフェストを開発配布物に含めていますが、Windows実機での収集・署名・DLL依存確認はまだ未完了です。
 
-開発の現在地、次の作業、未確定事項は[PROJECT_STATUS.md](PROJECT_STATUS.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
+開発の現在地、次の作業、未確定事項は[ops/STATE.md](ops/STATE.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
+
+将来のプラットフォーム構成は[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、段階的な実装順序は[docs/ROADMAP.md](docs/ROADMAP.md)、確定・提案中の設計判断は[docs/DECISIONS.md](docs/DECISIONS.md)に記録しています。作業順序と品質基準は[AGENTS.md](AGENTS.md)と[docs/QUALITY_GATES.md](docs/QUALITY_GATES.md)に定義しています。
 
 CSV基盤の変更方針は[CSV_REDESIGN_PLAN.md](CSV_REDESIGN_PLAN.md)、対応形式・解析指標の定義・実測CSVの試験手順は[CSV_ANALYSIS.md](docs/CSV_ANALYSIS.md)を参照してください。
 
@@ -130,7 +132,7 @@ StatusReaderは、過大な入力による負荷を避けるため、既定でst
 
 ## 配布とPresentMon
 
-配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。現在のコンポーネントは[src/perflens/components/presentmon](src/perflens/components/presentmon)にあり、起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は[NOTICE.md](NOTICE.md)と[DECISIONS.md](DECISIONS.md)を参照してください。
+配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。現在のコンポーネントは[src/perflens/components/presentmon](src/perflens/components/presentmon)にあり、起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は[NOTICE.md](NOTICE.md)と[docs/DECISIONS.md](docs/DECISIONS.md)を参照してください。
 
 ## 開発者向け: Windows exe / Installer ビルド
 

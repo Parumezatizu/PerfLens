@@ -1,0 +1,247 @@
+# PerfLens Architecture
+
+## Product direction
+
+PerfLens is a local-first PC performance analysis platform. PresentMon is the
+first collector, not the product boundary. The long-term pipeline is:
+
+```text
+Collection -> Raw Storage -> Normalization -> Analysis
+           -> Comparison -> Visualization -> Automation
+```
+
+The raw measurement remains authoritative. Every normalized dataset, derived
+metric, diagnosis, comparison, chart, and AI handoff must be reproducible from
+the raw artifacts plus versioned configuration and code. AI interprets the
+deterministic analysis output; it does not replace collection, normalization,
+or analysis.
+
+The first product remains a Windows desktop application with post-capture
+analysis. The architecture leaves room for a Windows collector and a Linux
+analysis/storage server to become separate processes later.
+
+## Current implementation (as-is)
+
+The repository currently implements the v0.2 capture workflow as a small
+standard-library Python application:
+
+| Concern | Current implementation | Boundary to preserve |
+| --- | --- | --- |
+| Process discovery | `processes.py`, Windows ctypes adapter | `ProcessProvider` and `ProcessIdentity` |
+| Collection | `collector.py`, bundled PresentMon CLI | `CaptureBackend` |
+| Raw/session storage | `session.py`, per-session files | `SessionStore`, raw `capture.csv` |
+| PresentMon ingestion | `csv_reader.py` | `CsvReader.read()` and `CaptureData` |
+| Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
+| Deterministic analysis | `analysis.py`, `diagnostics.py` | `AnalysisPipeline`, evidence and limitations |
+| Status input | `status_reader.py` | bounded, safe status parsing |
+| AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
+| Presentation | `gui.py`, `cli.py` | application-facing result view |
+
+`SessionOrchestrator` currently connects all of these concerns. That is useful
+for the first workflow, but it also means a session is acting as Run, the
+filesystem is acting as both raw store and catalog, and PresentMon CSV concepts
+are still visible in the public ingestion model. There is no comparison
+engine, general artifact catalog, normalized cross-source dataset, or real
+visualization model yet.
+
+## Target boundaries
+
+The target is a set of contracts. The initial implementation may keep them in
+the existing modules; moving files into packages is a later mechanical step.
+
+```text
+UI / CLI / future Web UI
+          |
+Application services
+  capture-run | analyze-run | compare-runs | export | automate
+          |
+Domain contracts
+  Run  Environment  Machine  Sample  Event  Artifact  DerivedMetric
+          |
+Pipeline ports
+  Collector -> RawStore -> Normalizer -> AnalysisEngine
+                                      -> ComparisonEngine
+                                      -> Read models for Visualization/AI
+          |
+Adapters
+  PresentMon | HWiNFO | ETW | Linux collectors
+  Filesystem | SQLite | future remote ArtifactStore
+  Tkinter | CLI | future HTTP/Web UI
+```
+
+### Collection
+
+`Collector` starts and stops a measurement and returns a `CollectionResult`
+containing raw `ArtifactRef`s, collector metadata, and source events. It must
+not return `FrameSample` or any other analysis-domain type. The PresentMon
+adapter may continue to produce a CSV, while a future HWiNFO or ETW adapter
+may produce several files or a stream.
+
+The collector owns process control, permissions, source-specific arguments,
+and source health. It does not decide whether a frame is a stutter or whether
+the CPU is the bottleneck.
+
+### Raw Storage
+
+Raw artifacts are written before normalization and are immutable after the Run
+is completed. Each artifact has an ID, role, source, content type, size,
+SHA-256, creation time, and producer version. Typical roles are capture data,
+status, collector log, manifest, and optional source metadata.
+
+The current `sessions/<id>/capture.csv` layout remains a compatibility format.
+The target storage layer exposes `ArtifactStore` and `RunStore` ports so the
+same application service can use a local directory or a future server-backed
+store.
+
+### Normalization
+
+Each collector has a normalizer registered by source and schema version:
+
+```text
+PresentMon CSV -> PresentMonNormalizer -> NormalizedDataset
+HWiNFO export  -> HWiNFO normalizer    -> NormalizedDataset
+ETW trace      -> ETW normalizer       -> NormalizedDataset
+Linux source   -> source normalizer    -> NormalizedDataset
+```
+
+The normalizer owns aliases, source units, clock domains, schema quirks, and
+quality issues. The analysis layer receives canonical metric IDs, units,
+timestamps, provenance, and quality flags. Names such as `MsBetweenPresents`,
+`CPUBusy`, or an HWiNFO column must not be required by analysis code.
+
+The first canonical time representation should be an integer nanosecond offset
+from the Run's monotonic origin. Source wall-clock and QPC metadata remain in a
+timebase descriptor. This avoids float drift and makes alignment explicit;
+conversion must retain the source precision and confidence.
+
+### Analysis
+
+`AnalysisEngine` is deterministic and versioned. It consumes a normalized
+dataset, Environment, and analysis configuration and produces:
+
+- `DerivedMetric`: a value, unit, scope, definition version, evidence refs,
+  and confidence/quality state;
+- derived `Event`s such as stutter candidates or mode changes;
+- an `AnalysisReport` containing measured facts, interpretations, and limits.
+
+The existing frame-time statistics and `BottleneckAnalyzer` become the first
+engine implementation behind this contract. Existing summary JSON remains a
+legacy read model while the new report is introduced.
+
+### Comparison
+
+`ComparisonEngine` consumes completed Runs and selected derived metric IDs. It
+must compare compatible definitions, units, time windows, and Environments.
+It reports missing or incompatible data instead of silently mixing it. Initial
+comparisons are same-machine A/B runs; cross-machine normalization and
+confidence rules come later.
+
+### Visualization
+
+Visualization consumes read-only view models from Analysis and Comparison.
+Charts must not parse CSV or call a collector. The current Tkinter result page
+can remain the v0.x desktop view. A session browser, frame-time timeline,
+telemetry overlays, and A/B charts are later views over the same read models.
+
+### Automation
+
+Automation is a consumer of Run state and derived metrics. The first safe
+features are repeatable capture presets, export commands, and threshold-based
+notifications. Arbitrary shell execution, graphics-setting changes, cloud
+uploads, and anti-cheat interaction are outside the initial automation scope.
+
+### AI interpretation
+
+The AI handoff receives an `AnalysisReport` and bounded evidence, not an
+untrusted collector schema or an instruction-bearing raw log by default. The
+existing offline Markdown prompt is an adapter. It must state metric
+definitions, provenance, missing data, confidence, and the distinction between
+observation and hypothesis.
+
+## Domain concepts
+
+| Concept | Responsibility | Required provenance |
+| --- | --- | --- |
+| `Run` | One user-controlled measurement and its lifecycle | IDs, state, start/end, config, machine/environment refs |
+| `Environment` | Conditions that affect interpretation | application/build, settings, display/API, driver, OS, labels |
+| `Machine` | Host hardware and OS snapshot | CPU/GPU/memory/OS/driver facts; no serials by default |
+| `Sample` | A timestamped canonical observation | timebase, metric IDs, units, source artifact/ref, quality flags |
+| `Event` | A point or interval occurrence | time, kind, attributes, source or derived provenance |
+| `Artifact` | Immutable source or derived file/blob | digest, role, format, producer, schema, storage URI |
+| `DerivedMetric` | Deterministic result from samples/events | definition version, scope, input refs, value/unit, confidence |
+
+`Run` is the aggregate root. `Environment` and `Machine` are snapshots linked
+to a Run, rather than global mutable objects. A later catalog may deduplicate
+Machine snapshots, but a historical Run must keep the values used for its
+analysis.
+
+## Proposed module shape
+
+This is a migration target, not a request for a large move now:
+
+```text
+src/perflens/
+  domain/          # Run, Environment, Machine, Sample, Event, Artifact, metrics
+  ports/           # Collector, RawStore, Normalizer, Analysis, Comparison
+  application/     # capture, analyze, compare, export, automation services
+  adapters/
+    collectors/    # presentmon, hwinfo, etw, linux
+    normalizers/   # source/schema-specific adapters
+    storage/       # filesystem now; SQLite catalog later; remote later
+    ui/             # current Tkinter and future web read models
+  compatibility/   # v0 session format and PresentMon CSV facade
+```
+
+During the first migration, existing modules remain as facades. A new domain
+type is introduced only when an existing type cannot express the contract;
+each facade gets a mapping test before the next layer is changed.
+
+## Technology recommendation
+
+| Choice | Recommendation | Reason | Alternative and tradeoff |
+| --- | --- | --- | --- |
+| Core language | Python 3.12+ | Existing code, fast iteration, Windows/Linux support, low runtime dependency | Rust improves hot-path performance but requires a rewrite; Go is attractive for services but less natural for the current desktop/Windows code |
+| Desktop UI | Keep Tkinter for v0.x | Already integrated and dependency-light | Qt gives a richer UI but adds packaging/licensing and migration cost; web UI waits for stable read APIs |
+| Local raw store | Filesystem artifacts | Simple, inspectable, preserves exact source files, large-file friendly | Object storage is for the later server deployment |
+| Local catalog | SQLite when a catalog is needed | Built into Python, transactional, portable, supports Run/Artifact indexes | PostgreSQL is appropriate for a server; DuckDB is stronger for analytical scans but is not the first metadata transaction store |
+| Large normalized data | Evaluate Parquet + DuckDB in the data-volume phase | Columnar scans and cross-run analysis without putting every Sample in metadata tables | JSONL is simpler but less efficient; SQLite samples are easy but can grow too large |
+| Local boundaries | In-process protocols and versioned files | No service to install; keeps the first product reliable | IPC is added only when collector and analysis need separate lifetimes |
+| Remote boundary | Versioned HTTPS JSON metadata API plus resumable artifact upload | Browser and multi-language friendly, easy to proxy and authenticate | gRPC is efficient but adds code generation and a less direct web path |
+
+The immediate recommendation is therefore: keep Python and the current desktop
+application, add source-neutral ports and domain models incrementally, keep raw
+files on disk, and postpone SQLite/Parquet/HTTP until the domain contracts are
+covered by compatibility tests. This avoids choosing infrastructure before the
+Run and artifact semantics are stable.
+
+## Versioning and reproducibility
+
+Every derived result must record:
+
+- raw artifact digest(s);
+- collector and source schema version;
+- normalizer version;
+- analysis engine and metric-definition versions;
+- analysis configuration and time range;
+- machine/environment snapshot IDs.
+
+Raw artifacts are never rewritten by re-analysis. A new result gets a new
+derived artifact or result version. The v0 session JSON remains readable while
+new schema versions are added beside it.
+
+## Security and privacy
+
+The local-first default keeps data on the user's machine. Paths, serials,
+usernames, and process details are minimized or redacted in exports. Remote
+operation must be opt-in and authenticated. Raw collector output is data, not
+instructions. Collector adapters run with the minimum required privileges and
+must not inject DLLs, bypass anti-cheat, or execute arbitrary artifact text.
+
+## Deliberately deferred
+
+- real-time overlay and live diagnosis;
+- automatic graphics-setting changes;
+- a mandatory server or account system;
+- choosing Parquet/DuckDB before sample-volume benchmarks;
+- direct HWiNFO/ETW implementation before the source-neutral contracts exist;
+- a GUI rewrite before comparison/read-model APIs are stable.

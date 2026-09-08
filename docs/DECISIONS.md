@@ -1,0 +1,146 @@
+# PerfLens Architecture Decisions
+
+These records distinguish decisions already in force from proposed baselines.
+Proposed decisions guide incremental work and must be revisited if new
+evidence changes the tradeoff. The current product remains compatible with
+earlier session, CSV, and JSON contracts.
+
+## ADR-001: post-capture analysis
+
+PerfLens collects while the game runs and parses the resulting CSV only after
+the user stops. This keeps the capture path small and predictable and matches
+the product goal of user-controlled measurement duration.
+
+## ADR-002: bundled PresentMon standalone CLI first
+
+The shipped PerfLens package will contain a verified PresentMon standalone CLI;
+users will not install PresentMon separately. The CLI is selected before the
+Service/SDK because it maps directly to the existing CSV reader and avoids
+service registration, IPC, and API-DLL compatibility work.
+
+The current development component is the PresentMon v2.5.1 x64 CLI. It is not
+selected by an unverified `latest` lookup. The checked-in manifest records its
+upstream tag, commit, architecture, URL, and SHA-256; release work must also
+record the SBOM and Windows verification results.
+
+## ADR-003: explainable game candidates
+
+Windows process metadata cannot prove that a process is a game. PerfLens ranks
+visible, foreground, user-application candidates and shows the reasons. A
+low-confidence/all-process fallback remains available so a legitimate game is
+not silently hidden.
+
+## ADR-004: raw CSV remains authoritative
+
+The capture CSV is retained even when analysis fails. Derived JSON can be
+regenerated as analysis rules improve, without measuring the game again.
+
+## ADR-005: no guessed hardware facts
+
+When telemetry is missing or only supports a weaker frame-pipeline inference,
+the report says so and lowers confidence. It does not invent total CPU/GPU
+utilization, temperature, power, or a hardware-part diagnosis.
+
+## ADR-006: manual AI handoff for detailed interpretation
+
+PerfLens performs a small deterministic diagnosis locally so a user can see a
+minimum useful result without an external service. Detailed interpretation is
+exported as `ai_analysis_prompt.md` for the user's preferred AI. The prompt
+contains a fixed response format, measured facts, bounded statistical detail,
+data-quality limitations, and instructions to separate observations from
+hypotheses. PerfLens does not upload captures or require an AI API key.
+
+## ADR-007: source-neutral platform pipeline
+
+**Status: accepted direction; implementation deferred.**
+
+PerfLens will evolve around `Collection -> Raw Storage -> Normalization ->
+Analysis -> Comparison -> Visualization -> Automation`. Collector-specific
+headers and formats stop at the Normalization adapter. Analysis consumes
+canonical metrics, units, timestamps, provenance, and quality flags. This
+allows PresentMon, HWiNFO, ETW, hardware telemetry, and Linux sources to share
+the analysis boundary without pretending their raw measurements are identical.
+
+The current `CaptureBackend`, `CsvReader`, and `AnalysisPipeline` remain
+compatibility facades while the new ports are introduced. A large rewrite now
+would increase regression risk without adding a second source.
+
+## ADR-008: Run-centered domain model
+
+**Status: accepted direction; implementation deferred.**
+
+The aggregate root is `Run`, a user-controlled measurement with lifecycle,
+configuration, Machine and Environment snapshots, and Artifact references.
+`Sample` is a timestamped canonical observation, `Event` is a point or interval
+occurrence, `DerivedMetric` is a deterministic versioned result, and `Artifact`
+is an immutable source or derived file. These concepts are separated from the
+legacy `SessionResult` and `FrameSample` names through adapters.
+
+Machine and Environment are snapshots associated with a Run. Hardware serials,
+usernames, and full paths are not required for identity and are omitted from
+exports by default.
+
+## ADR-009: filesystem raw artifacts with a rebuildable local catalog
+
+**Status: proposed baseline for Phase 2.**
+
+Raw files remain on the filesystem, immutable and content-addressed by metadata
+including SHA-256. JSON manifests and derived reports sit beside the raw data.
+When Run search and comparison need an index, SQLite will store rebuildable
+metadata and references; it will not become the only copy of raw samples.
+
+SQLite is chosen for local metadata because it is embedded, transactional, and
+available without a service. PostgreSQL is reserved for a server adapter.
+DuckDB/Parquet is a later candidate for large normalized sample scans, after
+real volume benchmarks; it is not a Phase 1 dependency.
+
+## ADR-010: Python core with replaceable adapters
+
+**Status: accepted for the current product line.**
+
+The core remains Python 3.12+ because the current collector/session/analysis
+implementation and tests already run on Windows and Linux with a small runtime
+surface. Source collectors, storage, UIs, and future hot paths stay behind
+ports. Rust, C++, or optional analytical libraries may be introduced for a
+measured bottleneck without changing the domain contracts.
+
+Tkinter remains the v0.x desktop shell. A web UI is a later client of stable
+read models, rather than a reason to introduce a server now.
+
+## ADR-011: canonical time and provenance
+
+**Status: accepted direction; implementation deferred.**
+
+Canonical Samples use an integer nanosecond offset from a Run monotonic origin,
+with an explicit source clock/timebase descriptor. Source wall-clock, QPC, and
+collector timestamps are retained as provenance. Metric values always carry a
+canonical unit and source reference. Analysis must never infer a unit from a
+value's magnitude.
+
+This is needed to align PresentMon frame data with HWiNFO telemetry and ETW
+events. The current float-second `FrameSample` remains a compatibility view
+until the Phase 1 model is available.
+
+## ADR-012: local protocols first, HTTPS later
+
+**Status: proposed baseline for Phase 7.**
+
+Within the desktop product, components use in-process Python protocols and
+versioned artifacts. If a Windows Collector Agent is separated from a Linux
+server, the first network boundary should be versioned HTTPS JSON metadata
+operations plus resumable artifact upload. This fits browser clients and
+multi-language agents and keeps raw files out of ad-hoc database calls.
+
+gRPC remains an option if sustained streaming or service-to-service latency
+requires it. It is not selected before the collector/server contract is
+validated locally.
+
+## ADR-013: deterministic analysis precedes AI interpretation
+
+**Status: accepted.**
+
+Analysis Engine output is the product's source of truth for measured facts,
+derived metrics, evidence, confidence, and limitations. AI receives a bounded
+report to explain and prioritize findings. AI output cannot modify raw data or
+silently replace a deterministic metric, and no external AI endpoint is
+required for the local workflow.
