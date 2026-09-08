@@ -49,8 +49,10 @@
 - Added a manifest-backed local history browser that displays Run metadata
   without reading Raw/CSV data and closes before a new capture in commits
   `9218181` and `7028d37`.
+- Added worker-backed historical Run reanalysis with the shared frame-time
+  view, UI-thread-only Canvas updates, and request-token protection against
+  stale results in commit `3973d90`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `VIZ-004`: open a selected completed Run in a
-  worker and display its regenerated frame-time read model without CSV parsing
-  in the UI.
+- The next executable task is `VIZ-005`: render the deterministic Comparison
+  read model for two selected Runs without opening Raw Storage in the UI.

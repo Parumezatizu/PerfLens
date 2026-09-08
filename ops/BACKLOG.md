@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `VIZ-004` **READY** — Open a selected completed Run in a worker and show its
-  regenerated frame-time read model without parsing CSV in the UI.
+- `VIZ-005` **READY** — Render the deterministic Comparison read model for two
+  selected Runs without opening Raw Storage in the UI.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -72,6 +72,9 @@ hash and add the next task to `READY`.
 - `VIZ-003` — Manifest-backed local session browser that displays only
   Run/Environment/Machine/Artifact metadata and closes before capture, commits
   `9218181` and `7028d37`.
+- `VIZ-004` — Worker-backed historical Run reanalysis with the shared bounded
+  frame-time view and request-token protection against stale UI results,
+  commit `3973d90`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
