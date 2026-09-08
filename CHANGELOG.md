@@ -40,7 +40,10 @@
 - Added a Raw-independent same-machine A/B comparison read model with
   snapshot compatibility checks, explicit missing/definition warnings,
   delta/relative-delta values, and evidence retention in commit `aab6b42`.
+- Added validated source-neutral session-browser and frame-time read models
+  with quality/stutter provenance, deterministic decimation, and no CSV or
+  Collector access in commit `9bc21fc`.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `VIZ-001`: add session browser and frame-time
-  views over read models without CSV parsing in the UI.
+- The next executable task is `VIZ-002`: render the frame-time read model in
+  the post-capture result page without doing visualization work during capture.

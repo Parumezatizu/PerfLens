@@ -10,30 +10,32 @@ PresentMon behind collector/normalizer adapters.
 
 ## Current phase
 
-Phase 1/2/4 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
+Phase 1/2/4/5 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
 `ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`,
-`INTEGRATE-001`, and `COMPARE-001` are complete:
+`INTEGRATE-001`, `COMPARE-001`, and `VIZ-001` are complete:
 source-neutral domain contracts, immutable filesystem artifacts, versioned Run
 manifests, a disposable SQLite metadata catalog, a deterministic versioned
 analysis report boundary, a PresentMon-to-NormalizedDataset adapter, a
 read-only reanalysis service, a safe v0 compatibility importer, deterministic
 Derived Artifact persistence, the end-to-end capture bridge, and a
-Raw-independent same-machine comparison read model are in place. The next
-executable task is `VIZ-001` in `ops/BACKLOG.md`: provide UI read models and
-frame-time views without CSV parsing in the UI. UI design is documented, and
-implementation can now build on stable analysis/comparison contracts.
+Raw-independent same-machine comparison read model, plus validated
+source-neutral visualization read models are in place. The next executable
+task is `VIZ-002` in `ops/BACKLOG.md`: render the frame-time read model in the
+post-capture result page without doing work during collection. UI design is
+documented, and implementation can build on stable analysis/comparison/
+visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `aab6b42`.
-- Previous platform commit: `6dfce0e`.
+- Last platform commit: `9bc21fc`.
+- Previous platform commit: `aab6b42`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `289 passed, 1 skipped`; the
+- Existing verification from the last code change: `300 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are now committed. The next task is `VIZ-001`.
@@ -77,6 +79,10 @@ implementation can now build on stable analysis/comparison contracts.
 - `COMPARE-001` compares Run/Environment/Machine snapshots and AnalysisReports
   without opening Raw Storage. Definition differences, missing metrics, and
   missing snapshots remain explicit warnings and result fields.
+- `VIZ-001` keeps visualization as a validated read-model boundary. It uses
+  immutable Run manifests, canonical Samples, and AnalysisReports; preserves
+  quality/stutter provenance; and rejects invalid or ambiguous data rather
+  than guessing. It performs deterministic endpoint-preserving decimation.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -114,6 +120,11 @@ implementation can now build on stable analysis/comparison contracts.
 - The independent COMPARE-001 review found and verified fixes for nested input
   types, snapshot attributes, missing/empty metrics, definition mismatch
   evidence retention, and protocol alignment; no major or medium risk remains.
+- The independent VIZ-001 review found and verified fixes for duplicate raw
+  provenance, duplicate Sample/Event/Metric identities, invalid manifest
+  schemas, negative percentile values, and non-canonical stutter frame
+  indices. The review noted that normalized input events intentionally retain
+  their IDs when copied into the AnalysisReport; this is not a collision.
 
 ## Resume command
 

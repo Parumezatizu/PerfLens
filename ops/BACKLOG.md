@@ -6,8 +6,8 @@ starting point when no human decision is required.
 
 ## P0
 
-- `VIZ-001` **READY** — Add read-model-based session browser and frame-time
-  views without parsing CSV or running collection logic in the UI.
+- `VIZ-002` **READY** — Render the frame-time read model in the post-capture
+  result page without doing visualization work during collection.
 - `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
@@ -63,6 +63,9 @@ hash and add the next task to `READY`.
 - `COMPARE-001` — Deterministic same-machine A/B comparison of Run snapshots
   and AnalysisReports with definition checks, explicit missing-data warnings,
   evidence retention, and no Raw Storage access, commit `aab6b42`.
+- `VIZ-001` — Source-neutral session-browser and frame-time read models with
+  provenance validation, quality/stutter markers, deterministic decimation,
+  and no CSV or Collector access, commit `9bc21fc`.
 - `UI-001` — Tkinter capture-flow UI design, accessibility rules, non-character
   decoration policy, and a non-runtime generated background candidate, commit
   `f14799c`.
