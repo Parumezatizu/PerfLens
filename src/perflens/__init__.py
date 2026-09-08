@@ -67,6 +67,7 @@ from .processes import (
     WindowsProcessProvider,
     score_process_candidate,
 )
+from .reanalysis import ReanalysisError, ReanalysisResult, ReanalysisService, RunArtifactStore
 from .session import (
     SessionError,
     SessionHandle,
@@ -152,6 +153,10 @@ __all__ = [
     "Normalizer",
     "NormalizationError",
     "PresentMonNormalizer",
+    "ReanalysisError",
+    "ReanalysisResult",
+    "ReanalysisService",
+    "RunArtifactStore",
     "Run",
     "RunManifest",
     "Sample",

@@ -208,3 +208,16 @@ The current `CsvReader.read_stream()` consumes and closes its input binary
 stream; this ownership is explicit and is suitable for the internal
 `ArtifactStore` boundary. A future public streaming API may change ownership,
 but must preserve the existing path/stream parsing equivalence tests.
+
+## ADR-017: reanalysis is a read-only application service
+
+**Status: accepted for the first local reanalysis path.**
+
+`ReanalysisService` loads a Run manifest through a narrow read-only boundary,
+selects the manifest's Environment snapshot, and connects storage, a
+Normalizer, and an Analysis Engine. It does not call `put`, rewrite manifests,
+or mutate raw files. A caller may supply an Environment only when it matches
+the stored snapshot exactly; otherwise historical analysis conditions could be
+silently changed. Dataset and report evidence references must remain inside the
+Run's Manifest artifacts. The result is returned in memory until derived-report
+artifact persistence and a v0 session importer are designed.

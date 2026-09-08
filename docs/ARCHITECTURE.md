@@ -34,6 +34,7 @@ standard-library Python application:
 | PresentMon ingestion | `csv_reader.py`, `normalizer.py` | `CsvReader`, `PresentMonNormalizer`, and `NormalizedDataset` |
 | Canonical frame data | `models.py`, `FrameSample` | normalized values and quality metadata |
 | Deterministic analysis | `analysis.py`, `diagnostics.py`, `metrics.py`, `analysis_engine.py` | `AnalysisPipeline`, `DeterministicAnalysisEngine`, versioned evidence and limitations |
+| Reanalysis application service | `reanalysis.py` | read-only Run → Raw → Normalize → Analyze orchestration |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
 | Presentation | `gui.py`, `cli.py` | application-facing result view |
@@ -44,6 +45,13 @@ filesystem is acting as both raw store and catalog, and PresentMon CSV concepts
 are still visible in the public ingestion model. There is no comparison
 engine, general artifact catalog, normalized cross-source dataset, or real
 visualization model yet.
+
+`ReanalysisService` is the first application-level pipeline connector. It reads
+an existing Run manifest through a read-only storage boundary, selects the
+immutable Environment snapshot, and invokes the Normalizer and Analysis Engine
+without writing Raw Storage. Its result is an in-memory read model for now;
+persisted derived report artifacts and the v0 session importer remain later
+work.
 
 ## Target boundaries
 

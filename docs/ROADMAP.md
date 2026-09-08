@@ -57,8 +57,10 @@ The first storage slice is complete in the current PLAT-002 change:
 stores streams without overwriting raw content, and rechecks digest/size on
 read. PLAT-003 adds the disposable SQLite read model; incompatible catalog
 schemas are rejected and rebuilt from manifests rather than treated as raw
-data. A v0 importer and an application-level reanalysis command remain in this
-phase.
+data. `REANALYZE-001` adds the first in-process reanalysis service: an existing
+Run manifest is read, its raw PresentMon Artifact is normalized, and the
+versioned AnalysisReport is regenerated without changing raw bytes or the
+manifest. A v0 importer remains in this phase.
 
 Exit condition: deleting the derived catalog does not delete raw artifacts, and
 analysis output can be regenerated from a raw Run with the same engine version.
