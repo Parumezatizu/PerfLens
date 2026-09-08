@@ -10,7 +10,7 @@ from typing import Any, Mapping
 
 from .artifact_store import FilesystemArtifactStore, RunManifest
 from .domain import AnalysisReport, Artifact, Environment, NormalizedDataset
-from .reanalysis import ReanalysisService
+from .reanalysis import ReanalysisResult, ReanalysisService
 
 
 class DerivedArtifactError(RuntimeError):
@@ -24,6 +24,7 @@ class DerivedArtifactResult:
     manifest: RunManifest
     normalized: Artifact
     analysis: Artifact
+    reanalysis: ReanalysisResult | None = None
 
 
 _NORMALIZED_FORMAT = "perflens.normalized-dataset"
@@ -122,7 +123,7 @@ class DerivedArtifactService:
             if analysis_candidate.artifact_id not in original_ids:
                 created.append(analysis)
             manifest = self._store.read_manifest(run_id)
-            return DerivedArtifactResult(manifest, normalized, analysis)
+            return DerivedArtifactResult(manifest, normalized, analysis, result)
         except DerivedArtifactError:
             self._rollback(created)
             raise

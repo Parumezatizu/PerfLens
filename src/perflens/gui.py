@@ -8,6 +8,7 @@ and analysis remain in the existing platform-independent contracts.
 from __future__ import annotations
 
 import ctypes
+import math
 import os
 import queue
 import threading
@@ -29,6 +30,7 @@ from .session import (
     default_platform_root,
     default_session_root,
 )
+from .visualization import FrameTimeView
 
 
 UiState = Literal["selecting", "preparing", "capturing", "analyzing", "results"]
@@ -782,6 +784,26 @@ class PerfLensApp:
         self._metric_card(metrics, "フレームタイム p95", "p95", "ms")
         self._metric_card(metrics, "スタッター候補", "stutters", "件")
 
+        chart = self._ttk.Frame(page, style="Card.TFrame", padding=(14, 12))
+        chart.pack(fill="x", pady=(12, 0))
+        chart_header = self._ttk.Frame(chart, style="Card.TFrame")
+        chart_header.pack(fill="x")
+        self._ttk.Label(chart_header, text="フレームタイム推移", style="CardTitle.TLabel").pack(side="left")
+        self._frame_time_summary = self._ttk.Label(
+            chart_header,
+            text="計測終了後に保存済みデータから表示します",
+            style="InsetSubtitle.TLabel",
+        )
+        self._frame_time_summary.pack(side="right")
+        self._frame_time_canvas = self._tk.Canvas(
+            chart,
+            height=156,
+            background=_COLORS["surface"],
+            highlightthickness=0,
+            borderwidth=0,
+        )
+        self._frame_time_canvas.pack(fill="x", pady=(10, 0))
+
         details = self._ttk.Frame(page, style="Card.TFrame", padding=(14, 12))
         details.pack(fill="both", expand=True, pady=(12, 0))
         self._ttk.Label(details, text="根拠と注意点", style="CardTitle.TLabel").pack(anchor="w")
@@ -1153,6 +1175,7 @@ class PerfLensApp:
         self._result_metric_vars["one_percent_low"].configure(text=f"{summary.one_percent_low_fps:.1f}")
         self._result_metric_vars["p95"].configure(text=f"{summary.frame_time_p95_ms:.1f}")
         self._result_metric_vars["stutters"].configure(text=str(len(result.analysis.stutter_candidates)))
+        self._draw_frame_time_view(result.frame_time_view)
         warnings = list(result.warnings)
         if self._capture_focus_warning:
             warnings.append(self._capture_focus_warning)
@@ -1174,6 +1197,88 @@ class PerfLensApp:
         self._pending_candidate = None
         self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
+
+    def _draw_frame_time_view(self, view: FrameTimeView | None) -> None:
+        """Render a bounded post-capture view; never run this during capture."""
+
+        canvas = self._frame_time_canvas
+        canvas.delete("all")
+        if view is None or not view.points:
+            self._frame_time_summary.configure(text="保存済みの可視化データがありません")
+            canvas.create_text(
+                18,
+                78,
+                anchor="w",
+                text="フレームタイムのread modelを表示できませんでした。基本統計は利用できます。",
+                fill=_COLORS["muted"],
+                font=(_FONT, 9),
+            )
+            return
+
+        width = max(int(canvas.winfo_width()), 760)
+        height = max(int(canvas.winfo_height()), 156)
+        left, top, right, bottom = 44, 14, 16, 26
+        plot_width = max(width - left - right, 1)
+        plot_height = max(height - top - bottom, 1)
+        values = tuple(point.frame_time_ms for point in view.points)
+        minimum = min(values)
+        maximum = max(values)
+        if math.isclose(minimum, maximum):
+            minimum = max(0.0, minimum - 1.0)
+            maximum += 1.0
+        else:
+            padding = (maximum - minimum) * 0.08
+            minimum = max(0.0, minimum - padding)
+            maximum += padding
+
+        def point_xy(index: int, value: float) -> tuple[float, float]:
+            x = left + (plot_width * index / max(len(view.points) - 1, 1))
+            ratio = (value - minimum) / max(maximum - minimum, 1e-9)
+            return x, top + plot_height * (1.0 - ratio)
+
+        for ratio in (0.0, 0.5, 1.0):
+            y = top + plot_height * ratio
+            canvas.create_line(left, y, width - right, y, fill=_COLORS["border"], width=1)
+        canvas.create_text(
+            left - 8,
+            top,
+            anchor="e",
+            text=f"{maximum:.1f}",
+            fill=_COLORS["muted"],
+            font=(_FONT, 8),
+        )
+        canvas.create_text(
+            left - 8,
+            top + plot_height,
+            anchor="e",
+            text=f"{minimum:.1f}",
+            fill=_COLORS["muted"],
+            font=(_FONT, 8),
+        )
+        coordinates = [coordinate for index, point in enumerate(view.points) for coordinate in point_xy(index, point.frame_time_ms)]
+        if len(coordinates) >= 4:
+            canvas.create_line(*coordinates, fill=_COLORS["accent"], width=2, smooth=False)
+        for index, point in enumerate(view.points):
+            if not point.stutter_candidate:
+                continue
+            x, y = point_xy(index, point.frame_time_ms)
+            canvas.create_oval(x - 3, y - 3, x + 3, y + 3, fill=_COLORS["danger"], outline="")
+        if view.frame_time_p95_ms is not None:
+            p95_y = point_xy(0, min(maximum, max(minimum, view.frame_time_p95_ms)))[1]
+            canvas.create_line(
+                left,
+                p95_y,
+                width - right,
+                p95_y,
+                fill=_COLORS["warning"],
+                dash=(4, 3),
+                width=1,
+            )
+        self._frame_time_summary.configure(
+            text=f"{view.total_samples:,} samples  /  p95 {view.frame_time_p95_ms:.1f} ms"
+            if view.frame_time_p95_ms is not None
+            else f"{view.total_samples:,} samples"
+        )
 
     def _finish_failed(self, error: BaseException) -> None:
         self._stop_hotkey.stop()

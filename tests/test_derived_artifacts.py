@@ -35,6 +35,10 @@ def test_persist_writes_complete_json_and_is_idempotent(tmp_path: Path) -> None:
     before_raw = store.open(raw_artifact).read()
     second = service.persist(run.run_id, environment)
 
+    assert first.reanalysis is not None
+    assert first.reanalysis.dataset.run_id == run.run_id
+    assert first.reanalysis.report.run_id == run.run_id
+    assert second.reanalysis is not None
     assert first.normalized == second.normalized
     assert first.analysis == second.analysis
     assert store.open(raw_artifact).read() == before_raw == raw

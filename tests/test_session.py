@@ -127,6 +127,12 @@ def test_session_bridges_completed_v0_session_to_platform_artifacts(tmp_path: Pa
         "raw_capture", "normalized", "analysis"
     }
     assert all(artifact.producer for artifact in manifest.artifacts)
+    assert result.frame_time_view is not None
+    assert result.frame_time_view.run_id == manifest.run.run_id
+    assert result.frame_time_view.points
+    assert result.frame_time_view.frame_time_p50_ms is not None
+    assert result.frame_time_view.frame_time_p95_ms is not None
+    assert result.frame_time_view.frame_time_p99_ms is not None
     raw = next(artifact for artifact in manifest.artifacts if artifact.role == "raw_capture")
     with platform_store.open(raw) as stream:
         assert stream.read() == result.paths.capture_path.read_bytes()
@@ -148,10 +154,32 @@ def test_session_returns_v0_result_when_platform_pipeline_fails(tmp_path: Path) 
     result = orchestrator.stop(handle)
 
     assert result.platform_manifest is None
+    assert result.frame_time_view is None
     assert result.paths.analysis_path.is_file()
     assert result.paths.ai_prompt_path.is_file()
     assert handle.state == "completed"
     assert any("Platform Artifact連携に失敗しました" in warning for warning in result.warnings)
+
+
+def test_session_keeps_platform_result_when_view_build_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    platform_store = FilesystemArtifactStore(tmp_path / "platform")
+
+    def fail_view(*_args: object, **_kwargs: object) -> None:
+        raise ValueError("view unavailable")
+
+    monkeypatch.setattr("perflens.session.build_frame_time_view", fail_view)
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions", FakeProvider(), FakeCollector(), platform_store=platform_store
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+
+    assert result.platform_manifest is not None
+    assert result.frame_time_view is None
+    assert result.paths.analysis_path.is_file()
+    assert any("Platform Artifact連携に失敗しました: ValueError" == warning for warning in result.warnings)
 
 
 def test_session_revalidates_process_before_creating_capture(tmp_path: Path) -> None:

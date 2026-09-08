@@ -42,7 +42,7 @@ standard-library Python application:
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
-| Presentation | `gui.py`, `cli.py` | application-facing result view |
+| Presentation | `gui.py`, `cli.py` | post-capture result view over source-neutral read models |
 
 `SessionOrchestrator` currently connects the v0 concerns and, when a platform
 store is injected, adds the compatibility bridge after the v0 files are
@@ -194,9 +194,10 @@ builds a deterministic session-browser model from Run manifests and a bounded
 frame-time view from `NormalizedDataset` plus `AnalysisReport`. It preserves
 quality flags, stutter-event markers, derived percentile values, and source
 provenance; it rejects incompatible or ambiguous input instead of guessing.
-The current Tkinter result page can remain the v0.x desktop view while the
-next UI slice renders these models. Telemetry overlays and A/B charts are later
-views over the same read models.
+The Tkinter result page now renders the bounded frame-time view only after the
+capture worker completes. During capture it does not update a chart or run
+analysis. Session browsing, telemetry overlays, and A/B charts are later views
+over the same read models.
 
 ### Automation
 

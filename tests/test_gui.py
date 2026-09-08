@@ -1,6 +1,9 @@
 from __future__ import annotations
 
+from types import SimpleNamespace
+
 import perflens.gui as gui
+from perflens.visualization import FrameTimePoint, FrameTimeView
 
 
 def test_process_focus_adapter_is_noop_off_windows(monkeypatch) -> None:
@@ -16,3 +19,60 @@ def test_stop_hotkey_is_not_registered_off_windows(monkeypatch) -> None:
     assert hotkey.start() is False
     assert hotkey.available is False
     hotkey.stop()
+
+
+class _FakeCanvas:
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, tuple[object, ...], dict[str, object]]] = []
+
+    def delete(self, *args: object) -> None:
+        self.calls.append(("delete", args, {}))
+
+    def create_text(self, *args: object, **kwargs: object) -> None:
+        self.calls.append(("text", args, kwargs))
+
+    def create_line(self, *args: object, **kwargs: object) -> None:
+        self.calls.append(("line", args, kwargs))
+
+    def create_oval(self, *args: object, **kwargs: object) -> None:
+        self.calls.append(("oval", args, kwargs))
+
+    def winfo_width(self) -> int:
+        return 0
+
+    def winfo_height(self) -> int:
+        return 0
+
+
+class _FakeLabel:
+    def __init__(self) -> None:
+        self.text = ""
+
+    def configure(self, **kwargs: object) -> None:
+        self.text = str(kwargs["text"])
+
+
+def test_frame_time_canvas_draws_only_when_explicitly_called() -> None:
+    canvas = _FakeCanvas()
+    label = _FakeLabel()
+    app = SimpleNamespace(_frame_time_canvas=canvas, _frame_time_summary=label)
+
+    gui.PerfLensApp._draw_frame_time_view(app, None)
+    assert "ありません" in label.text
+    empty_call_count = len(canvas.calls)
+
+    view = FrameTimeView(
+        "run:gui",
+        (
+            FrameTimePoint(0, 0, 16.0, (), False),
+            FrameTimePoint(1, 16_000_000, 48.0, ("quality",), True),
+        ),
+        2,
+        False,
+        16.0,
+        48.0,
+        48.0,
+    )
+    gui.PerfLensApp._draw_frame_time_view(app, view)
+    assert len(canvas.calls) > empty_call_count
+    assert "2 samples" in label.text and "p95 48.0 ms" in label.text

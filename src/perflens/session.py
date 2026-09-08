@@ -28,6 +28,7 @@ from .legacy_import import LegacySessionImporter
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
 from .status_reader import StatusReadError, StatusReader
+from .visualization import FrameTimeView, build_frame_time_view
 
 
 SessionState = Literal[
@@ -99,6 +100,7 @@ class SessionResult:
     diagnostic: BottleneckDiagnostic
     warnings: tuple[str, ...] = ()
     platform_manifest: RunManifest | None = None
+    frame_time_view: FrameTimeView | None = None
 
 
 class SessionStore:
@@ -389,14 +391,25 @@ class SessionOrchestrator:
                 artifact=artifact,
             )
             platform_manifest: RunManifest | None = None
+            frame_time_view: FrameTimeView | None = None
             if self.platform_store is not None:
                 try:
                     imported = LegacySessionImporter(self.platform_store).import_session(
                         handle.paths.directory
                     )
-                    platform_manifest = DerivedArtifactService(self.platform_store).persist(
-                        imported.run.run_id
-                    ).manifest
+                    persisted = DerivedArtifactService(self.platform_store).persist(imported.run.run_id)
+                    platform_manifest = persisted.manifest
+                    if persisted.reanalysis is not None:
+                        try:
+                            frame_time_view = build_frame_time_view(
+                                persisted.manifest,
+                                persisted.reanalysis.dataset,
+                                persisted.reanalysis.report,
+                            )
+                        except Exception as exc:
+                            warnings = warnings + (
+                                f"Platform Artifact連携に失敗しました: {type(exc).__name__}",
+                            )
                 except Exception as exc:
                     warnings = warnings + (
                         f"Platform Artifact連携に失敗しました: {type(exc).__name__}",
@@ -409,6 +422,7 @@ class SessionOrchestrator:
                 diagnostic,
                 warnings,
                 platform_manifest,
+                frame_time_view,
             )
         except Exception as exc:
             handle.state = "failed"

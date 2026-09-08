@@ -301,3 +301,16 @@ it does not claim that omitted points were absent. Invalid or ambiguous input
 is rejected rather than guessed. Rendering and session discovery are separate
 follow-up adapters so the same read models can serve Tkinter, CLI, or a future
 web UI.
+
+## ADR-023: post-capture Tkinter rendering only
+
+**Status: accepted for the first desktop visualization.**
+
+The stop worker creates the bounded `FrameTimeView` after the optional platform
+reanalysis has completed. The Tkinter main thread receives that immutable view
+through the existing worker-event queue and draws the chart only on the result
+page. No Canvas update, CSV read, or analysis call is added to the collecting
+state; a platform/view failure leaves the existing v0 statistics and AI export
+available and presents a compact fallback message. This keeps focus and
+frame-rate impact out of the measurement interval while allowing the same view
+contract to serve other clients later.
