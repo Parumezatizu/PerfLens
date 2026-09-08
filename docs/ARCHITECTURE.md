@@ -247,6 +247,9 @@ the worker; they do not reopen Raw Storage. The handoff contains bounded
 Run/Environment/Machine snapshots, normalization counts, AnalysisReport data,
 and explicit limitations. Persisted strings are redacted for paths and
 Markdown fences before they enter the untrusted JSON block.
+The history browser can either copy this prompt or save it as UTF-8 Markdown/
+text through the same protected, atomic local-writer boundary; both actions
+use the retained result and remain disabled for stale or failed selections.
 
 ### AI interpretation
 

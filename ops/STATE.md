@@ -24,26 +24,26 @@ chart, a manifest-backed local history browser, worker-backed historical Run
 reanalysis, the first two-Run comparison workflow, manifest-only history
  filters, the first read-only automation slice, completed-result GUI Raw-free
  summary export, history comparison JSON export, historical single-Run JSON
- export, and the historical single-Run AI handoff are in place. The next
- executable task is `AUTO-006` in `ops/BACKLOG.md`: save that bounded AI
- handoff to a user-selected text file without reopening Raw Storage. UI design
- is documented, and implementation can build on stable
+ export, the historical single-Run AI handoff, and its file export are in
+ place. The next executable task is `AUTO-007` in `ops/BACKLOG.md`: add the
+ same bounded AI prompt file save to the current completed-result page without
+ reopening Raw Storage. UI design is documented, and implementation can build on stable
  analysis/comparison/visualization contracts.
 
 ## Baseline
 
-- Last platform commit: `cffbca8`.
-- Previous platform commit: `e208324`.
+- Last platform commit: `6ba6ddf`.
+- Previous platform commit: `cffbca8`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   post-capture CSV normalization, deterministic analysis, session files, GUI,
   CLI, and manual AI handoff.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `345 passed, 1 skipped`; the
+- Existing verification from the last code change: `348 passed, 1 skipped`; the
   skipped test requires a real Windows CSV. Re-run gates after every code edit.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. The next task is `AUTO-006`.
+  escalation rules are now committed. The next task is `AUTO-007`.
 
 ## Design decisions in force
 
@@ -123,6 +123,10 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
   sanitizes persisted strings before embedding them in the Markdown JSON block.
   The GUI copies it only for the current successful selection; it never reads
   Raw Storage from the copy action.
+- `AUTO-006` adds a matching history AI prompt file export. It uses the same
+  retained result, UTF-8 text writer, atomic replacement, and Platform/Session
+  root protection; it is disabled whenever the selection has no current
+  successful reanalysis.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.

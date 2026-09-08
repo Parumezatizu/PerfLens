@@ -83,7 +83,11 @@
   reopening Raw Storage. Persisted metadata is path-redacted and Markdown-fence
   safe, while the fixed response format keeps observation separate from
   hypotheses.
+- Added historical AI prompt file export in commit `6ba6ddf`: the GUI saves
+  the same retained-result prompt as bounded UTF-8 Markdown/text using atomic
+  replacement, symlink rejection, and Platform/Session root protection.
 - Added UI state/visual design documentation and a non-character generated
   background candidate; it is not loaded at runtime yet.
-- The next executable task is `AUTO-006`: save the historical Run AI handoff to
-  a user-selected text file without reopening Raw Storage.
+- The next executable task is `AUTO-007`: add the same user-selected AI prompt
+  file save action to the current completed-result page without reopening Raw
+  Storage.

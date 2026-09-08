@@ -65,6 +65,7 @@ perflens gui
 GUIには標準/互換の計測Presetがあり、選択したPresetはセッションへ記録されます。
 完了画面と履歴ブラウザから、保存済みRunや2件比較のRaw-free JSONをGUIだけで保存できます。
 履歴ブラウザで単一Runを再解析した後は、決定論的な詳細分析依頼文をGUIからクリップボードへコピーし、ユーザーが選んだ各種AIへ貼り付けられます。
+同じ分析文をMarkdownまたはテキストファイルとして保存することもできます。
 CLIからの詳細exportと閾値評価も利用できます。exportはRaw CSVを含めず、PerfLens管理領域への上書きを拒否します。形式は
 [docs/AUTOMATION.md](docs/AUTOMATION.md)を参照してください。
 

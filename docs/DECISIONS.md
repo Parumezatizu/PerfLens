@@ -471,4 +471,18 @@ characters, applies depth/item/text limits, and validates strict JSON. The
 fixed Markdown prompt instructs the external AI to treat the JSON as data,
 separate observation from hypothesis, and preserve missing-value limitations.
 The first GUI action copies the prompt to the clipboard; saving it as a file
-is a separate follow-up so the simple path remains explicit and bounded.
+is available through the same bounded text writer so users can choose a
+preferred AI workflow without exposing Raw Storage.
+
+## ADR-033: AI prompt files use the local protected text writer
+
+**Status: accepted for the first historical prompt file export.**
+
+The historical AI prompt can be saved as UTF-8 Markdown or text, in addition
+to clipboard copying. The writer enforces a one-megacharacter limit, rejects
+symlink and directory destinations, protects the Platform and Session roots,
+flushes and `fsync`s a temporary file, and replaces the destination
+atomically. It never invokes a shell or changes Raw artifacts. The action
+still accepts only the current worker-produced `ReanalysisResult`; selection
+changes, refresh, failure, and window close clear the source and disable both
+AI actions.

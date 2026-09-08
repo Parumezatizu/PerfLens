@@ -199,7 +199,11 @@ for a historical Run without reopening Raw in the UI. `AUTO-005` is
 implemented in commit `cffbca8`: the history browser copies a deterministic,
 Raw-free prompt from the worker's retained ReanalysisResult, with path and
 Markdown-fence sanitization. The next desktop automation slice is `AUTO-006`:
-save that same historical AI prompt to a user-selected text file.
+save that same historical AI prompt to a user-selected text file. `AUTO-006`
+is implemented in commit `6ba6ddf`: the history browser saves the prompt as
+bounded UTF-8 Markdown/text using atomic replacement and managed-root
+protection. The next desktop automation slice is `AUTO-007`: add the same
+user-selected AI prompt save action to the current completed-result page.
 
 ## Phase 7 — optional distributed platform
 

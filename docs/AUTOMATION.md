@@ -33,6 +33,8 @@ JSONへ出力できます。GUIはPerfLensのPlatform/Session保存領域、CLI�
 この経路はCSV/Rawを再読込せず、`build_reanalysis_ai_payload()`でRun概要・正規化件数・
 決定論的AnalysisReport・制約だけを上限付きで渡します。保存済みメタデータのパスと
 Markdown fence文字はサニタイズされ、外部AIへの自動送信やコマンド実行はありません。
+同じAI分析文は`AI分析文を保存`からUTF-8の`.md`/`.txt`として保存できます。
+保存先はPlatform/Session領域配下を拒否し、atomic replaceで書き込みます。
 
 ```powershell
 perflens export `
@@ -76,6 +78,7 @@ perflens export `
 `build_comparison_export()`は検証済み`ComparisonView`から比較summaryを作り、
 `build_reanalysis_ai_payload()`は保存済みRun向けのRaw-free AIデータを作り、
 `generate_reanalysis_ai_prompt()`はそれを固定形式のMarkdownへ描画します。
-`write_json_export()`がatomic replaceでローカル保存します。低レベルwriterを
+`write_json_export()`と`write_text_export()`がatomic replaceでローカル保存します。
+低レベルwriterを
 直接呼ぶ場合は、上書き禁止対象を`protected_roots`へ必ず渡してください。CLIの
  高レベルexportはPlatform rootを自動的に保護します。
