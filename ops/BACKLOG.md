@@ -13,11 +13,14 @@ starting point when no human decision is required.
 
 ## P1
 
+- `SRC-002` **READY** — Integrate the validated Windows TraceProcessing ETW
+  source behind the existing source/normalizer boundaries without changing
+  the PresentMon path.
+
 ## P2
 
 - `SRC-001` — Add HWiNFO import normalizer after format and redistribution
   review.
-- `SRC-002` — Add ETW adapter behind Windows-specific boundaries.
 - `SRC-003` — Add Linux collector/fixture path.
 - `AUTO-001` — Add repeatable capture presets, safe exports, and local rules.
 - `REMOTE-001` — Design optional Windows Collector to Linux service upload.
@@ -27,6 +30,10 @@ hash and add the next task to `READY`.
 
 ## Completed
 
+- `ETL-ANALYSIS-001` — Inventory Store/legacy WPA tooling, build a read-only
+  Windows TraceProcessing extractor, and create a reusable Ubuntu analyzer;
+  extracted and classified the 2026-10-02 WPR trace. Capture-specific raw and
+  report files remain in ignored `artifacts/wpr_etl/`, commit `c6c8391`.
 - `FOUNDATION-001` — v0.2 Windows capture, bundled PresentMon, session storage,
   deterministic CSV analysis, AI handoff, and packaging definitions.
 - `ANALYSIS-001` — PresentMon CSV quality-aware normalization and compatibility
