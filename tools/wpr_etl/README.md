@@ -64,6 +64,13 @@ python3 tools/wpr_etl/analyze.py \
 The analyzer reads only the raw export and refuses an output directory inside
 it. It uses Python's standard library and writes:
 
+To omit candidate clusters in the first and last 10 seconds relative to the ETL
+time origin and final valid event, add `--exclude-edge-seconds 10`. The
+candidate must fit fully inside the remaining interval; rates use that trimmed
+duration. `timeline.csv` contains CPU bins that overlap the trimmed interval,
+while `event_windows.csv` retains the full trace context around each retained
+event. The raw export is never changed.
+
 - `timeline.csv`: normalized 5 ms CPU, per-thread, ready, disk, hard-fault,
   DPC/ISR, and available memory-list measurements.
 - `events.csv`: candidate interval, severity, evidence, confidence, and cause

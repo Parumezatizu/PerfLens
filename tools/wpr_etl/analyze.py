@@ -366,15 +366,29 @@ def _build_timeline(
     target_ids: set[int],
     target_name: str,
     status: InputStatus,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]], int, dict[str, int]]:
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]], int, dict[str, int], int | None, int | None]:
     source_bins = list(_read_jsonl(raw_dir / "system_cpu_bins.jsonl.gz", status))
     normalized: dict[int, dict[str, Any]] = {}
     bin_width = _integer(metadata.get("timeline_bin_width_ns")) or 5 * NS_PER_MS
     logical_count = _integer(metadata.get("logical_processor_count")) or 0
+    observed_start_ns: int | None = None
+    observed_stop_ns: int | None = None
+
+    def observe_time(start_ns: int | None, stop_ns: int | None = None) -> None:
+        nonlocal observed_start_ns, observed_stop_ns
+        if start_ns is None or start_ns < 0:
+            return
+        if stop_ns is not None and (stop_ns < 0 or stop_ns < start_ns):
+            return
+        stop_ns = max(start_ns, stop_ns if stop_ns is not None else start_ns)
+        observed_start_ns = start_ns if observed_start_ns is None else min(observed_start_ns, start_ns)
+        observed_stop_ns = stop_ns if observed_stop_ns is None else max(observed_stop_ns, stop_ns)
+
     for row in source_bins:
         start = _integer(row.get("start_rel_ns"))
         if start is None:
             continue
+        observe_time(start, _integer(row.get("stop_rel_ns")))
         width = _integer(row.get("bin_width_ns")) or bin_width
         if width > 0:
             bin_width = width
@@ -418,6 +432,7 @@ def _build_timeline(
         processor = _integer(row.get("processor"))
         if processor is not None:
             observed_processors.add(processor)
+        observe_time(_integer(row.get("start_rel_ns")), _integer(row.get("stop_rel_ns")))
         if not _is_target(row, target_ids, target_name):
             continue
         start = _integer(row.get("start_rel_ns"))
@@ -470,9 +485,11 @@ def _build_timeline(
         processor = _integer(row.get("processor"))
         if processor is not None:
             observed_processors.add(processor)
+        sample_timestamp = _integer(row.get("timestamp_rel_ns"))
+        observe_time(sample_timestamp)
         if not _is_target(row, target_ids, target_name):
             continue
-        timestamp = _integer(row.get("timestamp_rel_ns"))
+        timestamp = sample_timestamp
         if timestamp is None:
             continue
         sample_stats["count"] += 1
@@ -492,9 +509,10 @@ def _build_timeline(
 
     ready: list[dict[str, Any]] = []
     for row in _read_jsonl(raw_dir / "ready_threads.jsonl.gz", status):
+        timestamp = _integer(row.get("timestamp_rel_ns"))
+        observe_time(timestamp)
         if not _is_target(row, target_ids, target_name):
             continue
-        timestamp = _integer(row.get("timestamp_rel_ns"))
         thread_id = _integer(row.get("thread_id"))
         if timestamp is None or thread_id is None:
             continue
@@ -514,10 +532,11 @@ def _build_timeline(
 
     io_rows: list[dict[str, Any]] = []
     for row in _read_jsonl(raw_dir / "disk_io.jsonl.gz", status):
-        if not _is_target(row, target_ids, target_name) and not _game_path(_text(row.get("path"))) and not _is_pagefile(_text(row.get("path"))):
-            continue
         start = _integer(row.get("initialize_rel_ns"))
         stop = _integer(row.get("complete_rel_ns"))
+        observe_time(start, stop)
+        if not _is_target(row, target_ids, target_name) and not _game_path(_text(row.get("path"))) and not _is_pagefile(_text(row.get("path"))):
+            continue
         io_time = _integer(row.get("io_time_ns"))
         service = _integer(row.get("service_time_ns"))
         if start is None:
@@ -543,14 +562,16 @@ def _build_timeline(
 
     faults: list[dict[str, Any]] = []
     for row in _read_jsonl(raw_dir / "hard_faults.jsonl.gz", status):
+        timestamp = _integer(row.get("timestamp_rel_ns"))
+        io_duration = max(0, _integer(row.get("io_time_ns")) or 0)
+        observe_time(timestamp, timestamp + io_duration if timestamp is not None else None)
         if not _is_target(row, target_ids, target_name):
             continue
-        timestamp = _integer(row.get("timestamp_rel_ns"))
         if timestamp is None:
             continue
         fault = dict(row)
         fault["_timestamp"] = timestamp
-        fault["_io_ns"] = max(0, _integer(row.get("io_time_ns")) or 0)
+        fault["_io_ns"] = io_duration
         fault["_bytes"] = max(0, _integer(row.get("size_bytes")) or 0)
         faults.append(fault)
         index = max(0, bisect.bisect_right(starts, timestamp) - 1) if starts else -1
@@ -559,10 +580,12 @@ def _build_timeline(
             normalized[starts[index]]["_fault_bytes"] += fault["_bytes"]
 
     dpc_rows: list[dict[str, Any]] = []
+    invalid_dpc_intervals = 0
     for row in _read_jsonl(raw_dir / "dpc_isr.jsonl.gz", status):
         expanded = [row]
         fragments = row.get("fragments")
-        if isinstance(fragments, list) and not _integer(row.get("duration_ns")):
+        parent_duration = _integer(row.get("duration_ns"))
+        if isinstance(fragments, list) and (parent_duration is None or parent_duration <= 0):
             expanded = [item for item in fragments if isinstance(item, dict)] or [row]
         for item in expanded:
             start = _integer(item.get("start_rel_ns"))
@@ -570,8 +593,16 @@ def _build_timeline(
             duration = _integer(item.get("duration_ns"))
             if duration is None and start is not None and stop is not None:
                 duration = stop - start
-            if start is None or duration is None or duration <= 0:
+            if (
+                start is None
+                or start < 0
+                or duration is None
+                or duration <= 0
+                or (stop is not None and (stop < 0 or stop < start))
+            ):
+                invalid_dpc_intervals += 1
                 continue
+            observe_time(start, stop if stop is not None else start + duration)
             activity = dict(item)
             activity["_start"] = start
             activity["_stop"] = max(start, stop if stop is not None else start + duration)
@@ -585,12 +616,17 @@ def _build_timeline(
                     target_bin["_dpc_count"] += 1
                     target_bin["_dpc_max_ns"] = max(target_bin["_dpc_max_ns"] or 0, duration)
                 index += 1
+    if invalid_dpc_intervals:
+        status.warn(
+            f"Ignored {invalid_dpc_intervals:,} DPC/ISR interval fragment(s) with invalid relative timestamps or non-positive durations."
+        )
 
     snapshots = list(_read_jsonl(raw_dir / "memory_utilization.jsonl.gz", status))
     snapshot_rows = []
     for row in snapshots:
         timestamp = _integer(row.get("timestamp_rel_ns"))
         if timestamp is not None:
+            observe_time(timestamp)
             snapshot_rows.append((timestamp, row))
     snapshot_rows.sort(key=lambda pair: pair[0])
 
@@ -669,7 +705,7 @@ def _build_timeline(
             thread_stats["with_new_thread_stack"] += 1
     sample_stats["threads_count"] = thread_stats["count"]
     sample_stats["threads_with_new_thread_stack"] = thread_stats["with_new_thread_stack"]
-    return timeline, thread_intervals, ready, io_rows, logical_count, faults, dpc_rows, bin_width, sample_stats
+    return timeline, thread_intervals, ready, io_rows, logical_count, faults, dpc_rows, bin_width, sample_stats, observed_start_ns, observed_stop_ns
 
 
 def _fmt(value: float | int | None, places: int = 6) -> str:
@@ -1269,12 +1305,21 @@ def _write_report(
     dpc_rows: Sequence[Mapping[str, Any]],
     ready: Sequence[Mapping[str, Any]],
     export_stats: Mapping[str, int],
+    cpu_bins_start_ns: int,
+    cpu_bins_stop_ns: int,
+    observed_start_ns: int,
+    observed_stop_ns: int,
+    analysis_start_ns: int,
+    analysis_stop_ns: int,
 ) -> None:
     if timeline:
-        duration_ns = max(int(row["_stop"]) for row in timeline) - min(int(row["timestamp_rel_ns"]) for row in timeline)
+        output_timeline_start_ns = min(int(row["timestamp_rel_ns"]) for row in timeline)
+        output_timeline_stop_ns = max(int(row["_stop"]) for row in timeline)
     else:
-        duration_ns = 0
-    duration_minutes = duration_ns / (60 * NS_PER_SECOND)
+        output_timeline_start_ns = output_timeline_stop_ns = 0
+    output_timeline_duration_ns = max(0, output_timeline_stop_ns - output_timeline_start_ns)
+    analysis_duration_ns = max(0, analysis_stop_ns - analysis_start_ns)
+    duration_minutes = analysis_duration_ns / (60 * NS_PER_SECOND)
     category_counts = Counter(candidate.category for candidate in candidates)
     by_cause_presence: Counter[str] = Counter()
     for candidate in candidates:
@@ -1349,8 +1394,10 @@ def _write_report(
         "",
         f"- Raw export: `{_markdown_escape(_text(metadata.get('source_file_name')) or raw_dir.name)}`",
         f"- Target process: `{_markdown_escape(_text(metadata.get('target_executable')) or 'Client-Win64-Shipping.exe')}`; target PIDs: `{_markdown_escape(', '.join(str(x) for x in metadata.get('target_process_ids', [])) or 'not recorded')}`",
-        f"- Trace-relative interval represented by the timeline: `{duration_ns / NS_PER_SECOND:.6f} s`; timeline resolution: `{bin_width / NS_PER_MS:.3f} ms`; logical processors: `{logical_count}`.",
+        f"- System CPU bins cover `{cpu_bins_start_ns / NS_PER_SECOND:.6f}–{cpu_bins_stop_ns / NS_PER_SECOND:.6f} s`; `timeline.csv` interval: `{output_timeline_start_ns / NS_PER_SECOND:.6f}–{output_timeline_stop_ns / NS_PER_SECOND:.6f} s` (`{output_timeline_duration_ns / NS_PER_SECOND:.6f} s`); timeline resolution: `{bin_width / NS_PER_MS:.3f} ms`; logical processors: `{logical_count}`.",
+        f"- Exported ETW event timestamps span `{observed_start_ns / NS_PER_SECOND:.6f}–{observed_stop_ns / NS_PER_SECOND:.6f} s`; candidate-rate denominator: `{analysis_start_ns / NS_PER_SECOND:.6f}–{analysis_stop_ns / NS_PER_SECOND:.6f} s` (`{analysis_duration_ns / NS_PER_SECOND:.3f} s`).",
         "- Raw `*_rel_ns` fields are trace-relative nanoseconds. CSV `timestamp` is seconds from the trace time origin; durations and IO/ready latency columns are milliseconds. No UTC conversion is inferred from extraction wall-clock timestamps.",
+        "- Edge trimming measures the initial exclusion from the ETL relative-time origin (`0 s`) and the final exclusion from the last valid exported event, including recorded I/O completion latency where available.",
         "- Machine-wide CPU percentages are normalized to total logical processor capacity. One logical CPU at full load is therefore approximately `100 / logical_processor_count` percent of machine capacity.",
         "- In `events.csv`, `cpu_usage` is game CPU and `system_cpu_usage` is whole-system CPU as percentages of total machine capacity; `thread_cpu_usage_lcpu_percent` is the selected thread's share of one logical CPU during the candidate. `thread_cpu_time_ms` and context-switch/wait-state counts come from precise schedule intervals. `waiting_count` counts target switch-outs whose recorded thread state contains `Wait`; `ready_event_count` counts target ready events.",
         "- Candidate durations classify as severe at `>=50 ms`, moderate at `>=20 ms and <50 ms`, and light below `20 ms`.",
@@ -1411,6 +1458,8 @@ def _write_report(
         "",
         "## Interpretation rules and limits",
         "",
+        f"- System CPU bins end at `{cpu_bins_stop_ns / NS_PER_SECOND:.3f} s`, while exported ETW events continue to `{observed_stop_ns / NS_PER_SECOND:.3f} s`; candidates after the CPU bins end lack matching system CPU/idle measurements, so their CPU-related cause remains unknown.",
+        "- When edge exclusion is enabled, a candidate is retained only if its entire interval falls inside the analysis window; candidates crossing either trim boundary are dropped. The raw export is never modified.",
         "- Ready latency is estimated as the delay from each ready event to the next schedule-in for that thread. This can overestimate the actual ready wait if intervening scheduling data is incomplete; it is not a direct ready-duration field.",
         "- `A` requires a target thread at >=90% of one logical CPU in consecutive 5 ms bins, low estimated ready latency, and no correlated long I/O, target hard faults, or DPC/ISR. This identifies CPU occupancy, not necessarily a game-engine bottleneck; long candidate spans can be sustained workload rather than a discrete visible hitch.",
         "- `B` requires >=85% system CPU capacity, multiple target threads, elevated ready latency, and no high idle signal.",
@@ -1426,7 +1475,7 @@ def _write_report(
         lines.append("- No missing or malformed input files/rows were detected.")
     if metadata.get("source_unchanged_during_extraction") is False:
         lines.append("- **Invalid source snapshot:** extraction metadata says the ETL changed during extraction. Treat these results as invalid.")
-    lines += ["", "## Reproducibility", "", "Run `python3 tools/wpr_etl/analyze.py --raw-dir <raw-export> --output-dir <analysis-output>`. Inputs are read-only; output CSV and Markdown files are overwritten in the output directory. The analyzer uses only the Python standard library.", ""]
+    lines += ["", "## Reproducibility", "", "Run `python3 tools/wpr_etl/analyze.py --raw-dir <raw-export> --output-dir <analysis-output>`; add `--exclude-edge-seconds 10` to omit candidates in the first and last 10 seconds. Inputs are read-only; output CSV and Markdown files are written to the selected output directory. The analyzer uses only the Python standard library.", ""]
     path.write_text("\n".join(lines), encoding="utf-8", newline="\n")
 
 
@@ -1450,11 +1499,18 @@ def _markdown_escape(value: str) -> str:
     return value.replace("\r", " ").replace("\n", " ").replace("|", "\\|").replace("`", "'")
 
 
-def analyze(raw_dir: Path, output_dir: Path) -> tuple[list[Candidate], InputStatus]:
+def analyze(
+    raw_dir: Path,
+    output_dir: Path,
+    *,
+    exclude_edge_seconds: float = 0.0,
+) -> tuple[list[Candidate], InputStatus]:
     raw_dir = raw_dir.expanduser().resolve()
     output_dir = output_dir.expanduser().resolve()
     if output_dir == raw_dir or raw_dir in output_dir.parents:
         raise ValueError("output-dir must be outside raw-dir so raw exports remain read-only")
+    if not math.isfinite(exclude_edge_seconds) or exclude_edge_seconds < 0:
+        raise ValueError("exclude-edge-seconds must be a finite, non-negative number")
     output_dir.mkdir(parents=True, exist_ok=True)
     status = InputStatus()
     metadata = _load_metadata(raw_dir / "metadata.json", status)
@@ -1469,9 +1525,32 @@ def analyze(raw_dir: Path, output_dir: Path) -> tuple[list[Candidate], InputStat
             if _text(row.get("process_name")).lower() == target_name.lower()
             if (pid := _integer(row.get("process_id"))) is not None
         }
-    timeline, schedules, ready, io_rows, logical_count, faults, dpc_rows, bin_width, export_stats = _build_timeline(
+    (
+        timeline,
+        schedules,
+        ready,
+        io_rows,
+        logical_count,
+        faults,
+        dpc_rows,
+        bin_width,
+        export_stats,
+        observed_start_ns,
+        observed_stop_ns,
+    ) = _build_timeline(
         raw_dir, metadata, target_ids, target_name, status
     )
+    if observed_start_ns is None:
+        observed_start_ns = min((int(row["timestamp_rel_ns"]) for row in timeline), default=0)
+    if observed_stop_ns is None:
+        observed_stop_ns = max((int(row["_stop"]) for row in timeline), default=observed_start_ns)
+    trim_ns = round(exclude_edge_seconds * NS_PER_SECOND)
+    # *_rel_ns values are relative to the ETL time origin. Exclude the startup
+    # interval from t=0 even when the first recorded provider event is later.
+    analysis_start_ns = trim_ns
+    analysis_stop_ns = observed_stop_ns - trim_ns
+    if trim_ns and analysis_stop_ns <= analysis_start_ns:
+        raise ValueError("exclude-edge-seconds leaves no positive analysis window")
     seeds = _feature_seeds(timeline, schedules, ready, io_rows, faults, dpc_rows, bin_width)
     candidates = _cluster_seeds(seeds)
     source_names = (
@@ -1484,15 +1563,43 @@ def analyze(raw_dir: Path, output_dir: Path) -> tuple[list[Candidate], InputStat
         for name in source_names
     }
     _correlate(candidates, timeline, io_rows, faults, dpc_rows, ready, availability, seeds)
-    _write_csv(output_dir / "timeline.csv", TIMELINE_COLUMNS, timeline)
+    candidates = [
+        candidate for candidate in candidates
+        if candidate.start_ns >= analysis_start_ns and candidate.stop_ns <= analysis_stop_ns
+    ]
+    cpu_bins_start_ns = min((int(row["timestamp_rel_ns"]) for row in timeline), default=0)
+    cpu_bins_stop_ns = max((int(row["_stop"]) for row in timeline), default=cpu_bins_start_ns)
+    analysis_timeline = [
+        row for row in timeline
+        if int(row["_stop"]) > analysis_start_ns and int(row["timestamp_rel_ns"]) < analysis_stop_ns
+    ]
+    _write_csv(output_dir / "timeline.csv", TIMELINE_COLUMNS, analysis_timeline)
     _write_csv(output_dir / "events.csv", EVENT_COLUMNS, (_event_row(event, target_name) for event in candidates))
-    if timeline:
-        trace_duration = max(int(row["_stop"]) for row in timeline) - min(int(row["timestamp_rel_ns"]) for row in timeline)
-    else:
-        trace_duration = 0
+    trace_duration = max(0, analysis_stop_ns - analysis_start_ns)
     _write_csv(output_dir / "cause_summary.csv", SUMMARY_COLUMNS, _summary_rows(candidates, trace_duration / (60 * NS_PER_SECOND)))
     _write_windows(output_dir / "event_windows.csv", candidates, timeline)
-    _write_report(output_dir / "report.md", raw_dir, metadata, status, timeline, candidates, logical_count, bin_width, processes, io_rows, faults, dpc_rows, ready, export_stats)
+    _write_report(
+        output_dir / "report.md",
+        raw_dir,
+        metadata,
+        status,
+        analysis_timeline,
+        candidates,
+        logical_count,
+        bin_width,
+        processes,
+        io_rows,
+        faults,
+        dpc_rows,
+        ready,
+        export_stats,
+        cpu_bins_start_ns,
+        cpu_bins_stop_ns,
+        observed_start_ns,
+        observed_stop_ns,
+        analysis_start_ns,
+        analysis_stop_ns,
+    )
     return candidates, status
 
 
@@ -1500,9 +1607,10 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--raw-dir", required=True, type=Path, help="WprEtlExtractor raw JSONL export directory")
     parser.add_argument("--output-dir", required=True, type=Path, help="directory for timeline/events/report outputs")
+    parser.add_argument("--exclude-edge-seconds", type=float, default=0.0, help="exclude this many seconds from the ETL time origin and final valid event")
     args = parser.parse_args(argv)
     try:
-        candidates, status = analyze(args.raw_dir, args.output_dir)
+        candidates, status = analyze(args.raw_dir, args.output_dir, exclude_edge_seconds=args.exclude_edge_seconds)
     except (OSError, ValueError) as exc:
         print(f"analyze.py: {exc}", file=sys.stderr)
         return 2

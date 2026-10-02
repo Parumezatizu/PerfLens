@@ -265,11 +265,24 @@ def test_synthetic_etw_export_produces_correlated_stutter_candidates(tmp_path: P
     assert "Long Flushes" in report
     assert "max Read IO/service" in report and "max Write IO/service" in report
     assert "approximate available memory ranged" in report
+    assert "Exported ETW event timestamps span `0.000000–13.601000 s`" in report
     assert "| severe (" in report and "| moderate (" in report and "| light (" in report
     summary = _read_csv(output_dir / "cause_summary.csv")
     assert any(row["group_type"] == "category" and row["group"] == "C" and int(row["count"]) >= 1 for row in summary)
     assert any(row["group_type"] == "severe_cause_presence_fractional" and row["group"] == "D" for row in summary)
     assert all("duration_p95_ms" in row and "rate_per_minute" in row for row in summary)
+
+    trimmed_dir = tmp_path / "trimmed-analysis"
+    trimmed_candidates, trimmed_status = analyze(raw_dir, trimmed_dir, exclude_edge_seconds=4.0)
+    trimmed_rows = _read_csv(trimmed_dir / "events.csv")
+    trimmed_report = (trimmed_dir / "report.md").read_text(encoding="utf-8")
+    assert not trimmed_status.warnings
+    assert 0 < len(trimmed_candidates) < len(candidates)
+    assert all(int(row["start_rel_ns"]) >= 4 * 1_000_000_000 for row in trimmed_rows)
+    assert all(int(row["stop_rel_ns"]) <= 9_601_000_000 for row in trimmed_rows)
+    assert "candidate-rate denominator: `4.000000–9.601000 s`" in trimmed_report
+    assert "System CPU bins cover `0.000000–10.000000 s`; `timeline.csv` interval: `4.000000–9.605000 s`" in trimmed_report
+    assert "crossing either trim boundary are dropped" in trimmed_report
 
     first_outputs = {name: (output_dir / name).read_bytes() for name in (
         "timeline.csv", "events.csv", "cause_summary.csv", "event_windows.csv", "report.md"
@@ -300,6 +313,36 @@ def test_refuses_to_write_analysis_inside_raw_export(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="outside raw-dir"):
         analyze(raw_dir, raw_dir / "analysis")
+
+
+def test_invalid_dpc_fragment_is_ignored_while_valid_aggregate_fragments_are_kept(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    output_dir = tmp_path / "analysis"
+    _fixture(raw_dir)
+    _write_gzip_jsonl(raw_dir / "dpc_isr.jsonl.gz", [
+        {
+            "start_rel_ns": -88_503_386_715_700,
+            "stop_rel_ns": 4_443_300,
+            "duration_ns": -53_900,
+            "processor": 0,
+            "kind": "DeferredProcedureCall",
+            "module": "amdkmdag.sys",
+            "fragment_count": 2,
+            "fragments": [
+                {"start_rel_ns": -88_503_386_715_700, "stop_rel_ns": 4_343_200, "duration_ns": None},
+                {"start_rel_ns": 8_001 * NS_MS, "stop_rel_ns": 8_003 * NS_MS, "duration_ns": None},
+            ],
+        }
+    ])
+
+    _, status = analyze(raw_dir, output_dir)
+
+    report = (output_dir / "report.md").read_text(encoding="utf-8")
+    timeline = _read_csv(output_dir / "timeline.csv")
+    assert any("Ignored 1 DPC/ISR interval fragment" in warning for warning in status.warnings)
+    assert "Exported ETW event timestamps span `0.000000–13.601000 s`" in report
+    assert "DPC/ISR intervals: 1;" in report
+    assert int(timeline[1600]["dpc_isr_count"]) == 1
 
 
 def test_trace_start_with_short_history_does_not_create_cpu_drop_seed() -> None:
