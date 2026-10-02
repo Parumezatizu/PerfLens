@@ -7,6 +7,10 @@
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized
   timeline, candidate/cause CSVs, and a report under ignored
   `artifacts/wpr_etl/`; the trace did not include PresentMon frame intervals.
+- Added symmetric `--exclude-edge-seconds` analysis using ETL time zero and the
+  last valid event, and ignored the capture's malformed negative DPC fragment
+  while retaining its valid fragments. The 10-second edge-trimmed view contains
+  417 candidates versus 431 in the full export, commit `30845ac`.
 - Added the platform vision and the Collection → Raw Storage → Normalization
   → Analysis → Comparison → Visualization → Automation pipeline.
 - Added persistent operations records under `ops/` for state, backlog,

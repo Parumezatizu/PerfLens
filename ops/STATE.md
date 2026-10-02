@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-10-02
+Updated: 2026-10-03
 
 ## Current objective
 
@@ -157,9 +157,15 @@ and do not constitute the product ETW adapter.
 ## Open evidence
 
 - The 2026-10-02 WPR ETL analysis had no simultaneous PresentMon capture, so its
-  431 intervals are ETW stall/stutter candidates rather than confirmed frame
-  hitches. `SRC-002` remains the product-level ETW adapter task; the standalone
-  extractor/report tooling is not wired into the PerfLens capture pipeline.
+  431 full-trace intervals and 417 intervals after trimming the first/last 10
+  seconds are ETW candidates rather than confirmed frame hitches. In the
+  trimmed window, fractional cause presence is 43.3% single-thread CPU, 10.0%
+  storage (flush plus asset I/O), 2.0% paging, and 44.7% other/unknown;
+  unknown alone is 33.8%. `SRC-002` remains the product-level ETW adapter task;
+  the standalone extractor/report tooling is not wired into the PerfLens
+  capture pipeline. The trace's system CPU bins stop at 128.225 s while ETW
+  events continue to 150.611 s, leaving five tail candidates without system
+  CPU/idle data.
 - Windows real-game CSV and installer smoke test are unavailable in this Linux
   workspace; see `ops/BLOCKED.md`.
 - HWiNFO, ETW, hardware telemetry, Linux source formats, and server deployment
