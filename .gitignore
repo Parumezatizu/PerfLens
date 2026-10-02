@@ -47,6 +47,9 @@ cmake-build-*/
 *.dylib
 *.pdb
 *.ilk
+/tools/wpr_etl/windows/bin/
+/tools/wpr_etl/windows/obj/
+/tools/wpr_etl/windows/publish/
 
 # Local application data and generated performance captures
 data/

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
+  Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
+  Wuthering Waves capture into compressed raw exports, a 5 ms normalized
+  timeline, candidate/cause CSVs, and a report under ignored
+  `artifacts/wpr_etl/`; the trace did not include PresentMon frame intervals.
 - Added the platform vision and the Collection → Raw Storage → Normalization
   → Analysis → Comparison → Visualization → Automation pipeline.
 - Added persistent operations records under `ops/` for state, backlog,

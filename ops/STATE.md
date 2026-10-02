@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-09-08
+Updated: 2026-10-02
 
 ## Current objective
 
@@ -30,8 +30,11 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
  profile now defines a contract-preserving optimization boundary. The next
  acceptance tasks are `WIN-001` and `PKG-001`, but both require Windows
  evidence unavailable in this Linux workspace. UI design is documented, and
- implementation can build on stable analysis/comparison/visualization
- contracts.
+implementation can build on stable analysis/comparison/visualization
+contracts. An operational WPR ETL analysis slice (`ETL-ANALYSIS-001`) also
+established a read-only Windows TraceProcessing extractor and an offline Ubuntu
+analyzer; its capture-specific outputs stay under ignored `artifacts/wpr_etl/`
+and do not constitute the product ETW adapter.
 
 ## Baseline
 
@@ -153,6 +156,10 @@ reanalysis, the first two-Run comparison workflow, manifest-only history
 
 ## Open evidence
 
+- The 2026-10-02 WPR ETL analysis had no simultaneous PresentMon capture, so its
+  431 intervals are ETW stall/stutter candidates rather than confirmed frame
+  hitches. `SRC-002` remains the product-level ETW adapter task; the standalone
+  extractor/report tooling is not wired into the PerfLens capture pipeline.
 - Windows real-game CSV and installer smoke test are unavailable in this Linux
   workspace; see `ops/BLOCKED.md`.
 - HWiNFO, ETW, hardware telemetry, Linux source formats, and server deployment
