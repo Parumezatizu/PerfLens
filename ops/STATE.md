@@ -157,15 +157,21 @@ and do not constitute the product ETW adapter.
 ## Open evidence
 
 - The 2026-10-02 WPR ETL analysis had no simultaneous PresentMon capture, so its
-  431 full-trace intervals and 417 intervals after trimming the first/last 10
-  seconds are ETW candidates rather than confirmed frame hitches. In the
-  trimmed window, fractional cause presence is 43.3% single-thread CPU, 10.0%
-  storage (flush plus asset I/O), 2.0% paging, and 44.7% other/unknown;
-  unknown alone is 33.8%. `SRC-002` remains the product-level ETW adapter task;
-  the standalone extractor/report tooling is not wired into the PerfLens
-  capture pipeline. The trace's system CPU bins stop at 128.225 s while ETW
-  events continue to 150.611 s, leaving five tail candidates without system
-  CPU/idle data.
+  431 full-trace intervals, 417 first/last-10-second-trimmed intervals, and
+  412 candidates retained after restricting them to >=80%-coverage CPU
+  bins with full ±250 ms CPU context are ETW candidates rather than confirmed
+  frame hitches. The analysis scope is 10.000–128.220 s; the last candidate's
+  correlation window ends at 128.210 s. Five unknown tail candidates fell
+  outside CPU-bin coverage. Over 117.970 seconds of
+  candidate-start exposure, the rate is 209.545/min. Fractional cause presence
+  is 43.8% single-thread CPU, 10.1% storage (flush plus asset I/O), 2.0%
+  paging, and 44.1% multi-core/DPC/unknown; unknown alone is 33.0%. Among severe
+  candidates, single-thread CPU is 35.8%, storage 13.3%, paging 2.8%, and
+  unknown 36.3%. The machine-wide bins have an extent of 0.005–128.225 s, with
+  the last partial bin below the 80% threshold. Reproducible outputs are under
+  ignored `artifacts/wpr_etl/trace_20261002_full-run/cpu_bins_10s/`. `SRC-002`
+  remains the product-level ETW adapter task; the standalone extractor/report
+  tooling is not wired into the PerfLens capture pipeline.
 - Windows real-game CSV and installer smoke test are unavailable in this Linux
   workspace; see `ops/BLOCKED.md`.
 - HWiNFO, ETW, hardware telemetry, Linux source formats, and server deployment

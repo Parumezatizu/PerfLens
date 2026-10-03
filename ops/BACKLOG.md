@@ -33,9 +33,10 @@ hash and add the next task to `READY`.
 - `ETL-ANALYSIS-001` — Inventory Store/legacy WPA tooling, build a read-only
   Windows TraceProcessing extractor, and create a reusable Ubuntu analyzer;
   extracted and classified the 2026-10-02 WPR trace, then added symmetric
-  edge trimming and invalid DPC timestamp handling. Capture-specific raw and
-  report files remain in ignored `artifacts/wpr_etl/`; commits `c6c8391` and
-  `30845ac`.
+  edge trimming, invalid DPC timestamp handling, and >=80%-coverage CPU-bin
+  context filtering with corrected candidate-rate exposure. The filtered view
+  retains 412 candidates; capture-specific raw and report files remain in
+  ignored `artifacts/wpr_etl/`; commits `c6c8391`, `30845ac`, and `b08c37e`.
 - `FOUNDATION-001` — v0.2 Windows capture, bundled PresentMon, session storage,
   deterministic CSV analysis, AI handoff, and packaging definitions.
 - `ANALYSIS-001` — PresentMon CSV quality-aware normalization and compatibility

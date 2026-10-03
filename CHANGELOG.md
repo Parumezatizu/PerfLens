@@ -11,6 +11,12 @@
   last valid event, and ignored the capture's malformed negative DPC fragment
   while retaining its valid fragments. The 10-second edge-trimmed view contains
   417 candidates versus 431 in the full export, commit `30845ac`.
+- Added `--require-cpu-bin-context` to intersect the analysis with system CPU
+  bins meeting the 80% coverage threshold and require complete ±250 ms context.
+  Re-evaluation retained 412 candidates over 117.970 seconds of candidate-start
+  exposure (209.545/min); five unknown tail candidates were excluded. Candidate
+  rates use the same eligible exposure in the Markdown report and cause CSV,
+  commit `b08c37e`.
 - Added the platform vision and the Collection → Raw Storage → Normalization
   → Analysis → Comparison → Visualization → Automation pipeline.
 - Added persistent operations records under `ops/` for state, backlog,
