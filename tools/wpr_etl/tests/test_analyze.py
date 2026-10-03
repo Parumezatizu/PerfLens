@@ -280,9 +280,22 @@ def test_synthetic_etw_export_produces_correlated_stutter_candidates(tmp_path: P
     assert 0 < len(trimmed_candidates) < len(candidates)
     assert all(int(row["start_rel_ns"]) >= 4 * 1_000_000_000 for row in trimmed_rows)
     assert all(int(row["stop_rel_ns"]) <= 9_601_000_000 for row in trimmed_rows)
-    assert "candidate-rate denominator: `4.000000–9.601000 s`" in trimmed_report
+    assert "candidate scope: `4.000000–9.601000 s` (`5.601 s`). Candidate-rate exposure is `5.601 s`" in trimmed_report
     assert "System CPU bins cover `0.000000–10.000000 s`; `timeline.csv` interval: `4.000000–9.605000 s`" in trimmed_report
     assert "crossing either trim boundary are dropped" in trimmed_report
+
+    cpu_dir = tmp_path / "cpu-bin-analysis"
+    cpu_candidates, cpu_status = analyze(
+        raw_dir, cpu_dir, exclude_edge_seconds=2.0, require_cpu_bin_context=True
+    )
+    cpu_rows = _read_csv(cpu_dir / "events.csv")
+    cpu_report = (cpu_dir / "report.md").read_text(encoding="utf-8")
+    assert not cpu_status.warnings
+    assert 0 < len(cpu_candidates) < len(candidates)
+    assert all(int(row["start_rel_ns"]) - 250 * NS_MS >= 0 for row in cpu_rows)
+    assert all(int(row["stop_rel_ns"]) + 250 * NS_MS <= 10_000 * NS_MS for row in cpu_rows)
+    assert "candidate scope: `2.000000–10.000000 s` (`8.000 s`). Candidate-rate exposure is `7.750 s`" in cpu_report
+    assert "CPU-bin context restriction: `on`" in cpu_report
 
     first_outputs = {name: (output_dir / name).read_bytes() for name in (
         "timeline.csv", "events.csv", "cause_summary.csv", "event_windows.csv", "report.md"
@@ -343,6 +356,29 @@ def test_invalid_dpc_fragment_is_ignored_while_valid_aggregate_fragments_are_kep
     assert "Exported ETW event timestamps span `0.000000–13.601000 s`" in report
     assert "DPC/ISR intervals: 1;" in report
     assert int(timeline[1600]["dpc_isr_count"]) == 1
+
+
+def test_cpu_bin_context_ends_at_last_bin_meeting_coverage_threshold(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    output_dir = tmp_path / "analysis"
+    _fixture(raw_dir)
+    bin_path = raw_dir / "system_cpu_bins.jsonl.gz"
+    with gzip.open(bin_path, "rt", encoding="utf-8") as stream:
+        bins = [json.loads(line) for line in stream]
+    bins[-1]["cpu_coverage_ns"] = 40_000_000
+    _write_gzip_jsonl(bin_path, bins)
+
+    candidates, status = analyze(
+        raw_dir, output_dir, exclude_edge_seconds=2.0, require_cpu_bin_context=True
+    )
+
+    report = (output_dir / "report.md").read_text(encoding="utf-8")
+    rows = _read_csv(output_dir / "events.csv")
+    assert not status.warnings
+    assert candidates
+    assert "Bins meeting the `80%` CPU coverage threshold have an extent of `0.000000–9.995000 s`" in report
+    assert "candidate scope: `2.000000–9.995000 s` (`7.995 s`). Candidate-rate exposure is `7.745 s`" in report
+    assert all(int(row["stop_rel_ns"]) + 250 * NS_MS <= 9_995 * NS_MS for row in rows)
 
 
 def test_trace_start_with_short_history_does_not_create_cpu_drop_seed() -> None:

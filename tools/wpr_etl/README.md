@@ -67,9 +67,15 @@ it. It uses Python's standard library and writes:
 To omit candidate clusters in the first and last 10 seconds relative to the ETL
 time origin and final valid event, add `--exclude-edge-seconds 10`. The
 candidate must fit fully inside the remaining interval; rates use that trimmed
-duration. `timeline.csv` contains CPU bins that overlap the trimmed interval,
-while `event_windows.csv` retains the full trace context around each retained
-event. The raw export is never changed.
+duration. Add `--require-cpu-bin-context` to intersect this interval with
+contiguous system CPU bins meeting the analyzer's 80% coverage threshold and
+keep only candidates whose full ±250 ms correlation window is covered by those
+bins. With this option, rates use the total candidate-start exposure with the
+full ±250 ms CPU context available; each candidate's full interval is checked
+separately. `timeline.csv` contains
+CPU bins that overlap the resulting interval, while `event_windows.csv` retains
+the full available trace context around each retained event. The raw export is
+never changed.
 
 - `timeline.csv`: normalized 5 ms CPU, per-thread, ready, disk, hard-fault,
   DPC/ISR, and available memory-list measurements.
