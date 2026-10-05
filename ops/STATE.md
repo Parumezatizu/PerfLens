@@ -22,8 +22,9 @@ packaging pending review of Microsoft's redistribution conditions.
 
 ## Baseline
 
-- Last platform commit: `acef3e7`.
-- Previous platform commit: `0195673`.
+- PresentMon/WPR integration commit: `780f53f`.
+- Previous platform commit: `acef3e7`.
+- Earlier platform commit: `0195673`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
   optional live stutter candidates/WPR Light, post-capture CSV and ETW
   normalization, deterministic analysis, session files, GUI/CLI, and manual AI.
