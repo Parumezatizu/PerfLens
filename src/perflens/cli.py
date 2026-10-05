@@ -57,7 +57,7 @@ def build_parser() -> argparse.ArgumentParser:
     capture.add_argument(
         "--preset",
         default="standard",
-        help="組み込みCapturePreset（standard / compatibility）",
+        help="組み込みCapturePreset（standard / compatibility / stutter_light）",
     )
     capture.add_argument(
         "--preset-file",
@@ -180,6 +180,15 @@ def _capture(
     summary = result.analysis.summary
     print(f"計測完了: {result.paths.directory}")
     print(f"CapturePreset: {preset.preset_id}")
+    print(f"リアルタイムスタッター候補: {len(result.artifact.stutter_candidates)}件")
+    if result.wpr_quality is not None:
+        print(f"WPR Light: {result.wpr_quality.status}")
+        if result.wpr_quality.etl_path:
+            print(f"ETL: {result.wpr_quality.etl_path} ({result.wpr_quality.etl_size_bytes} bytes)")
+    if result.etw_correlation is not None:
+        print(f"ETW相関: {result.etw_correlation.status} ({len(result.etw_correlation.candidates)}件)")
+        for event in result.etw_correlation.candidates[:3]:
+            print(f"  candidate #{event.sequence}: confidence={event.confidence}; {', '.join(event.supporting_evidence) or 'ETW evidence not found'}")
     print(f"平均FPS: {summary.average_fps:.2f}")
     print(f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms")
     print(f"診断: {result.diagnostic.title}（確信度: {result.diagnostic.confidence}）")

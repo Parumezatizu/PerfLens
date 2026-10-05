@@ -512,6 +512,8 @@ internal static class Program
             {
                 start_rel_ns = TimestampNanoseconds(start),
                 stop_rel_ns = TimestampNanoseconds(stop),
+                start_utc = TimestampUtc(start),
+                stop_utc = TimestampUtc(stop),
                 duration_ns = DurationNanoseconds(duration) ?? DifferenceNanoseconds(start, stop),
                 processor = Scalar(GetProperty(interval, "Processor") ?? GetProperty(item, "Processor")),
                 kind = Scalar(GetProperty(interval, "Type") ?? GetProperty(item, "Type")),
@@ -533,6 +535,8 @@ internal static class Program
         {
             start_rel_ns = TimestampNanoseconds(GetProperty(fragment, "StartTime")),
             stop_rel_ns = TimestampNanoseconds(GetProperty(fragment, "StopTime")),
+            start_utc = TimestampUtc(GetProperty(fragment, "StartTime")),
+            stop_utc = TimestampUtc(GetProperty(fragment, "StopTime")),
             duration_ns = DurationNanoseconds(GetProperty(fragment, "Duration")),
             processor = Scalar(GetProperty(fragment, "Processor")),
             kind = Scalar(GetProperty(fragment, "Type")),

@@ -3,24 +3,33 @@
 from __future__ import annotations
 
 import hashlib
+import csv
 import math
 import os
 import re
 import signal
 import subprocess
 import tempfile
+import threading
+import time
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Callable, Protocol
 
+from .clock_sync import ClockAnchor, ClockSyncError, query_windows_qpc_anchor
 from .processes import ProcessIdentity
+from .stutter_detector import StutterCandidate, StutterDetector
 
 
 _MAX_OUTPUT_CHARS = 64 * 1024
 _FORCE_TERMINATION_TIMEOUT_SECONDS = 1.0
 _WINDOWS_CREATE_NEW_PROCESS_GROUP = 0x00000200
+_PRESENTMON_LOST_EVENTS = re.compile(
+    r"\b([\d][\d,]*)\s+ETW events?\s+(?:were\s+)?lost\b",
+    re.IGNORECASE,
+)
 
 
 class CaptureError(RuntimeError):
@@ -38,6 +47,8 @@ class CaptureRequest:
     session_name: str | None = None
     preset_id: str = "standard"
     preset_label: str = "標準（v2メトリクス）"
+    diagnostics_mode: str = "off"
+    live_stutter_detection: bool = False
 
     def __post_init__(self) -> None:
         if not isinstance(self.process_identity, ProcessIdentity):
@@ -46,6 +57,10 @@ class CaptureRequest:
             raise TypeError("v2_metricsはboolである必要があります")
         if not isinstance(self.terminate_on_process_exit, bool):
             raise TypeError("terminate_on_process_exitはboolである必要があります")
+        if not isinstance(self.live_stutter_detection, bool):
+            raise TypeError("live_stutter_detectionはboolである必要があります")
+        if not isinstance(self.diagnostics_mode, str) or self.diagnostics_mode not in {"off", "stutter_light"}:
+            raise ValueError("diagnostics_modeはoffまたはstutter_lightである必要があります")
         if not isinstance(self.preset_id, str) or not self.preset_id.strip() or len(self.preset_id) > 64:
             raise ValueError("preset_idは1..64文字の文字列である必要があります")
         if any(ord(character) < 0x20 or ord(character) == 0x7F for character in self.preset_id):
@@ -92,6 +107,29 @@ class CaptureArtifact:
     forced_termination: bool = False
     stderr: str = ""
     stdout: str = ""
+    stutter_candidates: tuple[StutterCandidate, ...] = ()
+    live_quality: "LiveCaptureQuality | None" = None
+    qpc_frequency: int | None = None
+    clock_anchors: tuple[ClockAnchor, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class LiveCaptureQuality:
+    """Bounded facts about the live CSV tee and candidate detector."""
+
+    status: str
+    rows_seen: int
+    valid_timing_rows: int
+    invalid_timing_rows: int
+    candidates_retained: int
+    candidates_dropped: int
+    first_sample_qpc: int | None
+    timing_column: str | None
+    qpc_column: str | None
+    process_column: str | None
+    error: str | None = None
+    presentmon_events_lost: int | None = None
+    presentmon_event_loss_status: str = "not_reported"
 
 
 @dataclass(frozen=True, slots=True)
@@ -103,6 +141,7 @@ class CaptureHandle:
     process: object
     stdout_stream: object | None = None
     stderr_stream: object | None = None
+    live_state: object | None = None
 
 
 class CaptureBackend(Protocol):
@@ -118,6 +157,229 @@ class CaptureBackend(Protocol):
 
 
 PopenFactory = Callable[..., object]
+
+
+class _LiveCsvPump:
+    """Tee PresentMon's single stdout stream to raw CSV and a tiny detector."""
+
+    _MAX_RETAINED_CANDIDATES = 8192
+    _MAX_CLOCK_ANCHORS = 256
+
+    def __init__(
+        self,
+        *,
+        output_stream: object,
+        stdout_stream: object | None,
+        process_id: int,
+        qpc_frequency: int | None,
+        initial_anchor: ClockAnchor | None,
+    ) -> None:
+        self._output_stream = output_stream
+        self._stdout_stream = stdout_stream
+        self._process_id = process_id
+        self.qpc_frequency = qpc_frequency
+        self._detector = StutterDetector()
+        self._detector.set_frequency(qpc_frequency)
+        self._candidates: list[StutterCandidate] = []
+        self._candidate_drops = 0
+        self._rows_seen = 0
+        self._valid_rows = 0
+        self._invalid_rows = 0
+        self._first_sample_qpc: int | None = None
+        self._timing_column: str | None = None
+        self._qpc_column: str | None = None
+        self._process_column: str | None = None
+        self._timing_index: int | None = None
+        self._qpc_index: int | None = None
+        self._process_index: int | None = None
+        self._error: str | None = None
+        self._status = "starting"
+        self._anchors: list[ClockAnchor] = [initial_anchor] if initial_anchor is not None else []
+        self._last_clock_sample = time.monotonic()
+        self._thread = threading.Thread(target=self._run, name="PerfLensPresentMonTee", daemon=True)
+
+    @property
+    def candidates(self) -> tuple[StutterCandidate, ...]:
+        return tuple(self._candidates)
+
+    @property
+    def clock_anchors(self) -> tuple[ClockAnchor, ...]:
+        return tuple(self._anchors)
+
+    def start(self) -> None:
+        if self._stdout_stream is None:
+            raise CaptureError("PresentMon live stdout pipeがありません")
+        self._thread.start()
+
+    def finish(self) -> None:
+        self._thread.join(timeout=5.0)
+        if self._thread.is_alive():
+            raise CaptureError("PresentMon live CSV readerが停止しません")
+        try:
+            anchor, frequency = query_windows_qpc_anchor("presentmon_stop")
+            if self.qpc_frequency is None:
+                self.qpc_frequency = frequency
+            if frequency == self.qpc_frequency:
+                self._anchors.append(anchor)
+        except ClockSyncError:
+            pass
+
+    def quality(self) -> LiveCaptureQuality:
+        return LiveCaptureQuality(
+            status=self._status,
+            rows_seen=self._rows_seen,
+            valid_timing_rows=self._valid_rows,
+            invalid_timing_rows=self._invalid_rows,
+            candidates_retained=len(self._candidates),
+            candidates_dropped=self._candidate_drops,
+            first_sample_qpc=self._first_sample_qpc,
+            timing_column=self._timing_column,
+            qpc_column=self._qpc_column,
+            process_column=self._process_column,
+            error=self._error,
+        )
+
+    def _run(self) -> None:
+        header: list[str] | None = None
+        output_bytes = 0
+        last_flush = time.monotonic()
+        try:
+            while True:
+                line = self._stdout_stream.readline()  # type: ignore[attr-defined]
+                if line in (b"", "", None):
+                    break
+                if isinstance(line, str):
+                    raw_line = line.encode("utf-8")
+                    decoded_line = line
+                elif isinstance(line, bytes):
+                    raw_line = line
+                    decoded_line = line.decode("utf-8-sig", errors="replace")
+                else:
+                    self._fail("PresentMon stdoutから未対応のデータ型を受け取りました")
+                    continue
+
+                try:
+                    self._output_stream.write(raw_line)  # type: ignore[attr-defined]
+                    output_bytes += len(raw_line)
+                except Exception as exc:
+                    self._fail(f"raw CSVを書き込めません: {type(exc).__name__}")
+
+                try:
+                    fields = next(csv.reader([decoded_line]))
+                except (csv.Error, StopIteration):
+                    self._rows_seen += 1
+                    self._invalid_rows += 1
+                    continue
+                if header is None:
+                    header = fields
+                    self._configure_columns(header)
+                    continue
+                self._rows_seen += 1
+                self._observe_row(header, fields)
+
+                now = time.monotonic()
+                if output_bytes >= 256 * 1024 or now - last_flush >= 2.0:
+                    try:
+                        self._output_stream.flush()  # type: ignore[attr-defined]
+                    except Exception as exc:
+                        self._fail(f"raw CSVをflushできません: {type(exc).__name__}")
+                    output_bytes = 0
+                    last_flush = now
+                if now - self._last_clock_sample >= 30.0:
+                    self._add_clock_anchor("presentmon_periodic")
+                    self._last_clock_sample = now
+        except Exception as exc:
+            self._fail(f"PresentMon stdout reader failed: {type(exc).__name__}")
+        finally:
+            try:
+                self._output_stream.flush()  # type: ignore[attr-defined]
+                os.fsync(self._output_stream.fileno())  # type: ignore[attr-defined]
+            except Exception as exc:
+                self._fail(f"raw CSVを確定できません: {type(exc).__name__}")
+            try:
+                self._output_stream.close()  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            try:
+                self._stdout_stream.close()  # type: ignore[attr-defined]
+            except Exception:
+                pass
+            if header is None:
+                self._status = "no_csv_header"
+                if self._error is None:
+                    self._error = "PresentMon stdoutにCSV headerがありません"
+            elif self._timing_column is None or self._qpc_column is None:
+                self._status = "unsupported_csv_schema"
+            elif self._error is None:
+                self._status = "available"
+            else:
+                self._status = "partial"
+
+    def _configure_columns(self, header: list[str]) -> None:
+        by_name = {name.strip().casefold(): name for name in header}
+        # PresentMon v2.5.1's stdout profile emits FrameTime (rather than the
+        # MsBetweenPresents name used by its compatibility CSV mode).
+        self._timing_column = by_name.get("msbetweenpresents") or by_name.get("frametime")
+        self._qpc_column = by_name.get("cpustartqpc")
+        self._process_column = by_name.get("processid")
+        indices = {name.strip().casefold(): index for index, name in enumerate(header)}
+        self._timing_index = indices.get("msbetweenpresents")
+        if self._timing_index is None:
+            self._timing_index = indices.get("frametime")
+        self._qpc_index = indices.get("cpustartqpc")
+        self._process_index = indices.get("processid")
+        if self._timing_column is None or self._qpc_column is None:
+            self._fail("PresentMon CSVにMsBetweenPresentsまたはCPUStartQPC列がありません")
+
+    def _observe_row(self, header: list[str], fields: list[str]) -> None:
+        if self._timing_column is None or self._qpc_column is None:
+            return
+        assert self._timing_index is not None and self._qpc_index is not None
+        try:
+            frame_text = fields[self._timing_index].strip()
+            qpc_text = fields[self._qpc_index].strip()
+            frame_time = float(frame_text)
+            qpc_ticks = int(qpc_text)
+            row_pid = self._process_id
+            if self._process_index is not None:
+                pid_text = fields[self._process_index].strip()
+                if pid_text:
+                    row_pid = int(pid_text)
+            if row_pid != self._process_id:
+                return
+            candidate = self._detector.observe(
+                frame_time,
+                qpc_ticks=qpc_ticks,
+                process_id=row_pid,
+            )
+            if math.isfinite(frame_time) and 0.1 <= frame_time <= 1000.0:
+                self._valid_rows += 1
+                if self._first_sample_qpc is None:
+                    self._first_sample_qpc = qpc_ticks
+            else:
+                self._invalid_rows += 1
+            if candidate is not None:
+                if len(self._candidates) < self._MAX_RETAINED_CANDIDATES:
+                    self._candidates.append(candidate)
+                else:
+                    self._candidate_drops += 1
+        except (IndexError, ValueError, OverflowError):
+            self._invalid_rows += 1
+
+    def _add_clock_anchor(self, label: str) -> None:
+        try:
+            anchor, frequency = query_windows_qpc_anchor(label)
+        except ClockSyncError:
+            return
+        if self.qpc_frequency is None:
+            self.qpc_frequency = frequency
+            self._detector.set_frequency(frequency)
+        if frequency == self.qpc_frequency and len(self._anchors) < self._MAX_CLOCK_ANCHORS:
+            self._anchors.append(anchor)
+
+    def _fail(self, message: str) -> None:
+        if self._error is None:
+            self._error = message[:512]
 
 
 class PresentMonCliCollector:
@@ -218,11 +480,12 @@ class PresentMonCliCollector:
             str(self._executable_path),
             "--process_id",
             str(request.process_identity.pid),
-            "--output_file",
-            str(request.output_path),
-            "--session_name",
-            request.session_name,
         ]
+        if request.live_stutter_detection:
+            command.extend(("--output_stdout", "--qpc_time"))
+        else:
+            command.extend(("--output_file", str(request.output_path)))
+        command.extend(("--session_name", request.session_name))
         command.append("--no_console_stats")
         if request.v2_metrics:
             command.append("--v2_metrics")
@@ -248,8 +511,24 @@ class PresentMonCliCollector:
         started_at = _utcnow()
         stdout_stream = None
         stderr_stream = None
+        raw_stream = None
+        qpc_anchor: ClockAnchor | None = None
+        qpc_frequency: int | None = None
+        live_state: _LiveCsvPump | None = None
+        process: object | None = None
         try:
-            stdout_stream = tempfile.TemporaryFile(mode="w+b")
+            if request.live_stutter_detection:
+                if output_path.exists():
+                    raise CaptureError(f"raw captureの出力先が既に存在します: {output_path}")
+                raw_stream = output_path.open("xb", buffering=64 * 1024)
+                try:
+                    qpc_anchor, qpc_frequency = query_windows_qpc_anchor("presentmon_start")
+                except ClockSyncError:
+                    # Live timing remains useful without ETW synchronization.
+                    # The missing QPC mapping is explicit and correlation will
+                    # remain unavailable instead of using receiver wall time.
+                    qpc_anchor = None
+                stdout_stream = subprocess.PIPE
             stderr_stream = tempfile.TemporaryFile(mode="w+b")
             process = self._popen_factory(
                 command,
@@ -259,9 +538,27 @@ class PresentMonCliCollector:
                 stderr=stderr_stream,
                 creationflags=self._creationflags(),
             )
+            if request.live_stutter_detection:
+                live_state = _LiveCsvPump(
+                    output_stream=raw_stream,
+                    stdout_stream=getattr(process, "stdout", None),
+                    process_id=request.process_identity.pid,
+                    qpc_frequency=qpc_frequency,
+                    initial_anchor=qpc_anchor,
+                )
+                live_state.start()
         except Exception as exc:
+            if process is not None:
+                _terminate_process_best_effort(process)
+            owns_raw_output = raw_stream is not None
+            _close_stream(raw_stream)
             _close_stream(stdout_stream)
             _close_stream(stderr_stream)
+            if owns_raw_output:
+                try:
+                    output_path.unlink(missing_ok=True)
+                except OSError:
+                    pass
             raise CaptureError(f"PresentMonを起動できません: {exc}") from exc
 
         handle = CaptureHandle(
@@ -270,6 +567,7 @@ class PresentMonCliCollector:
             process=process,
             stdout_stream=stdout_stream,
             stderr_stream=stderr_stream,
+            live_state=live_state,
         )
         self._active_handle = handle
         return handle
@@ -304,27 +602,64 @@ class PresentMonCliCollector:
                         _terminate_process_best_effort(process)
                         raise CaptureError(f"PresentMonへ停止シグナルを送れません: {exc}") from exc
 
-            try:
-                stdout, stderr = process.communicate(timeout=timeout)
-                forced_termination = False
-            except subprocess.TimeoutExpired as timeout_error:
-                forced_termination = True
-                stdout, stderr = self._force_terminate(process, timeout_error)
-            except Exception as exc:
-                _terminate_process_best_effort(process)
-                raise CaptureError(f"PresentMonの終了を待機できません: {exc}") from exc
+            live_state = handle.live_state
+            if isinstance(live_state, _LiveCsvPump):
+                try:
+                    process.wait(timeout=timeout)
+                    forced_termination = False
+                except subprocess.TimeoutExpired:
+                    forced_termination = True
+                    try:
+                        process.terminate()
+                        process.wait(timeout=_FORCE_TERMINATION_TIMEOUT_SECONDS)
+                    except subprocess.TimeoutExpired:
+                        process.kill()
+                        process.wait()
+                    except Exception as exc:
+                        raise CaptureError(f"PresentMonを停止できません: {exc}") from exc
+                except Exception as exc:
+                    _terminate_process_best_effort(process)
+                    raise CaptureError(f"PresentMonの終了を待機できません: {exc}") from exc
+                live_state.finish()
+                stdout = b""
+                stderr = _read_stream(handle.stderr_stream)
+            else:
+                try:
+                    stdout, stderr = process.communicate(timeout=timeout)
+                    forced_termination = False
+                except subprocess.TimeoutExpired as timeout_error:
+                    forced_termination = True
+                    stdout, stderr = self._force_terminate(process, timeout_error)
+                except Exception as exc:
+                    _terminate_process_best_effort(process)
+                    raise CaptureError(f"PresentMonの終了を待機できません: {exc}") from exc
 
             ended_at = _utcnow()
             captured_stdout = _captured_output(stdout, handle.stdout_stream)
             captured_stderr = _captured_output(stderr, handle.stderr_stream)
+            stderr_text = _bounded_text(captured_stderr)
+            live_quality = live_state.quality() if isinstance(live_state, _LiveCsvPump) else None
+            if live_quality is not None:
+                lost_events = _presentmon_lost_events(stderr_text)
+                live_quality = replace(
+                    live_quality,
+                    presentmon_events_lost=lost_events,
+                    presentmon_event_loss_status=(
+                        "reported_by_presentmon_stderr" if lost_events is not None else "not_reported"
+                    ),
+                )
             return CaptureArtifact(
                 output_path=handle.request.output_path,
                 returncode=_returncode(process),
                 started_at=handle.started_at,
                 ended_at=ended_at,
                 forced_termination=forced_termination,
-                stderr=_bounded_text(captured_stderr),
+                stderr=stderr_text,
                 stdout=_bounded_text(captured_stdout),
+                stutter_candidates=live_state.candidates if isinstance(live_state, _LiveCsvPump) else (),
+                live_quality=live_quality,
+                qpc_frequency=live_state.qpc_frequency if isinstance(live_state, _LiveCsvPump) else None,
+                clock_anchors=live_state.clock_anchors if isinstance(live_state, _LiveCsvPump) else (),
             )
         finally:
             _close_stream(handle.stdout_stream)
@@ -477,12 +812,36 @@ def _bounded_text(value: object) -> str:
     if value is None:
         return ""
     if isinstance(value, bytes):
-        text = value.decode("utf-8", errors="replace")
+        if value.startswith((b"\xff\xfe", b"\xfe\xff")):
+            text = value.decode("utf-16", errors="replace")
+        else:
+            sample = value[:4096]
+            odd_nuls = sample[1::2].count(0)
+            even_nuls = sample[0::2].count(0)
+            if odd_nuls > max(2, len(sample) // 8) and odd_nuls > even_nuls * 2:
+                # PresentMon's redirected Windows diagnostics may be UTF-16LE
+                # even though stdout CSV is UTF-8/ASCII.
+                text = value.decode("utf-16-le", errors="replace")
+            else:
+                text = value.decode("utf-8-sig", errors="replace")
     elif isinstance(value, str):
         text = value
     else:
         text = str(value)
     return text[:_MAX_OUTPUT_CHARS]
+
+
+def _presentmon_lost_events(stderr: str) -> int | None:
+    match = _PRESENTMON_LOST_EVENTS.search(stderr)
+    if match is None:
+        return None
+    value = match.group(1)
+    if "," in value and re.fullmatch(r"\d{1,3}(?:,\d{3})+", value) is None:
+        return None
+    try:
+        return int(value.replace(",", ""))
+    except ValueError:
+        return None
 
 
 __all__ = [

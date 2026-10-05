@@ -24,6 +24,12 @@ class LegacySessionImporter:
 
     _FILES = (
         ("capture.csv", "raw_capture", "presentmon", "text/csv"),
+        ("wpr.etl", "raw_capture", "wpr", "application/x-etl"),
+        ("wpr_aborted.etl", "raw_capture", "wpr", "application/x-etl"),
+        ("etw_normalized.jsonl", "normalized", "etw", "application/x-ndjson"),
+        ("stutter_candidates.json", "other", "presentmon", "application/json"),
+        ("clock_sync.json", "other", "perflens", "application/json"),
+        ("wpr_quality.json", "status", "wpr", "application/json"),
         ("status.json", "status", "legacy-session", "application/json"),
         ("manifest.json", "manifest", "legacy-session", "application/json"),
         ("analysis.json", "analysis", "perflens", "application/json"),
@@ -65,6 +71,11 @@ class LegacySessionImporter:
             if path is None:
                 continue
             artifact_id = self._artifact_id(run.run_id, filename)
+            artifact_producer = {
+                "wpr": "WprMemoryCollector",
+                "etw": "TraceProcessingAdapter",
+                "perflens": "PerfLens",
+            }.get(default_source, producer)
             artifacts.append(
                 (
                     Artifact(
@@ -74,7 +85,7 @@ class LegacySessionImporter:
                         source=default_source,
                         uri=f"legacy/{filename}",
                         content_type=content_type,
-                        producer=producer,
+                        producer=artifact_producer,
                         schema_version="legacy-session-v1",
                     ),
                     path,

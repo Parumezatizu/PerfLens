@@ -3,12 +3,13 @@
 from __future__ import annotations
 
 import json
+import hashlib
 import os
 import re
 import uuid
 from dataclasses import asdict, dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
 from .ai_export import AiAnalysisPromptBuilder
@@ -22,6 +23,7 @@ from .collector import (
     CaptureHandle,
     CaptureRequest,
 )
+from .clock_sync import ClockAlignment, fit_qpc_utc_alignment
 from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .derived_artifacts import DerivedArtifactService
@@ -31,6 +33,17 @@ from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
 from .reanalysis import ReanalysisResult
 from .status_reader import StatusReadError, StatusReader
 from .visualization import FrameTimeView, build_frame_time_view
+from .etw_correlation import (
+    CorrelationReport,
+    EtwExtractionResult,
+    EtwNormalizationQuality,
+    EtwNormalizer,
+    TraceProcessingAdapter,
+    correlate_stutter_candidates,
+    iter_normalized_records,
+    source_categories_from_files,
+)
+from .wpr_collector import WprCaptureHandle, WprCaptureQuality, WprMemoryCollector
 
 
 SessionState = Literal[
@@ -78,6 +91,12 @@ class SessionPaths:
     capture_path: Path
     analysis_path: Path
     ai_prompt_path: Path
+    wpr_etl_path: Path
+    etw_raw_directory: Path
+    etw_normalized_path: Path
+    stutter_candidates_path: Path
+    clock_sync_path: Path
+    wpr_quality_path: Path
 
 
 @dataclass(slots=True)
@@ -89,6 +108,15 @@ class SessionHandle:
     collector_handle: CaptureHandle
     started_at: datetime
     state: SessionState = "capturing"
+    wpr_handle: WprCaptureHandle | None = None
+    wpr_start_error: str | None = None
+    wpr_stop_error: str | None = None
+    wpr_quality: WprCaptureQuality | None = None
+    wpr_stopped: bool = False
+    clock_alignment: ClockAlignment | None = None
+    etw_normalization_quality: EtwNormalizationQuality | None = None
+    etw_correlation: CorrelationReport | None = None
+    etw_extraction_result: EtwExtractionResult | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -104,6 +132,10 @@ class SessionResult:
     platform_manifest: RunManifest | None = None
     frame_time_view: FrameTimeView | None = None
     platform_reanalysis: ReanalysisResult | None = None
+    wpr_quality: WprCaptureQuality | None = None
+    etw_correlation: CorrelationReport | None = None
+    etw_normalization_quality: EtwNormalizationQuality | None = None
+    etw_extraction_result: EtwExtractionResult | None = None
 
 
 class SessionStore:
@@ -140,6 +172,12 @@ class SessionStore:
                 capture_path=directory / "capture.csv",
                 analysis_path=directory / "analysis.json",
                 ai_prompt_path=directory / "ai_analysis_prompt.md",
+                wpr_etl_path=directory / "wpr.etl",
+                etw_raw_directory=directory / "etw_raw",
+                etw_normalized_path=directory / "etw_normalized.jsonl",
+                stutter_candidates_path=directory / "stutter_candidates.json",
+                clock_sync_path=directory / "clock_sync.json",
+                wpr_quality_path=directory / "wpr_quality.json",
             )
         raise SessionError("一意なセッションIDを作成できません")
 
@@ -217,6 +255,9 @@ class SessionOrchestrator:
         status_reader: StatusReader | None = None,
         platform_store: FilesystemArtifactStore | None = None,
         capture_preset: CapturePreset | None = None,
+        wpr_collector: WprMemoryCollector | None = None,
+        etw_adapter: TraceProcessingAdapter | None = None,
+        etw_normalizer: EtwNormalizer | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -230,6 +271,9 @@ class SessionOrchestrator:
         if capture_preset is not None and not isinstance(capture_preset, CapturePreset):
             raise TypeError("capture_presetはCapturePresetまたはNoneである必要があります")
         self.capture_preset = capture_preset or CapturePreset("standard", "標準（v2メトリクス）")
+        self.wpr_collector = wpr_collector or WprMemoryCollector()
+        self.etw_adapter = etw_adapter or TraceProcessingAdapter()
+        self.etw_normalizer = etw_normalizer or EtwNormalizer()
         self._active: SessionHandle | None = None
 
     @property
@@ -262,6 +306,8 @@ class SessionOrchestrator:
             session_name=paths.session_id,
             preset_id=self.capture_preset.preset_id,
             preset_label=self.capture_preset.label,
+            diagnostics_mode=self.capture_preset.diagnostics_mode,
+            live_stutter_detection=True,
         )
         created_at = datetime.now(timezone.utc)
         try:
@@ -277,6 +323,19 @@ class SessionOrchestrator:
             if isinstance(exc, SessionError):
                 raise
             raise SessionError(f"計測状態を初期化できません: {exc}") from exc
+
+        wpr_handle: WprCaptureHandle | None = None
+        wpr_start_error: str | None = None
+        if self.capture_preset.diagnostics_mode == "stutter_light":
+            try:
+                wpr_handle = self.wpr_collector.start(
+                    paths.session_id,
+                    cleanup_etl_path=paths.directory / "wpr_aborted.etl",
+                )
+            except Exception as exc:
+                # WPR is an optional diagnostic source. Preserve the established
+                # PresentMon capture even when its platform adapter fails.
+                wpr_start_error = f"WPRを開始できません: {type(exc).__name__}"
         try:
             # The session files may take time to create on a slow disk. Check
             # immediately before launching PresentMon as well as at selection
@@ -291,29 +350,46 @@ class SessionOrchestrator:
             if not isinstance(collector_handle, CaptureHandle):
                 raise CaptureError("collectorが無効なCaptureHandleを返しました")
         except Exception as exc:
+            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle)
             failed_at = datetime.now(timezone.utc)
-            self._write_manifest(paths, identity, request, "failed", created_at, failed_at)
-            self._write_status(paths, identity, "failed", created_at, failed_at, exc)
+            self._write_manifest(
+                paths, identity, request, "failed", created_at, failed_at,
+                wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+            )
+            self._write_status(
+                paths, identity, "failed", created_at, failed_at, exc,
+                wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+            )
             if isinstance(exc, SessionError):
                 raise
             raise SessionError(f"PresentMonを起動できません: {exc}") from exc
 
         started_at = getattr(collector_handle, "started_at", datetime.now(timezone.utc))
-        handle = SessionHandle(paths, request, collector_handle, started_at)
+        handle = SessionHandle(
+            paths, request, collector_handle, started_at,
+            wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
+        )
         self._active = handle
         try:
-            self._write_manifest(paths, identity, request, "capturing", created_at, started_at)
-            self._write_status(paths, identity, "capturing", created_at, started_at)
+            self._write_manifest(paths, identity, request, "capturing", created_at, started_at, wpr_handle=wpr_handle, wpr_start_error=wpr_start_error)
+            self._write_status(paths, identity, "capturing", created_at, started_at, wpr_handle=wpr_handle, wpr_start_error=wpr_start_error)
         except (SessionError, OSError, ValueError, TypeError) as exc:
             self._active = None
             try:
                 self.collector.stop(collector_handle, timeout_seconds=1.0)
             except Exception:
                 pass
+            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle)
             failed_at = datetime.now(timezone.utc)
             try:
-                self._write_manifest(paths, identity, request, "failed", created_at, failed_at)
-                self._write_status(paths, identity, "failed", created_at, failed_at, exc)
+                self._write_manifest(paths, identity, request, "failed", created_at, failed_at,
+                                     wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                                     wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error)
+                self._write_status(paths, identity, "failed", created_at, failed_at, exc,
+                                   wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                                   wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error)
             except Exception:
                 # Preserve the original startup error; the best-effort cleanup
                 # above is more important than masking it with a disk error.
@@ -335,9 +411,33 @@ class SessionOrchestrator:
                 "stopping",
                 handle.started_at,
                 datetime.now(timezone.utc),
+                wpr_handle=handle.wpr_handle,
+                wpr_quality=handle.wpr_quality,
+                wpr_start_error=handle.wpr_start_error,
+                wpr_stop_error=handle.wpr_stop_error,
             )
-            artifact = self.collector.stop(handle.collector_handle, timeout_seconds)
+            try:
+                artifact = self.collector.stop(handle.collector_handle, timeout_seconds)
+            finally:
+                handle.wpr_quality, handle.wpr_stop_error = self._stop_wpr(handle.paths, handle.wpr_handle)
+                handle.wpr_stopped = handle.wpr_handle is not None
             self._validate_artifact(artifact)
+            self._persist_live_metadata(handle, artifact)
+            try:
+                self._process_etw(handle, artifact)
+            except Exception as exc:
+                status = f"post_capture_failure:{type(exc).__name__}"
+                handle.etw_extraction_result = EtwExtractionResult(status, None, None, None)
+                handle.etw_normalization_quality = EtwNormalizationQuality(
+                    status, (), ("cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"), 0, 0,
+                )
+                if handle.clock_alignment is not None:
+                    handle.etw_correlation = correlate_stutter_candidates(
+                        artifact.stutter_candidates, (), handle.clock_alignment,
+                        source_status=status,
+                        capture_start_utc_ns=self._etw_capture_bounds(handle)[0],
+                        capture_stop_utc_ns=self._etw_capture_bounds(handle)[1],
+                    )
             handle.state = "analyzing"
             self._write_status(
                 handle.paths,
@@ -346,6 +446,10 @@ class SessionOrchestrator:
                 handle.started_at,
                 datetime.now(timezone.utc),
                 artifact=artifact,
+                wpr_handle=handle.wpr_handle,
+                wpr_quality=handle.wpr_quality,
+                wpr_start_error=handle.wpr_start_error,
+                wpr_stop_error=handle.wpr_stop_error,
             )
             status_values = self._read_status_values(handle.paths)
             capture = self._read_capture(
@@ -355,7 +459,10 @@ class SessionOrchestrator:
             )
             analysis = self.analysis_pipeline.run(capture)
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
-            warnings = _artifact_warnings(artifact)
+            warnings = _artifact_warnings(artifact) + _diagnostic_warnings(
+                handle.wpr_quality, handle.wpr_start_error, handle.wpr_stop_error,
+                handle.etw_normalization_quality,
+            )
             self.store.write_json(
                 handle.paths.analysis_path,
                 {
@@ -368,6 +475,17 @@ class SessionOrchestrator:
                     "warnings": list(warnings),
                     "summary": asdict(analysis.summary),
                     "stutter_candidates": [asdict(item) for item in analysis.stutter_candidates],
+                    "live_stutter_candidates": [asdict(item) for item in artifact.stutter_candidates],
+                    "live_capture_quality": asdict(artifact.live_quality) if artifact.live_quality else None,
+                    "clock_sync_path": handle.paths.clock_sync_path.name,
+                    "stutter_candidates_path": handle.paths.stutter_candidates_path.name,
+                    "wpr_quality": _wpr_quality_json(
+                        handle.wpr_quality, handle.wpr_handle, handle.wpr_start_error,
+                        handle.wpr_stop_error,
+                    ),
+                    "etw_normalization": asdict(handle.etw_normalization_quality) if handle.etw_normalization_quality else None,
+                    "etw_extraction": asdict(handle.etw_extraction_result) if handle.etw_extraction_result else None,
+                    "etw_correlation": asdict(handle.etw_correlation) if handle.etw_correlation else None,
                     "missing_telemetry": list(analysis.missing_telemetry),
                     "diagnostic": asdict(diagnostic),
                 },
@@ -396,6 +514,10 @@ class SessionOrchestrator:
                 handle.started_at,
                 completed_at,
                 artifact=artifact,
+                wpr_handle=handle.wpr_handle,
+                wpr_quality=handle.wpr_quality,
+                wpr_start_error=handle.wpr_start_error,
+                wpr_stop_error=handle.wpr_stop_error,
             )
             self._write_status(
                 handle.paths,
@@ -404,6 +526,10 @@ class SessionOrchestrator:
                 handle.started_at,
                 completed_at,
                 artifact=artifact,
+                wpr_handle=handle.wpr_handle,
+                wpr_quality=handle.wpr_quality,
+                wpr_start_error=handle.wpr_start_error,
+                wpr_stop_error=handle.wpr_stop_error,
             )
             platform_manifest: RunManifest | None = None
             frame_time_view: FrameTimeView | None = None
@@ -441,6 +567,10 @@ class SessionOrchestrator:
                 platform_manifest,
                 frame_time_view,
                 platform_reanalysis,
+                handle.wpr_quality,
+                handle.etw_correlation,
+                handle.etw_normalization_quality,
+                handle.etw_extraction_result,
             )
         except Exception as exc:
             handle.state = "failed"
@@ -457,6 +587,10 @@ class SessionOrchestrator:
                     handle.started_at,
                     failed_at,
                     artifact=failed_artifact,
+                    wpr_handle=handle.wpr_handle,
+                    wpr_quality=handle.wpr_quality,
+                    wpr_start_error=handle.wpr_start_error,
+                    wpr_stop_error=handle.wpr_stop_error,
                 )
             except Exception as write_error:
                 manifest_error = write_error
@@ -469,6 +603,10 @@ class SessionOrchestrator:
                     failed_at,
                     exc,
                     artifact=failed_artifact,
+                    wpr_handle=handle.wpr_handle,
+                    wpr_quality=handle.wpr_quality,
+                    wpr_start_error=handle.wpr_start_error,
+                    wpr_stop_error=handle.wpr_stop_error,
                 )
             except Exception as write_error:
                 status_error = write_error
@@ -486,6 +624,194 @@ class SessionOrchestrator:
             raise SessionError(f"計測結果を解析できません: {exc}") from exc
         finally:
             self._active = None
+
+    def _stop_wpr(
+        self, paths: SessionPaths, wpr_handle: WprCaptureHandle | None
+    ) -> tuple[WprCaptureQuality | None, str | None]:
+        if wpr_handle is None:
+            return None, None
+        try:
+            quality = self.wpr_collector.stop(wpr_handle, paths.wpr_etl_path)
+        except Exception as exc:
+            return None, f"WPR停止処理で例外が発生しました: {type(exc).__name__}"
+        try:
+            self.store.write_json(paths.wpr_quality_path, _wpr_quality_json(quality, wpr_handle, None))
+        except Exception:
+            # The same bounded facts are also written into the session manifest.
+            pass
+        return quality, None
+
+    def _persist_live_metadata(self, handle: SessionHandle, artifact: CaptureArtifact) -> None:
+        capture_sha256, capture_size = _file_digest(handle.paths.capture_path)
+        if handle.request.diagnostics_mode == "stutter_light" and handle.wpr_handle is None:
+            try:
+                self.store.write_json(
+                    handle.paths.wpr_quality_path,
+                    _wpr_quality_json(None, None, handle.wpr_start_error) or {
+                        "status": "wpr_unavailable", "started": False,
+                    },
+                )
+            except SessionError:
+                pass
+        wpr_anchors = list(handle.wpr_handle.clock_anchors if handle.wpr_handle else ())
+        if handle.wpr_quality is not None:
+            wpr_anchors.extend(handle.wpr_quality.clock_anchors)
+        anchors = list(artifact.clock_anchors) + wpr_anchors
+        frequencies = {
+            value for value in (
+                artifact.qpc_frequency,
+                handle.wpr_handle.qpc_frequency if handle.wpr_handle else None,
+            ) if value is not None
+        }
+        frequency = next(iter(frequencies)) if len(frequencies) == 1 else None
+        alignment = fit_qpc_utc_alignment(anchors, frequency or 0)
+        handle.clock_alignment = alignment
+        first_qpc = artifact.live_quality.first_sample_qpc if artifact.live_quality else None
+        mapped_first_sample = None
+        if first_qpc is not None and alignment.valid:
+            try:
+                mapped_first_sample = alignment.map_ticks(first_qpc)
+            except Exception:
+                mapped_first_sample = None
+        self.store.write_json(
+            handle.paths.clock_sync_path,
+            {
+                "schema_version": 1,
+                "source_clock_domain": "windows_qpc",
+                "target_clock_domain": "windows_utc",
+                "qpc_frequency": frequency,
+                "presentmon_started_at": artifact.started_at,
+                "presentmon_stopped_at": artifact.ended_at,
+                "wpr_start_requested_at_utc_ns": (
+                    handle.wpr_handle.clock_anchors[0].reference_ns
+                    if handle.wpr_handle and handle.wpr_handle.clock_anchors else None
+                ),
+                "wpr_stop_completed_at_utc_ns": (
+                    handle.wpr_quality.clock_anchors[-1].reference_ns
+                    if handle.wpr_quality and handle.wpr_quality.clock_anchors else None
+                ),
+                "first_presentmon_sample_qpc": first_qpc,
+                "first_presentmon_sample_utc_ns": mapped_first_sample,
+                "presentmon_raw_sha256": capture_sha256,
+                "presentmon_raw_size_bytes": capture_size,
+                "anchors": [asdict(anchor) for anchor in anchors],
+                "alignment": asdict(alignment),
+            },
+        )
+        candidate_rows = []
+        for candidate in artifact.stutter_candidates:
+            row = asdict(candidate)
+            row["timestamp_utc_ns"] = None
+            if alignment.valid:
+                try:
+                    row["timestamp_utc_ns"] = alignment.map_ticks(candidate.qpc_ticks)
+                except Exception:
+                    pass
+            candidate_rows.append(row)
+        self.store.write_json(
+            handle.paths.stutter_candidates_path,
+            {
+                "schema_version": 1,
+                "clock_domain": "windows_qpc",
+                "qpc_frequency": frequency,
+                "source_capture_sha256": capture_sha256,
+                "events": candidate_rows,
+                "quality": asdict(artifact.live_quality) if artifact.live_quality else None,
+            },
+        )
+
+    def _process_etw(self, handle: SessionHandle, artifact: CaptureArtifact) -> None:
+        if handle.request.diagnostics_mode != "stutter_light":
+            return
+        if handle.wpr_handle is None:
+            status = "wpr_start_failed" if handle.wpr_start_error else "wpr_unavailable"
+            handle.etw_normalization_quality = EtwNormalizationQuality(
+                status, (), ("cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"), 0, 0,
+            )
+            handle.etw_correlation = correlate_stutter_candidates(
+                artifact.stutter_candidates, (), handle.clock_alignment or fit_qpc_utc_alignment((), 0),
+                source_status=status,
+            )
+            return
+        if handle.wpr_quality is None or handle.wpr_quality.status not in {"stopped", "stopped_after_retry"} or not handle.wpr_quality.etl_path:
+            status = handle.wpr_quality.status if handle.wpr_quality else "wpr_stop_unavailable"
+            handle.etw_normalization_quality = EtwNormalizationQuality(
+                status, (), ("cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"), 0, 0,
+            )
+            handle.etw_correlation = correlate_stutter_candidates(
+                artifact.stutter_candidates, (), handle.clock_alignment or fit_qpc_utc_alignment((), 0),
+                source_status=status,
+                capture_start_utc_ns=self._etw_capture_bounds(handle)[0],
+                capture_stop_utc_ns=self._etw_capture_bounds(handle)[1],
+            )
+            return
+        handle.etw_extraction_result = self.etw_adapter.extract(
+            Path(handle.wpr_quality.etl_path),
+            handle.paths.etw_raw_directory,
+            target_executable=PureWindowsPath(
+                handle.request.process_identity.executable_path or handle.request.process_identity.name
+            ).name,
+        )
+        if handle.etw_extraction_result.status != "extracted":
+            handle.etw_normalization_quality = EtwNormalizationQuality(
+                handle.etw_extraction_result.status,
+                (),
+                ("cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"),
+                0,
+                0,
+            )
+            handle.etw_correlation = correlate_stutter_candidates(
+                artifact.stutter_candidates, (), handle.clock_alignment or fit_qpc_utc_alignment((), 0),
+                source_status=handle.etw_extraction_result.status,
+                capture_start_utc_ns=self._etw_capture_bounds(handle)[0],
+                capture_stop_utc_ns=self._etw_capture_bounds(handle)[1],
+            )
+            return
+        handle.etw_normalization_quality = self.etw_normalizer.normalize(
+            handle.paths.etw_raw_directory,
+            handle.paths.etw_normalized_path,
+            source_artifact_sha256=handle.wpr_quality.etl_sha256,
+        )
+        handle.etw_correlation = correlate_stutter_candidates(
+            artifact.stutter_candidates,
+            iter_normalized_records(handle.paths.etw_normalized_path)
+            if handle.paths.etw_normalized_path.is_file() else (),
+            handle.clock_alignment or fit_qpc_utc_alignment((), 0),
+            available_categories=handle.etw_normalization_quality.available_categories,
+            source_status=handle.etw_normalization_quality.status,
+            capture_start_utc_ns=self._etw_capture_bounds(handle)[0],
+            capture_stop_utc_ns=self._etw_capture_bounds(handle)[1],
+        )
+
+    @staticmethod
+    def _etw_capture_bounds(handle: SessionHandle) -> tuple[int | None, int | None]:
+        """Return conservative coverage bounds from the owned WPR QPC anchors."""
+
+        if (
+            handle.wpr_handle is None
+            or not handle.wpr_handle.started
+            or not handle.wpr_handle.start_confirmed
+            or handle.wpr_quality is None
+            or handle.clock_alignment is None
+            or not handle.clock_alignment.valid
+        ):
+            return None, None
+        start = next(
+            (anchor for anchor in reversed(handle.wpr_handle.clock_anchors)
+             if anchor.label in {"wpr_started", "wpr_start_verified_after_timeout"}),
+            None,
+        )
+        stop = next(
+            (anchor for anchor in handle.wpr_quality.clock_anchors
+             if anchor.label == "wpr_stop_requested"),
+            None,
+        )
+        if start is None or stop is None:
+            return None, None
+        try:
+            return handle.clock_alignment.map_ticks(start.source_ticks), handle.clock_alignment.map_ticks(stop.source_ticks)
+        except Exception:
+            return None, None
 
     def _read_capture(
         self,
@@ -505,7 +831,11 @@ class SessionOrchestrator:
         except OSError as exc:
             raise SessionError(f"PresentMonのCSVを確認できません: {exc}") from exc
         try:
-            return self.csv_reader.read(actual, expected_process_id=expected_process_id)
+            return self.csv_reader.read(
+                actual,
+                expected_process_id=expected_process_id,
+                qpc_frequency=artifact.qpc_frequency,
+            )
         except CsvReadError:
             raise
         except (TypeError, ValueError) as exc:
@@ -536,6 +866,10 @@ class SessionOrchestrator:
         updated_at: datetime,
         *,
         artifact: CaptureArtifact | None = None,
+        wpr_handle: WprCaptureHandle | None = None,
+        wpr_quality: WprCaptureQuality | None = None,
+        wpr_start_error: str | None = None,
+        wpr_stop_error: str | None = None,
     ) -> None:
         self.store.write_json(
             paths.manifest_path,
@@ -553,7 +887,16 @@ class SessionOrchestrator:
                     "terminate_on_process_exit": request.terminate_on_process_exit,
                     "preset_id": request.preset_id,
                     "preset_label": request.preset_label,
+                    "diagnostics_mode": request.diagnostics_mode,
+                    "live_stutter_detection": request.live_stutter_detection,
                     "collector": _collector_json(self.collector),
+                },
+                "diagnostics": _wpr_quality_json(wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error),
+                "diagnostics_artifacts": {
+                    "etl_path": paths.wpr_etl_path.name if wpr_handle else None,
+                    "normalizer_path": paths.etw_normalized_path.name if paths.etw_normalized_path.is_file() else None,
+                    "clock_sync_path": paths.clock_sync_path.name if paths.clock_sync_path.is_file() else None,
+                    "stutter_candidates_path": paths.stutter_candidates_path.name if paths.stutter_candidates_path.is_file() else None,
                 },
                 "analysis": {
                     "output_path": paths.analysis_path.name,
@@ -573,6 +916,10 @@ class SessionOrchestrator:
         error: BaseException | None = None,
         *,
         artifact: CaptureArtifact | None = None,
+        wpr_handle: WprCaptureHandle | None = None,
+        wpr_quality: WprCaptureQuality | None = None,
+        wpr_start_error: str | None = None,
+        wpr_stop_error: str | None = None,
     ) -> None:
         self.store.write_json(
             paths.status_path,
@@ -584,6 +931,7 @@ class SessionOrchestrator:
                 "updated_at": updated_at,
                 "process": _identity_json(identity),
                 "artifact": _artifact_json(artifact) if artifact else None,
+                "diagnostics": _wpr_quality_json(wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error),
                 "error": {"type": type(error).__name__, "message": str(error)} if error else None,
             },
         )
@@ -598,6 +946,19 @@ def _identity_json(identity: ProcessIdentity) -> dict[str, Any]:
     }
 
 
+def _file_digest(path: Path) -> tuple[str | None, int | None]:
+    digest = hashlib.sha256()
+    size = 0
+    try:
+        with path.open("rb") as stream:
+            for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                digest.update(chunk)
+                size += len(chunk)
+    except OSError:
+        return None, None
+    return digest.hexdigest(), size
+
+
 def _artifact_json(artifact: CaptureArtifact) -> dict[str, Any]:
     return {
         "output_path": artifact.output_path.name,
@@ -607,7 +968,58 @@ def _artifact_json(artifact: CaptureArtifact) -> dict[str, Any]:
         "forced_termination": artifact.forced_termination,
         "stdout": artifact.stdout,
         "stderr": artifact.stderr,
+        "live_capture_quality": asdict(artifact.live_quality) if artifact.live_quality else None,
+        "qpc_frequency": artifact.qpc_frequency,
+        "live_stutter_candidate_count": len(artifact.stutter_candidates),
+        "clock_anchors": [asdict(item) for item in artifact.clock_anchors],
     }
+
+
+def _wpr_quality_json(
+    quality: WprCaptureQuality | None,
+    handle: WprCaptureHandle | None,
+    start_error: str | None,
+    stop_error: str | None = None,
+) -> dict[str, Any] | None:
+    if quality is not None:
+        result = asdict(quality)
+    elif handle is not None:
+        result = {
+            "status": handle.status,
+            "started": handle.started,
+            "stopped": False,
+            "instance_name": handle.instance_name,
+            "profile": handle.profile_path.name,
+            "profile_sha256": handle.profile_sha256 or None,
+            "logging_mode": "memory_circular",
+            "system_buffer_size_kb": 256,
+            "system_buffer_count": 128,
+            "reserved_buffer_bytes": 256 * 1024 * 128,
+            "measured_buffer_memory_bytes": None,
+            "buffer_memory_status": "configured_capacity_only",
+            "lost_buffers": None,
+            "lost_buffers_status": "unknown",
+            "wpr_version": handle.wpr_version,
+            "start_elapsed_ms": handle.start_elapsed_ms,
+            "stop_elapsed_ms": None,
+            "etl_path": None,
+            "etl_size_bytes": None,
+            "etl_sha256": None,
+            "events_lost": None,
+            "events_lost_status": "unknown",
+            "message": handle.message,
+            "capture_duration_ms": None,
+            "clock_anchors": [asdict(anchor) for anchor in handle.clock_anchors],
+        }
+    elif start_error:
+        result = {"status": "start_failed", "started": False, "stopped": False, "message": start_error}
+    else:
+        return None
+    if stop_error:
+        result["stop_error"] = stop_error
+    if start_error:
+        result["start_error"] = start_error
+    return result
 
 
 def _artifact_warnings(artifact: CaptureArtifact) -> tuple[str, ...]:
@@ -616,6 +1028,38 @@ def _artifact_warnings(artifact: CaptureArtifact) -> tuple[str, ...]:
         warnings.append(f"PresentMonが終了コード{artifact.returncode}を返しました。CSVは部分的な可能性があります。")
     if artifact.forced_termination:
         warnings.append("PresentMonの停止がタイムアウトしたため、強制終了しました。")
+    if artifact.live_quality is not None and artifact.live_quality.status != "available":
+        warnings.append(f"PresentMonのリアルタイム検知品質: {artifact.live_quality.status}.")
+    if (
+        artifact.live_quality is not None
+        and artifact.live_quality.presentmon_events_lost is not None
+        and artifact.live_quality.presentmon_events_lost > 0
+    ):
+        warnings.append(
+            "PresentMonがETW event lossを"
+            f"{artifact.live_quality.presentmon_events_lost:,}件報告しました。"
+            "フレームイベントが一部欠落している可能性があります。"
+        )
+    if artifact.live_quality is not None and artifact.live_quality.candidates_dropped:
+        warnings.append(f"スタッター候補{artifact.live_quality.candidates_dropped}件を上限のため保持できませんでした。")
+    return tuple(warnings)
+
+
+def _diagnostic_warnings(
+    quality: WprCaptureQuality | None,
+    start_error: str | None,
+    stop_error: str | None,
+    normalization: EtwNormalizationQuality | None,
+) -> tuple[str, ...]:
+    warnings: list[str] = []
+    if start_error:
+        warnings.append(start_error)
+    if quality is not None and quality.status not in {"stopped", "stopped_after_retry"}:
+        warnings.append(f"WPR/ETW診断を利用できません: {quality.status}（PresentMon計測は継続しました）。")
+    if stop_error:
+        warnings.append(stop_error)
+    if normalization is not None and normalization.status not in {"available", "partial"}:
+        warnings.append(f"ETWの停止後正規化を利用できません: {normalization.status}.")
     return tuple(warnings)
 
 

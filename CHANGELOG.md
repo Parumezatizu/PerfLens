@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Added one-process PresentMon stdout teeing, bounded live stutter-candidate
+  detection, QPC/UTC clock validation, optional circular WPR Stutter Light
+  capture, immutable ETL quality/provenance, and post-stop TraceProcessing
+  normalization/correlation. Windows stderr decoding now retains PresentMon's
+  reported ETW event-loss count and surfaces it in CLI/GUI completion warnings;
+  successful scoped WPR stop retries are reported as success. The current
+  WPR/extractor path was verified with zero WPR event/buffer loss; a current
+  live-frame detector run remains unconfirmed because short desktop retries
+  emitted no PresentMon rows. Forced termination can bypass exit cleanup and
+  remains a documented WPR lifecycle limitation. TraceProcessing packaging
+  is opt-in pending redistribution review.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized

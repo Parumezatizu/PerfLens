@@ -83,8 +83,9 @@ def _result() -> ReanalysisResult:
 
 
 def test_builtin_and_custom_capture_presets_are_deterministic(tmp_path: Path) -> None:
-    assert tuple(item.preset_id for item in builtin_capture_presets()) == ("standard", "compatibility")
+    assert tuple(item.preset_id for item in builtin_capture_presets()) == ("standard", "compatibility", "stutter_light")
     assert get_capture_preset("compatibility").v2_metrics is False
+    assert get_capture_preset("stutter_light").diagnostics_mode == "stutter_light"
     path = tmp_path / "preset.json"
     path.write_text(
         json.dumps(
@@ -99,6 +100,11 @@ def test_builtin_and_custom_capture_presets_are_deterministic(tmp_path: Path) ->
     )
 
     assert load_capture_preset(path) == CapturePreset("custom", "Custom", False, True)
+
+
+def test_capture_preset_rejects_non_string_diagnostics_mode() -> None:
+    with pytest.raises(AutomationError, match="diagnostics_mode"):
+        CapturePreset("bad-mode", "Bad mode", diagnostics_mode=[])
 
 
 def test_threshold_rules_trigger_clear_and_explicitly_unavailable() -> None:

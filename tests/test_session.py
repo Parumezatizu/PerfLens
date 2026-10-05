@@ -1,18 +1,35 @@
 from __future__ import annotations
 
 import json
+import gzip
+import hashlib
 import shutil
+from types import SimpleNamespace
 from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
 
-from perflens.collector import CaptureArtifact, CaptureHandle, CaptureRequest
+from perflens.collector import (
+    CaptureArtifact,
+    CaptureHandle,
+    CaptureRequest,
+    LiveCaptureQuality,
+)
+from perflens.clock_sync import ClockAnchor
 from perflens.automation import CapturePreset
 from perflens.artifact_store import FilesystemArtifactStore
 from perflens.processes import ProcessCandidate, ProcessIdentity
-from perflens.session import SessionError, SessionOrchestrator
+from perflens.session import (
+    SessionError,
+    SessionOrchestrator,
+    _artifact_warnings,
+    _diagnostic_warnings,
+)
 from perflens.status_reader import StatusReader
+from perflens.etw_correlation import EtwExtractionResult
+from perflens.stutter_detector import StutterCandidate
+from perflens.wpr_collector import WprCaptureHandle, WprCaptureQuality
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -56,6 +73,75 @@ class FakeCollector:
         )
 
 
+class LiveFakeCollector(FakeCollector):
+    def stop(self, handle: CaptureHandle, timeout_seconds: float = 10.0) -> CaptureArtifact:
+        assert self.started is handle
+        shutil.copyfile(self.fixture, handle.request.output_path)
+        return CaptureArtifact(
+            handle.request.output_path,
+            0,
+            handle.started_at,
+            datetime.now(timezone.utc),
+            stutter_candidates=(StutterCandidate(1, 60, 4321, 20_000, 67.0, 16.7, 25.0, 30.0, 4.0),),
+            qpc_frequency=10_000,
+            clock_anchors=(
+                ClockAnchor(0, 1_800_000_000_000_000_000, 100, "presentmon_start"),
+                ClockAnchor(30_000, 1_800_000_003_000_000_000, 100, "presentmon_stop"),
+            ),
+        )
+
+
+class FakeWprCollector:
+    def start(self, session_id: str, *, cleanup_etl_path: Path | None = None) -> WprCaptureHandle:
+        profile = Path("StutterLight.wprp")
+        return WprCaptureHandle(
+            f"PerfLens-{session_id[-8:]}", profile, "a" * 64, True, "started", None,
+            1_800_000_000_010_000_000, 4.0, 10_000,
+            (ClockAnchor(100, 1_800_000_000_010_000_000, 100, "wpr_started"),),
+        )
+
+    def stop(self, handle: WprCaptureHandle, etl_path: Path) -> WprCaptureQuality:
+        etl_path.write_bytes(b"test ETL raw bytes")
+        return WprCaptureQuality(
+            status="stopped",
+            started=True,
+            stopped=True,
+            instance_name=handle.instance_name,
+            profile=handle.profile_path.name,
+            profile_sha256=handle.profile_sha256,
+            logging_mode="memory_circular",
+            system_buffer_size_kb=256,
+            system_buffer_count=128,
+            reserved_buffer_bytes=32 * 1024 * 1024,
+            start_elapsed_ms=4.0,
+            stop_elapsed_ms=5.0,
+            etl_path=str(etl_path),
+            etl_size_bytes=etl_path.stat().st_size,
+            etl_sha256=hashlib.sha256(etl_path.read_bytes()).hexdigest(),
+            events_lost=0,
+            events_lost_status="reported",
+            clock_anchors=(
+                ClockAnchor(30_090, 1_800_000_003_009_000_000, 100, "wpr_stop_requested"),
+                ClockAnchor(30_100, 1_800_000_003_010_000_000, 100, "wpr_stop_completed"),
+            ),
+        )
+
+
+class FakeTraceProcessingAdapter:
+    def extract(self, etl_path: Path, output_directory: Path, *, target_executable: str) -> EtwExtractionResult:
+        assert etl_path.is_file()
+        assert target_executable == "game.exe"
+        output_directory.mkdir(parents=True)
+        center = "2027-01-15T08:00:02.000000Z"
+        with gzip.open(output_directory / "hard_faults.jsonl.gz", "wt", encoding="utf-8") as stream:
+            stream.write(json.dumps({"timestamp_utc": "2027-01-15T08:00:01.990000Z", "process_id": 4321}) + "\n")
+        with gzip.open(output_directory / "memory_utilization.jsonl.gz", "wt", encoding="utf-8") as stream:
+            stream.write(json.dumps({"timestamp_utc": "2027-01-15T08:00:01.000000Z"}) + "\n")
+            stream.write(json.dumps({"timestamp_utc": "2027-01-15T08:00:03.000000Z"}) + "\n")
+        assert center
+        return EtwExtractionResult("extracted", str(output_directory), 0, 2.0)
+
+
 def identity() -> ProcessIdentity:
     return ProcessIdentity(
         pid=4321,
@@ -72,6 +158,7 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     handle = orchestrator.start(identity())
 
     assert handle.state == "capturing"
+    assert handle.request.live_stutter_detection is True
     assert orchestrator.active_session is handle
     capturing_status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
     assert capturing_status["state"] == "capturing"
@@ -162,6 +249,69 @@ def test_session_applies_named_capture_preset_to_request_and_manifest(tmp_path: 
     assert manifest["capture"]["preset_id"] == "compatibility"
     assert manifest["capture"]["preset_label"] == "互換"
     assert manifest["capture"]["v2_metrics"] is False
+
+
+def test_session_integrates_wpr_etl_and_post_capture_etw_correlation(tmp_path: Path) -> None:
+    platform_store = FilesystemArtifactStore(tmp_path / "platform")
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        LiveFakeCollector(),
+        platform_store=platform_store,
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=FakeWprCollector(),  # type: ignore[arg-type]
+        etw_adapter=FakeTraceProcessingAdapter(),  # type: ignore[arg-type]
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+
+    assert result.paths.wpr_etl_path.read_bytes() == b"test ETL raw bytes"
+    assert result.paths.etw_normalized_path.is_file()
+    assert result.paths.clock_sync_path.is_file()
+    assert result.paths.stutter_candidates_path.is_file()
+    assert result.wpr_quality is not None and result.wpr_quality.status == "stopped"
+    assert result.etw_correlation is not None
+    assert result.etw_correlation.status == "available"
+    assert result.etw_correlation.candidates[0].confidence == "low"
+    assert result.etw_correlation.candidates[0].supporting_evidence
+    normalized_record = json.loads(result.paths.etw_normalized_path.read_text(encoding="utf-8").splitlines()[0])
+    assert normalized_record["source_artifact_sha256"] == result.wpr_quality.etl_sha256
+    manifest = result.platform_manifest
+    assert manifest is not None
+    wpr_artifact = next(item for item in manifest.artifacts if item.source == "wpr")
+    assert wpr_artifact.role == "raw_capture"
+    assert wpr_artifact.size_bytes == len(b"test ETL raw bytes")
+    assert wpr_artifact.sha256 == hashlib.sha256(b"test ETL raw bytes").hexdigest()
+
+
+def test_wpr_unavailable_does_not_fail_presentmon_session(tmp_path: Path) -> None:
+    class UnavailableWprCollector:
+        def start(self, _session_id: str, *, cleanup_etl_path: Path | None = None) -> WprCaptureHandle:
+            return WprCaptureHandle(
+                "PerfLens-12345678", Path("StutterLight.wprp"), "", False, "access_denied",
+                "permission denied", None, 3.0, None, (),
+            )
+
+        def stop(self, handle: WprCaptureHandle, _etl_path: Path) -> WprCaptureQuality:
+            return WprCaptureQuality(
+                "access_denied", False, False, handle.instance_name, "StutterLight.wprp", None,
+                "memory_circular", 256, 128, 32 * 1024 * 1024, 3.0, None, None, None,
+                None, None, "unknown", "permission denied",
+            )
+
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions", FakeProvider(), FakeCollector(),
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=UnavailableWprCollector(),  # type: ignore[arg-type]
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+
+    assert result.analysis.summary.frame_count > 0
+    assert result.wpr_quality is not None and result.wpr_quality.status == "access_denied"
+    assert result.etw_correlation is not None
+    assert result.etw_correlation.status in {"source_unavailable", "insufficient_synchronization"}
+    assert any("WPR/ETW診断を利用できません" in item for item in result.warnings)
 
 
 def test_session_returns_v0_result_when_platform_pipeline_fails(tmp_path: Path) -> None:
@@ -360,3 +510,40 @@ def test_session_keeps_warnings_for_nonzero_or_forced_capture(tmp_path: Path) ->
     assert len(result.warnings) == 2
     analysis_document = json.loads(result.paths.analysis_path.read_text(encoding="utf-8"))
     assert len(analysis_document["warnings"]) == 2
+
+
+def test_presentmon_event_loss_is_a_capture_warning(tmp_path: Path) -> None:
+    quality = LiveCaptureQuality(
+        status="available",
+        rows_seen=100,
+        valid_timing_rows=100,
+        invalid_timing_rows=0,
+        candidates_retained=0,
+        candidates_dropped=0,
+        first_sample_qpc=1,
+        timing_column="FrameTime",
+        qpc_column="CPUStartQPC",
+        process_column="ProcessID",
+        presentmon_events_lost=45924,
+        presentmon_event_loss_status="reported_by_presentmon_stderr",
+    )
+    now = datetime.now(timezone.utc)
+    artifact = CaptureArtifact(
+        output_path=tmp_path / "capture.csv",
+        returncode=0,
+        started_at=now,
+        ended_at=now,
+        live_quality=quality,
+    )
+
+    warnings = _artifact_warnings(artifact)
+
+    assert any("45,924件" in item and "一部欠落" in item for item in warnings)
+
+
+def test_wpr_stop_retry_success_is_not_reported_as_unavailable() -> None:
+    quality = SimpleNamespace(status="stopped_after_retry")
+
+    warnings = _diagnostic_warnings(quality, None, None, None)  # type: ignore[arg-type]
+
+    assert warnings == ()

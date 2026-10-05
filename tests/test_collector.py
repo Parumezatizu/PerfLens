@@ -1,4 +1,5 @@
 import hashlib
+import io
 import os
 import signal
 import subprocess
@@ -37,6 +38,7 @@ class FakeProcess:
         self.communicate_timeouts: list[float | None] = []
         self.terminate_called = False
         self.kill_called = False
+        self.stdout = io.BytesIO()
 
     def poll(self) -> int | None:
         return self.returncode
@@ -56,6 +58,10 @@ class FakeProcess:
             raise subprocess.TimeoutExpired("PresentMon", timeout, output="after-term")
         self.returncode = self.final_returncode
         return self.stdout_value, self.stderr_value
+
+    def wait(self, timeout: float | None = None) -> int:
+        self.returncode = self.final_returncode
+        return self.returncode
 
     def terminate(self) -> None:
         self.terminate_called = True
@@ -109,6 +115,17 @@ def test_build_command_omits_disabled_flags(executable: Path, tmp_path: Path) ->
     )
     assert "--v2_metrics" not in command
     assert "--terminate_on_proc_exit" not in command
+
+
+def test_live_command_uses_one_stdout_producer_with_raw_qpc(executable: Path, tmp_path: Path) -> None:
+    collector = PresentMonCliCollector(executable)
+    request = make_request(tmp_path, live_stutter_detection=True)
+
+    command = collector.build_command(request)
+
+    assert command[1:4] == ["--process_id", "4321", "--output_stdout"]
+    assert "--qpc_time" in command
+    assert "--output_file" not in command
 
 
 def test_start_uses_shell_false_and_creates_output_parent(
@@ -182,6 +199,49 @@ def test_normal_stop_sends_sigint_and_returns_artifact(
     assert artifact.stdout == "normal stdout"
     assert artifact.stderr == "normal stderr"
     assert artifact.ended_at >= artifact.started_at
+
+
+def test_bounded_text_decodes_utf16le_windows_diagnostics() -> None:
+    output = "warning: 98589 ETW events were lost.\r\n".encode("utf-16-le")
+
+    assert collector_module._bounded_text(output) == "warning: 98589 ETW events were lost.\r\n"
+
+
+def test_live_capture_quality_reports_presentmon_etw_loss(
+    executable: Path, tmp_path: Path
+) -> None:
+    process = FakeProcess()
+
+    def popen(command: list[str], **kwargs: object) -> FakeProcess:
+        stderr_stream = kwargs["stderr"]
+        stderr_stream.write(
+            "warning: 123 ETW events were lost.".encode("utf-16-le")
+        )  # type: ignore[attr-defined]
+        return process
+
+    collector = PresentMonCliCollector(executable, popen_factory=popen)
+    handle = collector.start(make_request(tmp_path, live_stutter_detection=True))
+
+    artifact = collector.stop(handle)
+
+    assert artifact.live_quality is not None
+    assert artifact.live_quality.presentmon_events_lost == 123
+    assert artifact.live_quality.presentmon_event_loss_status == "reported_by_presentmon_stderr"
+    assert artifact.stderr == "warning: 123 ETW events were lost."
+
+
+@pytest.mark.parametrize(
+    ("message", "expected"),
+    (
+        ("warning: 45924 ETW events were lost.", 45924),
+        ("warning: 45,924 ETW events were lost.", 45924),
+        ("warning: 9,85 ETW events were lost.", None),
+    ),
+)
+def test_presentmon_lost_event_count_accepts_only_valid_grouping(
+    message: str, expected: int | None
+) -> None:
+    assert collector_module._presentmon_lost_events(message) == expected
 
 
 def test_stop_timeout_terminates_only_child_and_limits_output(
@@ -335,6 +395,15 @@ def test_capture_request_rejects_invalid_session_name(tmp_path: Path) -> None:
         )
 
 
+def test_capture_request_rejects_non_string_diagnostics_mode(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="diagnostics_mode"):
+        CaptureRequest(
+            ProcessIdentity(1, "game.exe"),
+            tmp_path / "capture.csv",
+            diagnostics_mode=[],  # type: ignore[arg-type]
+        )
+
+
 def test_expected_executable_sha256_is_verified_before_start(
     executable: Path, tmp_path: Path
 ) -> None:
@@ -361,3 +430,81 @@ def test_expected_executable_sha256_rejects_tampering(
 
     with pytest.raises(CaptureError, match="SHA-256"):
         collector.start(make_request(tmp_path))
+
+
+def test_live_capture_tees_original_csv_and_detects_hitch(executable: Path, tmp_path: Path) -> None:
+    lines = ["MsBetweenPresents,CPUStartQPC,ProcessID\r\n"]
+    lines.extend(f"16.67,{index * 166667},4321\r\n" for index in range(40))
+    lines.append("50.00,6666680,4321\r\n")
+    raw_csv = "".join(lines).encode("utf-8")
+    process = FakeProcess()
+    process.stdout = io.BytesIO(raw_csv)
+    collector = PresentMonCliCollector(executable, popen_factory=lambda *args, **kwargs: process)
+    request = make_request(tmp_path, live_stutter_detection=True)
+
+    handle = collector.start(request)
+    artifact = collector.stop(handle)
+
+    assert request.output_path.read_bytes() == raw_csv
+    assert artifact.live_quality is not None
+    assert artifact.live_quality.status == "available"
+    assert artifact.live_quality.rows_seen == 41
+    assert artifact.live_quality.valid_timing_rows == 41
+    assert artifact.live_quality.first_sample_qpc == 0
+    assert len(artifact.stutter_candidates) == 1
+    assert artifact.stutter_candidates[0].frame_time_ms == 50.0
+    assert artifact.stutter_candidates[0].process_id == 4321
+
+
+def test_live_capture_accepts_presentmon_v2_stdout_frametime_header(
+    executable: Path, tmp_path: Path
+) -> None:
+    lines = ["Application,ProcessID,CPUStartQPC,FrameTime\r\n"]
+    lines.extend(f"dwm.exe,4321,{index * 166667},16.67\r\n" for index in range(40))
+    lines.append("dwm.exe,4321,6666680,50.00\r\n")
+    raw_csv = "".join(lines).encode("utf-8")
+    process = FakeProcess()
+    process.stdout = io.BytesIO(raw_csv)
+    collector = PresentMonCliCollector(executable, popen_factory=lambda *args, **kwargs: process)
+    request = make_request(tmp_path, live_stutter_detection=True)
+
+    artifact = collector.stop(collector.start(request))
+
+    assert request.output_path.read_bytes() == raw_csv
+    assert artifact.live_quality is not None
+    assert artifact.live_quality.status == "available"
+    assert artifact.live_quality.timing_column == "FrameTime"
+    assert artifact.live_quality.valid_timing_rows == 41
+    assert len(artifact.stutter_candidates) == 1
+
+
+def test_live_capture_keeps_raw_csv_when_schema_has_no_live_timing_columns(
+    executable: Path, tmp_path: Path
+) -> None:
+    raw_csv = b"ProcessID,OtherMetric\r\n4321,7\r\n"
+    process = FakeProcess()
+    process.stdout = io.BytesIO(raw_csv)
+    collector = PresentMonCliCollector(executable, popen_factory=lambda *args, **kwargs: process)
+    request = make_request(tmp_path, live_stutter_detection=True)
+
+    artifact = collector.stop(collector.start(request))
+
+    assert request.output_path.read_bytes() == raw_csv
+    assert artifact.live_quality is not None
+    assert artifact.live_quality.status == "unsupported_csv_schema"
+    assert artifact.live_quality.rows_seen == 1
+    assert artifact.stutter_candidates == ()
+
+
+def test_live_capture_refuses_existing_path_without_deleting_it(
+    executable: Path, tmp_path: Path
+) -> None:
+    request = make_request(tmp_path, live_stutter_detection=True)
+    request.output_path.parent.mkdir(parents=True, exist_ok=True)
+    request.output_path.write_bytes(b"pre-existing raw bytes")
+    collector = PresentMonCliCollector(executable, popen_factory=lambda *args, **kwargs: FakeProcess())
+
+    with pytest.raises(CaptureError, match="既に存在"):
+        collector.start(request)
+
+    assert request.output_path.read_bytes() == b"pre-existing raw bytes"

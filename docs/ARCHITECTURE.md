@@ -16,9 +16,11 @@ the raw artifacts plus versioned configuration and code. AI interprets the
 deterministic analysis output; it does not replace collection, normalization,
 or analysis.
 
-The first product remains a Windows desktop application with post-capture
-analysis. The architecture leaves room for a Windows collector and a Linux
-analysis/storage server to become separate processes later.
+The first product remains a Windows desktop application. A small PresentMon
+observer may flag frame-time candidates during capture; ETW normalization,
+correlation, and cause assessment remain post-capture work. The architecture
+leaves room for a Windows collector and a Linux analysis/storage server to
+become separate processes later.
 
 ## Current implementation (as-is)
 
@@ -29,6 +31,8 @@ standard-library Python application:
 | --- | --- | --- |
 | Process discovery | `processes.py`, Windows ctypes adapter | `ProcessProvider` and `ProcessIdentity` |
 | Collection | `collector.py`, bundled PresentMon CLI | `CaptureBackend` |
+| Live candidate detection | `collector.py`, bounded `StutterDetector` | candidate Events only; no cause analysis |
+| Optional Windows diagnostics | `wpr_collector.py`, bounded WPR Memory profile | exact-instance ownership and ETL Raw Artifact |
 | Raw/session storage | `session.py`, per-session files | `SessionStore`, raw `capture.csv` |
 | Rebuildable metadata catalog | `artifact_store.py`, `catalog.py` | `FilesystemArtifactStore`, `SQLiteCatalog` |
 | PresentMon ingestion | `csv_reader.py`, `normalizer.py` | `CsvReader`, `PresentMonNormalizer`, and `NormalizedDataset` |
@@ -40,6 +44,7 @@ standard-library Python application:
 | Visualization read models | `visualization.py` | deterministic session-browser and frame-time views over Run/Analysis data |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
+| ETW adapter | `etw_correlation.py`, optional `tools/wpr_etl/windows` TraceProcessing extractor | ETL normalization to UTC records; no TraceProcessing types in Analysis |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |
 | Local automation | `automation.py`, `cli.py`, `gui.py` | named capture presets, Raw-free JSON export, deterministic threshold evaluation |
@@ -56,6 +61,56 @@ history browser uses the rebuildable SQLite catalog as a metadata read cache
 after an initial manifest sync, with filesystem fallback when the catalog is
 unavailable or incomplete. A normalized cross-source dataset and richer
 telemetry overlays remain later work.
+
+### PresentMon live detection and WPR Light (implemented)
+
+The live path starts one bundled PresentMon v2.5.1 process with stdout and QPC
+time enabled. Its stdout bytes are teed unchanged into the session's Raw CSV
+while a bounded parser reads only frame timing, PID, and `CPUStartQPC`. The
+detector keeps at most 512 samples from a 2 second rolling window, warms up
+after 30 valid frames, and emits a candidate when frame time is at least 25 ms
+and at least 1.8 times the rolling median. Invalid values do not update its
+baseline. It records event timing and thresholds only; it does not classify a
+cause. The verified v2.5.1 option and column names are checked against the
+[upstream CLI/CSV reference](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/README-ConsoleApplication.md).
+
+The `stutter_light` preset starts an owned WPR instance in circular Memory
+mode before PresentMon. Its System Collector uses 256 KiB × 128 buffers
+(32 MiB configured capacity) and records Process/Thread, sampled CPU, Disk I/O,
+Hard Fault, DPC, and Interrupt data without stack walking, CSwitch,
+ReadyThread, or detailed File I/O. PerfLens records the live allocation when
+`xperf -loggers` can identify its exact WPR instance, and reads final lost
+event/buffer totals from `xperf -a tracestats`. It never stops an instance it
+did not start. If WPR is missing, denied, or cannot start, the PresentMon
+capture continues with an explicit degraded quality result. PresentMon's own
+reported ETW event-loss warning is kept separate from WPR loss totals and
+decoded into live-capture quality when the CLI reports it.
+
+Normal stop, startup failure, and interpreter shutdown attempt cleanup only
+for the unique PerfLens instance. A forced process termination or OS crash can
+bypass Python shutdown handlers; a separate watchdog/recovery mechanism is not
+implemented, so an abrupt crash may leave that owned WPR session recording.
+
+PresentMon and WPR anchors pair QPC with precise UTC. Post-capture correlation
+requires a validated QPC-to-UTC fit and conservative WPR start/stop bounds;
+missing synchronization or bounds refuse correlation. Quiet ETW intervals do
+not define trace coverage, and empty extractor files do not prove provider
+availability. CPU sample, disk I/O, hard fault, and DPC/ISR observations are
+presented as evidence with confidence and limits, never as proof of causality.
+The ETL remains an immutable Raw Artifact with SHA-256, size, WPR profile,
+buffer, loss, duration, and clock provenance. Legacy Runs without an ETL are
+still readable.
+
+The existing TraceProcessing C# extractor is reused through a source-neutral
+post-capture adapter. `tools/wpr_etl/windows/publish-extractor.sh` produces an
+optional self-contained Windows build at the exact development/package staging
+path, so the target PC needs no .NET SDK or runtime. The Windows distribution
+does not include that binary by default: package inclusion requires the
+explicit `PERFLENS_INCLUDE_TRACEPROCESSING=1` opt-in and a separate review of
+the Microsoft package redistribution terms. Without a staged extractor, the
+ETL is retained and normalization reports `extractor_unavailable`. `StutterDeep`
+and real-game correlation validation remain future work; Light is the only
+implemented diagnostics profile.
 
 `ReanalysisService` is the first application-level pipeline connector. It reads
 an existing Run manifest through a read-only storage boundary, selects the

@@ -10,6 +10,15 @@ GUIの計測設定から次の組み込みPresetを選べます。
 
 - `standard`: v2メトリクスを有効化し、ゲーム終了時にPresentMonを終了する。
 - `compatibility`: v2メトリクスを無効化し、互換性を優先する。
+- `stutter_light`: PresentMon live候補検知と任意のWPR Memory/ETW収集を有効化する。
+  WPRの権限不足・未導入時はPresentMon-onlyで続行し、ETW解析不可の理由を保存する。
+
+`stutter_light`では計測中に原因判定をせず、停止後にTraceProcessingでETLを正規化して
+候補前後のCPU sample、Disk I/O、Hard Fault、DPC/ISRを相関します。WindowsのTraceProcessing
+extractorは任意のself-contained build componentです。開発時は
+`tools/wpr_etl/windows/publish-extractor.sh`でstagingできます。配布物へ含める場合は
+Microsoftの再配布条件を確認したうえで`PERFLENS_INCLUDE_TRACEPROCESSING=1`を明示します。
+標準packageはETL Raw artifactを保存しつつ、extractorなしの品質状態を記録します。
 
 Preset ID、表示名、PresentMonフラグはlegacy sessionの`manifest.json`へ保存
 されます。CLIでは組み込みPresetまたは、同じ項目を持つローカルJSONを指定できます。

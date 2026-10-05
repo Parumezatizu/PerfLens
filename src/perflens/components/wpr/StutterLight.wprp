@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WindowsPerformanceRecorder Version="1.0" Author="PerfLens" Company="PerfLens">
+  <Profiles>
+    <SystemCollector Id="StutterLightSystemCollector" Name="NT Kernel Logger">
+      <BufferSize Value="256" />
+      <Buffers Value="128" />
+    </SystemCollector>
+    <SystemProvider Id="StutterLightSystemProvider">
+      <Keywords>
+        <Keyword Value="CpuConfig" />
+        <Keyword Value="ProcessThread" />
+        <Keyword Value="SampledProfile" />
+        <Keyword Value="DiskIO" />
+        <Keyword Value="DiskIOInit" />
+        <Keyword Value="HardFaults" />
+        <Keyword Value="DPC" />
+        <Keyword Value="Interrupt" />
+      </Keywords>
+    </SystemProvider>
+    <Profile Id="StutterLight.Light.Memory" Name="StutterLight" Description="PerfLens low-overhead stutter diagnostics (circular memory)" DetailLevel="Light" LoggingMode="Memory">
+      <Collectors>
+        <SystemCollectorId Value="StutterLightSystemCollector">
+          <SystemProviderId Value="StutterLightSystemProvider" />
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+    <Profile Id="StutterLight.Light.File" Name="StutterLight" Description="PerfLens low-overhead stutter diagnostics (file mode)" DetailLevel="Light" LoggingMode="File">
+      <Collectors>
+        <SystemCollectorId Value="StutterLightSystemCollector">
+          <SystemProviderId Value="StutterLightSystemProvider" />
+        </SystemCollectorId>
+      </Collectors>
+    </Profile>
+  </Profiles>
+</WindowsPerformanceRecorder>

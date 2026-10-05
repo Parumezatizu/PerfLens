@@ -84,8 +84,17 @@ and persisted again without duplicate or conflicting Derived Artifacts.
 - Complete PresentMon schema coverage and provenance.
 - Add an import-only HWiNFO adapter after its export formats and redistribution
   constraints are understood.
-- Add an ETW adapter behind a Windows-specific boundary.
+- Use the existing Windows TraceProcessing extractor behind the post-capture
+  ETW normalizer; preserve QPC clock bounds and empty-provider quality.
 - Add a Linux collector/fixture path without coupling it to Windows process APIs.
+
+`SRC-002` adds the first PresentMon/WPR diagnostic slice: live candidate events,
+optional bounded WPR Light memory capture, Raw ETL provenance, verified
+QPC/UTC synchronization, and post-stop ETW correlation. The self-contained
+TraceProcessing binary is a local staged build artifact and is not part of a
+release unless its Microsoft redistribution terms have been reviewed and the
+explicit packaging opt-in is used. WPR Deep, HWiNFO, and Linux collectors
+remain future work.
 
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained
@@ -232,8 +241,10 @@ server can reproduce analysis from the uploaded raw artifacts and versions.
 
 ## Priorities and non-goals
 
-The immediate work is Phase 1 design and a small compatibility layer. Do not
-start a Python-to-Rust rewrite, a GUI rewrite, a mandatory database, or a
-network service before the domain contracts and raw-artifact invariants are
-tested. Live overlays, automatic tuning, cloud accounts, and anti-cheat
-bypass remain outside the initial product boundary.
+The next acceptance work is an active game workload with representative
+PresentMon frames and real stutter events, then clean-machine installer and
+TraceProcessing redistribution review. Do not start a Python-to-Rust rewrite,
+a GUI rewrite, a mandatory database, or a network service before the
+domain contracts and raw-artifact invariants are tested. Live cause diagnosis,
+automatic tuning, cloud accounts, and anti-cheat bypass remain outside the
+initial product boundary.

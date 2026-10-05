@@ -247,6 +247,18 @@ def test_unsupported_timestamp_is_estimated_and_flagged(tmp_path: Path, column: 
     assert capture.quality.issues[0].code == "unsupported_timestamp"
 
 
+def test_raw_qpc_timestamps_use_the_explicit_frequency_when_available(tmp_path: Path) -> None:
+    path = tmp_path / "qpc.csv"
+    path.write_text("FrameTime,CPUStartQPC\n16,100000000\n17,100166667\n")
+
+    capture = CsvReader().read(path, qpc_frequency=10_000_000)
+
+    assert [sample.time_seconds for sample in capture.samples] == [0.0, pytest.approx(0.0166667)]
+    assert capture.columns.time_unit == "qpc_ticks"
+    assert capture.columns.time_reference == "qpc_ticks"
+    assert capture.quality.timestamp_imputed_count == 0
+
+
 @pytest.mark.parametrize("timestamp_column", ["CPUStartTime", "CPUStartTimeInMs"])
 def test_true_v2_frame_schema_and_generic_frame_semantics(tmp_path: Path, timestamp_column: str) -> None:
     path = tmp_path / "v2.csv"

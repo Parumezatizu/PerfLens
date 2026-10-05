@@ -9,6 +9,7 @@ from typing import Literal
 
 
 FrameTimeUnit = Literal["milliseconds", "seconds"]
+TimeUnit = Literal["milliseconds", "seconds", "qpc_ticks"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -25,7 +26,7 @@ class DetectedColumns:
     gpu_busy_ms: str | None = None
     process_id: str | None = None
     swap_chain: str | None = None
-    time_unit: FrameTimeUnit | None = None
+    time_unit: TimeUnit | None = None
     time_reference: str = "unknown"
     frame_time_semantics: str = "unspecified_frame_interval"
 

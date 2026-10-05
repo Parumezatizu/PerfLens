@@ -6,16 +6,22 @@ starting point when no human decision is required.
 
 ## P0
 
-- `WIN-001` **BLOCKED** — Run the real Windows PresentMon capture and execute
-  `tests/test_real_capture.py` with `PERFLENS_REAL_CSV`.
+- `WIN-001` **READY** — Verify the current live detector with a deterministic
+  Windows frame-producing target, then run `tests/test_real_capture.py` with
+  `PERFLENS_REAL_CSV` when a representative game capture is available. Recent
+  GDI/WPF/DWM desktop retries emitted no PresentMon rows.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
 ## P1
 
-- `SRC-002` **READY** — Integrate the validated Windows TraceProcessing ETW
-  source behind the existing source/normalizer boundaries without changing
-  the PresentMon path.
+- `SRC-002` **IN PROGRESS** — Integrate one-process PresentMon live candidate
+  detection, optional bounded WPR Light Raw capture, verified QPC/UTC mapping,
+  TraceProcessing normalization, and cautious post-stop correlation without
+  changing PresentMon-only compatibility. The code and unit gates are in
+  place; Windows WPR/extractor smoke passed, while current live-frame and
+  candidate generation remain unconfirmed. A real game hitch remains outside
+  the evidence collected so far.
 
 ## P2
 

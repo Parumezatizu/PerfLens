@@ -25,4 +25,4 @@ pythonpath = ["src"]
 where = ["src"]
 
 [tool.setuptools.package-data]
-perflens = ["components/presentmon/*"]
+perflens = ["components/presentmon/*", "components/wpr/*"]

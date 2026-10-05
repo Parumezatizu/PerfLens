@@ -1,56 +1,40 @@
 # PerfLens State
 
-Updated: 2026-10-03
+Updated: 2026-10-06
 
 ## Current objective
 
-Evolve the existing Windows-first PerfLens application into the local-first
-platform described in `docs/VISION.md`, while retaining raw data and keeping
-PresentMon behind collector/normalizer adapters.
+Add optional PresentMon live stutter-candidate detection and bounded WPR Light
+collection with post-stop, clock-verified ETW correlation, while retaining
+PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-Phase 1/2/4/5/6 integration is in progress. `PLAT-001`, `PLAT-002`, `PLAT-003`,
-`ANALYSIS-002`, `NORM-001`, `REANALYZE-001`, `IMPORT-001`, `REPORT-001`,
-`INTEGRATE-001`, `COMPARE-001`, `VIZ-001`, `VIZ-002`, `VIZ-003`, and `VIZ-004` are complete:
-source-neutral domain contracts, immutable filesystem artifacts, versioned Run
-manifests, a disposable SQLite metadata catalog, a deterministic versioned
-analysis report boundary, a PresentMon-to-NormalizedDataset adapter, a
-read-only reanalysis service, a safe v0 compatibility importer, deterministic
-Derived Artifact persistence, the end-to-end capture bridge, and a
-Raw-independent same-machine comparison read model, plus validated
-source-neutral visualization read models, the first post-capture frame-time
-chart, a manifest-backed local history browser, worker-backed historical Run
-reanalysis, the first two-Run comparison workflow, manifest-only history
- filters, the first read-only automation slice, completed-result GUI Raw-free
- summary export, history comparison JSON export, historical single-Run JSON
- export, both historical/current AI prompt file exports, and the catalog-backed
- history metadata cache are in place. `PERF-001` and `PERF-002` are complete:
- the repository has a reproducible large-capture benchmark, and the CSV
- profile now defines a contract-preserving optimization boundary. The next
- acceptance tasks are `WIN-001` and `PKG-001`, but both require Windows
- evidence unavailable in this Linux workspace. UI design is documented, and
-implementation can build on stable analysis/comparison/visualization
-contracts. An operational WPR ETL analysis slice (`ETL-ANALYSIS-001`) also
-established a read-only Windows TraceProcessing extractor and an offline Ubuntu
-analyzer; its capture-specific outputs stay under ignored `artifacts/wpr_etl/`
-and do not constitute the product ETW adapter.
+The source-neutral domain, immutable Raw storage, compatibility importer,
+reanalysis, comparison, visualization, automation, and catalog slices remain
+complete. `SRC-002` adds one-process PresentMon live candidate detection,
+optional WPR Memory-mode Light capture, ETL Raw provenance, QPC/UTC validation,
+and post-stop TraceProcessing normalization/correlation. A short real Windows
+desktop workload verified the integrated ETL/extractor path and zero lost
+events/buffers; active-game hitch capture and a release package carrying the
+extractor remain unverified. The extractor is staged locally and opt-in for
+packaging pending review of Microsoft's redistribution conditions.
 
 ## Baseline
 
 - Last platform commit: `acef3e7`.
 - Previous platform commit: `0195673`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
-  post-capture CSV normalization, deterministic analysis, session files, GUI,
-  CLI, and manual AI handoff.
+  optional live stutter candidates/WPR Light, post-capture CSV and ETW
+  normalization, deterministic analysis, session files, GUI/CLI, and manual AI.
 - Existing runtime: Python 3.12+, standard-library production dependencies,
   pytest development dependency, Tkinter desktop UI.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
-- Existing verification from the last code change: `355 passed, 1 skipped`; the
-  skipped test requires a real Windows CSV. Re-run gates after every code edit.
+- Prior verification baseline: `355 passed, 1 skipped`; see this task's final
+  gate results and work log for current verification.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
-  escalation rules are now committed. Local performance investigation is
-  complete; the next task is the blocked Windows capture/packaging evidence.
+  escalation rules are committed. Local CSV performance results remain
+  engineering baselines, not release guarantees.
 
 ## Design decisions in force
 
@@ -142,6 +126,13 @@ and do not constitute the product ETW adapter.
   history load rebuilds from filesystem manifests; later loads reconstruct
   the same metadata projections, and initialization/query/schema failures
   fall back to the filesystem source of truth.
+- `SRC-002` keeps one PresentMon producer for Raw stdout tee and the bounded
+  25 ms/1.8× rolling-median detector; optional WPR Light owns a unique
+  32 MiB circular buffer. Cause analysis stays post-stop and refuses
+  cross-source joins without a validated QPC/UTC fit and WPR capture bounds.
+  ETW empty categories are unavailable evidence, not proven zero activity.
+  TraceProcessing packaging is self-contained but opt-in pending redistribution
+  terms review; `StutterDeep` is not implemented.
 - UI decoration is optional and non-character; the generated candidate is not
   loaded during capture and is not release-ready until compressed and rights-
   checked.
@@ -170,12 +161,46 @@ and do not constitute the product ETW adapter.
   unknown 36.3%. The machine-wide bins have an extent of 0.005–128.225 s, with
   the last partial bin below the 80% threshold. Reproducible outputs are under
   ignored `artifacts/wpr_etl/trace_20261002_full-run/cpu_bins_10s/`. `SRC-002`
-  remains the product-level ETW adapter task; the standalone extractor/report
-  tooling is not wired into the PerfLens capture pipeline.
-- Windows real-game CSV and installer smoke test are unavailable in this Linux
-  workspace; see `ops/BLOCKED.md`.
-- HWiNFO, ETW, hardware telemetry, Linux source formats, and server deployment
-  are design targets, not implemented adapters.
+  was a separate ETW-only dataset and still cannot confirm PresentMon frame
+  hitch causes.
+- A prior short Windows capture produced 61 real DWM PresentMon rows with
+  `FrameTime`/`CPUStartQPC`, but it predates the current live detector and did
+  not prove candidate generation. Current GDI, WPF, and DWM retests produced
+  no stdout header/rows, so current detector execution against live Windows
+  frames remains unconfirmed. PresentMon stderr reported 45,924, 49,655, and
+  98,589 lost ETW events on those no-row retries; WPR independently reported
+  0 lost events/buffers. The current collector now decodes its UTF-16LE Windows
+  diagnostic output and records PresentMon's reported loss count.
+- The latest 8.7-second Windows WPR Light run verified TraceProcessing
+  extraction/normalization of 61,114 records across CPU sample, DPC/ISR, and
+  hard-fault categories, valid QPC/UTC mapping with 24,646 ns maximum fit
+  residual, 32 MiB measured live WPR logger buffers, a 16 MiB ETL, 109 ms
+  start, 812 ms stop, and zero WPR lost events/buffers. A synthetic candidate
+  correlated against that real ETW trace with low confidence: 59.76 ms of
+  DPC/ISR overlap, 45 CPU samples, no hard-fault observation, and unavailable
+  disk/memory categories. This is not a real PresentMon-to-candidate join or
+  proof of cause.
+- A paired idle desktop measurement compared 8.00 s without WPR against 8.00 s
+  with WPR Light. The Python collector reported 0 ms CPU at this sample
+  resolution in both windows; working-set deltas were -1,007,616 and
+  -1,716,224 bytes, with matching private-byte decreases. Approximate whole-
+  system busy time was 8.56% vs. 8.89% (+0.33 percentage points), too noisy to
+  attribute to WPR. The WPR-on trace lasted 8.46 s, produced a 19,922,944-byte
+  ETL, measured 33,554,432 bytes of live logger buffers, and reported zero
+  lost events/buffers; start/stop took 94/766 ms. Earlier idle-DWM testing
+  measured PresentMon at 15.625 ms CPU over 8 s (0.1953% of one core) and
+  6.9–7.2 MiB RSS. These idle checks found no clear application memory/CPU
+  growth, but do not quantify loaded-game or WPR's isolated system CPU cost.
+- Normal session stop and interpreter shutdown attempt exact-instance WPR
+  cleanup. Forced process termination or OS failure can bypass `atexit` and
+  leave an owned WPR instance recording; no separate watchdog/recovery exists.
+  See `ops/BLOCKED.md`.
+- The extractor staging/build path is wired, but redistributing the Microsoft
+  TraceProcessing package remains blocked on its license terms and distribution
+  conditions. Windows installer, active game, and real hitch acceptance remain
+  open; see `ops/BLOCKED.md`.
+- HWiNFO, StutterDeep, hardware telemetry, Linux source formats, and server
+  deployment remain future adapters.
 - The independent Luna review of PLAT-001 found no critical issue; required
   string validation and nanosecond rounding were fixed before commit.
 - The independent PLAT-002 review found and verified fixes for raw mutation

@@ -31,6 +31,7 @@ class AutomationError(ValueError):
 RuleOperator = Literal["lt", "lte", "gt", "gte", "eq", "ne"]
 RuleSeverity = Literal["info", "warning", "critical"]
 RuleStatus = Literal["triggered", "clear", "unavailable"]
+DiagnosticsMode = Literal["off", "stutter_light"]
 
 _PRESET_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$")
 _MAX_PRESET_FILE_BYTES = 64 * 1024
@@ -47,12 +48,13 @@ _MAX_TEXT_EXPORT_CHARS = 1024 * 1024
 
 @dataclass(frozen=True, slots=True)
 class CapturePreset:
-    """Named PresentMon flags that can be reused for repeatable captures."""
+    """Named capture settings that can be reused for repeatable measurements."""
 
     preset_id: str
     label: str
     v2_metrics: bool = True
     terminate_on_process_exit: bool = True
+    diagnostics_mode: DiagnosticsMode = "off"
 
     def __post_init__(self) -> None:
         if not isinstance(self.preset_id, str) or _PRESET_ID.fullmatch(self.preset_id) is None:
@@ -63,6 +65,8 @@ class CapturePreset:
             raise AutomationError("labelに制御文字は使用できません")
         if not isinstance(self.v2_metrics, bool) or not isinstance(self.terminate_on_process_exit, bool):
             raise AutomationError("CapturePresetのフラグはboolである必要があります")
+        if not isinstance(self.diagnostics_mode, str) or self.diagnostics_mode not in {"off", "stutter_light"}:
+            raise AutomationError("diagnostics_modeはoffまたはstutter_lightである必要があります")
         object.__setattr__(self, "preset_id", self.preset_id.strip())
         object.__setattr__(self, "label", self.label.strip())
 
@@ -122,6 +126,7 @@ def builtin_capture_presets() -> tuple[CapturePreset, ...]:
     return (
         CapturePreset("standard", "標準（v2メトリクス）"),
         CapturePreset("compatibility", "互換（v2メトリクスなし）", v2_metrics=False),
+        CapturePreset("stutter_light", "スタッター軽量診断（WPR/ETW）", diagnostics_mode="stutter_light"),
     )
 
 
@@ -138,7 +143,7 @@ def load_capture_preset(path: str | Path) -> CapturePreset:
     """Load one local JSON preset without evaluating executable content."""
 
     payload = _load_json_object(path, _MAX_PRESET_FILE_BYTES, "CapturePreset")
-    allowed = {"preset_id", "label", "v2_metrics", "terminate_on_process_exit"}
+    allowed = {"preset_id", "label", "v2_metrics", "terminate_on_process_exit", "diagnostics_mode"}
     if set(payload) - allowed:
         raise AutomationError("CapturePresetに未対応の項目があります")
     try:

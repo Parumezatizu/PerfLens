@@ -14,7 +14,21 @@ each extraction.
 - .NET 8 runtime on Windows.
 - Microsoft NuGet package `Microsoft.Windows.EventTracing.Processing.All`
   1.12.10. The extractor runs on Windows because the ETL uses Windows ETW
-  records.
+records.
+
+The PerfLens capture pipeline also uses this extractor as its post-capture ETW
+normalizer. For a local product build, run
+`tools/wpr_etl/windows/publish-extractor.sh` with a .NET 8 SDK on the build
+machine. It publishes a self-contained `win-x64` executable to the ignored
+`tools/wpr_etl/windows/publish/win-x64/` path, which is also the development
+adapter's lookup path; the PerfLens target PC needs neither the SDK nor runtime
+for that self-contained build. This staged executable is not source-controlled
+and is not included in a Windows package by default. Package inclusion requires
+`PERFLENS_INCLUDE_TRACEPROCESSING=1` at build time. The NuGet package links to
+[Microsoft's TraceProcessing license terms](https://aka.ms/TraceProcessingLicense);
+review the requirements for the intended distribution before bundling it.
+When the extractor is absent or not included, WPR collection and immutable ETL
+retention continue, while normalization is explicitly `extractor_unavailable`.
 
 Microsoft describes the processing model and supported data sources in the
 [TraceProcessing tutorial](https://learn.microsoft.com/en-us/windows/apps/trace-processing/tutorial),

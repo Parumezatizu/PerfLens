@@ -1324,6 +1324,19 @@ class PerfLensApp:
         detail = evidence or "利用可能な診断根拠はありません。"
         if limitations:
             detail += f"\n\n注意点:\n{limitations}"
+        if result.etw_correlation is not None:
+            detail += f"\n\nETW停止後相関: {result.etw_correlation.status}"
+            for event in result.etw_correlation.candidates[:5]:
+                detail += (
+                    f"\n• candidate #{event.sequence}: {event.frame_time_ms:.1f} ms, "
+                    f"確信度 {event.confidence}"
+                )
+                detail += "\n  " + (
+                    "; ".join(event.supporting_evidence)
+                    if event.supporting_evidence else "相関windowに根拠なし"
+                )
+            if result.etw_correlation.limitations:
+                detail += "\n制約: " + "; ".join(result.etw_correlation.limitations[:2])
         self._set_text(self._result_detail, detail)
         self._result_diagnosis.configure(text=result.diagnostic.title)
         self._result_summary.configure(text=result.diagnostic.summary)

@@ -128,5 +128,31 @@ $env:PERFLENS_REAL_CSV = "C:\path\to\capture.csv"
 .\.venv\Scripts\python.exe -m pytest -q tests/test_real_capture.py
 ```
 
+## Live stutter observation
+
+`stutter_light` preset uses the same PresentMon v2.5.1 process for the Raw CSV
+and capture-time candidate detector. The verified command uses `--output_stdout`
+and `--qpc_time`; the collector tees stdout bytes unchanged to `capture.csv`
+while parsing only the header, `ProcessID`, `FrameTime` (with the existing
+`MsBetweenPresents` compatibility alias), and `CPUStartQPC`. The upstream
+[v2.5.1 CLI reference](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/README-ConsoleApplication.md)
+documents stdout output and QPC timestamps. Real Windows smoke capture
+confirmed the shipped executable emits `FrameTime` and `CPUStartQPC` in its
+v2-metrics stdout header and produced 61 DWM rows in an earlier capture. That
+capture predates the current live detector and does not prove candidate
+generation. Later short GDI/WPF/DWM retries emitted no header or rows, so a
+Windows run through the current detector with a live frame source remains
+unconfirmed; empty source output is recorded as a quality failure rather than
+invented timing data. PresentMon's redirected UTF-16LE stderr is decoded, and
+its own reported ETW event-loss count is kept distinct from WPR loss quality.
+
+The detector keeps a rolling median over at most 512 valid samples and 2
+seconds of QPC time, waits for 30 samples, then records a candidate when the
+frame time is both at least 25 ms and at least 1.8× baseline. It does not
+interpret cause or rescan the CSV. The Raw CSV remains the authority for
+reanalysis; malformed or unsupported live timing columns affect only candidate
+quality, not Raw retention or post-capture CSV parsing.
+
 環境変数で渡されたファイルが実測由来かは呼出者の責任。実データ未提供の環境でこの検証を
-実測成功とは報告しない。実Windows計測、各ゲームのswapchain構成、診断精度は未検証。
+実測成功とは報告しない。現行detectorでのライブWindows candidate生成、ゲーム別swapchain、
+実ゲームのhitchと診断精度は未検証。

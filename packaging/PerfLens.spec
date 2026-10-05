@@ -7,6 +7,7 @@ runtime lookup remains at ``perflens/components/presentmon``.
 """
 
 from pathlib import Path
+import os
 
 
 SPEC_DIRECTORY = Path(
@@ -15,17 +16,24 @@ SPEC_DIRECTORY = Path(
 REPOSITORY_ROOT = SPEC_DIRECTORY.parent
 SOURCE_ROOT = REPOSITORY_ROOT / "src"
 PRESENTMON_ROOT = SOURCE_ROOT / "perflens" / "components" / "presentmon"
+WPR_ROOT = SOURCE_ROOT / "perflens" / "components" / "wpr"
 PRESENTMON_FILES = (
     "PresentMon.exe",
     "LICENSE.txt",
     "THIRD_PARTY.txt",
     "manifest.json",
 )
+WPR_FILES = ("StutterLight.wprp",)
 
 for filename in PRESENTMON_FILES:
     path = PRESENTMON_ROOT / filename
     if not path.is_file():
         raise FileNotFoundError(f"Required PresentMon file is missing: {path}")
+
+for filename in WPR_FILES:
+    path = WPR_ROOT / filename
+    if not path.is_file():
+        raise FileNotFoundError(f"Required WPR profile is missing: {path}")
 
 NOTICE_FILE = REPOSITORY_ROOT / "NOTICE.md"
 if not NOTICE_FILE.is_file():
@@ -35,6 +43,23 @@ datas = [
     (str(PRESENTMON_ROOT / filename), "perflens/components/presentmon")
     for filename in PRESENTMON_FILES
 ]
+datas.extend(
+    (str(WPR_ROOT / filename), "perflens/components/wpr")
+    for filename in WPR_FILES
+)
+TRACEPROCESSING_PUBLISH_ROOT = REPOSITORY_ROOT / "tools" / "wpr_etl" / "windows" / "publish" / "win-x64"
+INCLUDE_TRACEPROCESSING = os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1"
+if INCLUDE_TRACEPROCESSING and not (TRACEPROCESSING_PUBLISH_ROOT / "WprEtlExtractor.exe").is_file():
+    raise FileNotFoundError(
+        "TraceProcessing packaging was requested, but the self-contained extractor is missing. "
+        "Run tools/wpr_etl/windows/publish-extractor.sh first."
+    )
+if INCLUDE_TRACEPROCESSING:
+    datas.extend(
+        (str(path), "perflens/components/wpr")
+        for path in sorted(TRACEPROCESSING_PUBLISH_ROOT.iterdir())
+        if path.is_file() and path.suffix.casefold() != ".pdb"
+    )
 datas.append((str(NOTICE_FILE), "."))
 
 a = Analysis(

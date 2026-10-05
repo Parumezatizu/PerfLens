@@ -5,11 +5,13 @@ Proposed decisions guide incremental work and must be revisited if new
 evidence changes the tradeoff. The current product remains compatible with
 earlier session, CSV, and JSON contracts.
 
-## ADR-001: post-capture analysis
+## ADR-001: post-capture cause analysis
 
-PerfLens collects while the game runs and parses the resulting CSV only after
-the user stops. This keeps the capture path small and predictable and matches
-the product goal of user-controlled measurement duration.
+PerfLens may inspect the minimum PresentMon frame timing and QPC columns during
+capture to emit low-cost stutter candidates. It does not run real-time cause
+classification, ETW aggregation, correlation, or graph updates. The raw stream
+is preserved byte-for-byte. All cause analysis runs after the user stops so
+collection overhead stays bounded and the evidence remains reproducible.
 
 ## ADR-002: bundled PresentMon standalone CLI first
 
@@ -543,3 +545,54 @@ representative old-format, missing-value, abnormal-value, and real Windows
 captures. Changes to lazy/columnar ownership, validation semantics, or public
 compatibility require a new decision rather than being smuggled into this
 internal optimization.
+
+## ADR-037: live stutter detection only emits bounded candidates
+
+**Status: accepted for the first live PresentMon integration.**
+
+PerfLens uses one PresentMon process for both byte-for-byte Raw CSV storage and
+live timing observation. The detector retains at most 512 valid frames from a
+2 second rolling window and warms up after 30 samples. A candidate requires a
+frame time of at least 25 ms and at least 1.8× the rolling median. This rule is
+a hitch trigger, not a diagnosis; candidate events retain frame index, QPC,
+baseline, thresholds, and ratio so post-capture work can group isolated and
+clustered events. No cause logic, CSV rescan, graph update, ETW parse, or heavy
+aggregation runs in the capture hot path.
+
+## ADR-038: WPR Light is optional, owned, circular, and post-processed
+
+**Status: accepted for the first Windows diagnostics profile.**
+
+`stutter_light` starts one PerfLens-named WPR Memory-mode session with a
+bounded 256 KiB × 128 System Collector buffer. It records Process/Thread,
+sampled CPU, Disk I/O, Hard Fault, DPC, and Interrupt evidence without stacks,
+CSwitch, ReadyThread, or detailed File I/O. The adapter stops only its unique
+instance; an unconfirmed timeout remains scoped for cleanup. WPR failure
+degrades to PresentMon-only capture. The ETL is a Raw Artifact and is
+normalized only after stop through the existing TraceProcessing extractor.
+Normal shutdown cleanup is best effort; forced termination or an OS crash can
+bypass it and remains a known lifecycle limitation.
+
+## ADR-039: cross-source ETW correlation requires verified QPC coverage
+
+**Status: accepted for the first PresentMon/WPR correlation.**
+
+PresentMon and WPR source timestamps are mapped through measured QPC/precise
+UTC anchors. Correlation requires a stable validated clock fit plus confirmed
+WPR start and requested-stop bounds. The first/last exported event must never
+be used as a substitute for trace coverage; quiet periods are valid intervals.
+If clock or capture bounds are unavailable, the report says so and does not
+join sources. Coincident ETW events remain evidence, not proof of root cause.
+
+## ADR-040: TraceProcessing binaries are opt-in build artifacts
+
+**Status: accepted pending redistribution-term approval for releases.**
+
+The existing C# TraceProcessing extractor is the sole ETL reader; PerfLens
+does not add a second ETL parser. A self-contained Windows extractor can be
+published with the helper script to the existing ignored build path. A Windows
+package includes it only with explicit `PERFLENS_INCLUDE_TRACEPROCESSING=1`.
+The binary is not checked in or included by default until the exact Microsoft
+TraceProcessing package terms, notices, and user conditions have been reviewed
+for the intended distribution. Raw ETL retention and PresentMon-only results
+remain available when the extractor is absent.

@@ -39,7 +39,9 @@ a versioned result with evidence and confidence.
 
 ## Product boundaries
 
-The first releases prioritize post-capture analysis, explainable evidence,
-simple Windows installation, privacy-conscious local storage, and reliable
-re-analysis. Live overlays, automatic tuning, anti-cheat interaction, forced
-cloud upload, and AI API requirements are outside the initial boundary.
+The first releases preserve Raw capture and reliable re-analysis while allowing
+a bounded, low-cost live frame-hitch detector. WPR/ETW collection is an
+optional diagnostic mode; cause analysis and cross-source correlation run only
+after capture stops. Live cause classification, automatic tuning, anti-cheat
+interaction, forced cloud upload, and AI API requirements are outside the
+initial boundary.

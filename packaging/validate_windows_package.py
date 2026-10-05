@@ -11,8 +11,10 @@ import argparse
 import ast
 import hashlib
 import json
+import os
 import re
 import sys
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
 
@@ -24,6 +26,10 @@ REQUIRED_PRESENTMON_FILES = {
     "manifest.json": None,
 }
 PRESENTMON_RELATIVE_PATH = Path("perflens") / "components" / "presentmon"
+WPR_RELATIVE_PATH = Path("perflens") / "components" / "wpr"
+WPR_PROFILE_NAME = "StutterLight.wprp"
+TRACEPROCESSING_RELATIVE_PATH = WPR_RELATIVE_PATH / "WprEtlExtractor.exe"
+TRACEPROCESSING_PUBLISH_RELATIVE_PATH = Path("tools") / "wpr_etl" / "windows" / "publish" / "win-x64"
 SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -92,6 +98,7 @@ def validate_source_tree(repo_root: Path) -> None:
     notice_path = repo_root / "NOTICE.md"
     if not notice_path.is_file():
         raise ValidationError(f"Packaging notice is missing: {notice_path}")
+    _validate_wpr_profile(repo_root / "src" / "perflens" / "components" / "wpr" / WPR_PROFILE_NAME)
 
 
 def validate_pyinstaller_spec(repo_root: Path) -> None:
@@ -110,6 +117,11 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "THIRD_PARTY.txt",
         "manifest.json",
         "perflens/components/presentmon",
+        "StutterLight.wprp",
+        "perflens/components/wpr",
+        "PERFLENS_INCLUDE_TRACEPROCESSING",
+        "win-x64",
+        "WprEtlExtractor.exe",
         "NOTICE.md",
         "Analysis(",
         "COLLECT(",
@@ -121,6 +133,12 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
             raise ValidationError(f"PyInstaller spec is missing required token {token!r}")
     if "from perflens.gui import run_gui" not in launcher_text:
         raise ValidationError("Windows launcher does not invoke perflens.gui.run_gui")
+    if os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1":
+        extractor = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "WprEtlExtractor.exe"
+        if not extractor.is_file() or extractor.stat().st_size == 0:
+            raise ValidationError(
+                f"TraceProcessing packaging was requested but the staged extractor is missing: {extractor}"
+            )
 
 
 def validate_installer_script(repo_root: Path) -> None:
@@ -192,6 +210,15 @@ def validate_distribution(distribution_root: Path) -> None:
                 f"Generated bundle hash mismatch for {filename}: expected {expected_hash}, "
                 f"actual {actual_hash}"
             )
+    _validate_wpr_profile(distribution_root / WPR_RELATIVE_PATH / WPR_PROFILE_NAME)
+    extractor = distribution_root / TRACEPROCESSING_RELATIVE_PATH
+    if os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1":
+        if not extractor.is_file() or extractor.stat().st_size == 0:
+            raise ValidationError(f"Requested TraceProcessing extractor is missing from bundle: {extractor}")
+    elif extractor.exists():
+        raise ValidationError(
+            "TraceProcessing extractor appeared in a package without explicit PERFLENS_INCLUDE_TRACEPROCESSING=1 opt-in"
+        )
 
 
 def _read_manifest(path: Path) -> dict[str, Any]:
@@ -208,6 +235,35 @@ def _read_manifest(path: Path) -> dict[str, Any]:
         ):
             raise ValidationError(f"PresentMon manifest is missing a hash field: {path}")
     return value
+
+
+def _validate_wpr_profile(path: Path) -> None:
+    try:
+        root = ET.parse(path).getroot()
+    except (OSError, ET.ParseError) as exc:
+        raise ValidationError(f"Cannot read WPR profile {path}: {exc}") from exc
+    if root.tag != "WindowsPerformanceRecorder":
+        raise ValidationError(f"WPR profile has an unexpected root element: {path}")
+    collector = root.find(".//SystemCollector[@Id='StutterLightSystemCollector']")
+    size = collector.find("BufferSize") if collector is not None else None
+    count = collector.find("Buffers") if collector is not None else None
+    if size is None or size.get("Value") != "256" or count is None or count.get("Value") != "128":
+        raise ValidationError("StutterLight must keep its bounded 256 KiB × 128 System Collector buffer")
+    profiles = root.findall(".//Profile")
+    if not {"Memory", "File"}.issubset({item.get("LoggingMode") for item in profiles}):
+        raise ValidationError("StutterLight must declare both Memory and File profile variants")
+    keywords = {
+        item.get("Value")
+        for item in root.findall(".//SystemProvider/Keywords/Keyword")
+        if item.get("Value")
+    }
+    required = {"CpuConfig", "ProcessThread", "SampledProfile", "DiskIO", "DiskIOInit", "HardFaults", "DPC", "Interrupt"}
+    if not required.issubset(keywords):
+        raise ValidationError(f"StutterLight is missing provider keywords: {sorted(required - keywords)}")
+    if keywords.intersection({"CSwitch", "ReadyThread", "FileIO", "FileIOInit"}):
+        raise ValidationError("StutterLight must not enable high-volume scheduler or detailed file I/O keywords")
+    if root.findall(".//Stack") or root.findall(".//StackWalk"):
+        raise ValidationError("StutterLight must not enable stack walking")
 
 
 def _read_text(path: Path) -> str:

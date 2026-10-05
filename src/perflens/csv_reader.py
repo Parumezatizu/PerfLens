@@ -138,8 +138,10 @@ class CsvReader:
         path: str | Path,
         *,
         expected_process_id: int | None = None,
+        qpc_frequency: int | None = None,
     ) -> CaptureData:
         self._validate_expected_process_id(expected_process_id)
+        self._validate_qpc_frequency(qpc_frequency)
         try:
             source_path = Path(path).expanduser().resolve()
         except (OSError, RuntimeError, ValueError) as exc:
@@ -150,6 +152,7 @@ class CsvReader:
                     stream,
                     source_path=source_path,
                     expected_process_id=expected_process_id,
+                    qpc_frequency=qpc_frequency,
                 )
         except (OSError, UnicodeError, csv.Error) as exc:
             raise CsvReadError(f"CSVを読み取れません: {source_path}: {exc}") from exc
@@ -160,6 +163,7 @@ class CsvReader:
         *,
         source_path: str | Path = "<stream>",
         expected_process_id: int | None = None,
+        qpc_frequency: int | None = None,
     ) -> CaptureData:
         """Read one UTF-8-SIG CSV from a binary stream.
 
@@ -169,6 +173,7 @@ class CsvReader:
         """
 
         self._validate_expected_process_id(expected_process_id)
+        self._validate_qpc_frequency(qpc_frequency)
         try:
             display_path = Path(source_path)
         except (TypeError, ValueError) as exc:
@@ -176,7 +181,7 @@ class CsvReader:
         try:
             with io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text_stream:
                 reader = csv.DictReader(text_stream, strict=True)
-                return self._read_rows(display_path, reader, expected_process_id)
+                return self._read_rows(display_path, reader, expected_process_id, qpc_frequency)
         except CsvReadError:
             raise
         except (OSError, UnicodeError, csv.Error, TypeError, ValueError) as exc:
@@ -191,8 +196,19 @@ class CsvReader:
         ):
             raise ValueError("expected_process_idは正の整数またはNoneである必要があります")
 
+    @staticmethod
+    def _validate_qpc_frequency(qpc_frequency: int | None) -> None:
+        if qpc_frequency is not None and (
+            isinstance(qpc_frequency, bool) or not isinstance(qpc_frequency, int) or qpc_frequency <= 0
+        ):
+            raise ValueError("qpc_frequencyは正の整数またはNoneである必要があります")
+
     def _read_rows(
-        self, source_path: Path, reader: csv.DictReader, expected_process_id: int | None
+        self,
+        source_path: Path,
+        reader: csv.DictReader,
+        expected_process_id: int | None,
+        qpc_frequency: int | None,
     ) -> CaptureData:
         fieldnames = reader.fieldnames
         if not fieldnames or not any(name.strip() for name in fieldnames):
@@ -211,13 +227,19 @@ class CsvReader:
 
         unit = _frame_time_unit(frame_column, self._ambiguous_frame_time_unit)
         time_column = _find_column(fieldnames, _ALIASES["time_seconds"])
+        qpc_column = _find_column(fieldnames, ("CPUStartQPC",))
+        uses_raw_qpc = time_column is None and qpc_frequency is not None and qpc_column is not None
+        if uses_raw_qpc:
+            time_column = qpc_column
         time_key = _normalize_header(time_column or "")
-        time_unit = (
-            "milliseconds" if time_key in (
+        time_unit: str | None = None
+        if uses_raw_qpc:
+            time_unit = "qpc_ticks"
+        elif time_column is not None:
+            time_unit = "milliseconds" if time_key in (
                 "cpustarttime", "cpustarttimeinms", "cpustartqpctime",
                 "cpustartqpctimeinms", "timeinms",
             ) else "seconds"
-        )
         frame_key = _normalize_header(frame_column)
         v2_frame = (
             frame_key == "frametime"
@@ -242,9 +264,10 @@ class CsvReader:
             process_id=_find_column(fieldnames, _ALIASES["process_id"]),
             swap_chain=_find_column(fieldnames, _ALIASES["swap_chain"]),
             time_seconds=time_column,
-            time_unit=time_unit if time_column else None,
+            time_unit=time_unit,  # type: ignore[arg-type]
             time_reference=(
-                "qpc_milliseconds" if time_key in ("cpustartqpctime", "cpustartqpctimeinms")
+                "qpc_ticks" if uses_raw_qpc
+                else "qpc_milliseconds" if time_key in ("cpustartqpctime", "cpustartqpctimeinms")
                 else "capture_relative" if time_column else "estimated_from_frame_times"
             ),
             frame_time_semantics=semantics,
@@ -270,6 +293,7 @@ class CsvReader:
         identity: tuple[str | None, str | None] | None = None
         mixed_swap_chain = False
         previous_source_time: float | None = None
+        qpc_origin: int | None = None
 
         def issue(row_number: int, code: str) -> None:
             nonlocal issue_count
@@ -326,11 +350,28 @@ class CsvReader:
                 raise CsvReadError(
                     f"CSVの{row_number}行目でフレームタイムの単位変換結果が非有限値です"
                 )
-            source_time = self._validated_metric(
-                row, detected.time_seconds, "time_seconds", invalid_telemetry_counts
-            )
-            if source_time is not None and time_unit == "milliseconds":
-                source_time /= 1000.0
+            if uses_raw_qpc:
+                raw_qpc = row.get(qpc_column) if qpc_column is not None else None
+                try:
+                    qpc_value = int(raw_qpc) if isinstance(raw_qpc, str) and raw_qpc.strip() else None
+                except ValueError:
+                    qpc_value = None
+                if qpc_value is None or qpc_value < 0:
+                    source_time = None
+                    invalid_telemetry_counts["time_seconds"] = invalid_telemetry_counts.get("time_seconds", 0) + 1
+                else:
+                    if qpc_origin is None:
+                        qpc_origin = qpc_value
+                    source_time = (qpc_value - qpc_origin) / qpc_frequency  # type: ignore[operator]
+                    if source_time < 0:
+                        source_time = None
+                        invalid_telemetry_counts["time_seconds"] = invalid_telemetry_counts.get("time_seconds", 0) + 1
+            else:
+                source_time = self._validated_metric(
+                    row, detected.time_seconds, "time_seconds", invalid_telemetry_counts
+                )
+                if source_time is not None and time_unit == "milliseconds":
+                    source_time /= 1000.0
             if source_time is None:
                 imputed += 1
                 issue(row_number, "timestamp_imputed")
