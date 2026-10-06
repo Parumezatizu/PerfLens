@@ -28,9 +28,13 @@
   2.5.1, and 2.6.0, while live stdout remained empty with ETW event-loss
   reports; the failure is somewhere in PresentMon's live ETW-to-output path,
   before PerfLens parsing, but collection/event delivery, frame reconstruction,
-  and CSV/stdout output have not been isolated. The UAC/logon
-  behavior in upstream Issue #441 remains untested interactively; a focused
-  probe was staged on Windows. No PerfLens runtime code changed.
+  and CSV/stdout output have not been isolated. A manual UAC probe confirmed a
+  high-integrity child with the same user SID and Session 3. Separate fresh
+  medium- and high-integrity PresentMon captures still produced zero rows
+  (29,923 / 34,986 reported lost ETW events); the same-process recovery
+  described by Issue #441 remains untested. Fixed the Windows-only harness's
+  UTF-8 JSON decoding and bounded its console summary; no PerfLens runtime code
+  changed.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized

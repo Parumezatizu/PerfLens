@@ -107,10 +107,14 @@ isolate collection/event delivery, live frame reconstruction, and CSV/stdout
 output from one another. Existing high-loss DWM/RSX ETW loggers
 were preserved, and no causal relationship has been established. The
 scheduled elevation test did not trigger the UAC/logon condition from upstream
-Issue #441. A one-command interactive test is staged on Windows, awaiting that
-manual secure-desktop step. WPR capture, clock fitting, and ETW normalization
-succeeded in the previous same-Run test, but no real candidate was generated
-and candidate-to-ETW evidence remains unverified.
+Issue #441. A later manual `RunAs` probe confirmed a high-integrity child with
+the same user SID and interactive Session 3, but separate fresh PresentMon
+captures before and after UAC emitted no rows and reported ETW loss. Since the
+first PresentMon process exited before UAC and the elevated phase started a
+new process, recovery of an already-running process remains untested. WPR
+capture, clock fitting, and ETW normalization succeeded in the previous
+same-Run test, but no real candidate was generated and candidate-to-ETW
+evidence remains unverified.
 
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained

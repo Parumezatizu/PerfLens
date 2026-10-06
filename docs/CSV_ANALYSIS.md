@@ -167,9 +167,25 @@ path, before PerfLens parsing. The available tests do not isolate ETW
 collection/event delivery, live frame reconstruction, and CSV/stdout output
 from one another. A scheduled elevated task did not recreate the UAC/logon
 trigger described by upstream
-Issue #441. A one-command interactive test package is staged on Windows at
-`C:\PerfLens-E2E\investigation\session-trigger-manual\` and has not been run.
-The investigation and ETL hash are recorded in the external WIN-001 work log.
+Issue #441. A manual `Start-Process -Verb RunAs` probe on Windows later
+confirmed a high-integrity administrator child in the same user SID and
+interactive Session 3. Separate fresh PresentMon captures at medium and high
+integrity emitted zero rows and reported 29,923 and 34,986 lost ETW events
+while the visible D3D11 workload recorded 303 and 302 frames. The medium
+PresentMon process had exited before UAC; the high-integrity phase launched a
+new process, so recovery of a running process across the prompt remains
+untested. The Security log included SSH `LogonType=3` records, which do not
+establish the UAC transition. The before/after token snapshots establish the
+same-user, same-session change from medium to high integrity; the probe used
+`Start-Process -Verb RunAs`. The parent initially reported a false failure
+because Windows PowerShell decoded UTF-8 JSON with its ANSI default. The
+Windows-only harness now selects UTF-8 and prints
+bounded result summaries. Its saved `security_events.json` contains the
+collector's selected 4624/4672 fields, not raw event XML or a complete
+Security-channel export. The live PresentMon failure remains unresolved; the
+investigation and ETL hash are recorded in the external WIN-001 work log.
+Results are under
+`C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
 
 The detector keeps a rolling median over at most 512 valid samples and 2
 seconds of QPC time, waits for 30 samples, then records a candidate when the

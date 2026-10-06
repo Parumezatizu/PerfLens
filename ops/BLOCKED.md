@@ -34,14 +34,26 @@ and external verification items:
   Existing DWM and RSX loggers showed about 178.9M and 175.1M cumulative lost
   events during the
   test. They were preserved, and their contribution is not proven. A
-  `RunLevel Highest` scheduled task did not reproduce Issue #441's UAC trigger:
-  the related logon records were SSH `LogonType=3`. The exact interactive test
-  is staged at `C:\PerfLens-E2E\investigation\session-trigger-manual\` but
-  has not been executed. Issue #605 remains a possible live-only timing/state
-  failure; successful replay of the same event sequence makes a static event
-  incompatibility less likely, but the PresentMon live logger's raw events
-  were not independently saved. No PerfLens parser, detector, clock, or WPR
-  changes were made because no live rows reached those components.
+  `RunLevel Highest` scheduled task did not reproduce Issue #441's UAC trigger.
+  A manual `Start-Process -Verb RunAs` probe later produced a high-integrity
+  administrator child with the same user SID and interactive Session 3, but
+  separate fresh medium- and high-integrity PresentMon captures both produced
+  zero rows and reported 29,923 and 34,986 lost ETW events. The medium process
+  exited before UAC; the elevated phase launched a new process. This did not
+  test recovery of one running PresentMon process across the prompt. Security
+  records included SSH `LogonType=3`; before/after token snapshots establish
+  the identity and integrity transition. The parent initially reported an
+  error after the child exited successfully because Windows PowerShell decoded
+  UTF-8 JSON as ANSI. The staged harness now reads JSON as UTF-8, separates
+  process-launch errors from result handling, and prints bounded summaries.
+  The saved `security_events.json` contains selected 4624/4672 fields rather
+  than the original event XML or complete Security-channel records. Results are under
+  `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
+  Issue #605 remains a possible live-only timing/state failure; successful
+  replay of the same event sequence makes a static event incompatibility less
+  likely, but the PresentMon live logger's raw events were not independently
+  saved. No PerfLens parser, detector, clock, or WPR changes were made because
+  no live rows reached those components.
 - `B-002` executable installer, clean-machine install/uninstall, Authenticode,
   DLL dependency, and SBOM checks remain open. Include the optional ETW extractor
   only after its distribution requirements are met.

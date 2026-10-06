@@ -23,13 +23,17 @@ the same D3D11 workload and replays to 269 frame rows with 2.4.1, 2.5.1, and
 2.6.0, while each version's live stdout remains empty. The observed failure is
 somewhere in PresentMon's live ETW-to-output path, before PerfLens parsing;
 collection/event delivery, frame reconstruction, and CSV/stdout output have
-not been isolated from one another. The exact UAC/elevated-logon transition
-from upstream Issue #441 was not reproduced; a one-command interactive probe
-is staged on Windows. The same Run's WPR ETL was extracted and normalized, and
-correlation returned `no_candidates`; no real candidate-to-ETW correlation
-was produced. B-004's strict foreign-session guarantee remains limited by the
-local ownership record trust boundary. The extractor is staged locally and
-opt-in for packaging pending review of Microsoft's redistribution conditions.
+not been isolated from one another. A manual standard UAC `RunAs` probe on
+2026-10-06 produced a high-integrity child in the same interactive Session 3
+and under the same user SID. Separate fresh PresentMon captures at medium and
+high integrity both produced zero rows. Because the BEFORE process had exited
+before UAC and the AFTER capture started a new process, this did not test
+whether an already-running PresentMon process recovers after UAC. The same
+Run's WPR ETL was extracted and normalized, and correlation returned
+`no_candidates`; no real candidate-to-ETW correlation was produced.
+B-004's strict foreign-session guarantee remains limited by the local
+ownership record trust boundary. The extractor is staged locally and opt-in
+for packaging pending review of Microsoft's redistribution conditions.
 
 ## Baseline
 
@@ -65,6 +69,24 @@ opt-in for packaging pending review of Microsoft's redistribution conditions.
   This is evidence about the machine's ETW environment, not proof that those
   loggers caused PresentMon's failure. See the dated investigation log under
   `~/Desktop/codex/SCP/PerfLens/` and `ops/BLOCKED.md` for remaining limits.
+- WIN-001 manual UAC probe (2026-10-06): the normal-token parent ran at medium
+  integrity in Session 3; `Start-Process -Verb RunAs` launched a high-integrity
+  administrator child with the same user SID and Session 3. The visible D3D11
+  workload produced 303 frames and a 268.1113 ms hitch before UAC, then 302
+  frames and a 266.9736 ms hitch after UAC. PresentMon wrote zero frame rows
+  in both phases and reported 29,923 / 34,986 lost ETW events. The BEFORE
+  process exited before UAC; AFTER used a newly started process, so recovery of
+  an already-running process remains untested. The Security log includes SSH
+  `LogonType=3` records, which do not establish the UAC transition. The
+  before/after token snapshots establish the same-user, same-session change
+  from medium to high integrity; the probe used `Start-Process -Verb RunAs`.
+  The parent first marked this successful child as
+  failed because Windows PowerShell read UTF-8 JSON using its ANSI default.
+  The external harness now selects UTF-8, distinguishes launch errors from
+  result-parsing errors, and prints bounded summaries. The collector's
+  `security_events.json` remains saved and contains its selected 4624/4672
+  fields, not raw event XML or a full Security-channel export. Results remain at
+  `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are committed. Local CSV performance results remain
   engineering baselines, not release guarantees.
@@ -295,10 +317,18 @@ opt-in for packaging pending review of Microsoft's redistribution conditions.
   `32.0.31041.1004`, and WDDM 3.2. Scheduled `RunLevel Highest` probes did not
   reproduce Issue #441's UAC prompt: associated Security 4624 records were
   SSH `LogonType=3`, not the issue's new interactive/elevated logon pattern.
-  A manual prompt was not triggered. The one-command probe is staged at
-  `C:\PerfLens-E2E\investigation\session-trigger-manual\RUN_TEST.cmd` and
-  was syntax-checked but not run. PerfLens source/parser/detector were not
-  changed because no PresentMon live rows reached them.
+  A manual `Start-Process -Verb RunAs` probe later verified a high-integrity
+  child in the same Session 3 and under the same user SID. Separate fresh
+  medium- and high-integrity PresentMon processes each wrote no rows, with
+  29,923 and 34,986 ETW events lost. The medium process had exited before UAC,
+  so recovery of that same running process remains untested. Its parent
+  initially reported a false failure because PowerShell used ANSI to read
+  UTF-8 result JSON; the external harness now specifies UTF-8 and limits
+  console output to summaries. The saved `security_events.json` contains the
+  collector's selected 4624/4672 fields, not raw event XML. Results are under
+  `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
+  PerfLens source/parser/detector were not changed because no PresentMon live
+  rows reached them.
 - HWiNFO, StutterDeep, hardware telemetry, Linux source formats, and server
   deployment remain future adapters.
 - The independent Luna review of PLAT-001 found no critical issue; required

@@ -18,9 +18,20 @@ starting point when no human decision is required.
   not been isolated from one another. Existing DWM and RSX logger loss
   counters are large and those sessions were not changed,
   so their causal role is unknown. The scheduled elevated task did not produce
-  Issue #441's UAC/logon transition. A one-command interactive prompt probe is
-  staged under `C:\PerfLens-E2E\investigation\session-trigger-manual\`; it
-  has not been run. Continue after that evidence is available, then run
+  Issue #441's UAC/logon transition. A later manual `RunAs` probe confirmed a
+  high-integrity child with the same user SID and interactive Session 3, but
+  separate fresh PresentMon captures still produced zero rows at medium and
+  high integrity; they reported 29,923 and 34,986 lost ETW events. The medium
+  process exited before UAC and the elevated phase launched a new process, so
+  recovery of the same running process remains untested. The SSH
+  `LogonType=3` records in the Security log are not evidence of the interactive
+  transition. The first parent result was falsely marked failed because
+  Windows PowerShell read UTF-8 JSON as ANSI; the staged harness now specifies
+  UTF-8 and prints event summaries while retaining the collector's selected
+  4624/4672 fields in `security_events.json` (not raw event XML). The live
+  PresentMon failure remains unresolved. Results are under
+  `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
+  Next isolate PresentMon's live ETW-to-output path; run
   `tests/test_real_capture.py` with `PERFLENS_REAL_CSV` when representative
   game data exists.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
