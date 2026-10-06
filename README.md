@@ -4,7 +4,7 @@ PerfLensは、PCゲームをユーザーが選択して計測し、停止後にC
 
 現在は、オフライン解析基盤と、Windows向けのプロセス候補・PresentMon実行・セッション統合の初期実装を進めています。PresentMon v2.5.1 x64 CLI、公式通知ファイル、ハッシュ付きマニフェストを開発配布物に含めていますが、Windows実機での収集・署名・DLL依存確認はまだ未完了です。
 
-開発の現在地、次の作業、未確定事項は[ops/STATE.md](ops/STATE.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
+開発の現在地を自然な日本語でまとめた[プロジェクトの現状と仕様](docs/PROJECT_STATUS_JA.md)を用意しています。作業上の正本となる現在地、次の作業、未確定事項は[ops/STATE.md](ops/STATE.md)に記録しています。新しいセッションでは、まずこのファイルを確認してください。
 
 将来のプラットフォーム構成は[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)、段階的な実装順序は[docs/ROADMAP.md](docs/ROADMAP.md)、確定・提案中の設計判断は[docs/DECISIONS.md](docs/DECISIONS.md)に記録しています。作業順序と品質基準は[AGENTS.md](AGENTS.md)と[docs/QUALITY_GATES.md](docs/QUALITY_GATES.md)に定義しています。
 

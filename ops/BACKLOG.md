@@ -4,6 +4,9 @@ Priority uses `P0` for the next executable task, `P1` for the next layer, and
 `P2` for later platform work. Keep one task marked `READY` as the autonomous
 starting point when no human decision is required.
 
+プロジェクトの現状と仕様を人向けに説明した文書は
+[`docs/PROJECT_STATUS_JA.md`](../docs/PROJECT_STATUS_JA.md)を参照。
+
 ## P0
 
 - `WIN-001` **BLOCKED** — A 5-second graphics ETL from the visible hardware

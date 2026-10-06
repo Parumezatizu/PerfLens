@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-10-06
+Updated: 2026-10-07
 
 ## Current objective
 
@@ -9,6 +9,8 @@ collection with post-stop, clock-verified ETW correlation, while retaining
 PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
+
+人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
 The source-neutral domain, immutable Raw storage, compatibility importer,
 reanalysis, comparison, visualization, automation, and catalog slices remain

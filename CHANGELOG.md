@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Added a plain-language Japanese project status and specification at
+  `docs/PROJECT_STATUS_JA.md`, with links from the README and project records.
 - Added one-process PresentMon stdout teeing, bounded live stutter-candidate
   detection, QPC/UTC clock validation, optional circular WPR Stutter Light
   capture, immutable ETL quality/provenance, and post-stop TraceProcessing
