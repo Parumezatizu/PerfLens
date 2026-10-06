@@ -43,7 +43,12 @@ from .etw_correlation import (
     iter_normalized_records,
     source_categories_from_files,
 )
-from .wpr_collector import WprCaptureHandle, WprCaptureQuality, WprMemoryCollector
+from .wpr_collector import (
+    WprCaptureHandle,
+    WprCaptureQuality,
+    WprMemoryCollector,
+    WprRecoveryOutcome,
+)
 
 
 SessionState = Literal[
@@ -97,6 +102,7 @@ class SessionPaths:
     stutter_candidates_path: Path
     clock_sync_path: Path
     wpr_quality_path: Path
+    wpr_recovery_path: Path
 
 
 @dataclass(slots=True)
@@ -112,6 +118,7 @@ class SessionHandle:
     wpr_start_error: str | None = None
     wpr_stop_error: str | None = None
     wpr_quality: WprCaptureQuality | None = None
+    wpr_recovery_outcomes: tuple[WprRecoveryOutcome, ...] = ()
     wpr_stopped: bool = False
     clock_alignment: ClockAlignment | None = None
     etw_normalization_quality: EtwNormalizationQuality | None = None
@@ -178,6 +185,7 @@ class SessionStore:
                 stutter_candidates_path=directory / "stutter_candidates.json",
                 clock_sync_path=directory / "clock_sync.json",
                 wpr_quality_path=directory / "wpr_quality.json",
+                wpr_recovery_path=directory / "wpr_recovery.json",
             )
         raise SessionError("一意なセッションIDを作成できません")
 
@@ -271,7 +279,7 @@ class SessionOrchestrator:
         if capture_preset is not None and not isinstance(capture_preset, CapturePreset):
             raise TypeError("capture_presetはCapturePresetまたはNoneである必要があります")
         self.capture_preset = capture_preset or CapturePreset("standard", "標準（v2メトリクス）")
-        self.wpr_collector = wpr_collector or WprMemoryCollector()
+        self.wpr_collector = wpr_collector or WprMemoryCollector(recovery_root=self.store.root_directory)
         self.etw_adapter = etw_adapter or TraceProcessingAdapter()
         self.etw_normalizer = etw_normalizer or EtwNormalizer()
         self._active: SessionHandle | None = None
@@ -298,6 +306,7 @@ class SessionOrchestrator:
             )
 
         paths = self.store.create(identity)
+        recovery_outcomes = _wpr_recovery_outcomes(self.wpr_collector)
         request = CaptureRequest(
             identity,
             paths.capture_path,
@@ -311,13 +320,25 @@ class SessionOrchestrator:
         )
         created_at = datetime.now(timezone.utc)
         try:
-            self._write_manifest(paths, identity, request, "ready", created_at, created_at)
-            self._write_status(paths, identity, "ready", created_at, created_at)
+            self._write_manifest(
+                paths, identity, request, "ready", created_at, created_at,
+                wpr_recovery_outcomes=recovery_outcomes,
+            )
+            self._write_status(
+                paths, identity, "ready", created_at, created_at,
+                wpr_recovery_outcomes=recovery_outcomes,
+            )
         except Exception as exc:
             failed_at = datetime.now(timezone.utc)
             try:
-                self._write_manifest(paths, identity, request, "failed", created_at, failed_at)
-                self._write_status(paths, identity, "failed", created_at, failed_at, exc)
+                self._write_manifest(
+                    paths, identity, request, "failed", created_at, failed_at,
+                    wpr_recovery_outcomes=recovery_outcomes,
+                )
+                self._write_status(
+                    paths, identity, "failed", created_at, failed_at, exc,
+                    wpr_recovery_outcomes=recovery_outcomes,
+                )
             except Exception:
                 pass
             if isinstance(exc, SessionError):
@@ -331,11 +352,13 @@ class SessionOrchestrator:
                 wpr_handle = self.wpr_collector.start(
                     paths.session_id,
                     cleanup_etl_path=paths.directory / "wpr_aborted.etl",
+                    ownership_record_path=paths.wpr_recovery_path,
                 )
             except Exception as exc:
                 # WPR is an optional diagnostic source. Preserve the established
                 # PresentMon capture even when its platform adapter fails.
                 wpr_start_error = f"WPRを開始できません: {type(exc).__name__}"
+            recovery_outcomes = _wpr_recovery_outcomes(self.wpr_collector)
         try:
             # The session files may take time to create on a slow disk. Check
             # immediately before launching PresentMon as well as at selection
@@ -350,17 +373,19 @@ class SessionOrchestrator:
             if not isinstance(collector_handle, CaptureHandle):
                 raise CaptureError("collectorが無効なCaptureHandleを返しました")
         except Exception as exc:
-            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle)
+            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle, recovery_outcomes)
             failed_at = datetime.now(timezone.utc)
             self._write_manifest(
                 paths, identity, request, "failed", created_at, failed_at,
                 wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
                 wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                wpr_recovery_outcomes=recovery_outcomes,
             )
             self._write_status(
                 paths, identity, "failed", created_at, failed_at, exc,
                 wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
                 wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                wpr_recovery_outcomes=recovery_outcomes,
             )
             if isinstance(exc, SessionError):
                 raise
@@ -370,26 +395,37 @@ class SessionOrchestrator:
         handle = SessionHandle(
             paths, request, collector_handle, started_at,
             wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
+            wpr_recovery_outcomes=recovery_outcomes,
         )
         self._active = handle
         try:
-            self._write_manifest(paths, identity, request, "capturing", created_at, started_at, wpr_handle=wpr_handle, wpr_start_error=wpr_start_error)
-            self._write_status(paths, identity, "capturing", created_at, started_at, wpr_handle=wpr_handle, wpr_start_error=wpr_start_error)
+            self._write_manifest(
+                paths, identity, request, "capturing", created_at, started_at,
+                wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
+                wpr_recovery_outcomes=recovery_outcomes,
+            )
+            self._write_status(
+                paths, identity, "capturing", created_at, started_at,
+                wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
+                wpr_recovery_outcomes=recovery_outcomes,
+            )
         except (SessionError, OSError, ValueError, TypeError) as exc:
             self._active = None
             try:
                 self.collector.stop(collector_handle, timeout_seconds=1.0)
             except Exception:
                 pass
-            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle)
+            failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle, recovery_outcomes)
             failed_at = datetime.now(timezone.utc)
             try:
                 self._write_manifest(paths, identity, request, "failed", created_at, failed_at,
                                      wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
-                                     wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error)
+                                     wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                                     wpr_recovery_outcomes=recovery_outcomes)
                 self._write_status(paths, identity, "failed", created_at, failed_at, exc,
                                    wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
-                                   wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error)
+                                   wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                                   wpr_recovery_outcomes=recovery_outcomes)
             except Exception:
                 # Preserve the original startup error; the best-effort cleanup
                 # above is more important than masking it with a disk error.
@@ -415,11 +451,14 @@ class SessionOrchestrator:
                 wpr_quality=handle.wpr_quality,
                 wpr_start_error=handle.wpr_start_error,
                 wpr_stop_error=handle.wpr_stop_error,
+                wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
             )
             try:
                 artifact = self.collector.stop(handle.collector_handle, timeout_seconds)
             finally:
-                handle.wpr_quality, handle.wpr_stop_error = self._stop_wpr(handle.paths, handle.wpr_handle)
+                handle.wpr_quality, handle.wpr_stop_error = self._stop_wpr(
+                    handle.paths, handle.wpr_handle, handle.wpr_recovery_outcomes,
+                )
                 handle.wpr_stopped = handle.wpr_handle is not None
             self._validate_artifact(artifact)
             self._persist_live_metadata(handle, artifact)
@@ -450,6 +489,7 @@ class SessionOrchestrator:
                 wpr_quality=handle.wpr_quality,
                 wpr_start_error=handle.wpr_start_error,
                 wpr_stop_error=handle.wpr_stop_error,
+                wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
             )
             status_values = self._read_status_values(handle.paths)
             capture = self._read_capture(
@@ -461,7 +501,7 @@ class SessionOrchestrator:
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
             warnings = _artifact_warnings(artifact) + _diagnostic_warnings(
                 handle.wpr_quality, handle.wpr_start_error, handle.wpr_stop_error,
-                handle.etw_normalization_quality,
+                handle.etw_normalization_quality, handle.wpr_recovery_outcomes,
             )
             self.store.write_json(
                 handle.paths.analysis_path,
@@ -481,7 +521,7 @@ class SessionOrchestrator:
                     "stutter_candidates_path": handle.paths.stutter_candidates_path.name,
                     "wpr_quality": _wpr_quality_json(
                         handle.wpr_quality, handle.wpr_handle, handle.wpr_start_error,
-                        handle.wpr_stop_error,
+                        handle.wpr_stop_error, handle.wpr_recovery_outcomes,
                     ),
                     "etw_normalization": asdict(handle.etw_normalization_quality) if handle.etw_normalization_quality else None,
                     "etw_extraction": asdict(handle.etw_extraction_result) if handle.etw_extraction_result else None,
@@ -518,6 +558,7 @@ class SessionOrchestrator:
                 wpr_quality=handle.wpr_quality,
                 wpr_start_error=handle.wpr_start_error,
                 wpr_stop_error=handle.wpr_stop_error,
+                wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
             )
             self._write_status(
                 handle.paths,
@@ -530,6 +571,7 @@ class SessionOrchestrator:
                 wpr_quality=handle.wpr_quality,
                 wpr_start_error=handle.wpr_start_error,
                 wpr_stop_error=handle.wpr_stop_error,
+                wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
             )
             platform_manifest: RunManifest | None = None
             frame_time_view: FrameTimeView | None = None
@@ -591,6 +633,7 @@ class SessionOrchestrator:
                     wpr_quality=handle.wpr_quality,
                     wpr_start_error=handle.wpr_start_error,
                     wpr_stop_error=handle.wpr_stop_error,
+                    wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
                 )
             except Exception as write_error:
                 manifest_error = write_error
@@ -607,6 +650,7 @@ class SessionOrchestrator:
                     wpr_quality=handle.wpr_quality,
                     wpr_start_error=handle.wpr_start_error,
                     wpr_stop_error=handle.wpr_stop_error,
+                    wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
                 )
             except Exception as write_error:
                 status_error = write_error
@@ -626,7 +670,10 @@ class SessionOrchestrator:
             self._active = None
 
     def _stop_wpr(
-        self, paths: SessionPaths, wpr_handle: WprCaptureHandle | None
+        self,
+        paths: SessionPaths,
+        wpr_handle: WprCaptureHandle | None,
+        recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
     ) -> tuple[WprCaptureQuality | None, str | None]:
         if wpr_handle is None:
             return None, None
@@ -635,7 +682,10 @@ class SessionOrchestrator:
         except Exception as exc:
             return None, f"WPR停止処理で例外が発生しました: {type(exc).__name__}"
         try:
-            self.store.write_json(paths.wpr_quality_path, _wpr_quality_json(quality, wpr_handle, None))
+            self.store.write_json(
+                paths.wpr_quality_path,
+                _wpr_quality_json(quality, wpr_handle, None, recovery_outcomes=recovery_outcomes),
+            )
         except Exception:
             # The same bounded facts are also written into the session manifest.
             pass
@@ -647,7 +697,10 @@ class SessionOrchestrator:
             try:
                 self.store.write_json(
                     handle.paths.wpr_quality_path,
-                    _wpr_quality_json(None, None, handle.wpr_start_error) or {
+                    _wpr_quality_json(
+                        None, None, handle.wpr_start_error,
+                        recovery_outcomes=handle.wpr_recovery_outcomes,
+                    ) or {
                         "status": "wpr_unavailable", "started": False,
                     },
                 )
@@ -870,6 +923,7 @@ class SessionOrchestrator:
         wpr_quality: WprCaptureQuality | None = None,
         wpr_start_error: str | None = None,
         wpr_stop_error: str | None = None,
+        wpr_recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
     ) -> None:
         self.store.write_json(
             paths.manifest_path,
@@ -891,7 +945,10 @@ class SessionOrchestrator:
                     "live_stutter_detection": request.live_stutter_detection,
                     "collector": _collector_json(self.collector),
                 },
-                "diagnostics": _wpr_quality_json(wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error),
+                "diagnostics": _wpr_quality_json(
+                    wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error,
+                    wpr_recovery_outcomes,
+                ),
                 "diagnostics_artifacts": {
                     "etl_path": paths.wpr_etl_path.name if wpr_handle else None,
                     "normalizer_path": paths.etw_normalized_path.name if paths.etw_normalized_path.is_file() else None,
@@ -920,6 +977,7 @@ class SessionOrchestrator:
         wpr_quality: WprCaptureQuality | None = None,
         wpr_start_error: str | None = None,
         wpr_stop_error: str | None = None,
+        wpr_recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
     ) -> None:
         self.store.write_json(
             paths.status_path,
@@ -931,7 +989,10 @@ class SessionOrchestrator:
                 "updated_at": updated_at,
                 "process": _identity_json(identity),
                 "artifact": _artifact_json(artifact) if artifact else None,
-                "diagnostics": _wpr_quality_json(wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error),
+                "diagnostics": _wpr_quality_json(
+                    wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error,
+                    wpr_recovery_outcomes,
+                ),
                 "error": {"type": type(error).__name__, "message": str(error)} if error else None,
             },
         )
@@ -980,6 +1041,7 @@ def _wpr_quality_json(
     handle: WprCaptureHandle | None,
     start_error: str | None,
     stop_error: str | None = None,
+    recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
 ) -> dict[str, Any] | None:
     if quality is not None:
         result = asdict(quality)
@@ -1013,13 +1075,24 @@ def _wpr_quality_json(
         }
     elif start_error:
         result = {"status": "start_failed", "started": False, "stopped": False, "message": start_error}
+    elif recovery_outcomes:
+        result = {"status": "recovery_checked", "started": False, "stopped": False}
     else:
         return None
     if stop_error:
         result["stop_error"] = stop_error
     if start_error:
         result["start_error"] = start_error
+    if recovery_outcomes:
+        result["recovery_outcomes"] = [asdict(item) for item in recovery_outcomes]
     return result
+
+
+def _wpr_recovery_outcomes(collector: object) -> tuple[WprRecoveryOutcome, ...]:
+    values = getattr(collector, "recovery_outcomes", ())
+    if not isinstance(values, (tuple, list)):
+        return ()
+    return tuple(dict.fromkeys(item for item in values if isinstance(item, WprRecoveryOutcome)))
 
 
 def _artifact_warnings(artifact: CaptureArtifact) -> tuple[str, ...]:
@@ -1050,6 +1123,7 @@ def _diagnostic_warnings(
     start_error: str | None,
     stop_error: str | None,
     normalization: EtwNormalizationQuality | None,
+    recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
 ) -> tuple[str, ...]:
     warnings: list[str] = []
     if start_error:
@@ -1060,6 +1134,21 @@ def _diagnostic_warnings(
         warnings.append(stop_error)
     if normalization is not None and normalization.status not in {"available", "partial"}:
         warnings.append(f"ETWの停止後正規化を利用できません: {normalization.status}.")
+    for outcome in recovery_outcomes:
+        if outcome.status in {"recovered", "already_recovered", "inactive", "already_inactive"}:
+            continue
+        if outcome.status == "owner_still_active":
+            message = "以前のWPR sessionのowner processがまだ動作中のため、自動回収を見送りました"
+        elif outcome.status == "within_stale_grace":
+            message = "以前のWPR sessionはstale判定の猶予期間内のため、自動回収を見送りました"
+        elif outcome.status == "recovery_in_progress":
+            message = "以前のWPR sessionは別の回収処理が進行中のため、自動回収を見送りました"
+        else:
+            message = "以前のWPR sessionは所有権を確認できなかったため自動回収を見送りました"
+        warnings.append(
+            f"{message}（{outcome.status}）。foreign session保護のため停止せず、"
+            "WPR診断が制限される可能性があります。"
+        )
     return tuple(warnings)
 
 

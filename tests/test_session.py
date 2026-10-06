@@ -29,7 +29,7 @@ from perflens.session import (
 from perflens.status_reader import StatusReader
 from perflens.etw_correlation import EtwExtractionResult
 from perflens.stutter_detector import StutterCandidate
-from perflens.wpr_collector import WprCaptureHandle, WprCaptureQuality
+from perflens.wpr_collector import WprCaptureHandle, WprCaptureQuality, WprRecoveryOutcome
 
 
 FIXTURES = Path(__file__).parent / "fixtures"
@@ -92,7 +92,10 @@ class LiveFakeCollector(FakeCollector):
 
 
 class FakeWprCollector:
-    def start(self, session_id: str, *, cleanup_etl_path: Path | None = None) -> WprCaptureHandle:
+    def start(
+        self, session_id: str, *, cleanup_etl_path: Path | None = None,
+        ownership_record_path: Path | None = None,
+    ) -> WprCaptureHandle:
         profile = Path("StutterLight.wprp")
         return WprCaptureHandle(
             f"PerfLens-{session_id[-8:]}", profile, "a" * 64, True, "started", None,
@@ -284,9 +287,37 @@ def test_session_integrates_wpr_etl_and_post_capture_etw_correlation(tmp_path: P
     assert wpr_artifact.sha256 == hashlib.sha256(b"test ETL raw bytes").hexdigest()
 
 
+def test_wpr_recovery_deferral_is_persisted_and_warned(tmp_path: Path) -> None:
+    wpr_collector = FakeWprCollector()
+    wpr_collector.recovery_outcomes = (
+        WprRecoveryOutcome("old-session", "PerfLens-0123456789abcdef0123456789abcdef", "owner_identity_unavailable"),
+    )
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        LiveFakeCollector(),
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=wpr_collector,  # type: ignore[arg-type]
+        etw_adapter=FakeTraceProcessingAdapter(),  # type: ignore[arg-type]
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+    manifest = json.loads(result.paths.manifest_path.read_text(encoding="utf-8"))
+    status = json.loads(result.paths.status_path.read_text(encoding="utf-8"))
+    analysis = json.loads(result.paths.analysis_path.read_text(encoding="utf-8"))
+
+    assert any("自動回収を見送りました" in warning for warning in result.warnings)
+    assert manifest["diagnostics"]["recovery_outcomes"][0]["status"] == "owner_identity_unavailable"
+    assert status["diagnostics"]["recovery_outcomes"][0]["session_id"] == "old-session"
+    assert any("自動回収を見送りました" in warning for warning in analysis["warnings"])
+
+
 def test_wpr_unavailable_does_not_fail_presentmon_session(tmp_path: Path) -> None:
     class UnavailableWprCollector:
-        def start(self, _session_id: str, *, cleanup_etl_path: Path | None = None) -> WprCaptureHandle:
+        def start(
+            self, _session_id: str, *, cleanup_etl_path: Path | None = None,
+            ownership_record_path: Path | None = None,
+        ) -> WprCaptureHandle:
             return WprCaptureHandle(
                 "PerfLens-12345678", Path("StutterLight.wprp"), "", False, "access_denied",
                 "permission denied", None, 3.0, None, (),
