@@ -136,15 +136,18 @@ and `--qpc_time`; the collector tees stdout bytes unchanged to `capture.csv`
 while parsing only the header, `ProcessID`, `FrameTime` (with the existing
 `MsBetweenPresents` compatibility alias), and `CPUStartQPC`. The upstream
 [v2.5.1 CLI reference](https://github.com/GameTechDev/PresentMon/blob/v2.5.1/README-ConsoleApplication.md)
-documents stdout output and QPC timestamps. Real Windows smoke capture
-confirmed the shipped executable emits `FrameTime` and `CPUStartQPC` in its
-v2-metrics stdout header and produced 61 DWM rows in an earlier capture. That
-capture predates the current live detector and does not prove candidate
-generation. Later short GDI/WPF/DWM retries emitted no header or rows, so a
-Windows run through the current detector with a live frame source remains
-unconfirmed; empty source output is recorded as a quality failure rather than
-invented timing data. PresentMon's redirected UTF-16LE stderr is decoded, and
-its own reported ETW event-loss count is kept distinct from WPR loss quality.
+documents stdout output and QPC timestamps. An earlier Windows capture
+produced 61 DWM rows, but did not use the current live detector. The current
+visible, rendered D3D11 swap-chain workload produces real Presents, while
+PresentMon 2.5.1 still exits successfully without a CSV header or rows across
+stdout and file output. Direct PID, all-process, process-name-before-launch,
+v1/v2 metric, default/custom session, buffer, and reduced-tracking probes also
+produced zero rows. PresentMon reports ETW loss during these runs; this narrows
+the failure to its ETW capture path, but does not prove that loss is the direct
+cause. PerfLens records the empty stream as a quality failure and does not
+invent timing data. Redirected UTF-16LE stderr is decoded, and PresentMon's own
+loss count remains separate from WPR loss quality. Current live candidate
+generation and Raw-row matching therefore remain unverified.
 
 The detector keeps a rolling median over at most 512 valid samples and 2
 seconds of QPC time, waits for 30 samples, then records a candidate when the

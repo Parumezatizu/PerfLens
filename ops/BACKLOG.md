@@ -8,8 +8,14 @@ starting point when no human decision is required.
 
 - `WIN-001` **READY** — Verify the current live detector with a deterministic
   Windows frame-producing target, then run `tests/test_real_capture.py` with
-  `PERFLENS_REAL_CSV` when a representative game capture is available. Recent
-  GDI/WPF/DWM desktop retries emitted no PresentMon rows.
+  `PERFLENS_REAL_CSV` when a representative game capture is available. A
+  visible rendered hardware D3D11 swap chain now proves real Presents and an
+  injected 266–269 ms hitch in interactive Session 2, but PresentMon 2.5.1
+  emits no rows in stdout or file output and reports ETW loss across PID,
+  all-process, process-name, metrics, buffer, and tracking variants. The
+  current PerfLens run saved and normalized WPR ETL under valid clock sync, but
+  had no live candidate to correlate; the upstream capture failure is narrowed
+  but not causally explained.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
@@ -19,9 +25,22 @@ starting point when no human decision is required.
   detection, optional bounded WPR Light Raw capture, verified QPC/UTC mapping,
   TraceProcessing normalization, and cautious post-stop correlation without
   changing PresentMon-only compatibility. The code and unit gates are in
-  place; Windows WPR/extractor smoke passed, while current live-frame and
-  candidate generation remain unconfirmed. A real game hitch remains outside
-  the evidence collected so far.
+  place. Windows WPR Memory capture, QPC/UTC fit, ETL extraction, and synthetic
+  correlation were previously smoke-tested. The latest same-session DXGI run
+  saved and normalized WPR ETL, verified the extraction source stayed
+  unchanged, matched the stored and replayed normalization byte-for-byte, and
+  reached the real correlation function with an empty detector output
+  (`no_candidates`). PresentMon's empty Raw CSV means live candidate
+  generation and candidate-to-ETW evidence remain unverified. A real game
+  hitch remains outside the evidence collected so far.
+
+- `B-004` **PARTIAL / BLOCKED** — Durable owner identity and stale-session
+  recovery pass the Windows abrupt-kill test, and a live same-name foreign
+  logger with only a `starting` marker remains untouched. The JSON owner record
+  is not an OS-attested proof: a hostile process running as the same Windows
+  user could forge a `recording` record, while WPR exposes no independent owner
+  PID. Strict foreign-session protection therefore needs an OS-protected
+  ownership authority or a policy that leaves unverifiable recovery manual.
 
 ## P2
 

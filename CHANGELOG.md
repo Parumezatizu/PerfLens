@@ -7,12 +7,22 @@
   capture, immutable ETL quality/provenance, and post-stop TraceProcessing
   normalization/correlation. Windows stderr decoding now retains PresentMon's
   reported ETW event-loss count and surfaces it in CLI/GUI completion warnings;
-  successful scoped WPR stop retries are reported as success. The current
-  WPR/extractor path was verified with zero WPR event/buffer loss; a current
-  live-frame detector run remains unconfirmed because short desktop retries
-  emitted no PresentMon rows. Forced termination can bypass exit cleanup and
-  remains a documented WPR lifecycle limitation. TraceProcessing packaging
-  is opt-in pending redistribution review.
+  successful scoped WPR stop retries are reported as success. A visible,
+  rendered DXGI test workload verified real 60 Hz Presents and an injected
+  hitch, but PresentMon 2.5.1 emitted no frame rows and reported ETW loss over
+  direct and PerfLens-mediated runs; WIN-001 remains open because no live
+  candidate was emitted. The same Run's 16 MiB WPR ETL was extracted and
+  normalized under a valid QPC/UTC fit; the extractor confirmed the ETL stayed
+  unchanged, and a byte-identical normalization recheck matched the 12,399
+  stored records. Correlation returned `no_candidates`. Stutter Light measured
+  a 32 MiB logger buffer and zero WPR lost events/buffers. Added fail-closed WPR
+  startup recovery with a durable owner record, PID plus creation FILETIME,
+  exact-instance checks, and scoped stop; Windows abrupt-kill recovery and
+  same-name foreign-session preservation passed. A crash before the successful
+  start state is durable remains fail-closed. The local owner record is not
+  independently attested by WPR, so strict protection from hostile same-user
+  metadata forgery remains open.
+  TraceProcessing packaging is opt-in pending redistribution review.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized

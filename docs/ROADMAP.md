@@ -96,6 +96,14 @@ release unless its Microsoft redistribution terms have been reviewed and the
 explicit packaging opt-in is used. WPR Deep, HWiNFO, and Linux collectors
 remain future work.
 
+The implementation path is present, but live Windows acceptance remains open:
+a rendered D3D11 workload presents successfully while the bundled PresentMon
+2.5.1 process exits with zero frame rows and reports ETW loss. WPR capture,
+clock fitting, and ETW normalization succeeded in the same run; correlation
+returned `no_candidates` because the real-time detector received no PresentMon
+frames. Candidate-to-ETW evidence remains unverified until PresentMon yields
+rows.
+
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained
 only in provenance/extensions.

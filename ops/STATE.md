@@ -14,15 +14,24 @@ The source-neutral domain, immutable Raw storage, compatibility importer,
 reanalysis, comparison, visualization, automation, and catalog slices remain
 complete. `SRC-002` adds one-process PresentMon live candidate detection,
 optional WPR Memory-mode Light capture, ETL Raw provenance, QPC/UTC validation,
-and post-stop TraceProcessing normalization/correlation. A short real Windows
-desktop workload verified the integrated ETL/extractor path and zero lost
-events/buffers; active-game hitch capture and a release package carrying the
-extractor remain unverified. The extractor is staged locally and opt-in for
-packaging pending review of Microsoft's redistribution conditions.
+and post-stop TraceProcessing normalization/correlation. WPR Light and clock
+capture pass on the current Windows machine, and the B-004 recovery path passed
+an abrupt-child-termination test. WIN-001 is still open: the visible D3D11
+target generates frames in interactive Session 2, but PresentMon 2.5.1 exits
+without any CSV rows while reporting ETW loss. The same Run's WPR ETL was
+extracted and normalized, and correlation returned `no_candidates`; no real
+candidate-to-ETW correlation was produced. B-004's strict foreign-session
+guarantee remains limited by the local ownership record trust boundary. The
+extractor is staged locally and opt-in for packaging pending review of
+Microsoft's redistribution conditions.
 
 ## Baseline
 
 - PresentMon/WPR integration commit: `780f53f`.
+- WIN-001/B-004 follow-up commit: `9a51a2c`. Latest live-capture evidence is
+  retained on Windows under
+  `C:\PerfLens-E2E\results\20261006T033359Z_d028f39c`; abrupt-recovery evidence
+  is under `C:\PerfLens-E2E\results\20261006T033409Z_wpr_recovery_df42562d`.
 - Previous platform commit: `acef3e7`.
 - Earlier platform commit: `0195673`.
 - Existing v0.2 workflow: Windows process selection, bundled PresentMon,
@@ -33,6 +42,11 @@ packaging pending review of Microsoft's redistribution conditions.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
 - Prior verification baseline: `355 passed, 1 skipped`; see this task's final
   gate results and work log for current verification.
+- Current follow-up verification: `427 passed, 1 skipped`; Windows DXGI live
+  capture was exercised through direct PresentMon probes and the current
+  `SessionOrchestrator` path. The stricter same-Run ETW gate verified extractor
+  source stability, ETL SHA provenance, and byte-identical re-normalization;
+  PresentMon still emitted no rows, so no real candidate could be correlated.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are committed. Local CSV performance results remain
   engineering baselines, not release guarantees.
@@ -165,13 +179,50 @@ packaging pending review of Microsoft's redistribution conditions.
   was a separate ETW-only dataset and still cannot confirm PresentMon frame
   hitch causes.
 - A prior short Windows capture produced 61 real DWM PresentMon rows with
-  `FrameTime`/`CPUStartQPC`, but it predates the current live detector and did
-  not prove candidate generation. Current GDI, WPF, and DWM retests produced
-  no stdout header/rows, so current detector execution against live Windows
-  frames remains unconfirmed. PresentMon stderr reported 45,924, 49,655, and
-  98,589 lost ETW events on those no-row retries; WPR independently reported
-  0 lost events/buffers. The current collector now decodes its UTF-16LE Windows
-  diagnostic output and records PresentMon's reported loss count.
+  `FrameTime`/`CPUStartQPC`, but predates the live detector. The deterministic
+  target uses a visible hardware D3D11/DXGI swap chain, clears its back buffer
+  before `Present`, and logs successful QPC-timed Presents at about 60 Hz. In
+  interactive Session 2 it produced 1,200 workload rows; frame 120's injected
+  250 ms delay measured 267.0674 ms. Direct PresentMon production/PID,
+  no-v2, v1, default session, all-process, file output, ETW-status, circular
+  8,192, and reduced-tracking variants all exited 0 with zero CSV rows. Their
+  latest event-loss counts were 12,348 / 6,692 / 6,636 / 6,597 / 6,426 /
+  6,368 / 6,632 / 6,491 / 827. Reduced tracking lowered loss but did not
+  restore rows.
+  PresentMon started before a later process-name-matched target also emitted
+  zero rows: the elevated runner and visible hardware workload were both in
+  Session 2, the workload logged 187 rows and a 267.1457 ms hitch, and
+  PresentMon exited 0 with 22,689 lost events. Status snapshots showed at most
+  12 of 256 buffers in use, zero lost buffers, and zero overflowed Presents.
+  In the latest PerfLens path the workload logged 267.378 ms at frame 120
+  (QPC 4016332104121); the parser returned `no_csv_header`, with zero live/Raw
+  rows and 13,148 PresentMon-reported lost events. Direct file output was also
+  empty, narrowing the problem upstream of PerfLens parsing; the actual
+  ETW/driver cause remains unproven. Existing DWM/RSX/Steam/Compat logger loss
+  counters are separate cumulative sessions and were not stopped.
+- In that same PerfLens Run, WPR Light saved a 16,777,216-byte ETL, measured
+  its 33,554,432-byte logger buffer allocation, and reported zero lost events
+  and buffers. Start/stop took 95.5/873.0 ms over a 4.843-second capture;
+  the capture start call took 1,065.9 ms and stop plus post-processing took
+  4,404.2 ms. QPC/UTC synchronization was valid with a 38,228 ns maximum
+  residual. The bundled TraceProcessing 1.12.10 extractor found the target
+  process and confirmed the ETL stayed unchanged. Its normalized stream
+  contained 12,399 records across CPU sample, disk I/O, hard fault, and DPC/ISR
+  categories; memory output was empty. Normalization quality was `partial`,
+  with ETL SHA provenance. Re-normalization produced the same record count and
+  byte-identical output as the Run's stored normalized file. The real
+  correlation function was reached with an empty detector output and returned
+  `no_candidates`; no synthetic event was substituted.
+- During the 3.666-second loaded capture window (sampled every 200 ms and
+  stopped at the stop request, before WPR stop or ETW work), the PerfLens Python
+  process recorded 0 CPU seconds at the process-time sampling resolution and
+  grew 126,976 bytes from a 38,858,752-byte working set. PresentMon used
+  0.0312 CPU seconds (0.853% of one core) and peaked at 12,001,280 bytes; the
+  workload used 0.1875 CPU seconds (5.115% of one core) and peaked at
+  53,059,584 bytes. These are one instrumented run with an empty PresentMon
+  stream, so they do not measure parser/detector work or isolate WPR overhead
+  and are not a game benchmark. They do not show a large PerfLens working-set
+  increase.
 - The latest 8.7-second Windows WPR Light run verified TraceProcessing
   extraction/normalization of 61,114 records across CPU sample, DPC/ISR, and
   hard-fault categories, valid QPC/UTC mapping with 24,646 ns maximum fit
@@ -192,10 +243,20 @@ packaging pending review of Microsoft's redistribution conditions.
   measured PresentMon at 15.625 ms CPU over 8 s (0.1953% of one core) and
   6.9–7.2 MiB RSS. These idle checks found no clear application memory/CPU
   growth, but do not quantify loaded-game or WPR's isolated system CPU cost.
-- Normal session stop and interpreter shutdown attempt exact-instance WPR
-  cleanup. Forced process termination or OS failure can bypass `atexit` and
-  leave an owned WPR instance recording; no separate watchdog/recovery exists.
-  See `ops/BLOCKED.md`.
+- WPR cleanup and startup recovery verify a durable local ownership record,
+  owner PID plus creation FILETIME, machine/user/profile identity, stale grace,
+  exact WPR/xperf instance status, and an exclusive recovery claim. A Windows
+  integration test preserved a live owner, forcibly killed the child process,
+  recovered its WPR instance to a 16,777,216-byte ETL with SHA/size validation,
+  and confirmed the instance inactive. A live same-name foreign logger with
+  only a `starting` marker remained active. The latest harness cleanup also
+  verified the recovered instance inactive and left WPR not recording. `starting`
+  or indeterminate ownership never authorizes a stop; a crash before the durable
+  `recording` update can still leave a session. The JSON record is not a
+  cryptographic attestation: because WPR exposes no independent owner PID, a
+  hostile same-user process could forge a `recording` record for another
+  logger. Normal stale-owner recovery is verified, but that literal
+  same-user-proof guarantee remains open; see `ops/BLOCKED.md`.
 - The extractor staging/build path is wired, but redistributing the Microsoft
   TraceProcessing package remains blocked on its license terms and distribution
   conditions. Windows installer, active game, and real hitch acceptance remain

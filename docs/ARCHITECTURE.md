@@ -86,10 +86,27 @@ capture continues with an explicit degraded quality result. PresentMon's own
 reported ETW event-loss warning is kept separate from WPR loss totals and
 decoded into live-capture quality when the CLI reports it.
 
-Normal stop, startup failure, and interpreter shutdown attempt cleanup only
-for the unique PerfLens instance. A forced process termination or OS crash can
-bypass Python shutdown handlers; a separate watchdog/recovery mechanism is not
-implemented, so an abrupt crash may leave that owned WPR session recording.
+Normal stop and shutdown clean up only the unique PerfLens instance. Each
+successful WPR start also has a durable `wpr_recovery.json` record containing
+the Run/session ID, random instance name, owner PID and process-creation
+FILETIME, machine and user identities, profile hash, start time, and state.
+Startup recovery accepts only `recording` or `recovery_failed` records after a
+stale grace period, confirms the owner process is gone or its PID has been
+reused, re-reads the record under an exclusive claim, and requires matching
+WPR status plus the exact xperf logger before issuing an instance-scoped stop.
+The recovered ETL is written to a fixed path and checked by size and SHA-256.
+Unknown, malformed, `starting`, and `start_indeterminate` records are left
+untouched and surfaced as recovery warnings. A narrow crash between WPR's
+successful start return and the durable `recording` update therefore fails
+closed and can leave an unowned session for manual inspection.
+
+The WPR record is a local ownership assertion, not a cryptographic attestation
+from WPR: recovery assumes the current user's local session metadata has not
+been maliciously forged by another process running as that same user. WPR does
+not expose an owner PID/creation identity that could independently prove who
+started a logger. Ordinary foreign sessions without a matching successful
+PerfLens record, including same-name sessions with only an unconfirmed
+`starting` record, are never stopped.
 
 PresentMon and WPR anchors pair QPC with precise UTC. Post-capture correlation
 requires a validated QPC-to-UTC fit and conservative WPR start/stop bounds;

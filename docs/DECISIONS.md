@@ -567,11 +567,21 @@ aggregation runs in the capture hot path.
 bounded 256 KiB × 128 System Collector buffer. It records Process/Thread,
 sampled CPU, Disk I/O, Hard Fault, DPC, and Interrupt evidence without stacks,
 CSwitch, ReadyThread, or detailed File I/O. The adapter stops only its unique
-instance; an unconfirmed timeout remains scoped for cleanup. WPR failure
-degrades to PresentMon-only capture. The ETL is a Raw Artifact and is
-normalized only after stop through the existing TraceProcessing extractor.
-Normal shutdown cleanup is best effort; forced termination or an OS crash can
-bypass it and remains a known lifecycle limitation.
+instance, after validating a durable Run/session ownership record and the exact
+WPR/xperf logger state. Startup recovery requires a stale owner PID plus
+creation FILETIME, matching machine/user/profile identity, and an exclusive
+recovery claim. `starting` and `start_indeterminate` records do not authorize a
+stop. A narrow crash after WPR accepts `-start` but before the successful state
+is durably written remains fail-closed and may leave a session for manual
+inspection. WPR failure degrades to PresentMon-only capture. The ETL is a Raw
+Artifact and is normalized only after stop through the existing TraceProcessing
+extractor. Recovery verifies the local ownership metadata and exact live
+logger, but this is not an OS attestation: WPR exposes no independent owner
+identity, and another process running as the same Windows user could forge the
+record. Abrupt recovery is therefore verified for trusted, non-tampered local
+metadata, while absolute foreign-session protection against same-user forgery
+remains blocked pending an OS-protected ownership authority or a manual-only
+policy for unverifiable sessions.
 
 ## ADR-039: cross-source ETW correlation requires verified QPC coverage
 
