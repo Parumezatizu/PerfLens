@@ -149,6 +149,28 @@ invent timing data. Redirected UTF-16LE stderr is decoded, and PresentMon's own
 loss count remains separate from WPR loss quality. Current live candidate
 generation and Raw-row matching therefore remain unverified.
 
+On 2026-10-06, a bounded graphics-only xperf trace captured the core modern
+Microsoft provider groups used by PresentMon v2.5.1 on Windows 11. The 64 MiB
+circular ETL contained 584,515 events, reported zero trace events lost, and
+included the target's DXGI Present Start/Stop and DxgKrnl event sequence.
+Offline `--etl_file`
+replay produced 269 target rows, including a 266.7878 ms hitch; v2.4.1 and
+v2.6.0 produced the same row count and hitch from the same ETL. In a separate
+sequential live test on the same Session 2 hardware workload, all three
+versions exited 0 but wrote zero stdout bytes and zero frame rows. Their
+reported live loss was 12,768–13,553 events. Sampled live loggers had zero
+lost buffers and 244 of 256 buffers free, so buffer exhaustion was not
+observed in those snapshots. Existing DWM/RSX ETW sessions showed very large
+cumulative loss counters, but were left running and cannot be named as the
+cause. The observed failure is somewhere in PresentMon's live ETW-to-output
+path, before PerfLens parsing. The available tests do not isolate ETW
+collection/event delivery, live frame reconstruction, and CSV/stdout output
+from one another. A scheduled elevated task did not recreate the UAC/logon
+trigger described by upstream
+Issue #441. A one-command interactive test package is staged on Windows at
+`C:\PerfLens-E2E\investigation\session-trigger-manual\` and has not been run.
+The investigation and ETL hash are recorded in the external WIN-001 work log.
+
 The detector keeps a rolling median over at most 512 valid samples and 2
 seconds of QPC time, waits for 30 samples, then records a candidate when the
 frame time is both at least 25 ms and at least 1.8× baseline. It does not

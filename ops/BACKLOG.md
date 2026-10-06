@@ -6,16 +6,23 @@ starting point when no human decision is required.
 
 ## P0
 
-- `WIN-001` **READY** — Verify the current live detector with a deterministic
-  Windows frame-producing target, then run `tests/test_real_capture.py` with
-  `PERFLENS_REAL_CSV` when a representative game capture is available. A
-  visible rendered hardware D3D11 swap chain now proves real Presents and an
-  injected 266–269 ms hitch in interactive Session 2, but PresentMon 2.5.1
-  emits no rows in stdout or file output and reports ETW loss across PID,
-  all-process, process-name, metrics, buffer, and tracking variants. The
-  current PerfLens run saved and normalized WPR ETL under valid clock sync, but
-  had no live candidate to correlate; the upstream capture failure is narrowed
-  but not causally explained.
+- `WIN-001` **BLOCKED** — A 5-second graphics ETL from the visible hardware
+  D3D11/DXGI workload contains target Present events, reports zero ETL event
+  loss, and replays to 269 frame rows (including the injected 266.7878 ms
+  hitch) in PresentMon 2.4.1, 2.5.1, and 2.6.0. A sequential live comparison
+  on the same Session 2 workload still produces zero stdout bytes/rows in all
+  three versions, with 12,768–13,553 PresentMon-reported lost events and zero
+  lost buffers in observed logger snapshots. This places the failure before
+  PerfLens parsing and somewhere in PresentMon's live ETW-to-output path;
+  collection/event delivery, frame reconstruction, and CSV/stdout output have
+  not been isolated from one another. Existing DWM and RSX logger loss
+  counters are large and those sessions were not changed,
+  so their causal role is unknown. The scheduled elevated task did not produce
+  Issue #441's UAC/logon transition. A one-command interactive prompt probe is
+  staged under `C:\PerfLens-E2E\investigation\session-trigger-manual\`; it
+  has not been run. Continue after that evidence is available, then run
+  `tests/test_real_capture.py` with `PERFLENS_REAL_CSV` when representative
+  game data exists.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 

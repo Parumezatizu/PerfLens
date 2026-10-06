@@ -21,8 +21,27 @@ and external verification items:
   had zero lost events/buffers, valid QPC/UTC alignment (38,228 ns maximum
   residual), and 12,399 normalized records. ETL source stability and byte-
   identical normalization recheck passed, but the detector had no candidate
-  and correlation returned `no_candidates`; memory output was empty.
-  SSH-versus-desktop limitation is not established.
+  and correlation returned `no_candidates`; memory output was empty. A new
+  short graphics-only xperf ETL captured DXGI Present Start/Stop and DxgKrnl
+  event sequences with zero ETL loss. PresentMon 2.4.1, 2.5.1, and 2.6.0 each
+  replayed that same ETL to 269 target rows and the injected 266.7878 ms hitch.
+  On the same workload, all three versions' live stdout remained empty in a
+  sequential run; each reported roughly 12.8–13.6k lost events, while sampled
+  logger snapshots had zero lost buffers and 244/256 buffers free. The
+  observed failure is somewhere in PresentMon's live ETW-to-output path,
+  before PerfLens parsing. These tests do not isolate collection/event
+  delivery, live frame reconstruction, and CSV/stdout output from one another.
+  Existing DWM and RSX loggers showed about 178.9M and 175.1M cumulative lost
+  events during the
+  test. They were preserved, and their contribution is not proven. A
+  `RunLevel Highest` scheduled task did not reproduce Issue #441's UAC trigger:
+  the related logon records were SSH `LogonType=3`. The exact interactive test
+  is staged at `C:\PerfLens-E2E\investigation\session-trigger-manual\` but
+  has not been executed. Issue #605 remains a possible live-only timing/state
+  failure; successful replay of the same event sequence makes a static event
+  incompatibility less likely, but the PresentMon live logger's raw events
+  were not independently saved. No PerfLens parser, detector, clock, or WPR
+  changes were made because no live rows reached those components.
 - `B-002` executable installer, clean-machine install/uninstall, Authenticode,
   DLL dependency, and SBOM checks remain open. Include the optional ETW extractor
   only after its distribution requirements are met.

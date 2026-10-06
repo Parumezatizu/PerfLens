@@ -96,13 +96,21 @@ release unless its Microsoft redistribution terms have been reviewed and the
 explicit packaging opt-in is used. WPR Deep, HWiNFO, and Linux collectors
 remain future work.
 
-The implementation path is present, but live Windows acceptance remains open:
-a rendered D3D11 workload presents successfully while the bundled PresentMon
-2.5.1 process exits with zero frame rows and reports ETW loss. WPR capture,
-clock fitting, and ETW normalization succeeded in the same run; correlation
-returned `no_candidates` because the real-time detector received no PresentMon
-frames. Candidate-to-ETW evidence remains unverified until PresentMon yields
-rows.
+The implementation path is present, but live Windows acceptance remains open.
+A bounded graphics ETL from the rendered D3D11/DXGI workload contains the
+target event sequence, has zero reported ETL loss, and replays to 269 frame
+rows under PresentMon 2.4.1, 2.5.1, and 2.6.0. A sequential live comparison
+with the same workload produces no stdout bytes or frame rows in any of those
+versions and reports PresentMon ETW loss. The observed failure is somewhere in
+PresentMon's live ETW-to-output path, before PerfLens parsing; the tests do not
+isolate collection/event delivery, live frame reconstruction, and CSV/stdout
+output from one another. Existing high-loss DWM/RSX ETW loggers
+were preserved, and no causal relationship has been established. The
+scheduled elevation test did not trigger the UAC/logon condition from upstream
+Issue #441. A one-command interactive test is staged on Windows, awaiting that
+manual secure-desktop step. WPR capture, clock fitting, and ETW normalization
+succeeded in the previous same-Run test, but no real candidate was generated
+and candidate-to-ETW evidence remains unverified.
 
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained

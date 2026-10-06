@@ -18,12 +18,18 @@ and post-stop TraceProcessing normalization/correlation. WPR Light and clock
 capture pass on the current Windows machine, and the B-004 recovery path passed
 an abrupt-child-termination test. WIN-001 is still open: the visible D3D11
 target generates frames in interactive Session 2, but PresentMon 2.5.1 exits
-without any CSV rows while reporting ETW loss. The same Run's WPR ETL was
-extracted and normalized, and correlation returned `no_candidates`; no real
-candidate-to-ETW correlation was produced. B-004's strict foreign-session
-guarantee remains limited by the local ownership record trust boundary. The
-extractor is staged locally and opt-in for packaging pending review of
-Microsoft's redistribution conditions.
+without any CSV rows while reporting ETW loss. A short graphics ETL captured
+the same D3D11 workload and replays to 269 frame rows with 2.4.1, 2.5.1, and
+2.6.0, while each version's live stdout remains empty. The observed failure is
+somewhere in PresentMon's live ETW-to-output path, before PerfLens parsing;
+collection/event delivery, frame reconstruction, and CSV/stdout output have
+not been isolated from one another. The exact UAC/elevated-logon transition
+from upstream Issue #441 was not reproduced; a one-command interactive probe
+is staged on Windows. The same Run's WPR ETL was extracted and normalized, and
+correlation returned `no_candidates`; no real candidate-to-ETW correlation
+was produced. B-004's strict foreign-session guarantee remains limited by the
+local ownership record trust boundary. The extractor is staged locally and
+opt-in for packaging pending review of Microsoft's redistribution conditions.
 
 ## Baseline
 
@@ -47,6 +53,18 @@ Microsoft's redistribution conditions.
   `SessionOrchestrator` path. The stricter same-Run ETW gate verified extractor
   source stability, ETL SHA provenance, and byte-identical re-normalization;
   PresentMon still emitted no rows, so no real candidate could be correlated.
+- WIN-001 root-cause follow-up: a 5-second graphics ETL (64 MiB circular file,
+  SHA-256 `067789b37286b51ac9b110ba6431446456f239444ea3312078b756479f033679`)
+  contained the workload's DXGI/DxgKrnl events, reported zero trace events
+  lost, and replayed to 269 target rows in all three tested releases. A
+  sequential live matrix with only one PerfLens probe logger at a time still
+  produced zero stdout bytes/rows and 12,768–13,553 PresentMon-reported lost
+  events per capture; those probe loggers reported zero lost buffers and were
+  absent after normal exit. Pre-existing DWM and RSX graphics loggers also
+  showed very large cumulative event-loss counters and were left untouched.
+  This is evidence about the machine's ETW environment, not proof that those
+  loggers caused PresentMon's failure. See the dated investigation log under
+  `~/Desktop/codex/SCP/PerfLens/` and `ops/BLOCKED.md` for remaining limits.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are committed. Local CSV performance results remain
   engineering baselines, not release guarantees.
@@ -261,6 +279,26 @@ Microsoft's redistribution conditions.
   TraceProcessing package remains blocked on its license terms and distribution
   conditions. Windows installer, active game, and real hitch acceptance remain
   open; see `ops/BLOCKED.md`.
+- `WIN-001` graphics ETL evidence (2026-10-06): PresentMon v2.5.1's source
+  provider groups were enabled in a separate short xperf trace. The ETL had
+  584,515 events, zero reported lost events, and target-PID DXGI Present
+  Start/Stop plus DxgKrnl events; offline PresentMon replay reconstructed 269
+  rows, including the injected 266.7878 ms hitch. The same ETL produced 269
+  rows under 2.4.1 and 2.6.0. In a later sequential live test, all three
+  release binaries exited 0 but wrote zero stdout bytes and zero frame rows.
+  Their final stderr losses were 13,071 / 13,553 / 12,768; observed 64 KiB
+  logger snapshots each had 256 buffers, 244 free, and zero log/real-time
+  buffers lost. These counters are separate from WPR. The prior same-Run WPR
+  Light capture had zero WPR events/buffers lost; this graphics investigation
+  used xperf rather than WPR Light.
+- Windows Session 2 had Windows 11 build 26200, AMD Radeon RX 9060 XT driver
+  `32.0.31041.1004`, and WDDM 3.2. Scheduled `RunLevel Highest` probes did not
+  reproduce Issue #441's UAC prompt: associated Security 4624 records were
+  SSH `LogonType=3`, not the issue's new interactive/elevated logon pattern.
+  A manual prompt was not triggered. The one-command probe is staged at
+  `C:\PerfLens-E2E\investigation\session-trigger-manual\RUN_TEST.cmd` and
+  was syntax-checked but not run. PerfLens source/parser/detector were not
+  changed because no PresentMon live rows reached them.
 - HWiNFO, StutterDeep, hardware telemetry, Linux source formats, and server
   deployment remain future adapters.
 - The independent Luna review of PLAT-001 found no critical issue; required

@@ -23,6 +23,14 @@
   independently attested by WPR, so strict protection from hostile same-user
   metadata forgery remains open.
   TraceProcessing packaging is opt-in pending redistribution review.
+- Investigated WIN-001 with a bounded graphics ETL and sequential live
+  PresentMon release comparison. The same ETL replayed to 269 rows in 2.4.1,
+  2.5.1, and 2.6.0, while live stdout remained empty with ETW event-loss
+  reports; the failure is somewhere in PresentMon's live ETW-to-output path,
+  before PerfLens parsing, but collection/event delivery, frame reconstruction,
+  and CSV/stdout output have not been isolated. The UAC/logon
+  behavior in upstream Issue #441 remains untested interactively; a focused
+  probe was staged on Windows. No PerfLens runtime code changed.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized
