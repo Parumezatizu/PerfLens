@@ -35,6 +35,20 @@
   described by Issue #441 remains untested. Fixed the Windows-only harness's
   UTF-8 JSON decoding and bounded its console summary; no PerfLens runtime code
   changed.
+- The manual interactive UAC probe did not reproduce Issue #441-style live
+  output recovery: the before/after captures were separate processes and both
+  emitted zero rows. Fixed the independent PowerShell 5.1 JSON aggregation bug
+  with a shared UTF-8 reader and a Windows-only regression test; the saved
+  child result now aggregates successfully. A read-only consumer attached to
+  the AMD RSX session saw no graphics events, which does not establish what
+  PresentMon itself received. Existing DWM/RSX sessions, AMD PresentMon, and
+  Intel's service were left running; their aggregate event-loss counters do
+  not prove causality. Staged a pinned v2.5.1 debug-source patch that records
+  callback-to-CSV stages, host QPC, and one-second aggregate loss/buffer
+  snapshots. Windows exposes only session-wide EventsLost, so provider/event
+  attribution remains inferential against the independent ETL. Native build
+  tools are missing and the patch remains uncompiled. See
+  `ops/investigations/WIN-001-2026-10-06.md`.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02
   Wuthering Waves capture into compressed raw exports, a 5 ms normalized

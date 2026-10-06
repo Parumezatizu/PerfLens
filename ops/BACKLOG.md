@@ -17,23 +17,29 @@ starting point when no human decision is required.
   collection/event delivery, frame reconstruction, and CSV/stdout output have
   not been isolated from one another. Existing DWM and RSX logger loss
   counters are large and those sessions were not changed,
-  so their causal role is unknown. The scheduled elevated task did not produce
-  Issue #441's UAC/logon transition. A later manual `RunAs` probe confirmed a
-  high-integrity child with the same user SID and interactive Session 3, but
-  separate fresh PresentMon captures still produced zero rows at medium and
-  high integrity; they reported 29,923 and 34,986 lost ETW events. The medium
-  process exited before UAC and the elevated phase launched a new process, so
-  recovery of the same running process remains untested. The SSH
-  `LogonType=3` records in the Security log are not evidence of the interactive
-  transition. The first parent result was falsely marked failed because
-  Windows PowerShell read UTF-8 JSON as ANSI; the staged harness now specifies
-  UTF-8 and prints event summaries while retaining the collector's selected
-  4624/4672 fields in `security_events.json` (not raw event XML). The live
-  PresentMon failure remains unresolved. Results are under
+  so their causal role is unknown. The manual interactive UAC probe did not
+  reproduce Issue #441-style output recovery: separate fresh medium- and
+  high-integrity captures both produced zero rows and reported 29,923 and
+  34,986 lost ETW events. The after workload still recorded 302 frames and a
+  266.9736 ms hitch; PresentMon stdout was only a 2-byte UTF-16 BOM. The same
+  running process was not carried across UAC, so same-process recovery remains
+  untested. The orchestration exception was a separate Windows PowerShell 5.1
+  ANSI-decoding bug; a UTF-8 helper and non-ASCII regression test now pass,
+  including aggregation of the saved real result. Existing AMD RSX and DWM
+  logger counters continue to rise with zero lost buffers, but this does not
+  establish causality. A read-only sidecar consumer received no graphics
+  records from the active AMD session, so it cannot stand in for the PM's own
+  callback. The next step is to build and run the pinned PresentMon live
+  instrumentation from callback arrival through PresentData completion and
+  CSV output. The staged source captures one-second cumulative logger-loss/buffer snapshots
+  (`--track_etw_status`); ETW exposes no provider-specific loss counter, so
+  attribution must be inferred from missing event sequences against the
+  independent ETL. Upstream source and an applyable diagnostic patch are staged
+  on Windows; native build tools are missing there. The remaining work requires
+  installing Visual Studio 2022 C++ Build Tools and a Windows SDK on the test
+  machine. See
+  `ops/investigations/WIN-001-2026-10-06.md` and UAC results under
   `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
-  Next isolate PresentMon's live ETW-to-output path; run
-  `tests/test_real_capture.py` with `PERFLENS_REAL_CSV` when representative
-  game data exists.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 

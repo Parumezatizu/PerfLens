@@ -46,3 +46,13 @@ ownership-checked shutdown and verifies or recovers only the child's confirmed
 stale record. A nonzero exit code means an acceptance check did not pass;
 inspect the JSON and logs rather than treating a fixture/replay as live
 acceptance.
+
+The manual UAC aggregation helper is covered by `test_manual_uac_json.ps1`.
+Run it with Windows PowerShell 5.1:
+
+```powershell
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File tools\windows_e2e\test_manual_uac_json.ps1
+```
+
+The corresponding pytest wrapper runs it automatically on Windows and skips
+it on other platforms.

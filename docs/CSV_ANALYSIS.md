@@ -165,26 +165,33 @@ cumulative loss counters, but were left running and cannot be named as the
 cause. The observed failure is somewhere in PresentMon's live ETW-to-output
 path, before PerfLens parsing. The available tests do not isolate ETW
 collection/event delivery, live frame reconstruction, and CSV/stdout output
-from one another. A scheduled elevated task did not recreate the UAC/logon
-trigger described by upstream
-Issue #441. A manual `Start-Process -Verb RunAs` probe on Windows later
+from one another. A manual interactive `Start-Process -Verb RunAs` probe
 confirmed a high-integrity administrator child in the same user SID and
-interactive Session 3. Separate fresh PresentMon captures at medium and high
-integrity emitted zero rows and reported 29,923 and 34,986 lost ETW events
-while the visible D3D11 workload recorded 303 and 302 frames. The medium
-PresentMon process had exited before UAC; the high-integrity phase launched a
-new process, so recovery of a running process across the prompt remains
-untested. The Security log included SSH `LogonType=3` records, which do not
-establish the UAC transition. The before/after token snapshots establish the
-same-user, same-session change from medium to high integrity; the probe used
-`Start-Process -Verb RunAs`. The parent initially reported a false failure
-because Windows PowerShell decoded UTF-8 JSON with its ANSI default. The
-Windows-only harness now selects UTF-8 and prints
-bounded result summaries. Its saved `security_events.json` contains the
-collector's selected 4624/4672 fields, not raw event XML or a complete
-Security-channel export. The live PresentMon failure remains unresolved; the
-investigation and ETL hash are recorded in the external WIN-001 work log.
-Results are under
+Session 3. Separate fresh PresentMon captures at medium and high integrity
+emitted zero rows and reported 29,923 and 34,986 lost ETW events. The after
+workload recorded 302 frames and a 266.9736 ms hitch, while PresentMon stdout
+contained only a 2-byte UTF-16 BOM. This did not reproduce Issue #441-style
+live-output recovery. The medium PresentMon process exited before UAC; the
+high-integrity phase launched a new process, so same-process recovery was not
+tested. SSH `LogonType=3` records do not establish the UAC transition. Windows
+PowerShell 5.1's default ANSI decoding caused a separate orchestration JSON
+aggregation error after the elevated child had completed successfully. A
+shared UTF-8 reader and a non-ASCII, large-JSON regression test now pass, and
+the saved real result aggregates successfully.
+
+PresentMon reports an aggregate `EventsLost` count for its live ETW session;
+it does not identify the provider or event that lost records. A sidecar ETW
+consumer attached to the active AMD `RSXTraceSession` received no graphics
+records during a short D3D11 run, which cannot establish what the PresentMon
+consumer received. Existing AMD RSX and DWM sessions and the Intel service
+were left untouched; their increasing aggregate loss counts do not prove
+causality. A pinned PresentMon v2.5.1 instrumentation patch is staged on
+Windows, with callback-to-CSV stages and one-second aggregate-loss snapshots.
+The Windows counter cannot identify a provider/event for each loss; attribution
+will be inferred from missing sequences against the independent ETL. The
+instrumented source still needs a native build and live comparison. See
+[`ops/investigations/WIN-001-2026-10-06.md`](../ops/investigations/WIN-001-2026-10-06.md)
+and the UAC results at
 `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
 
 The detector keeps a rolling median over at most 512 valid samples and 2

@@ -105,16 +105,25 @@ versions and reports PresentMon ETW loss. The observed failure is somewhere in
 PresentMon's live ETW-to-output path, before PerfLens parsing; the tests do not
 isolate collection/event delivery, live frame reconstruction, and CSV/stdout
 output from one another. Existing high-loss DWM/RSX ETW loggers
-were preserved, and no causal relationship has been established. The
-scheduled elevation test did not trigger the UAC/logon condition from upstream
-Issue #441. A later manual `RunAs` probe confirmed a high-integrity child with
-the same user SID and interactive Session 3, but separate fresh PresentMon
-captures before and after UAC emitted no rows and reported ETW loss. Since the
-first PresentMon process exited before UAC and the elevated phase started a
-new process, recovery of an already-running process remains untested. WPR
-capture, clock fitting, and ETW normalization succeeded in the previous
-same-Run test, but no real candidate was generated and candidate-to-ETW
-evidence remains unverified.
+were preserved, and no causal relationship has been established. The manual
+interactive UAC probe did not reproduce Issue #441-style live-output recovery:
+separate fresh medium- and high-integrity PresentMon captures both emitted no
+rows, and the latter wrote only a 2-byte UTF-16 BOM while the D3D11 workload
+recorded 302 frames and a 266.9736 ms hitch. The first PresentMon process
+exited before UAC, so same-process recovery remains untested. The separate
+orchestration JSON failure was caused by Windows PowerShell 5.1 ANSI decoding
+and is fixed with a tested UTF-8 reader. A sidecar consumer attached to the
+active AMD session saw no graphics records, so it does not substitute for
+instrumenting PresentMon itself. The pinned v2.5.1 source patch and source ZIP
+are staged on Windows; the patch records callback-to-CSV stages and one-second
+aggregate loss/buffer snapshots. ETW does not expose per-provider loss counts,
+so event-level attribution must be inferred from callback sequences versus the
+independent ETL. Native Windows C++ build tools are missing, leaving the
+instrumented build and live comparison as the next validation. WPR capture,
+clock fitting, and ETW normalization succeeded in the previous same-Run test,
+but no real candidate was generated and candidate-to-ETW evidence remains
+unverified. See the dated evidence in
+`ops/investigations/WIN-001-2026-10-06.md`.
 
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained

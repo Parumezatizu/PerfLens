@@ -35,25 +35,35 @@ and external verification items:
   events during the
   test. They were preserved, and their contribution is not proven. A
   `RunLevel Highest` scheduled task did not reproduce Issue #441's UAC trigger.
-  A manual `Start-Process -Verb RunAs` probe later produced a high-integrity
-  administrator child with the same user SID and interactive Session 3, but
-  separate fresh medium- and high-integrity PresentMon captures both produced
-  zero rows and reported 29,923 and 34,986 lost ETW events. The medium process
-  exited before UAC; the elevated phase launched a new process. This did not
-  test recovery of one running PresentMon process across the prompt. Security
-  records included SSH `LogonType=3`; before/after token snapshots establish
-  the identity and integrity transition. The parent initially reported an
-  error after the child exited successfully because Windows PowerShell decoded
-  UTF-8 JSON as ANSI. The staged harness now reads JSON as UTF-8, separates
-  process-launch errors from result handling, and prints bounded summaries.
-  The saved `security_events.json` contains selected 4624/4672 fields rather
-  than the original event XML or complete Security-channel records. Results are under
+  A manual interactive `Start-Process -Verb RunAs` probe verified a
+  high-integrity administrator child with the same user SID and Session 3.
+  Separate fresh medium- and high-integrity PresentMon captures both produced
+  zero rows and reported 29,923 and 34,986 lost ETW events; after stdout was
+  only a 2-byte UTF-16 BOM. The after workload completed 302 frames and a
+  266.9736 ms hitch. This did not reproduce Issue #441-style output recovery.
+  The medium process exited before UAC and the elevated phase launched a new
+  process, so same-process recovery remains untested. SSH `LogonType=3` is not
+  causal evidence. Windows PowerShell 5.1's ANSI decoding caused a separate
+  JSON aggregation exception after the elevated child had completed with exit
+  0. The shared UTF-8 helper and non-ASCII fixture test now pass, and the saved
+  real result aggregates successfully. `security_events.json` still contains
+  selected 4624/4672 fields, not raw event XML. Results are under
   `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
-  Issue #605 remains a possible live-only timing/state failure; successful
-  replay of the same event sequence makes a static event incompatibility less
-  likely, but the PresentMon live logger's raw events were not independently
-  saved. No PerfLens parser, detector, clock, or WPR changes were made because
-  no live rows reached those components.
+  A sidecar consumer attached to the active AMD `RSXTraceSession` saw no
+  graphics records during a short Session 3 D3D11 workload, which cannot show
+  what the PM's own callback received. Read-only snapshots found that the old
+  DWM logger and AMD RSX logger remained active and their aggregate lost-event
+  counters rose to 398,131,428 and 171,568,502, with zero lost buffers; AMD's
+  PresentMon process and Intel's service remained running. These observations
+  establish concurrency and aggregate logger loss, not causality. No existing
+  logger or vendor process was stopped or reconfigured. PresentMon's own loss
+  count is session-wide, not provider/event-specific. The pinned v2.5.1
+  instrumented source and patch are staged on Windows. Its TSV records callback
+  provider/event arrivals, downstream stages, and one-second aggregate
+  loss/buffer snapshots; provider-specific loss attribution remains inferential
+  against the independent ETL. The patch needs C++ build tools that are not
+  installed. No PerfLens runtime/parser/detector changes were made. See
+  `ops/investigations/WIN-001-2026-10-06.md`.
 - `B-002` executable installer, clean-machine install/uninstall, Authenticode,
   DLL dependency, and SBOM checks remain open. Include the optional ETW extractor
   only after its distribution requirements are met.
