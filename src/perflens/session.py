@@ -441,25 +441,48 @@ class SessionOrchestrator:
         handle.state = "stopping"
         artifact: CaptureArtifact | None = None
         try:
-            self._write_status(
-                handle.paths,
-                handle.request.process_identity,
-                "stopping",
-                handle.started_at,
-                datetime.now(timezone.utc),
-                wpr_handle=handle.wpr_handle,
-                wpr_quality=handle.wpr_quality,
-                wpr_start_error=handle.wpr_start_error,
-                wpr_stop_error=handle.wpr_stop_error,
-                wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
-            )
+            stopping_status_error: Exception | None = None
+            try:
+                self._write_status(
+                    handle.paths,
+                    handle.request.process_identity,
+                    "stopping",
+                    handle.started_at,
+                    datetime.now(timezone.utc),
+                    wpr_handle=handle.wpr_handle,
+                    wpr_quality=handle.wpr_quality,
+                    wpr_start_error=handle.wpr_start_error,
+                    wpr_stop_error=handle.wpr_stop_error,
+                    wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
+                )
+            except Exception as exc:
+                # A status-file failure must not leave the owned ETW collectors
+                # running after the UI has dropped this session handle.
+                stopping_status_error = exc
+            collector_stop_error: Exception | None = None
             try:
                 artifact = self.collector.stop(handle.collector_handle, timeout_seconds)
+            except Exception as exc:
+                collector_stop_error = exc
             finally:
                 handle.wpr_quality, handle.wpr_stop_error = self._stop_wpr(
                     handle.paths, handle.wpr_handle, handle.wpr_recovery_outcomes,
                 )
                 handle.wpr_stopped = handle.wpr_handle is not None
+            if collector_stop_error is not None:
+                secondary_errors = []
+                if stopping_status_error is not None:
+                    secondary_errors.append(f"stopping状態の保存失敗: {stopping_status_error}")
+                if handle.wpr_stop_error is not None:
+                    secondary_errors.append(f"WPR停止失敗: {handle.wpr_stop_error}")
+                suffix = f"（{'; '.join(secondary_errors)}）" if secondary_errors else ""
+                raise SessionError(
+                    f"PresentMon停止に失敗しました: {collector_stop_error}{suffix}"
+                ) from collector_stop_error
+            if stopping_status_error is not None:
+                raise SessionError(
+                    f"計測停止前の状態を保存できませんでした: {stopping_status_error}"
+                ) from stopping_status_error
             self._validate_artifact(artifact)
             self._persist_live_metadata(handle, artifact)
             try:

@@ -57,6 +57,9 @@ Stage IDs are stable for this patch:
 | 17 / 18 | `CsvWriteEnter` / `CsvWriteExit` | exit: 1 CSV disabled, 2 dropped-row filter, 3 file open failed, 4 stream error; 0 means the write call returned without `ferror` |
 | 19 | `EtwStatusSnapshot` | loss and buffer counters are in their named TSV columns |
 | 20 | `OutputFilter` | `flags=1` non-target process, `flags=2` first present seeds swap-chain state |
+| 21 | `ProviderEnable` | provider GUID, level, keyword masks, enable status, and event-filter count are recorded in named columns |
+| 22 | `PresentMarkedLost` | `flags` is PresentMon's lost-reason value |
+| 23 | `FirstCompleteTrigger` | triggering ETW event identity plus seed PID/TID, seed Present time/mode, and pre-flush queue counts |
 
 Handler provider-class flag values are: 1 DxgKrnl, 2 DXGI, 3 Win32k, 4 DWM,
 5 D3D9, 6 Kernel-Process/NT-Process, 7 Win7 DxgKrnl PresentHistory, 8 Event
@@ -96,13 +99,30 @@ The Windows staging folder is
 
 The patch was checked and applied to a clean archive of the pinned upstream
 tag locally. It adds an `OutputFilter` stage to distinguish non-target process
-filtering from first-present metric seeding. With `--track_etw_status`, it also
-stores a one-second cumulative logger-loss and buffer-occupancy snapshot. ETW
-provides no provider-specific loss counter, so attribution remains inferential.
-The Windows test machine has Git, but no MSBuild or C++ compiler command is
-available; the source has not been compiled or run.
-The staged `README.txt` was updated to match the staged source and patch hashes
-and to make the Debug and `--track_etw_status` requirements explicit.
+filtering from first-present metric seeding, plus `PresentMarkedLost` and
+`FirstCompleteTrigger` stages. With `--track_etw_status`, it stores one-second
+cumulative logger-loss and buffer-occupancy snapshots. ETW provides no
+provider-specific loss counter, so attribution remains inferential. The
+staged `README.txt` matches the source and patch hashes and documents the Debug
+and `--track_etw_status` requirements.
+
+## Live logger mode A/B and PerfLens path check (2026-10-07)
+
+Two matched diagnostic builds differed only in ETW logger mode. Standard
+`EVENT_TRACE_REAL_TIME_MODE` accumulated 23,239 lost events and received no
+target DXGI event 42/43 callbacks; adding
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE` reported zero loss and wrote 270 CSV
+rows. An isolated PerfLens clone using the independent-session diagnostic
+build passed its live CSV, Raw preservation, candidate, WPR ETL extraction, and
+partial CPU/disk correlation checks. This points to cross-session ETW
+`EventWrite` interference in the tested machine, but does not identify the
+peer session or provider responsible. Microsoft describes the mode's session
+isolation behavior in its [ETW logging mode documentation](https://learn.microsoft.com/ja-jp/windows/win32/etw/logging-mode-constants).
+
+These are diagnostic-build results only. The official packaged PresentMon
+binary remains unchanged; a reverse-order A/B repeat and exact upstream/source
+and package review remain open in `ops/BACKLOG.md`. Full measurements and
+limitations are in [`WIN-001-2026-10-06.md`](WIN-001-2026-10-06.md).
 
 ## Build prerequisite and command
 
@@ -110,8 +130,11 @@ The Windows machine needs Visual Studio 2022 Build Tools with the **Desktop
 development with C++** workload, MSVC v143, and a Windows 10/11 SDK. The
 upstream build guide says the standalone console application requires Visual
 Studio only; CMake, Node.js, WiX, vcpkg, and CEF are not needed for this target.
-This toolchain is the remaining human prerequisite; after it is installed,
-build and live-vs-ETL validation can continue over the authorized SSH access.
+The user authorized this toolchain's installation on the Windows test machine.
+The diagnostic patch was subsequently built in Debug and exercised over the
+authorized SSH connection on 2026-10-07. The reproducible build command remains
+below; exact run evidence and findings are in
+[`WIN-001-2026-10-06.md`](WIN-001-2026-10-06.md).
 
 From a Visual Studio Developer PowerShell opened in the staging folder, run:
 
@@ -129,5 +152,5 @@ Use a unique session name and do not pass options that stop an existing
 session. The TSV stage ID/flag mapping is documented above.
 
 Do not stop or reconfigure the existing AMD/Intel processes or ETW sessions
-during that comparison. Existing processes and loggers were inspected
-read-only and left running.
+during a reproduction. Existing processes and loggers were inspected
+read-only and left running during the recorded comparison.

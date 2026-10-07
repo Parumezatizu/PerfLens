@@ -96,34 +96,39 @@ release unless its Microsoft redistribution terms have been reviewed and the
 explicit packaging opt-in is used. WPR Deep, HWiNFO, and Linux collectors
 remain future work.
 
-The implementation path is present, but live Windows acceptance remains open.
-A bounded graphics ETL from the rendered D3D11/DXGI workload contains the
-target event sequence, has zero reported ETL loss, and replays to 269 frame
-rows under PresentMon 2.4.1, 2.5.1, and 2.6.0. A sequential live comparison
-with the same workload produces no stdout bytes or frame rows in any of those
-versions and reports PresentMon ETW loss. The observed failure is somewhere in
-PresentMon's live ETW-to-output path, before PerfLens parsing; the tests do not
-isolate collection/event delivery, live frame reconstruction, and CSV/stdout
-output from one another. Existing high-loss DWM/RSX ETW loggers
-were preserved, and no causal relationship has been established. The manual
-interactive UAC probe did not reproduce Issue #441-style live-output recovery:
-separate fresh medium- and high-integrity PresentMon captures both emitted no
-rows, and the latter wrote only a 2-byte UTF-16 BOM while the D3D11 workload
-recorded 302 frames and a 266.9736 ms hitch. The first PresentMon process
-exited before UAC, so same-process recovery remains untested. The separate
-orchestration JSON failure was caused by Windows PowerShell 5.1 ANSI decoding
-and is fixed with a tested UTF-8 reader. A sidecar consumer attached to the
-active AMD session saw no graphics records, so it does not substitute for
-instrumenting PresentMon itself. The pinned v2.5.1 source patch and source ZIP
-are staged on Windows; the patch records callback-to-CSV stages and one-second
-aggregate loss/buffer snapshots. ETW does not expose per-provider loss counts,
-so event-level attribution must be inferred from callback sequences versus the
-independent ETL. Native Windows C++ build tools are missing, leaving the
-instrumented build and live comparison as the next validation. WPR capture,
-clock fitting, and ETW normalization succeeded in the previous same-Run test,
-but no real candidate was generated and candidate-to-ETW evidence remains
-unverified. See the dated evidence in
-`ops/investigations/WIN-001-2026-10-06.md`.
+The live failure is now isolated at two distinct boundaries. First, direct
+Debug instrumentation showed that a short run can reach PresentMon's first
+`CompletePresent` synchronization with 314 target Presents pending; the
+synchronization marks them with internal lost reason 8 before CSV output. Runs
+that continue after the barrier write normal CSV rows. Second, a matched
+instrumented v2.5.1 A/B changed only the real-time session mode. Standard
+realtime mode accumulated 23,239 `EventsLost` and received zero target DXGI
+event 42/43 callbacks even though the independent graphics ETL contained the
+sequence. With `EVENT_TRACE_INDEPENDENT_SESSION_MODE`, PresentMon reported zero
+loss and wrote 270 rows. Microsoft's ETW documentation says this flag
+isolates a session from `EventWrite` failures in other sessions. This strongly
+implicates cross-session interference in the observed environment, but the
+specific peer logger/provider is still unknown and a reverse-order repeat is
+pending. Existing DWM/RSX loggers, AMD PresentMon, and Intel service were left
+unchanged.
+
+An isolated PerfLens clone using the IndependentSession diagnostic build then
+passed its end-to-end live path: 210 live CSV rows equaled 210 Raw rows, one
+268.4621 ms candidate matched its Raw row, WPR saved and extracted an ETL, and
+the candidate correlated with available CPU/disk observations. That WPR
+profile does not capture DXGI/DxgKrnl, and normalization/correlation remained
+partial. The original packaged PresentMon is unchanged, so the product's
+default live route is not yet accepted. The manual UAC probe did not reproduce
+Issue #441-style recovery; the before/after captures were separate processes.
+The separate PowerShell 5.1 JSON aggregation bug is fixed with a tested
+UTF-8 reader.
+
+The broader architecture review found no need for a rewrite, but did reproduce
+major correctness gaps in stop cleanup, circular ETL coverage/loss semantics,
+QPC timestamp consistency across history reanalysis, persistence of capture
+quality into historical views, and concurrent writes to one Run manifest. The
+stop-cleanup gap is being fixed first; the rest remain follow-up work. See
+`ops/investigations/WIN-001-2026-10-06.md` and `ops/STATE.md`.
 
 Exit condition: at least two independent source families produce the same
 canonical metric IDs and quality model, with source-specific fields retained

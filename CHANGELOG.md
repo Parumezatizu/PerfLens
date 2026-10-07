@@ -2,6 +2,40 @@
 
 ## Unreleased
 
+- Fixed a stop-path failure where inability to save the intermediate
+  `stopping` status could skip both PresentMon and WPR shutdown while marking
+  the session inactive. The stop path now attempts owned collector cleanup
+  before returning the persistence error; a regression test injects the status
+  write failure and verifies both collectors stop.
+- Reproduced a PresentMon live ETW session-mode A/B on Windows using matched
+  instrumented v2.5.1 builds. Standard realtime mode accumulated 23,239 lost
+  events and received no target DXGI 42/43 callbacks; adding
+  `EVENT_TRACE_INDEPENDENT_SESSION_MODE` produced zero reported loss and 270
+  CSV rows. A cloned PerfLens product-path E2E with that diagnostic binary
+  passed 11 checks: 210 live/Raw rows, one candidate joined to its Raw row,
+  WPR ETL extraction, and partial correlation with available CPU/disk evidence.
+  The original packaged binary remains unchanged; a reverse-order A/B repeat
+  and package/source verification are still required before integration.
+- A read-only architecture review reproduced additional major gaps in ETL
+  circular-buffer coverage/loss handling, QPC timestamp consistency across
+  reanalysis, quality propagation into history/exports, and concurrent
+  same-Run manifest writes. These are recorded as follow-up work; the review
+  found no need for a full architectural rewrite.
+- Built and ran the pinned PresentMon v2.5.1 Debug instrumentation on Windows.
+  The direct cause of the controlled short-run zero-row output was the first
+  `CompletePresent` synchronization marking all pending target Presents with
+  PresentMon's internal reason 8 before CSV writing; that run had 314 target frames and zero ETW
+  logger/ETL loss. A delayed-start run wrote 271 target rows, and an active-tail
+  run wrote 475 rows including the injected ~267 ms hitch. The trigger's
+  DxgKrnl event 273 was matched in PresentMon's callback and an independent ETL
+  within 0.6 microseconds after clock fitting. This isolates the zero-row
+  mechanism for these short controlled runs, not the high aggregate loss from
+  older release captures or the trigger's delay. Existing DWM/RSX and vendor
+  services were not stopped or changed; the packaged PresentMon and source
+  were restored after testing. No PerfLens runtime code changed.
+
+### Historical entries (status as of 2026-10-06)
+
 - Added a plain-language Japanese project status and specification at
   `docs/PROJECT_STATUS_JA.md`, with links from the README and project records.
 - Added one-process PresentMon stdout teeing, bounded live stutter-candidate
@@ -12,8 +46,8 @@
   successful scoped WPR stop retries are reported as success. A visible,
   rendered DXGI test workload verified real 60 Hz Presents and an injected
   hitch, but PresentMon 2.5.1 emitted no frame rows and reported ETW loss over
-  direct and PerfLens-mediated runs; WIN-001 remains open because no live
-  candidate was emitted. The same Run's 16 MiB WPR ETL was extracted and
+  direct and PerfLens-mediated runs; at that point WIN-001 remained open
+  because no live candidate was emitted. The same Run's 16 MiB WPR ETL was extracted and
   normalized under a valid QPC/UTC fit; the extractor confirmed the ETL stayed
   unchanged, and a byte-identical normalization recheck matched the 12,399
   stored records. Correlation returned `no_candidates`. Stutter Light measured
@@ -48,8 +82,8 @@
   not prove causality. Staged a pinned v2.5.1 debug-source patch that records
   callback-to-CSV stages, host QPC, and one-second aggregate loss/buffer
   snapshots. Windows exposes only session-wide EventsLost, so provider/event
-  attribution remains inferential against the independent ETL. Native build
-  tools are missing and the patch remains uncompiled. See
+  attribution remains inferential against the independent ETL. At that point,
+  native build tools were missing and the patch had not been compiled. See
   `ops/investigations/WIN-001-2026-10-06.md`.
 - Added `tools/wpr_etl/`, a read-only Windows TraceProcessing CLI and repeatable
   Ubuntu ETW analyzer for WPA-compatible WPR traces. Analyzed the 2026-10-02

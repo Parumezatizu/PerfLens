@@ -287,6 +287,104 @@ def test_session_integrates_wpr_etl_and_post_capture_etw_correlation(tmp_path: P
     assert wpr_artifact.sha256 == hashlib.sha256(b"test ETL raw bytes").hexdigest()
 
 
+def test_stopping_status_write_failure_still_stops_owned_collectors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class CountingWprCollector(FakeWprCollector):
+        stop_calls = 0
+
+        def stop(self, handle: WprCaptureHandle, etl_path: Path) -> WprCaptureQuality:
+            self.stop_calls += 1
+            return super().stop(handle, etl_path)
+
+    collector = FakeCollector()
+    wpr_collector = CountingWprCollector()
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        collector,
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=wpr_collector,  # type: ignore[arg-type]
+    )
+    handle = orchestrator.start(identity())
+    original_write_json = orchestrator.store.write_json
+    failed_once = False
+
+    def fail_stopping_status_once(path: Path, value: dict[str, object]) -> None:
+        nonlocal failed_once
+        if path == handle.paths.status_path and value.get("state") == "stopping" and not failed_once:
+            failed_once = True
+            raise OSError("simulated full disk")
+        original_write_json(path, value)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(orchestrator.store, "write_json", fail_stopping_status_once)
+
+    with pytest.raises(SessionError, match="停止前の状態を保存できません"):
+        orchestrator.stop(handle)
+
+    assert failed_once
+    assert collector.stop_calls == 1
+    assert wpr_collector.stop_calls == 1
+    assert handle.paths.wpr_etl_path.is_file()
+    assert handle.state == "failed"
+    assert orchestrator.active_session is None
+    assert json.loads(handle.paths.status_path.read_text(encoding="utf-8"))["state"] == "failed"
+
+
+def test_stop_failure_keeps_status_and_wpr_cleanup_errors_in_failure_record(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class FailingCollector(FakeCollector):
+        def stop(self, handle: CaptureHandle, timeout_seconds: float = 10.0) -> CaptureArtifact:
+            assert self.started is handle
+            self.stop_calls += 1
+            raise RuntimeError("collector stop failed")
+
+    class FailingWprCollector(FakeWprCollector):
+        stop_calls = 0
+
+        def stop(self, handle: WprCaptureHandle, etl_path: Path) -> WprCaptureQuality:
+            self.stop_calls += 1
+            raise RuntimeError("WPR stop failed")
+
+    collector = FailingCollector()
+    wpr_collector = FailingWprCollector()
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        collector,
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=wpr_collector,  # type: ignore[arg-type]
+    )
+    handle = orchestrator.start(identity())
+    original_write_json = orchestrator.store.write_json
+    failed_once = False
+
+    def fail_stopping_status_once(path: Path, value: dict[str, object]) -> None:
+        nonlocal failed_once
+        if path == handle.paths.status_path and value.get("state") == "stopping" and not failed_once:
+            failed_once = True
+            raise OSError("simulated full disk")
+        original_write_json(path, value)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(orchestrator.store, "write_json", fail_stopping_status_once)
+
+    with pytest.raises(SessionError, match="collector stop failed") as error:
+        orchestrator.stop(handle)
+
+    assert "stopping状態の保存失敗" in str(error.value)
+    assert "WPR停止失敗" in str(error.value)
+    assert collector.stop_calls == 1
+    assert wpr_collector.stop_calls == 1
+    assert handle.state == "failed"
+    assert orchestrator.active_session is None
+    status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    assert "collector stop failed" in status["error"]["message"]
+    assert "stopping状態の保存失敗" in status["error"]["message"]
+    assert manifest["diagnostics"]["stop_error"].startswith("WPR停止処理で例外")
+
+
 def test_wpr_recovery_deferral_is_persisted_and_warned(tmp_path: Path) -> None:
     wpr_collector = FakeWprCollector()
     wpr_collector.recovery_outcomes = (

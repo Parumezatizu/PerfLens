@@ -18,34 +18,52 @@ complete. `SRC-002` adds one-process PresentMon live candidate detection,
 optional WPR Memory-mode Light capture, ETL Raw provenance, QPC/UTC validation,
 and post-stop TraceProcessing normalization/correlation. WPR Light and clock
 capture pass on the current Windows machine, and the B-004 recovery path passed
-an abrupt-child-termination test. WIN-001 is still open: the visible D3D11
-target generates frames in interactive Session 2, but PresentMon 2.5.1 exits
-without any CSV rows while reporting ETW loss. A short graphics ETL captured
-the same D3D11 workload and replays to 269 frame rows with 2.4.1, 2.5.1, and
-2.6.0, while each version's live stdout remains empty. The observed failure is
-somewhere in PresentMon's live ETW-to-output path, before PerfLens parsing;
-collection/event delivery, frame reconstruction, and CSV/stdout output have
-not been isolated from one another. A manual standard UAC `RunAs` probe on
-2026-10-06 produced a high-integrity child in the same interactive Session 3
-and under the same user SID. Separate fresh PresentMon captures at medium and
-high integrity both produced zero rows. Because the BEFORE process had exited
-before UAC and the AFTER capture started a new process, this did not test
-whether an already-running PresentMon process recovers after UAC; the
-Issue #441-style recovery was not reproduced in this environment. The manual
-probe's JSON aggregation failure was a Windows PowerShell 5.1 ANSI-decoding bug
-and is fixed/tested separately from the successful child result. A separate
-consumer attached to the AMD PresentMon logger did not observe graphics events,
-so it cannot establish what the PresentMon callback received. Direct
-instrumentation of the pinned live consumer is now staged: callback/event
-metadata, host QPC, processing and CSV stages, and one-second aggregate logger
-loss/buffer snapshots. ETW provides no provider/event-specific loss counter,
-so attribution is inferential against the independent ETL. The source is not
-built because Windows C++ tooling is absent. The
-same Run's WPR ETL was extracted and normalized, and correlation returned
-`no_candidates`; no real candidate-to-ETW correlation was produced.
+an abrupt-child-termination test. WIN-001 now has two distinct live failures
+characterized. A short-run startup barrier can mark pending Presents with
+PresentMon's internal lost reason 8; continuing after that barrier recovers
+normal CSV output. Separately, a controlled same-source/build A/B changed only
+the live logger mode: standard realtime mode accumulated 23,239 lost events
+and received no target DXGI 42/43 callbacks, while
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE` reported zero loss and emitted 270 CSV
+rows. The flag's Microsoft-documented behavior and this A/B strongly implicate
+cross-session ETW `EventWrite` interference on this machine, though the exact
+peer session/provider is unknown and Windows exposes only a logger-wide loss
+counter. An isolated `SessionOrchestrator` run using the diagnostic
+IndependentSession build then passed all E2E checks: 210 live/Raw rows, one
+real hitch candidate matched to its CSV row, WPR ETL extraction, and a
+candidate observation correlated with available CPU/disk ETW evidence. The
+bundled PresentMon binary remains unchanged; release-path validation and a
+reverse-order A/B repeat are next. The first-sync delay and one run's roughly
+901 ms source-to-observation QPC gap also remain unexplained. The 2026-10-06
+UAC probe did not reproduce same-process Issue #441 recovery; before/after
+were separate processes. Its independent PowerShell 5.1 JSON aggregation bug
+is fixed and tested.
 B-004's strict foreign-session guarantee remains limited by the local
 ownership record trust boundary. The extractor is staged locally and opt-in
 for packaging pending review of Microsoft's redistribution conditions.
+
+## Architecture review (2026-10-07)
+
+A read-only `gpt-6.1-sol/medium` review found no need for a full rewrite, but
+reproduced five major cross-layer correctness gaps. The stop-path persistence
+failure is fixed: PresentMon and WPR stop are now attempted even if writing
+`state=stopping` fails, and the error is preserved after cleanup. Two focused
+regression tests pass, and independent patch review found no blocker, major,
+or minor issue; one non-blocking note is recorded in the review result. The
+full suite passed (429 passed, 2 skipped), and package validation, compileall,
+and `git diff --check` passed. The remaining major items are: (1) WPR Memory
+circular-buffer active time is being treated as complete ETL coverage, and
+ETW event/buffer loss does not suppress negative evidence; (2) Platform Raw
+normalization drops QPC frequency, so a capture's timestamps differ between
+first analysis and history reanalysis, while `Run.started_at` uses process
+creation time; (3) capture/ETW quality is not preserved through history,
+comparison, and Raw-free exports; and (4) concurrent writes to one Run can
+both succeed while the last manifest replacement loses an Artifact reference.
+The reviewer also noted that optional AI prompt failure currently marks an
+otherwise saved capture failed, and that ETW target scoping could distinguish
+target/system/other more explicitly. See `ops/BACKLOG.md`; priorities are
+stop cleanup, ETW coverage/loss, timestamp identity, quality propagation, and
+Run-level writer exclusion.
 
 ## Baseline
 
@@ -64,12 +82,12 @@ for packaging pending review of Microsoft's redistribution conditions.
 - Existing raw source of truth: per-session `capture.csv` plus manifest/status.
 - Prior verification baseline: `355 passed, 1 skipped`; see this task's final
   gate results and work log for current verification.
-- Current follow-up verification: `427 passed, 2 skipped`; Windows DXGI live
-  capture was exercised through direct PresentMon probes and the current
-  `SessionOrchestrator` path. The stricter same-Run ETW gate verified extractor
-  source stability, ETL SHA provenance, and byte-identical re-normalization;
-  PresentMon still emitted no rows, so no real candidate could be correlated.
-- WIN-001 root-cause follow-up: a 5-second graphics ETL (64 MiB circular file,
+- Previous product-path verification: `427 passed, 2 skipped`; its
+  `SessionOrchestrator` capture reported no PresentMon rows. The October 7
+  isolated product-path repeat with the diagnostic IndependentSession build
+  subsequently passed the live-row, candidate, WPR extraction, and correlation
+  checks. The original bundled binary was preserved and not replaced.
+- WIN-001 historical release-run baseline (2026-10-06): a 5-second graphics ETL (64 MiB circular file,
   SHA-256 `067789b37286b51ac9b110ba6431446456f239444ea3312078b756479f033679`)
   contained the workload's DXGI/DxgKrnl events, reported zero trace events
   lost, and replayed to 269 target rows in all three tested releases. A
@@ -80,7 +98,7 @@ for packaging pending review of Microsoft's redistribution conditions.
   showed very large cumulative event-loss counters and were left untouched.
   This is evidence about the machine's ETW environment, not proof that those
   loggers caused PresentMon's failure. See the dated investigation log under
-  `~/Desktop/codex/SCP/PerfLens/` and `ops/BLOCKED.md` for remaining limits.
+  `ops/investigations/WIN-001-2026-10-06.md` and `ops/BLOCKED.md` for remaining limits.
 - WIN-001 manual UAC probe (2026-10-06): the normal-token parent ran at medium
   integrity in Session 3; `Start-Process -Verb RunAs` launched a high-integrity
   administrator child with the same user SID and Session 3. The visible D3D11
@@ -96,6 +114,41 @@ for packaging pending review of Microsoft's redistribution conditions.
   See [the dated WIN-001 investigation](investigations/WIN-001-2026-10-06.md)
   and results at
   `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
+- WIN-001 live ETW diagnostic (2026-10-07): the instrumented PresentMon v2.5.1
+  run with zero CSV rows tracked 314 target frames, then marked all 314 with
+  its internal lost reason 8 when its first completion synchronization flushed pending queues.
+  PM/graphics logger loss and the independent ETL loss were all zero. A run
+  that continued after the same barrier tracked 479 frames, wrote 475 target
+  rows, and retained a 267 ms hitch; the independent ETL had 617,290 events
+  and zero loss. The live callback's triggering DxgKrnl event 273 matched the
+  independent ETL within 0.6 microseconds after clock fitting. This explains
+  the controlled short-run empty output, but not prior release runs' aggregate
+  loss counters or the reason for the delayed first synchronization. The
+  temporary diagnostic task and process are gone; pre-existing DWM/RSX,
+  AMD PresentMon, and Intel service state was not changed. Results are under
+  `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\provider-filter-ab-20261007`.
+- WIN-001 logger-mode A/B and isolated product E2E (2026-10-07): binaries
+  built from the same instrumented source differed only in
+  `EVENT_TRACE_REAL_TIME_MODE` versus that flag combined with
+  `EVENT_TRACE_INDEPENDENT_SESSION_MODE`. The standard-mode run accumulated
+  23,239 final EventsLost and received no target DXGI event 42/43 callbacks;
+  the independent-mode run had zero loss and 270 CSV data rows. In a separate
+  isolated PerfLens clone, the independent-mode diagnostic binary drove the
+  real `SessionOrchestrator`: 210 live rows matched 210 Raw rows, one 268.4621
+  ms candidate matched its CSV row, WPR saved a 15,990,784-byte ETL with zero
+  lost events/buffers, and the candidate correlated with available CPU/disk
+  evidence. Normalization/correlation quality remained partial because the
+  profile did not supply every requested category, including memory. The
+  packaged original binary (SHA-256
+  `9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191`)
+  remains unchanged. Evidence is under
+  `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\provider-filter-ab-20261007`
+  and `...\results\pm-independent-product-20261007`.
+- Architecture review (2026-10-07) was read-only; it independently reproduced
+  the five major issues listed above, including lost Run manifest references
+  under two concurrent ArtifactStore writers. Existing targeted tests did not
+  cover these failure cases. The stop cleanup fix is in progress; the other
+  defects have not been changed.
 - The canonical `docs/` and `ops/` structure, autonomous work order, and
   escalation rules are committed. Local CSV performance results remain
   engineering baselines, not release guarantees.

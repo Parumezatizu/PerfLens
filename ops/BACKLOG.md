@@ -9,58 +9,39 @@ starting point when no human decision is required.
 
 ## P0
 
-- `WIN-001` **BLOCKED** — A 5-second graphics ETL from the visible hardware
-  D3D11/DXGI workload contains target Present events, reports zero ETL event
-  loss, and replays to 269 frame rows (including the injected 266.7878 ms
-  hitch) in PresentMon 2.4.1, 2.5.1, and 2.6.0. A sequential live comparison
-  on the same Session 2 workload still produces zero stdout bytes/rows in all
-  three versions, with 12,768–13,553 PresentMon-reported lost events and zero
-  lost buffers in observed logger snapshots. This places the failure before
-  PerfLens parsing and somewhere in PresentMon's live ETW-to-output path;
-  collection/event delivery, frame reconstruction, and CSV/stdout output have
-  not been isolated from one another. Existing DWM and RSX logger loss
-  counters are large and those sessions were not changed,
-  so their causal role is unknown. The manual interactive UAC probe did not
-  reproduce Issue #441-style output recovery: separate fresh medium- and
-  high-integrity captures both produced zero rows and reported 29,923 and
-  34,986 lost ETW events. The after workload still recorded 302 frames and a
-  266.9736 ms hitch; PresentMon stdout was only a 2-byte UTF-16 BOM. The same
-  running process was not carried across UAC, so same-process recovery remains
-  untested. The orchestration exception was a separate Windows PowerShell 5.1
-  ANSI-decoding bug; a UTF-8 helper and non-ASCII regression test now pass,
-  including aggregation of the saved real result. Existing AMD RSX and DWM
-  logger counters continue to rise with zero lost buffers, but this does not
-  establish causality. A read-only sidecar consumer received no graphics
-  records from the active AMD session, so it cannot stand in for the PM's own
-  callback. The next step is to build and run the pinned PresentMon live
-  instrumentation from callback arrival through PresentData completion and
-  CSV output. The staged source captures one-second cumulative logger-loss/buffer snapshots
-  (`--track_etw_status`); ETW exposes no provider-specific loss counter, so
-  attribution must be inferred from missing event sequences against the
-  independent ETL. Upstream source and an applyable diagnostic patch are staged
-  on Windows; native build tools are missing there. The remaining work requires
-  installing Visual Studio 2022 C++ Build Tools and a Windows SDK on the test
-  machine. See
-  `ops/investigations/WIN-001-2026-10-06.md` and UAC results under
-  `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999`.
+- `CORE-STOP-001` **COMPLETE** — Ensure a failure writing the intermediate
+  `stopping` status cannot bypass shutdown of the owned PresentMon and WPR
+  collectors. A regression test now injects this failure and checks both stop
+  operations and the saved ETL; a simultaneous PresentMon/WPR/status failure
+  also preserves diagnostics. Independent review found no blocker, major, or
+  minor issue. Full suite: 429 passed, 2 skipped; package validation,
+  compileall, and diff check passed.
+- `ETW-COVERAGE-001` **READY** — Make Stutter Light correlation honor the ETL's
+  actual retained coverage and loss quality. WPR start/stop bounds currently
+  describe the active interval, not necessarily the time range still present
+  in a memory-circular ETL. Prevent missing observations in overwritten or lost
+  ranges from being reported as evidence of absence; add tests for wrap and
+  loss. See the 2026-10-07 architecture review summarized in `ops/STATE.md`.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
 ## P1
 
-- `SRC-002` **IN PROGRESS** — Integrate one-process PresentMon live candidate
-  detection, optional bounded WPR Light Raw capture, verified QPC/UTC mapping,
-  TraceProcessing normalization, and cautious post-stop correlation without
-  changing PresentMon-only compatibility. The code and unit gates are in
-  place. Windows WPR Memory capture, QPC/UTC fit, ETL extraction, and synthetic
-  correlation were previously smoke-tested. The latest same-session DXGI run
-  saved and normalized WPR ETL, verified the extraction source stayed
-  unchanged, matched the stored and replayed normalization byte-for-byte, and
-  reached the real correlation function with an empty detector output
-  (`no_candidates`). PresentMon's empty Raw CSV means live candidate
-  generation and candidate-to-ETW evidence remain unverified. A real game
-  hitch remains outside the evidence collected so far.
-
+- `SRC-002` **OPEN** — Validate the PresentMon session-mode finding with a
+  reverse-order A/B, then review the exact upstream source change, provenance,
+  and package behavior before changing the bundled binary. An isolated
+  PerfLens clone using an IndependentSession diagnostic build passed live CSV,
+  candidate, WPR extraction, and partial CPU/disk correlation checks; the
+  official packaged binary remains unchanged. The specific competing ETW
+  session/provider is not identified.
+- `TIME-001` — Preserve QPC frequency and versioned time semantics through
+  import, normalization, and history reanalysis so the same Raw CSV produces
+  the same timestamps and Run start time represents capture start.
+- `QUALITY-001` — Carry capture loss, clock, target, and ETW coverage quality
+  through historical analysis, comparison, and Raw-free exports; state when
+  ETW evidence was not rebuilt.
+- `STORE-CONCURRENCY-001` — Prevent concurrent writes to the same Run from
+  both succeeding while one Artifact reference is lost from the manifest.
 - `B-004` **PARTIAL / BLOCKED** — Durable owner identity and stale-session
   recovery pass the Windows abrupt-kill test, and a live same-name foreign
   logger with only a `starting` marker remains untouched. The JSON owner record
@@ -82,6 +63,21 @@ hash and add the next task to `READY`.
 
 ## Completed
 
+- `WIN-001` — Isolated the direct cause of the controlled short-run live
+  PresentMon zero-row result: the first completion synchronization marks
+  pending Presents with PresentMon's internal lost reason 8. A zero-loss
+  diagnostic run marked all 314 target frames and wrote no CSV; runs continuing after the barrier wrote
+  271 or 475 target rows, including the injected hitch. The triggering DxgKrnl
+  event was matched against an independent ETL. A matched ETW mode A/B then
+  showed that standard realtime mode lost 23,239 events and received none of
+  the target DXGI event 42/43 callbacks, while the IndependentSession variant
+  received the full target sequence, reported zero loss, and emitted 270 rows.
+  An isolated PerfLens clone using that diagnostic variant passed live/Raw CSV,
+  one candidate-to-row join, WPR ETL extraction, and partial correlation with
+  available CPU/disk data. The packaged binary remains unchanged; reverse-order
+  replication and component integration continue under `SRC-002`. Evidence is in
+  `ops/investigations/WIN-001-2026-10-06.md`.
+
 - `ETL-ANALYSIS-001` — Inventory Store/legacy WPA tooling, build a read-only
   Windows TraceProcessing extractor, and create a reusable Ubuntu analyzer;
   extracted and classified the 2026-10-02 WPR trace, then added symmetric
@@ -89,6 +85,7 @@ hash and add the next task to `READY`.
   context filtering with corrected candidate-rate exposure. The filtered view
   retains 412 candidates; capture-specific raw and report files remain in
   ignored `artifacts/wpr_etl/`; commits `c6c8391`, `30845ac`, and `b08c37e`.
+
 - `FOUNDATION-001` — v0.2 Windows capture, bundled PresentMon, session storage,
   deterministic CSV analysis, AI handoff, and packaging definitions.
 - `ANALYSIS-001` — PresentMon CSV quality-aware normalization and compatibility

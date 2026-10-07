@@ -2,7 +2,7 @@
 
 **基準日: 2026年10月7日**
 
-**Windowsでの最新実測: 2026年10月6日**
+**Windowsでの最新実測: 2026年10月7日**
 
 この文書は、PerfLensを初めて見る人向けに、製品の目的、現在できること、保存先、Windows実測、未解決事項を説明します。設計上の将来像と、実際に動作確認できた範囲を分けて記載しています。現在の実装はコードとテストを根拠にし、Windows固有の動作は実機証跡がある場合に限って「実測済み」としています。
 
@@ -21,10 +21,10 @@ PerfLensは、ゲームなどのPCアプリを計測し、フレーム表示の�
 
 この文書で使う主な用語は次のとおりです。
 
-- **PresentMon**: Windows上のアプリがフレームを表示するタイミングなどを記録する収集ソフトです。PerfLensでは別途インストールさせない形を目指しています。
+- **PresentMon**: Windows上のアプリがフレームを表示するタイミングなどを記録する収集ソフトです。ライブ計測ではETW providerをリアルタイム購読し、受け取ったイベントを処理してCSVを出力します。PerfLensでは別途インストールさせない形を目指しています。
 - **Run**: 1回分の計測を表す新しいデータモデルです。従来のセッション用フォルダーとは別のRun manifestとArtifact情報を持ちます。
 - **Artifact**: Runに属するファイルです。Rawファイルと、Rawから作った派生ファイルを区別します。
-- **WPR / ETW / ETL**: WPRはWindows Performance Recorder、ETWはWindowsのイベント記録機構、ETLはイベントを保存したトレースファイルです。PerfLensではWPRを任意に使い、ETLを停止後に調べます。
+- **WPR / ETW / ETL**: ETWはWindowsのイベント記録機構、ETLはイベントを保存するトレースファイル形式です。WPRはETW記録を開始・保存するツールの一つで、xperfなど別の記録方法もあります。ETWをライブ購読するPresentMonは直接CSVを出力します。保存済みETLをPresentMonへ入力してオフライン再生し、別のCSVを作ることもできます。PerfLensの任意のWPR ETLは、通常のPresentMon CSVとは別のRaw証拠で、停止後の調査に使います。
 - **QPC**: Windowsの高精度カウンター時刻です。別の時計で取ったPresentMonとETWの記録を照合する際、時刻のずれを確かめる基準になります。
 - **UAC**: Windowsのユーザーアカウント制御です。管理者権限で処理を実行するときに確認を求める仕組みです。
 
@@ -109,7 +109,8 @@ Windows E2E（実機の端から端までの試験）証跡と診断ソースは
 | --- | --- |
 | `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999\` | 手動UAC検証の集約結果と、昇格前後の記録。元の集約JSONは当時のエラー状態を含む証跡として保持されています。 |
 | `C:\PerfLens-E2E\investigation\win001-live-session-observer-20261006\session3-workload-20261006T133857Z_086d1578\` | D3D11テスト負荷と、別プログラムからETWを読んだ補助観測の記録。PresentMon本体が受け取ったイベント記録ではありません。 |
-| `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\` | PresentMon v2.5.1の診断用ソースZIP、パッチ、READMEを配置した場所です。診断用実行ファイルはまだビルドされていません。 |
+| `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\provider-filter-ab-20261007\` | PresentMon v2.5.1の実機診断結果です。`first-complete-trigger-diagnostic`、`first-complete-trigger-active-tail`、`first-complete-trigger-gpu-delayed`などの各runフォルダーに `report.json`、診断TSV、標準出力、独立graphics ETLがあります。ソースZIP・パッチ・READMEは一つ上のフォルダーにあります。診断用DebugバイナリはWindows上でビルド・実行しました。これらは通常のPerfLensセッション保存先ではありません。 |
+| `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\pm-independent-product-20261007\20261007T092617Z_2de679f7\` | 隔離したPerfLens複製を、IndependentSession診断バイナリで動かした実機E2E結果です。210行のライブCSV/Raw一致、実スタッター候補1件、WPR ETL抽出、部分的なETW相関を記録しています。配布中のPresentMonを差し替えた結果ではありません。 |
 
 Windows向け製品ビルドを作る場合に予定されている出力先は次のとおりです。
 
@@ -135,22 +136,34 @@ dist\installer\
 
 ### 実装中・検証待ち
 
-- `SRC-002` は、ライブスタッター候補、任意のWPR Light取得、ETL正規化、停止後照合をつなぐ作業です。基盤コードはありますが、現在のWindows証跡ではPresentMonから候補が得られず、実際の候補とETW証拠の照合はまだ確認できていません。
-- 最優先の `WIN-001` はPresentMonのライブETW経路の問題調査です。PresentMon v2.5.1の計測パッチはWindowsに配置されていますが、Debug C++ビルド用のVisual Studio Build Tools/MSVCとWindows SDKがないため、まだビルドも実行もされていません。
+- `SRC-002` のコード経路は、隔離したPerfLens複製とIndependentSession診断バイナリによるWindows実機試験を通過しました。210行がライブCSVとRaw CSVで一致し、約268.4621 msの候補が正確なCSV行と結合しました。WPR ETL抽出後、候補は利用できたCPU/ディスク記録と相関しました。ただし元の同梱PresentMonはまだ差し替えておらず、WPR profileはDXGI/DxgKrnlを記録しません。正規化と相関の品質状態は`partial`です。
+- `WIN-001` のA/Bでは、診断用PresentMon v2.5.1のETW session modeだけを切り替えました。標準realtime modeではイベント損失が最終23,239件に増え、対象DXGI event 42/43がPresentMon callbackへ届かず、行は0件でした。`EVENT_TRACE_INDEPENDENT_SESSION_MODE`付きでは損失0、270行を出しました。Microsoftの仕様は同フラグを「他sessionでのEventWrite失敗から独立させる」ものと説明しており、この環境ではsession間ETW干渉が原因候補として強く示されます。ただし、損失を起こしたpeer session/providerはまだ特定できていません。A/Bの逆順再試験と、パッケージへ反映するビルドの検証が残っています。
 - `B-004` のWPR異常終了後の復旧処理にはコードと実機試験がありますが、同じWindowsユーザーで動く悪意あるプロセスが所有記録JSONを偽造できるため、記録だけでは所有者をOSの仕組みで証明できません。異なるセッションを絶対に停止しない厳密な保証は未解決です。
 - Windowsのインストーラー、クリーン環境での導入・削除、署名、DLL依存関係、SBOM、同梱ライセンスの確認は残っています。PresentMon v2.5.1は開発用コンポーネントとしてリポジトリにありますが、完成済みのWindowsインストーラーとは区別してください。
 - WPR/ETW用TraceProcessing実行ファイルは既定の配布物に含めません。Microsoftの再配布条件と必要な利用者向け表示のレビューが必要です。
 
-### Windowsで実測済みの事実（2026年10月6日）
+### Windowsで実測済みの事実（2026年10月6〜7日）
 
 - 可視D3D11テスト負荷の独立ETLにはDXGI、DxgKrnl、Win32k、DWMのイベント列が入り、ETL側のイベント損失は報告されませんでした。同じETLをPresentMon 2.4.1、2.5.1、2.6.0でオフライン再生すると、各版で対象のフレーム行が269件出ました。これは制御されたテスト負荷での結果で、実ゲーム計測の実証ではありません。
-- 別途行った同じ負荷のライブ比較では、PresentMon 2.4.1、2.5.1、2.6.0はいずれもCSV行を出さず、各試験で約12,768〜13,553件のETWイベント損失を報告しました。したがって、問題はPerfLensのCSV解析より手前にありますが、イベント受信、Present組み立て、CSV/stdout出力のどこで途切れるかはまだ区別できていません。
+- 2026年10月6日のreleaseバイナリ比較では、PresentMon 2.4.1、2.5.1、2.6.0はいずれもCSV行を出さず、各試験で約12,768〜13,553件のETWイベント損失を報告しました。10月7日に同一診断ソースのETW session modeだけを変えたA/Bでは、標準modeで23,239件の損失と対象DXGI callback欠落があり、IndependentSession modeでは損失0・270行でした。公式説明と合わせて、他ETW sessionとのEventWrite干渉を強く示しますが、競合した具体的なsession/providerは分かりません。旧releaseの高loss値がどのprovider/eventに対応するかも特定できていません。
 - 手動UAC試験では、Session 3のmedium integrity（通常権限）からhigh integrity（昇格権限）への起動は成功しました。しかしbefore/afterは別々のPresentMonプロセスであり、双方とも行は0件で、ETWイベント損失はそれぞれ29,923件と34,986件でした。afterのD3D11負荷は302フレームを記録し、0から数えた `frame_index=120` に266.9736 msの意図的な遅延がありました。PresentMonのafter標準出力はUTF-16 BOMの2バイトだけでした。この結果ではIssue #441型のUAC後の復帰は再現していません。同じPresentMonプロセスをUAC前後で維持する試験は未実施です。
 - 同じUAC検証プログラムで、子プロセスが終了コード0・完了状態となった後、集計処理がPowerShell 5.1の既定ANSI読み込みにより失敗しました。これは検証プログラム側のJSON処理バグとして修正し、保存済みの実結果と、日本語を含む大きなテストデータで読み込みを確認済みです。UAC検証そのものの結果とは分けて扱います。
-- PresentMonの `EventsLost` はETWロガー全体の累計です。providerやイベントIDごとに、どの記録が失われたかを示すカウンターではありません。独立ETLとの差分比較で原因候補を絞ることはできますが、個別イベントの損失を直接証明する値ではありません。
+- PresentMonの `EventsLost` はETWロガー全体の累計です。providerやイベントIDごとに、どの記録が失われたかを示すカウンターではありません。A/Bの標準modeでは独立ETLにあった対象DXGI event 42/43の列がPresentMon callbackで0件、IndependentSession modeでは各272件届きました。この比較は欠落の場所を「PresentMonが受け取る前」と示しますが、どのpeer session/providerが損失を誘発したかは現在の証拠だけでは決まりません。
 - AMD/DWMの既存ロガーでは大きな累計損失カウンターが観測され、AMD PresentMonプロセスとIntel PresentMonサービスも動作中でした。ただし、これらがPerfLens側PresentMonの問題を起こした因果証拠はありません。調査ではいずれも停止・再設定していません。別の補助観測プロセスの記録も、PresentMon本体が受け取ったイベントを示すものではありません。
 
-原因特定には、PresentMon自身のlive ETW callback（イベントを受け取る処理）でイベント到着を記録し、フレームデータ処理・Present完了・出力キュー・CSV書き込みと照合する必要があります。診断パッチはその段階を記録する設計ですが、実機実行前なので現時点で停止点は確定していません。詳しいstage一覧とビルド手順は「出典と詳しい記録」の診断文書を参照してください。
+2026年10月7日のDebug計測では、別の短い計測条件において、PresentMonが別PIDのseed Presentを処理したDxgKrnlイベント273（`VSyncDPCMultiPlane_Info`）を初回の正常な完了として扱い、初回同期を実行しました。初回同期前に保留された対象PresentはPresentMon内部のreason 8で破棄され、計測を続けると後続PresentがCSVへ出ました。さらに別のA/Bでは、標準realtime session modeで対象Present callbackが届かず、IndependentSession modeで届くようになりました。これはMicrosoftが文書化するEventWrite session isolationと整合しますが、損失を引き起こした特定のpeer/loggerは不明です。隔離したPerfLens製品経路ではIndependentSession診断バイナリでライブCSVからWPR相関までを通しました。配布用同梱バイナリは未変更です。A/B、製品経路の結果と限界は、[WIN-001調査記録](../ops/investigations/WIN-001-2026-10-06.md)を参照してください。
+
+### 構造レビューで見つかった追加課題
+
+2026年10月7日に、GPT-6.1-sol/mediumのサブエージェントが設計文書・主要実装・テストを読み取り専用で確認しました。全面的な作り直しは不要という評価ですが、次の重大な境界問題を実際に再現しました。
+
+- `stopping`状態の保存が失敗すると、PresentMonとWPRの停止処理へ入る前に、画面側だけがセッションを非アクティブ扱いにできました。現在この経路を修正し、状態保存に失敗しても両collectorの停止を試みる回帰テストを追加しています。
+- WPRの円環メモリー記録では、ETLに残った実イベントの範囲がcapture開始・停止時刻より狭くなる可能性があります。現在の相関はcapture全期間を記録済みとみなし、lossや上書き範囲では「観測なし」を誤って使う恐れがあります。
+- Platform履歴の再解析ではRaw CSVからQPC周波数を受け取らないため、初回計測時と同じCSVでも時刻列が変わる例がありました。長時間起動中のプロセスではRun開始時刻にもプロセス起動時刻が使われています。
+- PresentMon lossやETWのcoverage品質が、履歴再解析・比較・Raw-free exportへ一貫して引き継がれません。
+- 2つのArtifactStore writerが同じRunへ同時に保存すると、両方の保存が成功したように見える一方、最後のmanifest更新で一方のArtifact参照が失われる再現がありました。
+
+関連する95件のテストはレビュー中に通過しましたが、これらの競合・失敗注入シナリオは既存テストで確認されていませんでした。停止経路には回帰テストを追加し、独立したパッチ再レビューでblocker・major・minorの指摘がないことを確認しました。全体の品質ゲートも通過しています（429件成功、2件skip、Windowsパッケージ定義検査・compileall・差分チェック成功）。残る問題は[Backlog](../ops/BACKLOG.md)の順に対応します。ほかに、任意AI文書の生成失敗がセッション全体をfailedにする点、ETWの対象範囲をtarget/system/otherで明示できない点も改善候補として記録しています。
 
 ### 将来構想
 
@@ -166,7 +179,7 @@ dist\installer\
 - [README](../README.md) — 利用方法、開発・配布ビルドの入口
 - [Vision](VISION.md)、[Architecture](ARCHITECTURE.md)、[Decisions](DECISIONS.md)、[Roadmap](ROADMAP.md)
 - [Project State](../ops/STATE.md)、[Backlog](../ops/BACKLOG.md)、[Blocked work](../ops/BLOCKED.md)
-- [WIN-001調査記録](../ops/investigations/WIN-001-2026-10-06.md) — 2026年10月6日のWindows実測
+- [WIN-001調査記録](../ops/investigations/WIN-001-2026-10-06.md) — 2026年10月6〜7日のWindows実測
 - [PresentMon live診断パッチの説明](../ops/investigations/PRESENTMON-LIVE-DIAGNOSTIC.md) — stage、配置ファイル、前提条件
 - [WPR ETL分析手順](../tools/wpr_etl/README.md) — TraceProcessingによるETL処理
 - [セッション・保存経路](../src/perflens/session.py)、[Artifact保存](../src/perflens/artifact_store.py)、[派生Artifact](../src/perflens/derived_artifacts.py)
