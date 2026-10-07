@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Saved a reviewed candidate package stage with exact build/header provenance,
+  preserved notices, extra dependency notices and a partial SPDX2.3 inventory.
+  Hardened candidate SBOM coverage validation; main Linux schema and Windows
+  deployed self-test pass all6 negative cases. Formal redistribution/OS/product
+  integration gates remain open; bundled component/pins are unchanged.
+
 - Repeated the original bundled live failure three times (zero CSV rows);
   the clean independent control returned504 rows and pre-stop loss0. Retained
   separate final loss values, existing-peer snapshot and executed harness.

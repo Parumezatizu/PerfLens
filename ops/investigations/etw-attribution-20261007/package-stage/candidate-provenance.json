@@ -1,0 +1,303 @@
+{
+  "status": "candidate-stage-not-release-ready",
+  "generated_utc": "2026-10-07T22:57:04Z",
+  "candidate": {
+    "path": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\independent\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+    "sha256": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+    "signer_subject": null,
+    "size_bytes": 937472,
+    "signature_status": "NotSigned",
+    "stage_path": "candidate/PresentMon.exe",
+    "identity": "locally built modified PresentMon v2.5.1 x64 Release; not official unmodified release asset"
+  },
+  "source": {
+    "upstream_tag": "v2.5.1",
+    "upstream_commit": "3e06c7dcb922e411bae38503b51ab501be61c37f",
+    "source_archive_sha256": "c7a5672f88f77398d64ddf94a51c0e3378042ef61d87ddd0ee25b06289bc2d79",
+    "source_archive_url": "https://github.com/GameTechDev/PresentMon/archive/3e06c7dcb922e411bae38503b51ab501be61c37f.zip",
+    "source_archive_url_note": "reference URL only; same-content reproduction of the archived ZIP bytes was not verified in this stage",
+    "prior_main_proof": "evidence/prior-main-investigation.md records1043 tracked files byte matching pinned commit",
+    "patch_stage_path": "evidence/presentmon-v2.5.1-independent-session.patch",
+    "patch_sha256": "cac4e5440e06ab23aaa7c48f6e78468ff51f2965fd840929380a45824494a6c5",
+    "functional_change": "add EVENT_TRACE_INDEPENDENT_SESSION_MODE to realtime LogFileMode; offline path unchanged",
+    "source_before_sha256": "62bbc31c6ac2ab2b0f6442d1275e222f3d52ac87987ba70dbd1d914f5a05d687",
+    "source_after_sha256": "b9dedbf4ff4d02f0256c713ddcedf8c5a592d1b67fec137ceaadd6ec3cb052d8",
+    "normalized_changed_file_equality_verified": true,
+    "whole_tree_freshly_reverified": false
+  },
+  "build": {
+    "configuration": "Release x64",
+    "runtime_option": "/MT",
+    "compiler_toolset_directory": "14.44.35207",
+    "windows_sdk_directory": "10.0.26100.0",
+    "external_include_root": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\src-20261007\\IntelPresentMon\\CommonUtilities\\vcpkg_installed\\x64-windows-static\\include",
+    "observed_header_counts": {
+      "boost": 787,
+      "cereal": 47,
+      "cli": 16,
+      "concurrentqueue": 3
+    },
+    "rapidjson_header_count_inside_cereal": 25,
+    "captured_header_macro_versions": {
+      "version.hpp": {
+        "version": "1.3.2",
+        "captured_path": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\src-20261007\\IntelPresentMon\\CommonUtilities\\vcpkg_installed\\x64-windows-static\\include\\cereal\\version.hpp",
+        "captured_sha256": "5a6959e7c2a3e54589826af1db079ad72258e5a77cd353658b7d232f7fa5b9f7",
+        "evidence": "prior raw-text read audit; installed byte hashes separately captured"
+      },
+      "rapidjson.h": {
+        "version": "1.1.0",
+        "captured_path": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\src-20261007\\IntelPresentMon\\CommonUtilities\\vcpkg_installed\\x64-windows-static\\include\\cereal\\external\\rapidjson\\rapidjson.h",
+        "captured_sha256": "7fb69c707f0ed3a8b59b8f949f0928a9cc06d67bc15d599094693703ff70ea26",
+        "evidence": "prior raw-text read audit; installed byte hashes separately captured"
+      }
+    },
+    "cereal_headers_matching_installed_spdx": 47,
+    "static_crt_and_tool_input_hashes": [
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\BIN\\HOSTX86\\X64\\1041\\LINKUI.DLL",
+        "sha256": "c0e2133d1d2437aee68ea3534eaac440467441af30be41b4c52924c774135d17",
+        "size_bytes": 85344,
+        "file_version": "14.44.35229.0",
+        "product_version": "14.44.35229.0"
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\BIN\\HOSTX86\\X64\\C2.DLL",
+        "sha256": "acd4b75df95b43ec54c293335e4e6094c13e789f96a513d58f645b585b81d8b9",
+        "size_bytes": 8580408,
+        "file_version": "19.44.35229.0",
+        "product_version": "14.44.35229.0"
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\BIN\\HOSTX86\\X64\\CVTRES.EXE",
+        "sha256": "ef51aa88acfa40ae80ad359b25bbac6d83a23153cf666b815a24a43f469959a0",
+        "size_bytes": 41888,
+        "file_version": "14.44.35229.0",
+        "product_version": "14.44.35229.0"
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\LIB\\X64\\DELAYIMP.LIB",
+        "sha256": "898ab941efe3394a1959f7c3caa86db06d2d7a899f6c53c3fcf55e91478fd342",
+        "size_bytes": 137570,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\LIB\\X64\\LIBCMT.LIB",
+        "sha256": "8fe40dd342b90b35d62b8f5d55b4e92df7785c122976618365cfe3b014cc857a",
+        "size_bytes": 6534094,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\LIB\\X64\\LIBCPMT.LIB",
+        "sha256": "da86944db1497552c378e6252a7177fbefbdaeba4e69a6457de4db7fb2d235de",
+        "size_bytes": 21684758,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\LIB\\X64\\LIBVCRUNTIME.LIB",
+        "sha256": "e4f8daf356d63592ff6d6f7ad90c8c9da4c1230273ad113a9a2b56afd6bfcb04",
+        "size_bytes": 2087406,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\MICROSOFT VISUAL STUDIO\\2022\\BUILDTOOLS\\VC\\TOOLS\\MSVC\\14.44.35207\\LIB\\X64\\OLDNAMES.LIB",
+        "sha256": "35bd82cfb02a0146ff9c0ca6bf7dbde61d49c6d4f3493befe584218c370ff41d",
+        "size_bytes": 157422,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\WINDOWS KITS\\10\\BIN\\10.0.26100.0\\X86\\RC.EXE",
+        "sha256": "a64606af51945e9239b0aff9925242901c449f01fbeb4d720b9f163cc64b0fe0",
+        "size_bytes": 30064,
+        "file_version": "10.0.26100.7705 (WinBuild.160101.0800)",
+        "product_version": "10.0.26100.7705"
+      },
+      {
+        "path": "C:\\PROGRAM FILES (X86)\\WINDOWS KITS\\10\\LIB\\10.0.26100.0\\UCRT\\X64\\LIBUCRT.LIB",
+        "sha256": "2b247d6a27c22c520c34134b8acf2da3366175a4690886927a51929f37725fdd",
+        "size_bytes": 43336396,
+        "file_version": null,
+        "product_version": null
+      },
+      {
+        "path": "C:\\Program Files (x86)\\Microsoft Visual Studio\\2022\\BuildTools\\MSBuild\\Current\\Bin\\MSBuild.exe",
+        "sha256": "9fb50c5bfd8ea1de1c66151b25e60b7d4f4f56873618da98abb54090fb21aa75",
+        "size_bytes": 436528,
+        "file_version": "17.14.60.43110",
+        "product_version": "17.14.60+43b6357182b0684725151b8234813163afeea20e"
+      }
+    ],
+    "dependencies": [
+      {
+        "name": "cereal",
+        "version": "1.3.2",
+        "port_revision": "1",
+        "installed_abi": "cd532f917b658e1cb7f2e7a1c0d9333d17dbc84172369e3ed80352551415614f",
+        "recipe": "git+https://github.com/microsoft/vcpkg@075869fcf5302c6dd11d564286d0dfa1d2d4d7a1",
+        "upstream_source": "git+https://github.com/USCiLab/cereal@v1.3.2",
+        "source_checksums": [
+          {
+            "algorithm": "SHA512",
+            "checksumValue": "98d306d6292789129675f1c5c5aedcb90cfcc1029c4482893a8f9b23f3c9755e5ed4762d7a528f215345cae6392e87cd8d89467115b6f031b41c8673d6b4b109"
+          }
+        ],
+        "license": "BSD-3-Clause",
+        "compiler_read_header_count": 47,
+        "role": "observed build input; retained machine-code contribution unknown"
+      },
+      {
+        "name": "boost-headers",
+        "version": "1.88.0",
+        "port_revision": "0",
+        "installed_abi": "a17635faf8f1dda4fce9eb99e69a98b34e0fe89d7251c8de04f04b54e397dfd0",
+        "recipe": "git+https://github.com/microsoft/vcpkg@89fca00b9db236eb0cb0ea97b9db246c2db7b3e1",
+        "upstream_source": "git+https://github.com/boostorg/headers@boost-1.88.0",
+        "source_checksums": [
+          {
+            "algorithm": "SHA512",
+            "checksumValue": "26c133cdba56454077dd405c1daca53317e5a7bd2f7be2ed7978f089f90eae0c8ac0ccf33e4da4cb63d6e5423b645ceea0c4fd9fca78957fdbf64296ee5cdaee"
+          }
+        ],
+        "license": "BSL-1.0",
+        "compiler_read_header_count": 787,
+        "role": "787 is aggregate boost/* input count, not a claim every header comes from boost-headers port. This entry records installed boost-headers identity only; complete per-port attribution pending."
+      },
+      {
+        "name": "boost-asio",
+        "version": "1.88.0",
+        "port_revision": "0",
+        "installed_abi": "d7df3d2c57c52857cd84341300507e707ec03767803d12895f277174e85274ab",
+        "recipe": "git+https://github.com/microsoft/vcpkg@923e111ca4b1138efb1b58499edf5f04797de72f",
+        "upstream_source": "git+https://github.com/boostorg/asio@boost-1.88.0",
+        "source_checksums": [
+          {
+            "algorithm": "SHA512",
+            "checksumValue": "5b6adb3d4500ed0173911e9be2b774d186838e3cb13273078e1f00b8f5fb79fd7f52fbbe9fe326c96d3062e4a1c047ad795118d8834d431dcec8734b7dac2711"
+          }
+        ],
+        "license": "BSL-1.0",
+        "compiler_read_header_count": null,
+        "role": "observed subset of 787 Boost headers; no extra count"
+      },
+      {
+        "name": "cli11",
+        "version": "2.5.0",
+        "port_revision": "0",
+        "installed_abi": "4bba98fb07d8cdaf38f38641065b2a5686dbf2a617a62ed951f4e03a5c7287e4",
+        "recipe": "git+https://github.com/microsoft/vcpkg@08383519705be3722058027804593b57e72582aa",
+        "upstream_source": "git+https://github.com/CLIUtils/CLI11@v2.5.0",
+        "source_checksums": [
+          {
+            "algorithm": "SHA512",
+            "checksumValue": "895fb61e4c9974ee8e8d4681fb880a10126a412f24bb147d558d465d78fe784a044c5443edf1ce20fc9936901073073d795b034e0c02bdb3c8aa74c9d6ac811c"
+          }
+        ],
+        "license": "BSD-3-Clause",
+        "compiler_read_header_count": 16,
+        "role": "observed build input; retained machine-code contribution unknown"
+      },
+      {
+        "name": "concurrentqueue",
+        "version": "1.0.4",
+        "port_revision": "1",
+        "installed_abi": "b35eee81e88fc25634b8f88999219daa95271646777bb277b15d45579a9b58b0",
+        "recipe": "git+https://github.com/microsoft/vcpkg@cb1a9a521f0db90d6ccceaef6d7428b61836b82d",
+        "upstream_source": "git+https://github.com/cameron314/concurrentqueue@v1.0.4",
+        "source_checksums": [
+          {
+            "algorithm": "SHA512",
+            "checksumValue": "a27306d1a7ad725daf5155a8e33a93efd29839708b2147ba703d036c4a92e04cbd8a505d804d2596ccb4dd797e88aca030b1cb34a4eaf09c45abb0ab55e604ea"
+          }
+        ],
+        "license": "(BSD-2-Clause OR BSL-1.0)",
+        "compiler_read_header_count": 3,
+        "role": "observed build input; retained machine-code contribution unknown"
+      },
+      {
+        "name": "RapidJSON bundled inside cereal",
+        "version": "1.1.0",
+        "role": "25 compiler-read vendored headers included in cereal count47; retained contribution unknown",
+        "license": "MIT",
+        "revision": "unknown; CEREAL_RAPIDJSON macros/namespaced vendor copy, not asserted pristine upstream release"
+      },
+      {
+        "name": "Jeff Preshing semaphore adaptation",
+        "version": "unknown",
+        "role": "compiler-read lightweightsemaphore.h inside concurrentqueue; retained contribution unknown",
+        "license": "Zlib"
+      }
+    ],
+    "retained_code_attribution": "unknown; BUILD_DEPENDENCY relationships do not assert executable inclusion"
+  },
+  "preserved_original_notice_hashes": {
+    "LICENSE.txt": "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6",
+    "THIRD_PARTY.txt": "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267"
+  },
+  "gates": [
+    {
+      "id": "runtime-redistribution",
+      "status": "unknown",
+      "detail": "/MT and linker read inputs establish static CRT participation. Exact MSVC/UCRT redistribution terms, original notices, and redistribution approval were not captured; source-available permissive dependency notices do not cover Microsoft runtime rights."
+    },
+    {
+      "id": "retained-binary-attribution",
+      "status": "unknown",
+      "detail": "Compiler read logs prove inputs, not which template code survives /GL /LTCG /OPT:REF /OPT:ICF. No link map/object symbol attribution. Boost notices were obtained for boost-headers and boost-asio only; all 787 headers have SHA256 but complete per-module author/license exceptions remain to be audited."
+    },
+    {
+      "id": "reproducible-source-inputs",
+      "status": "partial",
+      "detail": "Prior main proof records all1043 tracked upstream files matching the archive and one normalized flag change. This stage freshly validates the changed file and installed headers, not the entire source archive. The external include root belongs to another investigation checkout, not a self-contained locked source build. Complete source archive/tool binaries are not included."
+    },
+    {
+      "id": "signature-policy",
+      "status": "unknown",
+      "detail": "Candidate Get-AuthenticodeSignature is verified NotSigned, signer null. Project instructions require signature verification but do not require Signed status or separate approval for this stage. Public-release signing policy is not defined here; packaged behavior is unverified. Any future signing changes bytes and requires rehashing all product pins."
+    },
+    {
+      "id": "os-compatibility",
+      "status": "unknown",
+      "detail": "IndependentSession supports Windows8.1+, but candidate has ordinary KERNEL32 SetThreadDescription import, as does the existing bundle. Microsoft documents Windows10 1607/Server2016 support via KernelBase dynamic linking only. No exact lowest full-binary OS build has been tested or declared; no new product floor is assigned here."
+    },
+    {
+      "id": "product-integration",
+      "status": "pending",
+      "detail": "No product replacement or trust-pin change. bundle.py, installer PerfLens.iss, validator, manifest and packaged notices/SBOM must be reconciled together after review. Installer/clean-machine workflow and packaged E2E require main verification."
+    }
+  ],
+  "dependency_metadata_creator": {
+    "creators": [
+      "Tool: vcpkg-2025-11-19-da1f056dc0775ac651bea7e3fbbf4066146a55f3"
+    ],
+    "created": "2026-10-07T05:11:37Z"
+  },
+  "imports": {
+    "evidence": "evidence/candidate_imports.txt and evidence/binary-metadata.json",
+    "ordinary_dlls": [
+      "KERNEL32.dll"
+    ],
+    "delay_dlls": [
+      "ADVAPI32.dll",
+      "SHELL32.dll",
+      "tdh.dll",
+      "USER32.dll"
+    ],
+    "ordinary_SetThreadDescription_import": true,
+    "note": "No external VC runtime DLL import does not remove static CRT redistribution requirements."
+  },
+  "os_reference_documents": [
+    "https://learn.microsoft.com/en-us/windows/win32/etw/logging-mode-constants",
+    "https://learn.microsoft.com/en-us/windows/win32/api/processthreadsapi/nf-processthreadsapi-setthreaddescription",
+    "https://docs.python.org/3.12/using/windows.html",
+    "https://pyinstaller.org/en/v6.22.2/requirements.html"
+  ],
+  "schema_source": {
+    "url": "https://raw.githubusercontent.com/spdx/spdx-spec/v2.3.1/schemas/spdx-schema.json",
+    "sha256": "4126dc29f15e92feec92e9622f4939131ad58b125d6f578aa93e980a6e6f3212"
+  }
+}

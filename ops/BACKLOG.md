@@ -28,7 +28,10 @@ starting point when no human decision is required.
   executable;454 tests pass,2 skip. A guarded one-session counterfactual
   executor is staged/self-tested; existing-peer intervention awaits approval.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
-  Candidate dependencies/notices/SBOM are being staged outside the product.
+  Candidate dependencies/notices/SBOM stage is reviewed outside the product;
+  main Linux schema/self-test and Windows deployed self-test pass6 negative
+  cases. Runtime/complete dependency/OS/packaged GUI acceptance remain open.
+  Same-run phase instrumentation is underway in a diagnostic clone.
   Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
   needs OS-floor and package gates; delay attribution must distinguish

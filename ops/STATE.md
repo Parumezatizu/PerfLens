@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 22:42 UTC / October 8 07:42 JST): direct event19 and
+Latest checkpoint (2026-10-07 22:58 UTC / October 8 07:58 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -55,7 +55,12 @@ pre-stop loss23,829/24,100/23,966; independent control yields504 target rows
 and pre-stop loss0. All four processes exit0 and their owned loggers disappear.
 The existing DWM logger remains active with consumer0 in a post-run snapshot;
 its intervention is still awaiting approval. Candidate dependency/license/SBOM
-staging continues outside product files.
+stage is reviewed and saved outside product files. Main Linux schema/self-test
+and Windows deployed self-test pass6 negative cases; exact candidate SHA is
+unchanged. Runtime redistribution/complete dependency/OS/product gates remain.
+Persistent local stage: `artifacts/presentmon-package-stage-20261008/`; Windows:
+`C:\PerfLens-E2E\investigation\presentmon-package-stage-20261008`.
+Same-run phase latency instrumentation is underway in a separate clone.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

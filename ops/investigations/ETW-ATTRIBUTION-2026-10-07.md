@@ -435,3 +435,42 @@ and fails on nonzero STOP. Marker write failure also cannot bypass cleanup. It d
 failure-injection tests pass; the revised runner has not repeated the full
 Windows measurement yet. Product code and the existing-peer STOP gate are
 unchanged.
+
+## Candidate package stage (October 7 22:58 UTC)
+
+The main saved the reviewed stage persistently at
+`artifacts/presentmon-package-stage-20261008/` (ignored investigation artifact,
+not a release component). Windows copy:
+`C:\PerfLens-E2E\investigation\presentmon-package-stage-20261008`.
+Compact provenance, SPDX2.3 candidate inventory, documentation and main
+validation are retained under [package-stage](etw-attribution-20261007/package-stage/).
+Candidate remains the clean independent Release SHA92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594.
+
+The stage preserves original notices and separately adds dependency/modified
+source notices. Compiler logs identify853 header inputs: cereal47 (including
+25 RapidJSON), Boost787 aggregate across ports, CLI11 16, concurrentqueue3.
+The47 cereal hashes match installed SPDX. Header read participation is not
+proof that each input contributes retained executable code. Candidate
+Authenticode is verified NotSigned; project instructions do not require
+Signed status or a separate unsigned-delivery approval.
+
+Independent6.1-sol/medium reviewed the stage and found one minor: deleting
+the candidate executable's SPDX file record and corresponding CONTAINS while
+updating the mutable inventory passed validation. The stage validator now
+requires complete unique candidate/notice file coverage, matching CONTAINS,
+known SHA and provenance/report consistency. Independent re-review refused
+the original reproduction, duplicate CONTAINS and dependency-version mismatch
+and reported no blocker/major/minor. Main reran Linux self-test with the
+retained official schema and6 negative cases, all successful. Main Windows
+execution from the deployed copy at22:58:44 UTC passed the same6 cases, exit0
+and matching candidate SHA; optional schema validation was not requested on
+Windows. Verification does not launch PresentMon or perform ETW operations.
+
+This is stage integrity, not supplier authentication or complete release
+license certification. Static Microsoft runtime redistribution conditions,
+Boost per-module exceptions, retained-code attribution, fully reproducible
+inputs, exact full-binary minimum OS and packaged installer/GUI acceptance
+remain open. Product component/pins/installer are unchanged. No existing peer
+was stopped. Same-run delivery latency instrumentation is being prepared in
+a separate diagnostic clone; its results require independent review and main
+E2E before being promoted here.

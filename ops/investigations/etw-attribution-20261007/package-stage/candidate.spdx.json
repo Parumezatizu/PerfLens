@@ -1,0 +1,547 @@
+{
+  "spdxVersion": "SPDX-2.3",
+  "dataLicense": "CC0-1.0",
+  "SPDXID": "SPDXRef-DOCUMENT",
+  "name": "PerfLens PresentMon candidate review stage",
+  "documentNamespace": "https://perflens.invalid/spdx/candidate/0df70792-d91e-5648-a791-1bc6c78433e8",
+  "creationInfo": {
+    "creators": [
+      "Tool: PerfLens candidate stage assembler"
+    ],
+    "created": "2026-10-07T22:57:04Z",
+    "comment": "Bounded build-input and staged-file inventory. Not a complete release SBOM. NOASSERTION marks unknown legal/retained-code conclusions."
+  },
+  "packages": [
+    {
+      "SPDXID": "SPDXRef-PresentMon-candidate",
+      "name": "PresentMon modified IndependentSession candidate",
+      "downloadLocation": "NONE",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "NotSigned. Candidate stage, not release-ready. Additional dependency notices and unresolved runtime rights are separate.",
+      "versionInfo": "2.5.1-perflens-independent-candidate",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-PresentMon-upstream",
+      "name": "PresentMon upstream source",
+      "downloadLocation": "git+https://github.com/GameTechDev/PresentMon@3e06c7dcb922e411bae38503b51ab501be61c37f",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "Archive hash from prior build record; entire archive not copied into this stage.",
+      "versionInfo": "2.5.1",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c7a5672f88f77398d64ddf94a51c0e3378042ef61d87ddd0ee25b06289bc2d79"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-cereal",
+      "name": "cereal",
+      "downloadLocation": "git+https://github.com/USCiLab/cereal@v1.3.2",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "observed build input; retained machine-code contribution unknown",
+      "versionInfo": "1.3.2",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "98d306d6292789129675f1c5c5aedcb90cfcc1029c4482893a8f9b23f3c9755e5ed4762d7a528f215345cae6392e87cd8d89467115b6f031b41c8673d6b4b109"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-boost-headers",
+      "name": "boost-headers",
+      "downloadLocation": "git+https://github.com/boostorg/headers@boost-1.88.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSL-1.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "787 is aggregate boost/* input count, not a claim every header comes from boost-headers port. This entry records installed boost-headers identity only; complete per-port attribution pending.",
+      "versionInfo": "1.88.0",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "26c133cdba56454077dd405c1daca53317e5a7bd2f7be2ed7978f089f90eae0c8ac0ccf33e4da4cb63d6e5423b645ceea0c4fd9fca78957fdbf64296ee5cdaee"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-boost-asio",
+      "name": "boost-asio",
+      "downloadLocation": "git+https://github.com/boostorg/asio@boost-1.88.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSL-1.0",
+      "copyrightText": "NOASSERTION",
+      "comment": "observed subset of 787 Boost headers; no extra count",
+      "versionInfo": "1.88.0",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "5b6adb3d4500ed0173911e9be2b774d186838e3cb13273078e1f00b8f5fb79fd7f52fbbe9fe326c96d3062e4a1c047ad795118d8834d431dcec8734b7dac2711"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-cli11",
+      "name": "cli11",
+      "downloadLocation": "git+https://github.com/CLIUtils/CLI11@v2.5.0",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "BSD-3-Clause",
+      "copyrightText": "NOASSERTION",
+      "comment": "observed build input; retained machine-code contribution unknown",
+      "versionInfo": "2.5.0",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "895fb61e4c9974ee8e8d4681fb880a10126a412f24bb147d558d465d78fe784a044c5443edf1ce20fc9936901073073d795b034e0c02bdb3c8aa74c9d6ac811c"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-concurrentqueue",
+      "name": "concurrentqueue",
+      "downloadLocation": "git+https://github.com/cameron314/concurrentqueue@v1.0.4",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "(BSD-2-Clause OR BSL-1.0)",
+      "copyrightText": "NOASSERTION",
+      "comment": "observed build input; retained machine-code contribution unknown",
+      "versionInfo": "1.0.4",
+      "checksums": [
+        {
+          "algorithm": "SHA512",
+          "checksumValue": "a27306d1a7ad725daf5155a8e33a93efd29839708b2147ba703d036c4a92e04cbd8a505d804d2596ccb4dd797e88aca030b1cb34a4eaf09c45abb0ab55e604ea"
+        }
+      ]
+    },
+    {
+      "SPDXID": "SPDXRef-RapidJSON-bundled-inside-cereal",
+      "name": "RapidJSON bundled inside cereal",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "MIT",
+      "copyrightText": "NOASSERTION",
+      "comment": "25 compiler-read vendored headers included in cereal count47; retained contribution unknown",
+      "versionInfo": "1.1.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Jeff-Preshing-semaphore-adaptation",
+      "name": "Jeff Preshing semaphore adaptation",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "Zlib",
+      "copyrightText": "NOASSERTION",
+      "comment": "compiler-read lightweightsemaphore.h inside concurrentqueue; retained contribution unknown"
+    },
+    {
+      "SPDXID": "SPDXRef-Microsoft-static-CRT-inputs",
+      "name": "Microsoft MSVC/UCRT static runtime inputs",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "comment": "Observed /MT and linker-read LIBCPMT/LIBCMT/LIBVCRUNTIME/LIBUCRT. Exact retained objects and redistribution terms unknown; hashes in provenance.",
+      "versionInfo": "MSVC-toolset14.44.35207;UCRT-SDK10.0.26100.0"
+    },
+    {
+      "SPDXID": "SPDXRef-MSVC-build-tools",
+      "name": "Microsoft C++ toolchain",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "comment": "Build tool/input only; not distributed in this candidate stage. File identities in provenance; installed redistribution terms not audited.",
+      "versionInfo": "directory14.44.35207;C2-file19.44.35229.0"
+    },
+    {
+      "SPDXID": "SPDXRef-Windows-SDK-tools",
+      "name": "Microsoft Windows SDK tools/import libraries",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "comment": "Build tool/input only; not distributed in this candidate stage. File identities in provenance; installed redistribution terms not audited.",
+      "versionInfo": "10.0.26100.0"
+    },
+    {
+      "SPDXID": "SPDXRef-MSBuild",
+      "name": "Microsoft MSBuild",
+      "downloadLocation": "NOASSERTION",
+      "filesAnalyzed": false,
+      "licenseConcluded": "NOASSERTION",
+      "licenseDeclared": "NOASSERTION",
+      "copyrightText": "NOASSERTION",
+      "comment": "Build tool/input only; not distributed in this candidate stage. File identities in provenance; installed redistribution terms not audited.",
+      "versionInfo": "17.14.60.43110"
+    }
+  ],
+  "files": [
+    {
+      "fileName": "./candidate/ADDITIONAL_DEPENDENCY_NOTICES.txt",
+      "SPDXID": "SPDXRef-stage-file-0",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "bed9cf1cee5a879f0b6202a003fd89963914c5050f036db9ab0bf4b9a4801654"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./candidate/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-1",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./candidate/MODIFICATIONS.txt",
+      "SPDXID": "SPDXRef-stage-file-2",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d2aa04589b9c4151247ba66c155fb5711642f22c569f984c040c218bddf1a8bf"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./candidate/PresentMon.exe",
+      "SPDXID": "SPDXRef-stage-file-3",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./candidate/THIRD_PARTY.txt",
+      "SPDXID": "SPDXRef-stage-file-4",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/boost-asio/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-5",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/boost-headers/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-6",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "c9bff75738922193e67fa726fa225535870d2aa1059f91452c411736284ad566"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/cereal/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-7",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "58604a126af6a671ea390ee3d5b3e42228aa59b2858fb7af1d5b20b31739ccbb"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/cli11/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-8",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "88cffe4600851e8dad1b8eb1e304d54286a89d2373a1b98f59cb969b9e967b90"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/concurrentqueue/BLOCKING_HEADER_NOTICE.txt",
+      "SPDXID": "SPDXRef-stage-file-9",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "55939afd2fefae8cd3d1a510e4adf2358041e5ed9a652eb1df9be555895287fe"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/concurrentqueue/JEFF_PRESHING_ZLIB.txt",
+      "SPDXID": "SPDXRef-stage-file-10",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "d2a244c1e8a6e901913b5c671e105a7acd2ae2990cd7e01886139eac870eff7c"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/concurrentqueue/LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-11",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "22331571e5e3dbe4c79ad715e23127bdf3beabd75052c953ddabf191ef799e14"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/concurrentqueue/QUEUE_HEADER_NOTICE.txt",
+      "SPDXID": "SPDXRef-stage-file-12",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "4650f760992665762a32c29b22c0852113d6d068e98c3326d84b3a907ed86d49"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/rapidjson/MIT_FULL_TEXT.txt",
+      "SPDXID": "SPDXRef-stage-file-13",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "954c5bda61c950896b590a4d26c55a67c60ab3066c12031a5e13196ba17edbc2"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    },
+    {
+      "fileName": "./licenses/rapidjson/ORIGINAL_LICENSE.txt",
+      "SPDXID": "SPDXRef-stage-file-14",
+      "checksums": [
+        {
+          "algorithm": "SHA256",
+          "checksumValue": "dc2ef044e52a4c0ea784f9b54229775ce5275505cc09f21283dfa301e9c962fa"
+        }
+      ],
+      "licenseConcluded": "NOASSERTION",
+      "copyrightText": "NOASSERTION"
+    }
+  ],
+  "relationships": [
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "VARIANT_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-upstream"
+    },
+    {
+      "spdxElementId": "SPDXRef-cereal",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-boost-headers",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-boost-asio",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-cli11",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-concurrentqueue",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-RapidJSON-bundled-inside-cereal",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-Jeff-Preshing-semaphore-adaptation",
+      "relationshipType": "BUILD_DEPENDENCY_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate",
+      "comment": "Observed compiler input. Retained machine-code contribution is unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "STATIC_LINK",
+      "relatedSpdxElement": "SPDXRef-Microsoft-static-CRT-inputs",
+      "comment": "Static CRT participation established by /MT and link inputs; exact objects unknown."
+    },
+    {
+      "spdxElementId": "SPDXRef-MSVC-build-tools",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate"
+    },
+    {
+      "spdxElementId": "SPDXRef-Windows-SDK-tools",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate"
+    },
+    {
+      "spdxElementId": "SPDXRef-MSBuild",
+      "relationshipType": "BUILD_TOOL_OF",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate"
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-0",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-1",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-2",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-3",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-4",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-5",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-6",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-7",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-8",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-9",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-10",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-11",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-12",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-13",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-PresentMon-candidate",
+      "relationshipType": "CONTAINS",
+      "relatedSpdxElement": "SPDXRef-stage-file-14",
+      "comment": "Review-stage package file, not a declaration of retained executable machine code."
+    },
+    {
+      "spdxElementId": "SPDXRef-DOCUMENT",
+      "relationshipType": "DESCRIBES",
+      "relatedSpdxElement": "SPDXRef-PresentMon-candidate"
+    }
+  ]
+}

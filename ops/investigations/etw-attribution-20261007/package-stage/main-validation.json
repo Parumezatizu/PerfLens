@@ -1,0 +1,91 @@
+{
+  "local_stage": "/home/parumezatizu/Desktop/codex/PerfLens/artifacts/presentmon-package-stage-20261008",
+  "windows_stage": "C:\\PerfLens-E2E\\investigation\\presentmon-package-stage-20261008",
+  "candidate_sha256": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+  "main_windows_utc": "2026-10-07T22:58:44.4793335Z",
+  "windows_exit_code": 0,
+  "windows_validation": {
+    "status": "pass-stage-integrity-only",
+    "release_ready": false,
+    "schema_validation": "not-requested; assembly-time schema result in report",
+    "errors": [],
+    "negative_cases": [
+      {
+        "case": "missing-license",
+        "status": "rejected",
+        "first_error": "Missing file: candidate/LICENSE.txt"
+      },
+      {
+        "case": "tampered-candidate-and-inventory",
+        "status": "rejected",
+        "first_error": "Independent identity anchor mismatch: candidate/PresentMon.exe"
+      },
+      {
+        "case": "invalid-spdx-reference",
+        "status": "rejected",
+        "first_error": "Unknown SPDX relationship endpoint"
+      },
+      {
+        "case": "sbom-candidate-exe-omitted-and-inventory-updated",
+        "status": "rejected",
+        "first_error": "SPDX candidate/notice file coverage must be complete and unique"
+      },
+      {
+        "case": "escape-inventory-path",
+        "status": "rejected",
+        "first_error": "Unsafe stage path: ../outside"
+      },
+      {
+        "case": "symlink-file",
+        "status": "rejected",
+        "first_error": "'C:\\\\PerfLens-E2E\\\\investigation\\\\presentmon-package-stage-20261008\\\\candidate\\\\LICENSE.txt' is not in the subpath of 'C:\\\\Users\\\\Parumezatizu\\\\AppData\\\\Local\\\\Temp\\\\perflens-stage-negative-cnqsi5fw\\\\symlink-file'"
+      }
+    ]
+  },
+  "linux_validation": {
+    "status": "pass-stage-integrity-only",
+    "release_ready": false,
+    "schema_validation": "requested",
+    "errors": [],
+    "negative_cases": [
+      {
+        "case": "missing-license",
+        "status": "rejected",
+        "first_error": "Missing file: candidate/LICENSE.txt"
+      },
+      {
+        "case": "tampered-candidate-and-inventory",
+        "status": "rejected",
+        "first_error": "Independent identity anchor mismatch: candidate/PresentMon.exe"
+      },
+      {
+        "case": "invalid-spdx-reference",
+        "status": "rejected",
+        "first_error": "Unknown SPDX relationship endpoint"
+      },
+      {
+        "case": "sbom-candidate-exe-omitted-and-inventory-updated",
+        "status": "rejected",
+        "first_error": "SPDX candidate/notice file coverage must be complete and unique"
+      },
+      {
+        "case": "escape-inventory-path",
+        "status": "rejected",
+        "first_error": "Unsafe stage path: ../outside"
+      },
+      {
+        "case": "symlink-file",
+        "status": "rejected",
+        "first_error": "'/home/parumezatizu/Desktop/codex/PerfLens/artifacts/presentmon-package-stage-20261008/candidate/LICENSE.txt' is not in the subpath of '/tmp/perflens-stage-negative-xf35xu0y/symlink-file'"
+      }
+    ]
+  },
+  "stage_zip_sha256": "8e84cb96e53a0ec7075c2867b98864a88af2c267684215719fbd1e2d3afaf140",
+  "inventory_entries": 81,
+  "independent_review_model": "gpt-6.1-sol/medium",
+  "independent_review": "no blocker/major/minor after SBOM candidate coverage fix",
+  "release_ready": false,
+  "product_modified": false,
+  "existing_peer_intervention": false,
+  "scope": "Integrity of candidate stage only; not supplier authentication or complete license/redistribution certification."
+}
