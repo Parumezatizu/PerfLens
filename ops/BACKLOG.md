@@ -16,13 +16,19 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `SRC-002` **READY** — Validate the PresentMon session-mode finding with a
-  reverse-order A/B, then review the exact upstream source change, provenance,
-  and package behavior before changing the bundled binary. An isolated
-  PerfLens clone using an IndependentSession diagnostic build passed live CSV,
-  candidate, WPR extraction, and partial CPU/disk correlation checks; the
-  official packaged binary remains unchanged. The specific competing ETW
-  session/provider is not identified.
+- `ETW-PEER-ATTRIBUTION-001` **READY** — Continue read-only investigation of
+  which active peer session/provider can explain the standard realtime loss.
+  The matched logger-mode A/B now reproduces in both run orders and places the
+  missing target DXGI sequence before PresentMon's callback. Do not stop or
+  reconfigure existing DWM/RSX/vendor sessions; if identification requires
+  such an intervention, stop at a concrete experiment design for user review.
+- `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change,
+  source/build provenance, and integration/package behavior before changing
+  the bundled binary. The reverse-order A/B confirms the IndependentSession
+  result, and an isolated PerfLens clone passed live CSV, candidate, WPR
+  extraction, and partial CPU/disk correlation checks. The official packaged
+  binary remains unchanged. The exact competing ETW session/provider remains
+  unknown.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
@@ -80,10 +86,17 @@ hash and add the next task to `READY`.
   showed that standard realtime mode lost 23,239 events and received none of
   the target DXGI event 42/43 callbacks, while the IndependentSession variant
   received the full target sequence, reported zero loss, and emitted 270 rows.
-  An isolated PerfLens clone using that diagnostic variant passed live/Raw CSV,
-  one candidate-to-row join, WPR ETL extraction, and partial correlation with
-  available CPU/disk data. The packaged binary remains unchanged; reverse-order
-  replication and component integration continue under `SRC-002`. Evidence is in
+  A reverse-order repeat confirmed the result: IndependentSession first
+  received 267 callbacks for each target DXGI event and wrote 265 rows;
+  standard realtime second received zero despite 269 of each in the independent
+  ETL and reported 29,845 lost events by end of capture. In the independent
+  run, source-timestamp inter-event intervals in the live callbacks and ETL
+  agreed within 0.5 microseconds. An isolated
+  PerfLens clone using the diagnostic variant passed live/Raw CSV, one
+  candidate-to-row join, WPR ETL extraction, and partial correlation with
+  available CPU/disk data. The packaged binary remains unchanged; read-only
+  peer attribution and source/package review continue under
+  `ETW-PEER-ATTRIBUTION-001` and `SRC-002`. Evidence is in
   `ops/investigations/WIN-001-2026-10-06.md`.
 
 - `ETL-ANALYSIS-001` — Inventory Store/legacy WPA tooling, build a read-only

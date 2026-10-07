@@ -103,13 +103,14 @@ artifacts/wpr_etl/trace_20261002_full-run/
 
 これは2026年10月2日のETLを調べた開発用のローカル出力です。`report.md`、CSV、Raw exportなどの解析物を含みます。`.gitignore` の `artifacts/` 対象であり、製品のセッション保存先でも、Git管理された入力データでもありません。
 
-Windows E2E（実機の端から端までの試験）証跡と診断ソースは、Windowsマシンの `C:\PerfLens-E2E\investigation\` 以下に置かれています。今回の主要な成果物は次の3か所です。
+Windows E2E（実機の端から端までの試験）証跡と診断ソースは、Windowsマシンの `C:\PerfLens-E2E\investigation\` 以下に置かれています。今回の主要な成果物は次の場所にあります。
 
 | 場所 | 内容と注意点 |
 | --- | --- |
 | `C:\PerfLens-E2E\investigation\session-trigger-manual\results\20261006T124845Z_24f3e999\` | 手動UAC検証の集約結果と、昇格前後の記録。元の集約JSONは当時のエラー状態を含む証跡として保持されています。 |
 | `C:\PerfLens-E2E\investigation\win001-live-session-observer-20261006\session3-workload-20261006T133857Z_086d1578\` | D3D11テスト負荷と、別プログラムからETWを読んだ補助観測の記録。PresentMon本体が受け取ったイベント記録ではありません。 |
 | `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\provider-filter-ab-20261007\` | PresentMon v2.5.1の実機診断結果です。`first-complete-trigger-diagnostic`、`first-complete-trigger-active-tail`、`first-complete-trigger-gpu-delayed`などの各runフォルダーに `report.json`、診断TSV、標準出力、独立graphics ETLがあります。ソースZIP・パッチ・READMEは一つ上のフォルダーにあります。診断用DebugバイナリはWindows上でビルド・実行しました。これらは通常のPerfLensセッション保存先ではありません。 |
+| `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\reverse-order-ab-20261007\` | session modeの逆順A/B結果です。IndependentSessionを先、標準realtimeを後に実行しました。ライブcallback、標準出力、診断TSV、独立ETLを保存しています。既存のDWM/RSXやAMD/Intel logger/processは変更していません。 |
 | `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\pm-independent-product-20261007\20261007T092617Z_2de679f7\` | 隔離したPerfLens複製を、IndependentSession診断バイナリで動かした実機E2E結果です。210行のライブCSV/Raw一致、実スタッター候補1件、WPR ETL抽出、部分的なETW相関を記録しています。配布中のPresentMonを差し替えた結果ではありません。 |
 
 Windows向け製品ビルドを作る場合に予定されている出力先は次のとおりです。
@@ -137,7 +138,7 @@ dist\installer\
 ### 実装中・検証待ち
 
 - `SRC-002` のコード経路は、隔離したPerfLens複製とIndependentSession診断バイナリによるWindows実機試験を通過しました。210行がライブCSVとRaw CSVで一致し、約268.4621 msの候補が正確なCSV行と結合しました。WPR ETL抽出後、候補は利用できたCPU/ディスク記録と相関しました。ただし元の同梱PresentMonはまだ差し替えておらず、WPR profileはDXGI/DxgKrnlを記録しません。正規化と相関の品質状態は`partial`です。
-- `WIN-001` のA/Bでは、診断用PresentMon v2.5.1のETW session modeだけを切り替えました。標準realtime modeではイベント損失が最終23,239件に増え、対象DXGI event 42/43がPresentMon callbackへ届かず、行は0件でした。`EVENT_TRACE_INDEPENDENT_SESSION_MODE`付きでは損失0、270行を出しました。Microsoftの仕様は同フラグを「他sessionでのEventWrite失敗から独立させる」ものと説明しており、この環境ではsession間ETW干渉が原因候補として強く示されます。ただし、損失を起こしたpeer session/providerはまだ特定できていません。A/Bの逆順再試験と、パッケージへ反映するビルドの検証が残っています。
+- `WIN-001` のA/Bは逆順でも再現しました。IndependentSessionを先に動かすと、対象DXGI event 42/43がライブcallbackと独立ETL双方で267件ずつ一致しました。両方の記録に含まれるイベントのsource timestamp間隔は最大0.5µs差でした（callbackの実到着時刻の比較ではありません）。ETW損失は0、CSVは265行で、負荷側が報告した意図的な遅延は266.9277 ms、CSV上の最大FrameTimeは266.9095 msでした。標準realtimeを後に動かすと、独立ETLには各269件ある対象イベントがPresentMon callbackには0件で、CSV行もありませんでした。標準modeの損失カウンターは開始時3,962、capture終了時29,845（shutdown後の診断TSVは32,982）まで増えました。この切り分けでは欠落はPresentMonのevent callbackより前で起きており、処理やCSV parserよりETWのsession間EventWrite干渉を強く示します。ただし、特定のpeer session/providerや損失カウンター内のprovider/eventは特定できていません。既存logger/processは停止・再設定していません。診断バイナリは製品へ未反映で、source/package provenance reviewが残っています。
 - `B-004` のWPR異常終了後の復旧処理にはコードと実機試験がありますが、同じWindowsユーザーで動く悪意あるプロセスが所有記録JSONを偽造できるため、記録だけでは所有者をOSの仕組みで証明できません。異なるセッションを絶対に停止しない厳密な保証は未解決です。
 - Windowsのインストーラー、クリーン環境での導入・削除、署名、DLL依存関係、SBOM、同梱ライセンスの確認は残っています。PresentMon v2.5.1は開発用コンポーネントとしてリポジトリにありますが、完成済みのWindowsインストーラーとは区別してください。
 - WPR/ETW用TraceProcessing実行ファイルは既定の配布物に含めません。Microsoftの再配布条件と必要な利用者向け表示のレビューが必要です。
@@ -145,7 +146,7 @@ dist\installer\
 ### Windowsで実測済みの事実（2026年10月6〜7日）
 
 - 可視D3D11テスト負荷の独立ETLにはDXGI、DxgKrnl、Win32k、DWMのイベント列が入り、ETL側のイベント損失は報告されませんでした。同じETLをPresentMon 2.4.1、2.5.1、2.6.0でオフライン再生すると、各版で対象のフレーム行が269件出ました。これは制御されたテスト負荷での結果で、実ゲーム計測の実証ではありません。
-- 2026年10月6日のreleaseバイナリ比較では、PresentMon 2.4.1、2.5.1、2.6.0はいずれもCSV行を出さず、各試験で約12,768〜13,553件のETWイベント損失を報告しました。10月7日に同一診断ソースのETW session modeだけを変えたA/Bでは、標準modeで23,239件の損失と対象DXGI callback欠落があり、IndependentSession modeでは損失0・270行でした。公式説明と合わせて、他ETW sessionとのEventWrite干渉を強く示しますが、競合した具体的なsession/providerは分かりません。旧releaseの高loss値がどのprovider/eventに対応するかも特定できていません。
+- 2026年10月6日のreleaseバイナリ比較では、PresentMon 2.4.1、2.5.1、2.6.0はいずれもCSV行を出さず、各試験で約12,768〜13,553件のETWイベント損失を報告しました。10月7日の同一診断ソースA/Bと逆順再試験では、標準modeでそれぞれ23,239件、およびcapture終了時29,845件の損失と対象DXGI callback欠落があり、IndependentSession modeでは損失0・270行、逆順runでは265行でした。逆順IndependentSession runでは、267件ずつのevent 42/43について、ライブcallback記録と独立ETLのsource timestamp間隔の差が最大0.5µsでした（callback到着時刻の差ではありません）。標準runではETLに各269件ある一方でcallbackは0件でした。公式説明と合わせて、他ETW sessionとのEventWrite干渉を強く示しますが、競合した具体的なsession/providerは分かりません。旧releaseの高loss値がどのprovider/eventに対応するかも特定できていません。
 - 手動UAC試験では、Session 3のmedium integrity（通常権限）からhigh integrity（昇格権限）への起動は成功しました。しかしbefore/afterは別々のPresentMonプロセスであり、双方とも行は0件で、ETWイベント損失はそれぞれ29,923件と34,986件でした。afterのD3D11負荷は302フレームを記録し、0から数えた `frame_index=120` に266.9736 msの意図的な遅延がありました。PresentMonのafter標準出力はUTF-16 BOMの2バイトだけでした。この結果ではIssue #441型のUAC後の復帰は再現していません。同じPresentMonプロセスをUAC前後で維持する試験は未実施です。
 - 同じUAC検証プログラムで、子プロセスが終了コード0・完了状態となった後、集計処理がPowerShell 5.1の既定ANSI読み込みにより失敗しました。これは検証プログラム側のJSON処理バグとして修正し、保存済みの実結果と、日本語を含む大きなテストデータで読み込みを確認済みです。UAC検証そのものの結果とは分けて扱います。
 - PresentMonの `EventsLost` はETWロガー全体の累計です。providerやイベントIDごとに、どの記録が失われたかを示すカウンターではありません。A/Bの標準modeでは独立ETLにあった対象DXGI event 42/43の列がPresentMon callbackで0件、IndependentSession modeでは各272件届きました。この比較は欠落の場所を「PresentMonが受け取る前」と示しますが、どのpeer session/providerが損失を誘発したかは現在の証拠だけでは決まりません。

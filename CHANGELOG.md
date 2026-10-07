@@ -17,11 +17,19 @@
   instrumented v2.5.1 builds. Standard realtime mode accumulated 23,239 lost
   events and received no target DXGI 42/43 callbacks; adding
   `EVENT_TRACE_INDEPENDENT_SESSION_MODE` produced zero reported loss and 270
-  CSV rows. A cloned PerfLens product-path E2E with that diagnostic binary
-  passed 11 checks: 210 live/Raw rows, one candidate joined to its Raw row,
-  WPR ETL extraction, and partial correlation with available CPU/disk evidence.
-  The original packaged binary remains unchanged; a reverse-order A/B repeat
-  and package/source verification are still required before integration.
+  CSV rows. A reverse-order repeat confirmed the result and aligned all 267
+  target callbacks for each DXGI event ID 42/43 in IndependentSession mode;
+  source-timestamp inter-event intervals in the live callbacks and independent
+  ETL differed by at most 0.5 microseconds. In
+  standard mode, the ETL contained 269 of each event while PresentMon received
+  zero; its EventsLost counter rose from 3,962 to 29,845 by end of capture.
+  This places the failure before PresentMon's callback and supports
+  cross-session ETW interference, but does not identify the peer
+  session/provider. A cloned PerfLens product-path E2E with the diagnostic
+  binary passed 11 checks: 210 live/Raw rows, one candidate joined to its Raw
+  row, WPR ETL extraction, and partial correlation with available CPU/disk
+  evidence. The original packaged binary remains unchanged; read-only
+  attribution and source/package review remain in progress.
 - A read-only architecture review reproduced additional major gaps in ETL
   circular-buffer coverage/loss handling, QPC timestamp consistency across
   reanalysis, quality propagation into history/exports, and concurrent

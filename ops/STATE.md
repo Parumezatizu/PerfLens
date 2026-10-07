@@ -21,23 +21,26 @@ capture pass on the current Windows machine, and the B-004 recovery path passed
 an abrupt-child-termination test. WIN-001 now has two distinct live failures
 characterized. A short-run startup barrier can mark pending Presents with
 PresentMon's internal lost reason 8; continuing after that barrier recovers
-normal CSV output. Separately, a controlled same-source/build A/B changed only
-the live logger mode: standard realtime mode accumulated 23,239 lost events
-and received no target DXGI 42/43 callbacks, while
-`EVENT_TRACE_INDEPENDENT_SESSION_MODE` reported zero loss and emitted 270 CSV
-rows. The flag's Microsoft-documented behavior and this A/B strongly implicate
-cross-session ETW `EventWrite` interference on this machine, though the exact
-peer session/provider is unknown and Windows exposes only a logger-wide loss
-counter. An isolated `SessionOrchestrator` run using the diagnostic
-IndependentSession build then passed all E2E checks: 210 live/Raw rows, one
-real hitch candidate matched to its CSV row, WPR ETL extraction, and a
+normal CSV output. Separately, matched same-source/build logger-mode A/B runs
+in both orders show the same outcome: standard realtime accumulates lost
+events and receives no target DXGI 42/43 callbacks, while
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE` receives the target sequence, reports
+zero loss, and writes CSV. In the reverse-order run, the independent ETL held
+267 target callbacks for each event ID and matched live/ETL source-timestamp
+inter-event intervals within 0.5 microseconds; standard-mode ETL held 269 of each while PresentMon
+received zero. This places the break before PresentMon's event callback and
+strongly implicates cross-session ETW `EventWrite` interference, but does not
+identify the peer session/provider or make the logger-wide `EventsLost`
+counter provider-specific. An isolated `SessionOrchestrator` run using the
+diagnostic IndependentSession build passed all E2E checks: 210 live/Raw rows,
+one real hitch candidate matched to its CSV row, WPR ETL extraction, and a
 candidate observation correlated with available CPU/disk ETW evidence. The
-bundled PresentMon binary remains unchanged; release-path validation and a
-reverse-order A/B repeat are next. The first-sync delay and one run's roughly
-901 ms source-to-observation QPC gap also remain unexplained. The 2026-10-06
-UAC probe did not reproduce same-process Issue #441 recovery; before/after
-were separate processes. Its independent PowerShell 5.1 JSON aggregation bug
-is fixed and tested.
+bundled PresentMon binary remains unchanged; read-only peer attribution and
+source/package provenance review remain. The first-sync delay and one run's
+roughly 901 ms source-to-observation QPC gap also remain unexplained. The
+2026-10-06 UAC probe did not reproduce same-process Issue #441 recovery;
+before/after were separate processes. Its independent PowerShell 5.1 JSON
+aggregation bug is fixed and tested.
 B-004's strict foreign-session guarantee remains limited by the local
 ownership record trust boundary. The extractor is staged locally and opt-in
 for packaging pending review of Microsoft's redistribution conditions.
@@ -152,6 +155,24 @@ quality propagation, and Run-level writer exclusion.
   remains unchanged. Evidence is under
   `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\provider-filter-ab-20261007`
   and `...\results\pm-independent-product-20261007`.
+- WIN-001 reverse-order logger-mode A/B (2026-10-07): IndependentSession ran
+  first and standard realtime second, with matched instrumented builds and
+  visible D3D11 workloads. Independent mode received and processed 267 target
+  DXGI event 42 and 43 callbacks, wrote 265 CSV rows, and reported zero ETW
+  loss; its independent ETL had 322,905 events and zero loss. The workload
+  reported its injected hitch as 266.9277 ms, while the largest CSV FrameTime
+  was 266.9095 ms. Source-timestamp inter-event intervals in the ETL and live
+  callback sequence matched within 0.5 microseconds; this is not a comparison
+  of callback arrival times. Standard mode's independent ETL
+  had 269 of each target DXGI event and zero loss, while PresentMon received
+  none, wrote no CSV, and its logger loss counter rose from 3,962 to 29,845 at
+  end of capture (32,982 in the later diagnostic TSV). Existing DWM/RSX and
+  AMD/Intel processes were left untouched. The result strengthens the
+  cross-session-interference finding but does not identify the peer session
+  or provider. The probe's `raw_csv` summary field checks an unused path
+  because it used stdout output; actual rows were independently parsed from
+  the recorded stdout. The temporary task/process are gone. Evidence is under
+  `C:\PerfLens-E2E\investigation\presentmon-live-instrumentation-20261006\results\reverse-order-ab-20261007`.
 - Architecture review (2026-10-07) was read-only; it independently reproduced
   the five major issues listed above, including lost Run manifest references
   under two concurrent ArtifactStore writers. Existing targeted tests did not

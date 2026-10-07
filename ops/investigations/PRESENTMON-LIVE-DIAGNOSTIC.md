@@ -120,9 +120,19 @@ peer session or provider responsible. Microsoft describes the mode's session
 isolation behavior in its [ETW logging mode documentation](https://learn.microsoft.com/ja-jp/windows/win32/etw/logging-mode-constants).
 
 These are diagnostic-build results only. The official packaged PresentMon
-binary remains unchanged; a reverse-order A/B repeat and exact upstream/source
-and package review remain open in `ops/BACKLOG.md`. Full measurements and
-limitations are in [`WIN-001-2026-10-06.md`](WIN-001-2026-10-06.md).
+binary remains unchanged. A reverse-order repeat reproduced the same outcome:
+IndependentSession first received and processed 267 target events each for
+DXGI IDs 42 and 43, with zero reported loss and 265 CSV rows; standard realtime
+second received none of those callbacks despite 269 of each in the independent
+ETL, and its aggregate loss counter rose from 3,962 to 29,845 by the
+end-of-capture snapshot. In the successful run, source-timestamp inter-event
+intervals from the live callbacks and ETL matched in order within 0.5
+microseconds; this compares event timestamps, not callback arrival times. This places the
+standard-mode failure before PresentMon's callback and supports cross-session
+ETW `EventWrite` interference, without naming the peer session/provider.
+Read-only peer attribution and package provenance review remain open in
+`ops/BACKLOG.md`. Full measurements and limitations are in
+[`WIN-001-2026-10-06.md`](WIN-001-2026-10-06.md).
 
 ## Build prerequisite and command
 
