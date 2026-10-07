@@ -75,8 +75,10 @@ stage. The bounded in-memory ring contains event metadata only. Per-slot atomic
 guards protect concurrent writes after ring wrap. It retains the latest 131,072
 records; the TSV comment header reports `records_total`, `records_written`, and
 `records_overwritten`, so check that field before interpreting an incomplete
-sequence. TSV output is written after the consumer and output threads stop. No
-ETW event payload is recorded.
+sequence. The `sequence` column is this diagnostic ring's local record ordinal,
+not an ETW/provider event sequence; missing ring ordinals indicate a diagnostic
+record gap, not proof that ETW dropped an event. TSV output is written after
+the consumer and output threads stop. No ETW event payload is recorded.
 
 This patch adds work to the debug ETW callback and can affect timing. Use a
 short capture and compare its workload with the uninstrumented baseline. A
@@ -130,9 +132,21 @@ intervals from the live callbacks and ETL matched in order within 0.5
 microseconds; this compares event timestamps, not callback arrival times. This places the
 standard-mode failure before PresentMon's callback and supports cross-session
 ETW `EventWrite` interference, without naming the peer session/provider.
-Read-only peer attribution and package provenance review remain open in
+Read-only peer attribution and package verification remain open in
 `ops/BACKLOG.md`. Full measurements and limitations are in
 [`WIN-001-2026-10-06.md`](WIN-001-2026-10-06.md).
+
+The matched build difference was independently verified from the saved Windows
+build scripts and records. The standard and independent variants start from
+byte-identical diagnostic C++ input (SHA-256
+`13de1d6dcd61f600af2fcc182b0ef509ccfcd11455679b9da9a8d8b3cac537ab`) and
+the same Debug instrumentation files. Both disable the DXGI event-ID filter;
+only the independent variant adds
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE` to the live `LogFileMode`. Each build
+record reports exit code 0, and the reverse-order report captures the actual
+logger mode at runtime. Binary hashes and paths are recorded in the dated
+WIN-001 investigation. This verifies the mode-specific A/B, while the peer
+session/provider that triggers the standard-mode failure remains unidentified.
 
 ## Build prerequisite and command
 

@@ -23,17 +23,24 @@ starting point when no human decision is required.
   found that LoggerIds 40–42 each enabled DXGI for 53 process registrations
   plus one pre-enabled instance, with different filters; this shows shared
   enable configuration but not event arrival, session ownership, or which
-  logger caused loss. Next identify session creators from existing read-only
-  evidence. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
-  identification requires such an intervention, stop at a concrete experiment
-  design for user review.
-- `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change,
-  source/build provenance, and integration/package behavior before changing
-  the bundled binary. The reverse-order A/B confirms the IndependentSession
-  result, and an isolated PerfLens clone passed live CSV, candidate, WPR
-  extraction, and partial CPU/disk correlation checks. The official packaged
-  binary remains unchanged. The exact competing ETW session/provider remains
-  unknown.
+  logger caused loss. Saved build scripts and run reports now verify the A/B's
+  sole functional source difference and the runtime logger modes. A 2026-10-07
+  read-only snapshot found zero loss in Discord's independent DXGI session and
+  high aggregate loss in the DWM-named and AMD-associated RSX sessions; AMD's
+  process explicitly names RSXTraceSession. The DWM session creator remains
+  unidentified, and available Security/Task Scheduler records did not resolve
+  it. Next continue read-only creator/consumer attribution and determine what
+  instrumentation can expose without changing peer state. Do not stop or
+  reconfigure existing DWM/RSX/vendor sessions; if identification requires
+  such an intervention, stop at a concrete experiment design for user review.
+- `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change
+  and integration/package behavior before changing the bundled binary. The
+  reverse-order A/B confirms the IndependentSession result, and an isolated
+  PerfLens clone passed live CSV, candidate, WPR extraction, and partial
+  CPU/disk correlation checks. Saved build inputs and reports verify the
+  source-level mode difference and actual logger flags. The official packaged
+  binary remains unchanged. Redistribution and package verification remain;
+  the exact competing ETW session/provider is unknown.
 - `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
   machine, then verify signature, DLL dependencies, notices, and SBOM.
 
@@ -100,7 +107,7 @@ hash and add the next task to `READY`.
   PerfLens clone using the diagnostic variant passed live/Raw CSV, one
   candidate-to-row join, WPR ETL extraction, and partial correlation with
   available CPU/disk data. The packaged binary remains unchanged; read-only
-  peer attribution and source/package review continue under
+  peer attribution and package verification continue under
   `ETW-PEER-ATTRIBUTION-001` and `SRC-002`. Evidence is in
   `ops/investigations/WIN-001-2026-10-06.md`.
 

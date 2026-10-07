@@ -36,13 +36,26 @@ diagnostic IndependentSession build passed all E2E checks: 210 live/Raw rows,
 one real hitch candidate matched to its CSV row, WPR ETL extraction, and a
 candidate observation correlated with available CPU/disk ETW evidence. The
 bundled PresentMon binary remains unchanged; read-only peer attribution and
-source/package provenance review remain. The first-sync delay and one run's
+package verification remain. The first-sync delay and one run's
 roughly 901 ms source-to-observation QPC gap also remain unexplained. The
 2026-10-07 read-only `EnumerateTraceGuidsEx` query found the DXGI provider
 enabled in the Discord, DWM-named, and RSX sessions for 53 process registrations
 plus one pre-enabled instance in each. This confirms broad shared enable
 configuration, not event arrival, session ownership, or loss attribution; all
-existing sessions and vendor processes remain untouched. The
+existing sessions and vendor processes remain untouched. Saved Windows build
+scripts, records, and run reports now verify that the matched diagnostic A/B
+had only one functional C++ difference: adding
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE`; both used the same source input and
+Debug instrumentation, and the reports record the runtime logger mode. A
+10:59:49 UTC read-only snapshot showed the Discord DXGI session in independent
+mode with zero loss, while the DWM-named session and AMD-associated RSX session
+had 722.4 million and 495.6 million logger-wide lost events respectively.
+The AMD process explicitly names `RSXTraceSession`; the DWM session creator is
+still unknown. Intel's service was running without a logger visibly owned by
+Intel. Existing sessions and vendor processes remain untouched, and these
+counters do not identify a causal peer or provider. An independent
+`gpt-6.1-sol/medium` review found no blocker; its build-provenance question was
+resolved from the saved scripts and reports. The
 2026-10-06 UAC probe did not reproduce same-process Issue #441 recovery;
 before/after were separate processes. Its independent PowerShell 5.1 JSON
 aggregation bug is fixed and tested.

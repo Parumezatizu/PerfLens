@@ -29,7 +29,7 @@
   binary passed 11 checks: 210 live/Raw rows, one candidate joined to its Raw
   row, WPR ETL extraction, and partial correlation with available CPU/disk
   evidence. The original packaged binary remains unchanged; read-only
-  attribution and source/package review remain in progress.
+  attribution and package verification remain in progress.
 - Queried active DXGI provider registrations and session enable settings on
   Windows without changing ETW state. Three existing peer sessions each had
   DXGI enabled for 53 registered process instances plus one pre-enabled
@@ -37,6 +37,14 @@
   The session filters differ, and the query cannot identify event arrival,
   session creators, or provider-specific loss; AMD/Intel/DWM/RSX components
   and sessions remain untouched.
+- Independently verified the PresentMon live logger-mode A/B source/build
+  difference from the saved Windows build scripts, source hashes, binary
+  hashes, and runtime logger reports. A later read-only snapshot found the
+  Discord DXGI session running in IndependentSession mode with zero loss, while
+  the DWM-named and AMD-associated RSX loggers had high aggregate loss. The
+  AMD process explicitly names RSXTraceSession; the DWM session creator remains
+  unknown. These counters do not identify a provider or causal peer, and no
+  existing logger or vendor process was changed.
 - A read-only architecture review reproduced additional major gaps in ETL
   circular-buffer coverage/loss handling, QPC timestamp consistency across
   reanalysis, quality propagation into history/exports, and concurrent
