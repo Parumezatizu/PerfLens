@@ -16,14 +16,6 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `ETW-COVERAGE-001` **COMPLETE** — Prevent unsupported ETW absence claims.
-  Counter-evidence now requires explicitly complete retained coverage, verified
-  zero event and buffer loss, complete normalization, and a correlation window
-  fully inside capture bounds. Stutter Light's circular ETL remains
-  retention-unknown, so its report is partial while positive observations are
-  preserved. Independent review found and verified a partial-window boundary
-  fix; no blocker, major, or minor issues remain. Full suite: 434 passed, 2
-  skipped; package validation, compileall, and diff check passed.
 - `SRC-002` **READY** — Validate the PresentMon session-mode finding with a
   reverse-order A/B, then review the exact upstream source change, provenance,
   and package behavior before changing the bundled binary. An isolated
@@ -69,6 +61,15 @@ When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.
 
 ## Completed
+
+- `ETW-COVERAGE-001` — Prevent unsupported ETW absence claims. Counter-evidence
+  requires explicitly complete retained coverage, verified zero event and
+  buffer loss, complete normalization, and a correlation window fully inside
+  capture bounds. Stutter Light's circular ETL remains retention-unknown, so
+  its report is partial while positive observations are preserved. Independent
+  review found and verified the partial-window boundary fix; no blocker, major,
+  or minor issues remain. Full suite: 434 passed, 2 skipped; package
+  validation, compileall, and diff check passed; commit `79c10c4`.
 
 - `WIN-001` — Isolated the direct cause of the controlled short-run live
   PresentMon zero-row result: the first completion synchronization marks

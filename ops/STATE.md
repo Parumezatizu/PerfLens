@@ -59,7 +59,8 @@ window boundary case; it was fixed and re-reviewed with no blocker, major, or
 minor issues. The updated full suite passed (434 passed, 2 skipped), with
 package validation, compileall, and diff check also passing. Stutter Light
 remains retention-unknown because the circular ETL's exact retained time range
-is not available; this is tracked separately as ETL-RETENTION-001. The
+is not available; this is tracked separately as ETL-RETENTION-001. The safety
+contract and tests are committed as `79c10c4`. The
 remaining major items are: (3) Platform Raw normalization drops QPC frequency,
 so a capture's timestamps differ between first analysis and history
 reanalysis, while `Run.started_at` uses process creation time; (4) capture/ETW
