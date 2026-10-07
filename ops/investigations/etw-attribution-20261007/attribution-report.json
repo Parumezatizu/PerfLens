@@ -1,0 +1,283 @@
+{
+  "run_id": "20261007T141553Z_filepair_5eacd7",
+  "started_utc": "2026-10-07T14:15:53.167728+00:00",
+  "design": "Kernel-EventTracing keyword0x40 IndependentSession file observer started first; two simultaneous sequential-file-only DXGI sessions, identical event-ID filters for IDs 42/43 and exact peer keywords 0x8000000000000002, one standard and one IndependentSession, no realtime consumers, one visible hardware D3D11 workload.",
+  "sessions": [
+    "PerfLensLostEventObserver20261007",
+    "PerfLensAttributionStandard20261007",
+    "PerfLensAttributionIndependent20261007"
+  ],
+  "standard_before": {
+    "found": false,
+    "returncode": 0,
+    "stderr_tail": ""
+  },
+  "independent_before": {
+    "found": false,
+    "returncode": 0,
+    "stderr_tail": ""
+  },
+  "dwm_before": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "256",
+    "Free Buffers": "256",
+    "Buffers Written": "337",
+    "Events Lost": "782079956",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "PersistOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "rsx_before": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "26",
+    "Free Buffers": "22",
+    "Buffers Written": "1867484",
+    "Events Lost": "555233987",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "StopOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "observer_before": {
+    "found": false,
+    "returncode": 0,
+    "stderr_tail": ""
+  },
+  "target_pid": 42724,
+  "workload_ready": {
+    "pid": 42724,
+    "driver": "hardware",
+    "hardware_error": "",
+    "qpc_frequency": 10000000,
+    "target_fps": 60,
+    "window_visible": true,
+    "window_minimized": false,
+    "workload_executable": "C:\\Users\\Parumezatizu\\AppData\\Local\\Python\\pythoncore-3.14-64\\python.exe"
+  },
+  "workload_ready_utc": "2026-10-07T14:15:55.808574+00:00",
+  "sessions_ready_utc": "2026-10-07T14:15:56.939974+00:00",
+  "standard_during": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "64",
+    "Free Buffers": "54",
+    "Buffers Written": "1",
+    "Events Lost": "140",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "Sequential StopOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-DXGI\":0x8000000000000002:0x5"
+  },
+  "independent_during": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "64",
+    "Free Buffers": "52",
+    "Buffers Written": "1",
+    "Events Lost": "0",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "Sequential StopOnHybridShutdown IndependentSession",
+    "Trace Flags": "\"Microsoft-Windows-DXGI\":0x8000000000000002:0x5"
+  },
+  "dwm_during": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "256",
+    "Free Buffers": "256",
+    "Buffers Written": "337",
+    "Events Lost": "782096398",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "PersistOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "rsx_during": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "26",
+    "Free Buffers": "14",
+    "Buffers Written": "1867536",
+    "Events Lost": "555249871",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "StopOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "hitch": {
+    "pid": 42724,
+    "driver": "hardware",
+    "qpc_frequency": 10000000,
+    "frame_index": 120,
+    "injected_delay_ms": 250,
+    "qpc_start": 5265567262453,
+    "frame_time_ms": 267.007
+  },
+  "workload_returncode": 0,
+  "probes": [
+    {
+      "name": "PerfLensLostEventObserver20261007",
+      "independent": true,
+      "returncode": 0,
+      "stdout": "{\"independent\":true,\"start_status\":0,\"enable_status\":0,\"stop_seen\":true,\"query_status\":0,\"events_lost\":0,\"log_buffers_lost\":0,\"realtime_buffers_lost\":0,\"buffers\":64,\"free_buffers\":52,\"buffers_written\":130,\"stop_status\":0}\r\n",
+      "stderr": "",
+      "etl": {
+        "path": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\observer.etl",
+        "exists": true,
+        "size_bytes": 18612224
+      }
+    },
+    {
+      "name": "PerfLensAttributionStandard20261007",
+      "independent": false,
+      "returncode": 0,
+      "stdout": "{\"independent\":false,\"start_status\":0,\"enable_status\":0,\"stop_seen\":true,\"query_status\":0,\"events_lost\":2282,\"log_buffers_lost\":0,\"realtime_buffers_lost\":0,\"buffers\":64,\"free_buffers\":54,\"buffers_written\":68,\"stop_status\":0}\r\n",
+      "stderr": "",
+      "etl": {
+        "path": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\standard.etl",
+        "exists": true,
+        "size_bytes": 10223616
+      }
+    },
+    {
+      "name": "PerfLensAttributionIndependent20261007",
+      "independent": true,
+      "returncode": 0,
+      "stdout": "{\"independent\":true,\"start_status\":0,\"enable_status\":0,\"stop_seen\":true,\"query_status\":0,\"events_lost\":0,\"log_buffers_lost\":0,\"realtime_buffers_lost\":0,\"buffers\":64,\"free_buffers\":54,\"buffers_written\":67,\"stop_status\":0}\r\n",
+      "stderr": "",
+      "etl": {
+        "path": "C:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\independent.etl",
+        "exists": true,
+        "size_bytes": 10092544
+      }
+    }
+  ],
+  "standard_after": {
+    "found": false,
+    "returncode": 0,
+    "stderr_tail": ""
+  },
+  "independent_after": {
+    "found": false,
+    "returncode": 0,
+    "stderr_tail": ""
+  },
+  "dwm_after": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "256",
+    "Free Buffers": "256",
+    "Buffers Written": "337",
+    "Events Lost": "782130317",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "PersistOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "rsx_after": {
+    "found": true,
+    "returncode": 0,
+    "Number of Buffers": "26",
+    "Free Buffers": "14",
+    "Buffers Written": "1867651",
+    "Events Lost": "555283737",
+    "Log Buffers Lost": "0",
+    "Real Time Buffers Lost": "0",
+    "Log File Mode": "StopOnHybridShutdown",
+    "Trace Flags": "\"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4"
+  },
+  "workload": {
+    "schema_version": 1,
+    "state": "done",
+    "pid": 42724,
+    "driver": "hardware",
+    "hardware_error": "",
+    "qpc_frequency": 10000000,
+    "target_fps": 60,
+    "frame_count": 257,
+    "hitch_frame_index": 120,
+    "hitch_qpc": 5265567262453,
+    "hitch_frame_time_ms": 267.007
+  },
+  "observer_trace_analysis": {
+    "tracerpt_returncode": 0,
+    "tracerpt_stderr_tail": "",
+    "events_csv_bytes": 31142059,
+    "summary": "Files Processed:\n\tC:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\observer.etl\nTotal Buffers Processed 142\nTotal Events  Processed 71696\nTotal Events  Lost      0\nStart Time              2026107\nEnd Time                2026107\nElapsed Time            6 sec\n+-------------------------------------------------------------------------------------------------------------------------+\n|Event Count   Event Name           Task            Opcode          Version         Guid                                  |\n+-------------------------------------------------------------------------------------------------------------------------+\n|          1   EventTrace           0               PartitionInfoExtension 2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|          1   EventTrace           0               Header          2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|      71694   Microsoft-Windows-Kernel-EventTracing  7                             0               {b675ec37-bdb6-4648-bc92-f3fdc74d3ca2}|\n+-------------------------------------------------------------------------------------------------------------------------+\n+---------------------------------------------------------------------------------------------------------+\n|Event Count   Event Name           Event ID        Version         Guid                                  |\n+---------------------------------------------------------------------------------------------------------+\n|          2   EventTrace           0               2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|      71694   Microsoft-Windows-Kernel-EventTracing  19              0               {b675ec37-bdb6-4648-bc92-f3fdc74d3ca2}|\n+---------------------------------------------------------------------------------------------------------+\n",
+    "target_dxgi": {
+      "returncode": 0,
+      "counts_by_id": {},
+      "events": []
+    }
+  },
+  "standard_trace_analysis": {
+    "tracerpt_returncode": 0,
+    "tracerpt_stderr_tail": "",
+    "events_csv_bytes": 1551,
+    "summary": "Files Processed:\n\tC:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\standard.etl\nTotal Buffers Processed 78\nTotal Events  Processed 2\nTotal Events  Lost      2283\nStart Time              2026107\nEnd Time                2026107\nElapsed Time            6 sec\n+-------------------------------------------------------------------------------------------------------------------------+\n|Event Count   Event Name           Task            Opcode          Version         Guid                                  |\n+-------------------------------------------------------------------------------------------------------------------------+\n|          1   EventTrace           0               PartitionInfoExtension 2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|          1   EventTrace           0               Header          2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n+-------------------------------------------------------------------------------------------------------------------------+\n",
+    "target_dxgi": {
+      "returncode": 0,
+      "counts_by_id": {},
+      "events": []
+    }
+  },
+  "independent_trace_analysis": {
+    "tracerpt_returncode": 0,
+    "tracerpt_stderr_tail": "",
+    "events_csv_bytes": 850929,
+    "summary": "Files Processed:\n\tC:\\PerfLens-E2E\\investigation\\presentmon-live-instrumentation-20261006\\results\\lost-event-attribution-20261007\\20261007T141553Z_filepair_5eacd7\\independent.etl\nTotal Buffers Processed 77\nTotal Events  Processed 2270\nTotal Events  Lost      0\nStart Time              2026107\nEnd Time                2026107\nElapsed Time            6 sec\n+-------------------------------------------------------------------------------------------------------------------------+\n|Event Count   Event Name           Task            Opcode          Version         Guid                                  |\n+-------------------------------------------------------------------------------------------------------------------------+\n|          1   EventTrace           0               PartitionInfoExtension 2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|          1   EventTrace           0               Header          2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|       1134   Microsoft-Windows-DXGI 9               Stop            0               {ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}|\n|       1134   Microsoft-Windows-DXGI 9               Start           0               {ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}|\n+-------------------------------------------------------------------------------------------------------------------------+\n+---------------------------------------------------------------------------------------------------------+\n|Event Count   Event Name           Event ID        Version         Guid                                  |\n+---------------------------------------------------------------------------------------------------------+\n|          2   EventTrace           0               2               {68fdd900-4a3e-11d1-84f4-0000f80464e3}|\n|       1134   Microsoft-Windows-DXGI 42              0               {ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}|\n|       1134   Microsoft-Windows-DXGI 43              0               {ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}|\n+---------------------------------------------------------------------------------------------------------+\n",
+    "target_dxgi": {
+      "returncode": 0,
+      "counts_by_id": {
+        "42": 257,
+        "43": 257
+      },
+      "events": [
+        {
+          "id": 42,
+          "type": "Start",
+          "version": "0",
+          "opcode": "1",
+          "keyword": "0x0000000000000002",
+          "count": 257,
+          "sample": {
+            "Event Name": "Microsoft-Windows-DXGI",
+            "Event ID": "42",
+            "Version": "0",
+            "Level": "0",
+            "Opcode": "1",
+            "Task": "9",
+            "Keyword": "0x0000000000000002",
+            "PID": "0x0000A6E4",
+            "TID": "0x000008FC",
+            "Clock-Time": "134358561586992748"
+          }
+        },
+        {
+          "id": 43,
+          "type": "Stop",
+          "version": "0",
+          "opcode": "2",
+          "keyword": "0x0000000000000002",
+          "count": 257,
+          "sample": {
+            "Event Name": "Microsoft-Windows-DXGI",
+            "Event ID": "43",
+            "Version": "0",
+            "Level": "0",
+            "Opcode": "2",
+            "Task": "9",
+            "Keyword": "0x0000000000000002",
+            "PID": "0x0000A6E4",
+            "TID": "0x000008FC",
+            "Clock-Time": "134358561587037420"
+          }
+        }
+      ]
+    }
+  },
+  "completed_utc": "2026-10-07T14:16:07.367294+00:00"
+}

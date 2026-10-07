@@ -16,7 +16,18 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `ETW-PEER-ATTRIBUTION-001` **READY** — Continue read-only investigation of
+- `ETW-PEER-ATTRIBUTION-001` **READY** — Latest checkpoint: direct event19
+  observation identifies DXGI42/43 `0xC0000017` failures in DWM-named, RSX
+  and our healthy standard logger. An isolated nonconsumer realtime control
+  reproduces that exact status and loss propagation to a healthy standard
+  file logger; IndependentSession receives all events and standard recovers
+  when only the synthetic failing sink's provider is disabled. Session names
+  therefore include propagated victims and cannot uniquely identify the
+  original failing peer. Next read-only consumer/creator attribution and
+  upstream isolation/package review; product and existing peers unchanged.
+  Compact evidence and Windows directories are in
+  [ETW-ATTRIBUTION-2026-10-07.md](investigations/ETW-ATTRIBUTION-2026-10-07.md).
+  Earlier investigation history: continue read-only investigation of
   which active peer session/provider can explain the standard realtime loss.
   The matched logger-mode A/B now reproduces in both run orders and places the
   missing target DXGI sequence before PresentMon's callback. A provider query

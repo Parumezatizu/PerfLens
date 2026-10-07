@@ -1,0 +1,511 @@
+{
+  "event19_count": 71694,
+  "counts": [
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "17",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1187
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "17",
+      "session": "\"RSXTraceSession\"",
+      "count": 1187
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "273",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1187
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "273",
+      "session": "\"RSXTraceSession\"",
+      "count": 1187
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1162
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"RSXTraceSession\"",
+      "count": 1162
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "178",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 4427
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "178",
+      "session": "\"RSXTraceSession\"",
+      "count": 4427
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "201",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 905
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "201",
+      "session": "\"RSXTraceSession\"",
+      "count": 905
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "215",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1169
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "215",
+      "session": "\"RSXTraceSession\"",
+      "count": 1169
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "244",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1806
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "244",
+      "session": "\"RSXTraceSession\"",
+      "count": 1806
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "184",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1167
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "184",
+      "session": "\"RSXTraceSession\"",
+      "count": 1167
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "180",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 10604
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "180",
+      "session": "\"RSXTraceSession\"",
+      "count": 10604
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "172",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1174
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "172",
+      "session": "\"RSXTraceSession\"",
+      "count": 1174
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "301",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 3724
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "301",
+      "session": "\"RSXTraceSession\"",
+      "count": 3724
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1162
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"RSXTraceSession\"",
+      "count": 1162
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "64",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1100
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "64",
+      "session": "\"RSXTraceSession\"",
+      "count": 1100
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "196",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 909
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "196",
+      "session": "\"RSXTraceSession\"",
+      "count": 909
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "15",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 1100
+    },
+    {
+      "provider": "{9e9bba3c-2e38-40cb-99f4-9e8281425164}",
+      "status": "0xC0000017",
+      "event_id": "15",
+      "session": "\"RSXTraceSession\"",
+      "count": 1100
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "1",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 6
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "1",
+      "session": "\"Steam Event Tracing\"",
+      "count": 6
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "1",
+      "session": "\"Windows-Compat-Inventory-InstallMon\"",
+      "count": 6
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "count": 1142
+    },
+    {
+      "provider": "{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}",
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "count": 1141
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "27",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 24
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "27",
+      "session": "\"RSXTraceSession\"",
+      "count": 24
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "28",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 25
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "28",
+      "session": "\"RSXTraceSession\"",
+      "count": 25
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "73",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 308
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "73",
+      "session": "\"RSXTraceSession\"",
+      "count": 308
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "63",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 549
+    },
+    {
+      "provider": "{8c416c79-d49b-4f01-a467-e56d3aa8234c}",
+      "status": "0xC0000017",
+      "event_id": "63",
+      "session": "\"RSXTraceSession\"",
+      "count": 549
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "2",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 7
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "2",
+      "session": "\"Steam Event Tracing\"",
+      "count": 7
+    },
+    {
+      "provider": "{22fb2cd6-0e7b-422b-a0c7-2fad1fd0e716}",
+      "status": "0xC0000017",
+      "event_id": "2",
+      "session": "\"Windows-Compat-Inventory-InstallMon\"",
+      "count": 7
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "175",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 89
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "175",
+      "session": "\"RSXTraceSession\"",
+      "count": 89
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "177",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 89
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "177",
+      "session": "\"RSXTraceSession\"",
+      "count": 89
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "166",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 257
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "166",
+      "session": "\"RSXTraceSession\"",
+      "count": 257
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "252",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 276
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "252",
+      "session": "\"RSXTraceSession\"",
+      "count": 276
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "259",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 276
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "259",
+      "session": "\"RSXTraceSession\"",
+      "count": 276
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "171",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 5
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "171",
+      "session": "\"RSXTraceSession\"",
+      "count": 5
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "31",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "count": 5
+    },
+    {
+      "provider": "{802ec45a-1e99-4b83-9920-87c98277ba9d}",
+      "status": "0xC0000017",
+      "event_id": "31",
+      "session": "\"RSXTraceSession\"",
+      "count": 5
+    }
+  ],
+  "dxgi_pid_counts": [
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "pid": "0x0000AADC",
+      "count": 905
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"RSXTraceSession\"",
+      "pid": "0x0000AADC",
+      "count": 905
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "pid": "0x0000AADC",
+      "count": 905
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"RSXTraceSession\"",
+      "pid": "0x0000AADC",
+      "count": 905
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "pid": "0x0000AADC",
+      "count": 885
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "pid": "0x0000AADC",
+      "count": 884
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"RSXTraceSession\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "42",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"20261005T150227Z_dwm.exe_b41992e7\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"RSXTraceSession\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    },
+    {
+      "status": "0xC0000017",
+      "event_id": "43",
+      "session": "\"PerfLensAttributionStandard20261007\"",
+      "pid": "0x0000A6E4",
+      "count": 257
+    }
+  ]
+}

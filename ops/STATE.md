@@ -12,6 +12,27 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
+Latest checkpoint (2026-10-07 14:21 UTC / 23:21 JST): an independent
+Kernel-EventTracing event19 observer now directly identifies DXGI42/43 lost
+writes with `STATUS_NO_MEMORY` (`0xC0000017`). A simultaneous filtered
+file-only A/B recorded zero target events in standard mode and 257 of each
+in IndependentSession, with loss 2,282/0. The observer recorded 257 notices
+per target event ID for each DWM-named, RSX and standard diagnostic session.
+An isolated synthetic nonconsumer realtime session reproduced the same status:
+141 rejected writes also caused 141 losses/notices in a healthy standard file
+session; IndependentSession retained all 256 writes. Disabling the provider
+only in our failing synthetic sink restored all 16 subsequent standard writes.
+This confirms same-status cross-session failure propagation, but event19
+session names do not uniquely identify the original DXGI failing peer. Existing
+peer sessions/processes and product/bundled binary are unchanged. Reports,
+source inputs, counts, limitations and Windows evidence directories are in
+[the attribution checkpoint](investigations/ETW-ATTRIBUTION-2026-10-07.md).
+Independent `gpt-6.1-sol/medium` raw-evidence review found no blocker, major or
+minor issue for this bounded conclusion. Next: read-only original-peer
+consumer attribution and review an upstream isolation change/package gates.
+The prior investigation history below remains chronological evidence, not
+an assertion that provider/event loss is still wholly unidentified.
+
 The source-neutral domain, immutable Raw storage, compatibility importer,
 reanalysis, comparison, visualization, automation, and catalog slices remain
 complete. `SRC-002` adds one-process PresentMon live candidate detection,

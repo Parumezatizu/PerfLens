@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Directly observed DXGI42/43 lost-write notifications (`0xC0000017`) with
+  an independent Kernel-EventTracing event19 recorder. A simultaneous
+  standard/independent file-only comparison yielded zero/257 target events
+  per ID, with loss 2,282/0. An isolated nonconsumer realtime control reproduced
+  that same failure status and its propagation to a healthy standard file
+  session; the independent sink retained all 256 events and the standard sink
+  recovered after disabling only the synthetic failing provider. Saved compact
+  reports, counts and C++ investigation inputs. Original peer attribution
+  remains open; existing DWM/RSX/vendor state and product binary are unchanged.
+
 - Prevented ETW correlation from treating missing observations as
   counter-evidence unless the retained interval is explicitly complete, both
   WPR loss counters are verified zero, and normalization is complete. The

@@ -1,0 +1,46 @@
+{
+  "observer": [
+    {
+      "key": [
+        "0xC0000017",
+        "901",
+        "\"PerfLensNoConsumerControl20261007Small\""
+      ],
+      "count": 141
+    },
+    {
+      "key": [
+        "0xC0000017",
+        "901",
+        "\"PerfLensNoConsumerControl20261007HealthyStandard\""
+      ],
+      "count": 141
+    }
+  ],
+  "Small": [
+    {
+      "key": "901",
+      "count": 21
+    }
+  ],
+  "HealthyStandard": [
+    {
+      "key": "901",
+      "count": 115
+    },
+    {
+      "key": "902",
+      "count": 16
+    }
+  ],
+  "HealthyIndependent": [
+    {
+      "key": "901",
+      "count": 256
+    },
+    {
+      "key": "902",
+      "count": 16
+    }
+  ]
+}
