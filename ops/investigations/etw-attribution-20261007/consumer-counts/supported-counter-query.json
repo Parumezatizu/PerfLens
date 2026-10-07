@@ -1,0 +1,98 @@
+[
+  {
+    "TimestampUtc": "2026-10-07T14:30:12.8096036Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(20261005t150227z_dwm.exe_b41992e7)\\number of real-time consumers",
+    "InstanceName": "20261005t150227z_dwm.exe_b41992e7",
+    "CookedValue": 0,
+    "RawValue": 0,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:12.8096036Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(rsxtracesession)\\number of real-time consumers",
+    "InstanceName": "rsxtracesession",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:12.8096036Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(discord_game_perf)\\number of real-time consumers",
+    "InstanceName": "discord_game_perf",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:12.8096036Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(pmservice)\\number of real-time consumers",
+    "InstanceName": "pmservice",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:13.8442097Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(20261005t150227z_dwm.exe_b41992e7)\\number of real-time consumers",
+    "InstanceName": "20261005t150227z_dwm.exe_b41992e7",
+    "CookedValue": 0,
+    "RawValue": 0,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:13.8442097Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(rsxtracesession)\\number of real-time consumers",
+    "InstanceName": "rsxtracesession",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:13.8442097Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(discord_game_perf)\\number of real-time consumers",
+    "InstanceName": "discord_game_perf",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:13.8442097Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(pmservice)\\number of real-time consumers",
+    "InstanceName": "pmservice",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:14.8590996Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(20261005t150227z_dwm.exe_b41992e7)\\number of real-time consumers",
+    "InstanceName": "20261005t150227z_dwm.exe_b41992e7",
+    "CookedValue": 0,
+    "RawValue": 0,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:14.8590996Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(rsxtracesession)\\number of real-time consumers",
+    "InstanceName": "rsxtracesession",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:14.8590996Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(discord_game_perf)\\number of real-time consumers",
+    "InstanceName": "discord_game_perf",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  },
+  {
+    "TimestampUtc": "2026-10-07T14:30:14.8590996Z",
+    "Path": "\\\\desktop-97drt2h\\event tracing for windows session(pmservice)\\number of real-time consumers",
+    "InstanceName": "pmservice",
+    "CookedValue": 1,
+    "RawValue": 1,
+    "Status": 0
+  }
+]

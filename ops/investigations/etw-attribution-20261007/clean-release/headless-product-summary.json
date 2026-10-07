@@ -1,0 +1,279 @@
+{
+  "checks": {
+    "full_e2e": true,
+    "normal_exit": true
+  },
+  "stop_observations": [
+    {
+      "session_name": "20261007T150208Z_python.exe_56b7ab94",
+      "forced_termination": false,
+      "returncode": 0,
+      "logger_after_stop": false
+    }
+  ],
+  "flags": "CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP",
+  "report": {
+    "checks": {
+      "target_workload_in_interactive_session": true,
+      "live_parser_rows": true,
+      "raw_rows_match_live_count": true,
+      "at_least_one_real_stutter_candidate": true,
+      "every_candidate_matches_raw_csv": true,
+      "wpr_light_saved_etl": true,
+      "valid_qpc_utc_alignment": true,
+      "etw_extraction_completed": true,
+      "candidate_reached_correlation": true,
+      "candidate_latency_sampled": true,
+      "workload_terminated": true
+    },
+    "presentmon": {
+      "executable_sha256": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+      "pid": 41972,
+      "returncode": 0,
+      "command": [
+        "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\product-clone\\src\\perflens\\components\\presentmon\\PresentMon.exe",
+        "--process_id",
+        "31204",
+        "--output_stdout",
+        "--qpc_time",
+        "--session_name",
+        "20261007T150208Z_python.exe_56b7ab94",
+        "--no_console_stats",
+        "--v2_metrics",
+        "--terminate_on_proc_exit"
+      ],
+      "live_quality": {
+        "status": "available",
+        "rows_seen": 208,
+        "valid_timing_rows": 208,
+        "invalid_timing_rows": 0,
+        "candidates_retained": 1,
+        "candidates_dropped": 0,
+        "first_sample_qpc": 5293251760951,
+        "timing_column": "FrameTime",
+        "qpc_column": "CPUStartQPC",
+        "process_column": "ProcessID",
+        "error": null,
+        "presentmon_events_lost": null,
+        "presentmon_event_loss_status": "not_reported"
+      },
+      "rows_seen": 208,
+      "raw_rows": 208,
+      "row_count_equal": true,
+      "raw_candidate_matches": [
+        {
+          "candidate_sequence": 1,
+          "candidate_frame_index": 119,
+          "matched": true,
+          "raw_row": {
+            "raw_data_row": 119,
+            "process_id": 31204,
+            "qpc_ticks": 5293271431794,
+            "frame_time_ms": 268.2117
+          }
+        }
+      ],
+      "candidate_count": 1,
+      "candidates": [
+        {
+          "sequence": 1,
+          "frame_index": 119,
+          "process_id": 31204,
+          "qpc_ticks": 5293271431794,
+          "frame_time_ms": 268.2117,
+          "baseline_ms": 16.71035,
+          "absolute_threshold_ms": 25.0,
+          "relative_threshold_ms": 30.078629999999997,
+          "relative_ratio": 16.05063329014653,
+          "kind": "stutter_candidate"
+        }
+      ],
+      "candidate_observation_latency": [
+        {
+          "sequence": 1,
+          "source_qpc_ticks": 5293271431794,
+          "detected_qpc_ticks": 5293282228953,
+          "qpc_frequency": 10000000,
+          "source_to_detector_ms": 1079.716
+        }
+      ],
+      "stderr_loss_count": null,
+      "stderr_loss_status": "not_reported",
+      "stderr": ""
+    },
+    "wpr": {
+      "start_status": "stopped",
+      "started": true,
+      "stop_status": "stopped",
+      "etl_path": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94\\wpr.etl",
+      "etl_size_bytes": 24903680,
+      "measured_buffer_memory_bytes": 33554432,
+      "reserved_buffer_bytes": 33554432,
+      "events_lost": 0,
+      "lost_buffers": 0,
+      "events_lost_status": "measured_by_xperf_tracestats",
+      "lost_buffers_status": "measured_by_xperf_tracestats",
+      "start_elapsed_ms": 96.98419994674623,
+      "stop_elapsed_ms": 923.5146000282839,
+      "profile_sha256": "ca9d834419baef0bb578a250751830252ee7324b4beda9eb385d179c4e9db77a",
+      "instance_name": "PerfLens-1dd51338f15a436e896434a13781dd62",
+      "message": "Press Ctrl+C to cancel the stop operation. The trace was successfully saved."
+    },
+    "clock_alignment": {
+      "anchors": [
+        {
+          "label": "wpr_start_requested",
+          "reference_ns": 1791385328781653500,
+          "source_ticks": 5293245526414,
+          "uncertainty_ns": 23350
+        },
+        {
+          "label": "wpr_started",
+          "reference_ns": 1791385328878775100,
+          "source_ticks": 5293246497641,
+          "uncertainty_ns": 22500
+        },
+        {
+          "label": "presentmon_start",
+          "reference_ns": 1791385329321389800,
+          "source_ticks": 5293250923709,
+          "uncertainty_ns": 30800
+        },
+        {
+          "label": "presentmon_stop",
+          "reference_ns": 1791385333223312900,
+          "source_ticks": 5293289942943,
+          "uncertainty_ns": 30300
+        },
+        {
+          "label": "wpr_stop_requested",
+          "reference_ns": 1791385334204416300,
+          "source_ticks": 5293299753980,
+          "uncertainty_ns": 30050
+        },
+        {
+          "label": "wpr_stop_completed",
+          "reference_ns": 1791385335128171700,
+          "source_ticks": 5293308991592,
+          "uncertainty_ns": 23850
+        }
+      ],
+      "frequency": 10000000,
+      "maximum_residual_ns": 37566,
+      "offset_ns": 1.7908560041956506e+18,
+      "origin_reference_ns": 1791385328781653500,
+      "origin_ticks": 5293245526414,
+      "reason": null,
+      "slope_ns_per_tick": 100.00000630266884,
+      "source_domain": "windows_qpc",
+      "target_domain": "windows_utc",
+      "valid": true
+    },
+    "etw": {
+      "extraction": {
+        "status": "extracted",
+        "output_directory": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94\\etw_raw",
+        "returncode": 0,
+        "elapsed_ms": 3662.5059000216424,
+        "stdout": "Opening read-only ETL: wpr.etl (24,903,680 bytes)\nTraceProcessing 1.12.10; process=python.exe; CPU bins=5ms; background priority enabled; RAM/pagefile use is permitted within emergency limits\nPass 0/5: collecting process and thread metadata before streaming callbacks.\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Windows.EventTracing.TraceProcessingProgress\nTraceProcessing metadata progress: Microsoft.Wi",
+        "stderr": ""
+      },
+      "normalization": {
+        "status": "partial",
+        "files_seen": [
+          "cpu_samples.jsonl.gz",
+          "disk_io.jsonl.gz",
+          "hard_faults.jsonl.gz",
+          "dpc_isr.jsonl.gz",
+          "memory_utilization.jsonl.gz"
+        ],
+        "missing_sources": [
+          "memory"
+        ],
+        "records_written": 29242,
+        "malformed_rows": 0,
+        "error": null,
+        "available_categories": [
+          "cpu_sample",
+          "disk_io",
+          "hard_fault",
+          "dpc_isr"
+        ],
+        "source_artifact_sha256": "cefd5a106a450ee68fd33b31688ffbbc1208f5ae3171e0d0fe1ea9f603c63b33",
+        "empty_categories": [
+          "memory"
+        ]
+      },
+      "correlation": {
+        "status": "partial",
+        "pre_window_ms": 250,
+        "post_window_ms": 250,
+        "candidates": [
+          {
+            "sequence": 1,
+            "timestamp_utc_ns": 1791385331372191663,
+            "frame_time_ms": 268.2117,
+            "status": "coverage_unverified",
+            "observation": {
+              "cpu_sample_count": 22,
+              "cpu_sample_before_count": 20,
+              "cpu_sample_during_frame_count": 4,
+              "cpu_sample_after_count": 0,
+              "target_cpu_sample_before_count": 19,
+              "target_cpu_sample_during_frame_count": 2,
+              "target_cpu_sample_after_count": 0,
+              "disk_io_count": 0,
+              "disk_io_before_count": 0,
+              "disk_io_during_frame_count": 0,
+              "disk_io_after_count": 0,
+              "disk_io_over_5ms_count": 0,
+              "disk_io_over_5ms_before_count": 0,
+              "disk_io_over_5ms_during_frame_count": 0,
+              "disk_io_over_5ms_after_count": 0,
+              "hard_fault_count": 0,
+              "hard_fault_before_count": 0,
+              "hard_fault_during_frame_count": 0,
+              "hard_fault_after_count": 0,
+              "dpc_isr_count": 2996,
+              "dpc_isr_before_count": 1559,
+              "dpc_isr_during_frame_count": 1437,
+              "dpc_isr_after_count": 0,
+              "dpc_isr_overlap_ms": 53.372625,
+              "dpc_isr_before_overlap_ms": 26.763729,
+              "dpc_isr_during_frame_overlap_ms": 26.608896,
+              "dpc_isr_after_overlap_ms": 0.0,
+              "memory_count": 0,
+              "memory_before_count": 0,
+              "memory_during_frame_count": 0,
+              "memory_after_count": 0
+            },
+            "supporting_evidence": [
+              "DPC/ISR intervals overlapped 53.37 ms of the window."
+            ],
+            "counter_evidence": [],
+            "confidence": "low",
+            "unavailable_data": [
+              "memory data was not present in the ETW export.",
+              "The retained ETL time range is unknown; absence is not counter-evidence.",
+              "ETW normalization is partial; missing observations are not counter-evidence."
+            ],
+            "limitation": "Temporal correlation alone does not prove causality."
+          }
+        ],
+        "limitations": [
+          "Temporal proximity is supporting evidence only; it does not establish root cause.",
+          "The retained ETL time range is unknown; absence is not counter-evidence.",
+          "ETW normalization is partial; missing observations are not counter-evidence."
+        ]
+      }
+    },
+    "artifacts": {
+      "session_directory": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94",
+      "raw_presentmon_csv": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94\\capture.csv",
+      "raw_presentmon_size_bytes": 37778,
+      "raw_presentmon_sha256": "53d2b81370e4b48c6c10b07e865a8fdf5eb00a9c7273cef3535a31a1ef4a1839",
+      "raw_wpr_etl": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94\\wpr.etl",
+      "session_status": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\headless-product-results\\20261007T150207Z_aa0c3188\\sessions\\20261007T150208Z_python.exe_56b7ab94\\status.json"
+    }
+  }
+}

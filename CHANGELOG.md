@@ -2,6 +2,22 @@
 
 ## Unreleased
 
+- Added PID-validated message-window graceful shutdown for the current
+  Windows PresentMon child, with existing signal fallback. Main-agent
+  headless tests confirmed clean child exit and logger removal; the live
+  product repeat passed all11 checks with208 Raw/live rows. Independent
+  review and all454 tests passed (2 skipped). Forced exit and parent crashes
+  still require a separate recovery contract. Clean isolation and standard
+  builds also replay the saved ETL to byte-identical269-row CSV.
+
+- Linked the active DWM-named ETW logger to a saved prior PerfLens trial;
+  supported counters report zero current realtime consumers. A new owned-
+  child kill reproduced an orphan logger. Existing peers remain untouched;
+  the prior interruption is unproven. Clean Release isolation restores
+  509/506 CSV rows in both orders; a main-agent cloned product run passed
+  all 11 checks with 206 live/Raw rows. Saved evidence and limitations;
+  the bundled binary remains unchanged.
+
 - Directly observed DXGI42/43 lost-write notifications (`0xC0000017`) with
   an independent Kernel-EventTracing event19 recorder. A simultaneous
   standard/independent file-only comparison yielded zero/257 target events

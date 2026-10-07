@@ -1,0 +1,50 @@
+{
+  "artifact": null,
+  "diagnostics": {
+    "capture_duration_ms": null,
+    "clock_anchors": [
+      {
+        "label": "wpr_start_requested",
+        "reference_ns": 1791212547435706100,
+        "source_ticks": 3565388650571,
+        "uncertainty_ns": 21200
+      },
+      {
+        "label": "wpr_started",
+        "reference_ns": 1791212547546480700,
+        "source_ticks": 3565389758311,
+        "uncertainty_ns": 21950
+      }
+    ],
+    "etl_path": null,
+    "etl_sha256": null,
+    "etl_size_bytes": null,
+    "events_lost": null,
+    "events_lost_status": "unknown",
+    "instance_name": "PerfLens-d7fe32dc0cc344bba4acf208e2daa5d8",
+    "logging_mode": "memory_circular",
+    "message": null,
+    "profile": "StutterLight.wprp",
+    "profile_sha256": "ca9d834419baef0bb578a250751830252ee7324b4beda9eb385d179c4e9db77a",
+    "reserved_buffer_bytes": 33554432,
+    "start_elapsed_ms": 110.62489997129887,
+    "started": true,
+    "status": "started",
+    "stop_elapsed_ms": null,
+    "stopped": false,
+    "system_buffer_count": 128,
+    "system_buffer_size_kb": 256
+  },
+  "error": null,
+  "process": {
+    "executable_path": null,
+    "name": "dwm.exe",
+    "pid": 26520,
+    "started_at": null
+  },
+  "schema_version": 1,
+  "session_id": "20261005T150227Z_dwm.exe_b41992e7",
+  "started_at": "2026-10-05T15:02:27.429891+00:00",
+  "state": "capturing",
+  "updated_at": "2026-10-05T15:02:27.555393+00:00"
+}

@@ -1,0 +1,52 @@
+{
+  "TimestampUtc": "2026-10-07T14:43:00.4858971Z",
+  "Directories": [
+    {
+      "Directory": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\stutter_light",
+      "Files": [],
+      "Sessions": [
+        "20261005T150227Z_dwm.exe_b41992e7",
+        "20261005T150322Z_dwm.exe_ce24dc4a",
+        "20261005T150641Z_dwm.exe_d9b7cf1c",
+        "20261005T154129Z_dwm.exe_14ad5fc2",
+        "20261005T154530Z_dwm.exe_99f576d0",
+        "20261005T154832Z_dwm.exe_7b267d33",
+        "20261005T155210Z_powershell_56b3f040",
+        "20261005T155450Z_dwm.exe_5be599f7"
+      ]
+    },
+    {
+      "Directory": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\standard",
+      "Files": [],
+      "Sessions": [
+        "20261005T150742Z_dwm.exe_ccb1e934"
+      ]
+    }
+  ],
+  "Documents": [
+    {
+      "Path": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\stutter_light\\sessions\\20261005T150227Z_dwm.exe_b41992e7\\manifest.json",
+      "SHA256": "27600242E33930322335FF68A96297183B64D45A76FB5CC4FB3C7904FF708232",
+      "Text": "{\n  \"analysis\": {\n    \"ai_prompt_path\": \"ai_analysis_prompt.md\",\n    \"output_path\": \"analysis.json\"\n  },\n  \"artifact\": null,\n  \"capture\": {\n    \"collector\": {\n      \"executable\": \"PresentMon.exe\",\n      \"name\": \"PresentMonCliCollector\",\n      \"sha256\": \"9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191\",\n      \"upstream_commit\": null,\n      \"upstream_tag\": \"v2.5.1\",\n      \"version\": \"2.5.1\"\n    },\n    \"diagnostics_mode\": \"stutter_light\",\n    \"live_stutter_detection\": true,\n    \"output_path\": \"capture.csv\",\n    \"preset_id\": \"stutter_light\",\n    \"preset_label\": \"stutter_light\",\n    \"session_name\": \"20261005T150227Z_dwm.exe_b41992e7\",\n    \"terminate_on_process_exit\": true,\n    \"v2_metrics\": true\n  },\n  \"created_at\": \"2026-10-05T15:02:27.429891+00:00\",\n  \"diagnostics\": {\n    \"capture_duration_ms\": null,\n    \"clock_anchors\": [\n      {\n        \"label\": \"wpr_start_requested\",\n        \"reference_ns\": 1791212547435706100,\n        \"source_ticks\": 3565388650571,\n        \"uncertainty_ns\": 21200\n      },\n      {\n        \"label\": \"wpr_started\",\n        \"reference_ns\": 1791212547546480700,\n        \"source_ticks\": 3565389758311,\n        \"uncertainty_ns\": 21950\n      }\n    ],\n    \"etl_path\": null,\n    \"etl_sha256\": null,\n    \"etl_size_bytes\": null,\n    \"events_lost\": null,\n    \"events_lost_status\": \"unknown\",\n    \"instance_name\": \"PerfLens-d7fe32dc0cc344bba4acf208e2daa5d8\",\n    \"logging_mode\": \"memory_circular\",\n    \"message\": null,\n    \"profile\": \"StutterLight.wprp\",\n    \"profile_sha256\": \"ca9d834419baef0bb578a250751830252ee7324b4beda9eb385d179c4e9db77a\",\n    \"reserved_buffer_bytes\": 33554432,\n    \"start_elapsed_ms\": 110.62489997129887,\n    \"started\": true,\n    \"status\": \"started\",\n    \"stop_elapsed_ms\": null,\n    \"stopped\": false,\n    \"system_buffer_count\": 128,\n    \"system_buffer_size_kb\": 256\n  },\n  \"diagnostics_artifacts\": {\n    \"clock_sync_path\": null,\n    \"etl_path\": \"wpr.etl\",\n    \"normalizer_path\": null,\n    \"stutter_candidates_path\": null\n  },\n  \"process\": {\n    \"executable_path\": null,\n    \"name\": \"dwm.exe\",\n    \"pid\": 26520,\n    \"started_at\": null\n  },\n  \"schema_version\": 1,\n  \"session_id\": \"20261005T150227Z_dwm.exe_b41992e7\",\n  \"state\": \"capturing\",\n  \"updated_at\": \"2026-10-05T15:02:27.555393+00:00\"\n}\n"
+    },
+    {
+      "Path": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\stutter_light\\sessions\\20261005T150227Z_dwm.exe_b41992e7\\status.json",
+      "SHA256": "BB2494D899CA4A000121DA30058C6B094E28ED9DCCD4D33F48AEA9C0E945F70E",
+      "Text": "{\n  \"artifact\": null,\n  \"diagnostics\": {\n    \"capture_duration_ms\": null,\n    \"clock_anchors\": [\n      {\n        \"label\": \"wpr_start_requested\",\n        \"reference_ns\": 1791212547435706100,\n        \"source_ticks\": 3565388650571,\n        \"uncertainty_ns\": 21200\n      },\n      {\n        \"label\": \"wpr_started\",\n        \"reference_ns\": 1791212547546480700,\n        \"source_ticks\": 3565389758311,\n        \"uncertainty_ns\": 21950\n      }\n    ],\n    \"etl_path\": null,\n    \"etl_sha256\": null,\n    \"etl_size_bytes\": null,\n    \"events_lost\": null,\n    \"events_lost_status\": \"unknown\",\n    \"instance_name\": \"PerfLens-d7fe32dc0cc344bba4acf208e2daa5d8\",\n    \"logging_mode\": \"memory_circular\",\n    \"message\": null,\n    \"profile\": \"StutterLight.wprp\",\n    \"profile_sha256\": \"ca9d834419baef0bb578a250751830252ee7324b4beda9eb385d179c4e9db77a\",\n    \"reserved_buffer_bytes\": 33554432,\n    \"start_elapsed_ms\": 110.62489997129887,\n    \"started\": true,\n    \"status\": \"started\",\n    \"stop_elapsed_ms\": null,\n    \"stopped\": false,\n    \"system_buffer_count\": 128,\n    \"system_buffer_size_kb\": 256\n  },\n  \"error\": null,\n  \"process\": {\n    \"executable_path\": null,\n    \"name\": \"dwm.exe\",\n    \"pid\": 26520,\n    \"started_at\": null\n  },\n  \"schema_version\": 1,\n  \"session_id\": \"20261005T150227Z_dwm.exe_b41992e7\",\n  \"started_at\": \"2026-10-05T15:02:27.429891+00:00\",\n  \"state\": \"capturing\",\n  \"updated_at\": \"2026-10-05T15:02:27.555393+00:00\"\n}\n"
+    }
+  ],
+  "SourceSnippets": [
+    {
+      "Path": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\src\\perflens\\collector.py",
+      "Start": 460,
+      "End": 485,
+      "Text": "            raise CaptureError(\n                f\"PresentMon\u5b9f\u884c\u30d5\u30a1\u30a4\u30eb\u3092\u691c\u8a3c\u3067\u304d\u307e\u305b\u3093: {self._executable_path}: {exc}\"\n            ) from exc\n        actual = digest.hexdigest()\n        if actual != self._expected_sha256:\n            raise CaptureError(\n                f\"PresentMon\u306eSHA-256\u304c\u4e00\u81f4\u3057\u307e\u305b\u3093: expected={self._expected_sha256}, actual={actual}\"\n            )\n\n    def build_command(self, request: CaptureRequest) -> list[str]:\n        \"\"\"Build the exact, shell-free PresentMon argument vector.\"\"\"\n\n        self._validate_request(request)\n        command = [\n            str(self._executable_path),\n            \"--process_id\",\n            str(request.process_identity.pid),\n        ]\n        if request.live_stutter_detection:\n            command.extend((\"--output_stdout\", \"--qpc_time\"))\n        else:\n            command.extend((\"--output_file\", str(request.output_path)))\n        command.extend((\"--session_name\", request.session_name))\n        command.append(\"--no_console_stats\")\n        if request.v2_metrics:\n            command.append(\"--v2_metrics\")"
+    },
+    {
+      "Path": "C:\\Users\\Parumezatizu\\AppData\\Local\\Temp\\PerfLens-Stutter-E2E-20261005-a17c\\perflens-e2e.py",
+      "Start": 64,
+      "End": 90,
+      "Text": "wpr = WprMemoryCollector() if mode == \"stutter_light\" else None\nextractor_path = root / \"perflens-etw-publish\" / \"WprEtlExtractor.exe\"\nadapter = TraceProcessingAdapter(executable_path=extractor_path)\norchestrator = SessionOrchestrator(\n    root / mode / \"sessions\", provider, collector,\n    platform_store=FilesystemArtifactStore(root / mode / \"platform\"),\n    capture_preset=preset, wpr_collector=wpr,\n    etw_adapter=adapter,\n)\nstart_wall = time.perf_counter()\nhandle = orchestrator.start(identity)\nstarted = snapshot()\ncapture_started = time.perf_counter()\ntime.sleep(8.0)\nactive = snapshot()\nactive_elapsed = time.perf_counter() - capture_started\nwpr_status = \"not_requested\"\nif mode == \"stutter_light\" and handle.wpr_handle is not None:\n    probe = __import__(\"subprocess\").run([\"wpr\", \"-status\", \"-instancename\", handle.wpr_handle.instance_name], capture_output=True, text=True, timeout=10)\n    wpr_status = (probe.stdout + \"\\n\" + probe.stderr)[:3000]\nresult = orchestrator.stop(handle)\nstopped_wall = time.perf_counter()\nquality = result.wpr_quality\npayload = {\n    \"mode\": mode,\n    \"target_pid\": pid,\n    \"capture_path\": str(result.paths.capture_path),"
+    }
+  ]
+}

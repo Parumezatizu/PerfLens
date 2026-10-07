@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-10-07
+Updated: 2026-10-08
 
 ## Current objective
 
@@ -12,24 +12,34 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 14:21 UTC / 23:21 JST): an independent
-Kernel-EventTracing event19 observer now directly identifies DXGI42/43 lost
-writes with `STATUS_NO_MEMORY` (`0xC0000017`). A simultaneous filtered
-file-only A/B recorded zero target events in standard mode and 257 of each
-in IndependentSession, with loss 2,282/0. The observer recorded 257 notices
-per target event ID for each DWM-named, RSX and standard diagnostic session.
-An isolated synthetic nonconsumer realtime session reproduced the same status:
-141 rejected writes also caused 141 losses/notices in a healthy standard file
-session; IndependentSession retained all 256 writes. Disabling the provider
-only in our failing synthetic sink restored all 16 subsequent standard writes.
-This confirms same-status cross-session failure propagation, but event19
-session names do not uniquely identify the original DXGI failing peer. Existing
-peer sessions/processes and product/bundled binary are unchanged. Reports,
-source inputs, counts, limitations and Windows evidence directories are in
-[the attribution checkpoint](investigations/ETW-ATTRIBUTION-2026-10-07.md).
-Independent `gpt-6.1-sol/medium` raw-evidence review found no blocker, major or
-minor issue for this bounded conclusion. Next: read-only original-peer
-consumer attribution and review an upstream isolation change/package gates.
+Latest checkpoint (2026-10-07 15:02 UTC / October 8 00:02 JST): direct event19 and
+isolated controls confirm DXGI42/43 failures and cross-session propagation
+before PresentMon's callback. Supported PDH counters report zero current
+realtime consumers in the DWM-named logger. Its exact name matches a saved
+October 5 PerfLens trial manifest (empty CSV, state capturing). This identifies
+prior PerfLens origin, not the historic exit or uninterrupted logger lifetime.
+It is the strongest inspected failing-peer candidate; existing peers remain
+untouched, so unique peer causation is not claimed.
+A main-owned experiment confirmed that killing a new PresentMon child leaves
+its unique ETW logger active with zero consumers; only that new probe logger
+was stopped and its absence verified. Current forced-exit handling has no
+PresentMon logger cleanup. A bounded PID-validated Windows message-window
+stop adapter is implemented and passed main-agent Windows headless stop. Historical cleanup, fingerprint-based
+logger stop and parent-crash recovery require separate ownership contracts.
+Clean upstream Release isolation builds retain original provider filters and
+restore CSV in both orders (509/506 rows versus standard zero). Reverse
+queried loss is 0 versus standard 83,008. Main-agent cloned product-path E2E
+passed all 11 checks: 206 live/Raw rows and one 267.4229 ms candidate.
+WPR loss was zero; PresentMon loss was not reported in that product run.
+Correlation stays partial; source-to-detector latency 1,082.476 ms is unresolved.
+The bundled binary is unchanged. Offline replay produced identical269-row CSV; OS compatibility and package
+signing/SBOM/redistribution gates remain before adoption. Evidence and Windows
+paths: [attribution checkpoint](investigations/ETW-ATTRIBUTION-2026-10-07.md).
+Independent 6.1-sol/medium reviewed the saved evidence and identified forced-
+exit handling as major. The new adapter passed independent 6.1-sol/medium review and integrated
+454 passed/2 skipped; package validation and compileall passed. Forced exit
+and abrupt parent death remain uncovered; headless live E2E also passed all11 checks (208 rows, normal exit, logger
+absent). Packaged Tk GUI/installer acceptance remains open.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

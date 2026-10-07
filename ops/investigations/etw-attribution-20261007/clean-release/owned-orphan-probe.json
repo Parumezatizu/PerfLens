@@ -1,0 +1,49 @@
+{
+  "started_utc": "2026-10-07T14:45:59.794386+00:00",
+  "session_name": "PerfLensOwnedOrphanProbe_f5a7f78da7014e2ca5b87ab09509bee9",
+  "before": {
+    "found": false
+  },
+  "command": [
+    "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\independent\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+    "--process_id",
+    "28928",
+    "--no_csv",
+    "--no_console_stats",
+    "--session_name",
+    "PerfLensOwnedOrphanProbe_f5a7f78da7014e2ca5b87ab09509bee9",
+    "--timed",
+    "5",
+    "--terminate_after_timed"
+  ],
+  "during": {
+    "found": true,
+    "text": "Logger Name           : PerfLensOwnedOrphanProbe_f5a7f78da7014e2ca5b87ab09509bee9\r\nLogger Id             : 28\r\nLogger Thread Id      : 0000000000007D8C\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 3\r\nEvents Lost           : 0\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown IndependentSession\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+  },
+  "consumer_before_kill": {
+    "rc": 0,
+    "stdout": "{\r\n    \"CookedValue\":  1,\r\n    \"RawValue\":  1,\r\n    \"Status\":  0\r\n}\r\n",
+    "stderr": ""
+  },
+  "owned_child_pid": 22720,
+  "child_returncode": 1,
+  "stderr": "",
+  "after_kill": {
+    "found": true,
+    "text": "Logger Name           : PerfLensOwnedOrphanProbe_f5a7f78da7014e2ca5b87ab09509bee9\r\nLogger Id             : 28\r\nLogger Thread Id      : 0000000000007D8C\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 23\r\nEvents Lost           : 0\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown IndependentSession\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+  },
+  "consumer_after_kill": {
+    "rc": 0,
+    "stdout": "{\r\n    \"CookedValue\":  0,\r\n    \"RawValue\":  0,\r\n    \"Status\":  0\r\n}\r\n",
+    "stderr": ""
+  },
+  "owned_cleanup": {
+    "rc": 0,
+    "stdout": "",
+    "stderr": ""
+  },
+  "after_cleanup": {
+    "found": false
+  },
+  "completed_utc": "2026-10-07T14:46:05.262805+00:00"
+}

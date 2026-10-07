@@ -1,0 +1,14 @@
+{
+    "consumer_counts":  [
+                            {
+                                "InstanceName":  "20261005t150227z_dwm.exe_b41992e7",
+                                "RawValue":  0,
+                                "CookedValue":  0,
+                                "Status":  0
+                            }
+                        ],
+    "utc":  "2026-10-07T14:58:14.4211910Z",
+    "peer_blocks":  [
+                        "Logger Name           : 20261005T150227Z_dwm.exe_b41992e7\r\nLogger Id             : 29\r\nLogger Thread Id      : 0000000000007250\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 256\r\nBuffers Written       : 337\r\nEvents Lost           : 796884767\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : PersistOnHybridShutdown\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\":0xffffffffffffffff:0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+                    ]
+}

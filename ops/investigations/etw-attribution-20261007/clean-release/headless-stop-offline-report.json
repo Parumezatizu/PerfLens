@@ -1,0 +1,61 @@
+{
+  "directory": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\stop-validation-fe48b4b9",
+  "peers_before": {
+    "20261005T150227Z_dwm.exe_b41992e7": true,
+    "RSXTraceSession": false
+  },
+  "peers_after": {
+    "20261005T150227Z_dwm.exe_b41992e7": true,
+    "RSXTraceSession": false
+  },
+  "stop_runs": [
+    {
+      "variant": "standard",
+      "name": "PerfLensHeadlessStop_18d4e26a0edc479aa901f953a2515389",
+      "flags": "CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP",
+      "started_utc": 1791385034.0885174,
+      "started_logger": true,
+      "child_pid": 11800,
+      "window_stop_accepted": true,
+      "stop_seconds": 0.10408220009412616,
+      "child_exit": 0,
+      "logger_after_normal_stop": false,
+      "stderr": "warning: 7099 ETW events were lost.\r\n",
+      "forced_termination": false,
+      "logger_after_cleanup": false
+    },
+    {
+      "variant": "independent",
+      "name": "PerfLensHeadlessStop_0ba2c59ca633493d8f21e0e683b2afbb",
+      "flags": "CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP",
+      "started_utc": 1791385037.6675394,
+      "started_logger": true,
+      "child_pid": 42304,
+      "window_stop_accepted": true,
+      "stop_seconds": 0.07513639994431287,
+      "child_exit": 0,
+      "logger_after_normal_stop": false,
+      "stderr": "",
+      "forced_termination": false,
+      "logger_after_cleanup": false
+    }
+  ],
+  "offline_etl": "C:\\PerfLens-E2E\\investigation\\20261006T040431Z_graphics_5ddd01d1\\presentmon_graphics.etl",
+  "offline_etl_sha256": "067789b37286b51ac9b110ba6431446456f239444ea3312078b756479f033679",
+  "replays": [
+    {
+      "variant": "standard",
+      "rc": 0,
+      "rows": 269,
+      "csv_sha256": "51777f770a9f8d9a8f0b59f9187f9ff4a9dcbcc3f21c617bb7f2e8ae0edf430d",
+      "stderr": ""
+    },
+    {
+      "variant": "independent",
+      "rc": 0,
+      "rows": 269,
+      "csv_sha256": "51777f770a9f8d9a8f0b59f9187f9ff4a9dcbcc3f21c617bb7f2e8ae0edf430d",
+      "stderr": ""
+    }
+  ]
+}

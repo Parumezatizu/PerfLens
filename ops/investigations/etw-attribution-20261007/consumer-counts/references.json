@@ -1,0 +1,10 @@
+{
+  "supported_get_counter": "https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-counter?view=powershell-5.1",
+  "supported_localized_pdh_alternative": "https://learn.microsoft.com/en-us/windows/win32/api/pdh/nf-pdh-pdhaddenglishcounterw",
+  "supported_controller_query": "https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-controltracew",
+  "native_layout_primary_source": "https://github.com/winsiderss/phnt/blob/master/ntwmi.h#L4999-L5084",
+  "native_query_code_primary_source": "https://github.com/winsiderss/phnt/blob/master/ntwmi.h#L5731-L5736",
+  "independent_native_layout_source": "https://github.com/wbenny/EtwConsumerNT/blob/master/src/EtwConsumerNT/main.cpp",
+  "scope": "Native read-only query function3 and public ControlTrace query function0; no StartTrace, EnableTrace, OpenTrace, ProcessTrace, trace stop/update/flush, existing process operation or service change. Get-Counter opens performance counter query, not ETW realtime consumer. Add-Type may make compiler temp files; no existing ETW/vendor state deliberately mutated.",
+  "limits": "Counts indicate attached realtime consumers at sampled times, not their identity or whether they drain events. DWM creator remains unknown. These reads alone do not counterfactually establish which original sink caused target event write failures."
+}

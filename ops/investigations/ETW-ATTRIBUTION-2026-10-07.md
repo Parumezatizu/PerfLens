@@ -11,13 +11,133 @@ This is provider/event evidence, unlike the older logger-wide loss counters.
 It does **not** uniquely identify the original failing peer: the controls below
 show that a healthy standard session also gets a lost-event notice when another
 session rejects an event. Existing peers/processes were never stopped or
-reconfigured; PerfLens product code and bundled PresentMon remain unchanged.
+reconfigured. These experiments did not modify product code; the bundled
+PresentMon remains unchanged. A later preventive collector fix is described below.
 
 Microsoft documents [cross-session failure isolation](https://learn.microsoft.com/en-us/windows/win32/etw/logging-mode-constants)
 and warns that real-time sessions without consumers eventually reject events.
 The same-status controlled experiment below reproduces both behaviors.
 `STATUS_NO_MEMORY` here describes ETW's event-write failure; it does not prove
 system-wide RAM exhaustion or connect the result to sshd's reported memory use.
+
+## Later checkpoint: prior PerfLens logger and clean Release validation
+
+Supported Windows performance counters, sampled three times at 14:30:12–14 UTC,
+report realtime consumers DWM-named=0, RSX=1, Discord=1, PMService=1, all
+Status0 and matching raw/cooked values. Windows counter help defines this as
+the number of consumers currently reading that session in realtime.
+[Get-Counter](https://learn.microsoft.com/en-us/powershell/module/microsoft.powershell.diagnostics/get-counter?view=powershell-5.1)
+is a read-only performance query; it does not attach an ETW consumer. Optional
+native query corroboration gave the same counts, but supported PDH evidence
+is the primary basis. These samples follow the event19 run by about fifteen
+minutes; they do not prove uninterrupted consumer absence during that capture.
+RSX count1 does not prove it drains events promptly.
+
+A bounded read-only search found an exact prior PerfLens manifest at:
+`C:\Users\Parumezatizu\AppData\Local\Temp\PerfLens-Stutter-E2E-20261005-a17c\stutter_light\sessions\20261005T150227Z_dwm.exe_b41992e7`.
+Its capture.session_name equals the current DWM-named logger. It identifies
+PresentMonCliCollector v2.5.1 with the original bundled SHA, target dwm.exe
+PID26520, stutter_light/live detection, created 2026-10-05T15:02:27.429891Z,
+last updated15:02:27.555393Z, and state capturing with no artifact/error.
+CSV is empty and wpr_aborted.etl exists. Original legacy source in that E2E
+root independently confirms the generated session name and --session_name
+argument. Byte-identical archived manifest/status hashes match Windows originals.
+This links the logger to a **prior PerfLens trial**, rather than identifying it
+as a logger created by DWM itself. Collector PID/creation identity/exit records
+were not retained; the specific historical interruption remains unproven.
+Current logger continuity since that trial is not independently established.
+
+The combination of prior-origin artifacts, no current realtime consumer,
+historic full backing file, and DXGI failures makes an abandoned PerfLens
+logger the strongest inspected source candidate. Existing DWM-named and RSX
+sessions still remain untouched, so unique causal attribution is not claimed.
+
+### Lifecycle gap and a current owned-child reproduction
+
+Current collector normally sends CTRL_BREAK_EVENT to its own process group.
+Timeout/error fallback calls terminate()/kill() and checks child exit, but
+never queries or recovers its PresentMon ETW logger. It then clears the active
+handle. WPR recovery is separate. Upstream graceful shutdown stops the trace;
+its control-handler comment explicitly warns premature termination can leave it.
+
+At 14:45:59–14:46:05 UTC, the main agent started a new unique session
+`PerfLensOwnedOrphanProbe_f5a7f78da7014e2ca5b87ab09509bee9` with the clean
+independent binary. It verified absence before launch and consumer1 after
+launch, then killed **only its newly created child** PID22720. Child exit1
+left the logger active with consumer0. The probe stopped only that newly
+created diagnostic logger, received cleanup exit0, and verified it absent.
+This directly reproduces orphaning under forced process termination; it does
+not identify how the October5 run ended. Next implement and verify PID-validated message-window graceful stop through
+a Linux-testable Windows adapter. Fingerprint cleanup and parent-crash
+recovery need separate ownership contracts. Never recover arbitrary historical manifest names blindly.
+
+### Clean Release source and A/B
+
+New Windows evidence base:
+`C:\PerfLens-E2E\investigation\presentmon-clean-isolation-20261007`.
+The input archive SHA256 is
+`c7a5672f88f77398d64ddf94a51c0e3378042ef61d87ddd0ee25b06289bc2d79`;
+all1,043 tracked files byte-match upstream commit
+`3e06c7dcb922e411bae38503b51ab501be61c37f` in the pinned checkout.
+The changed source, after UTF8-BOM/newline normalization, differs by exactly
+one added `EVENT_TRACE_INDEPENDENT_SESSION_MODE` flag. It retains the original
+provider event-ID filters, Release configuration, and upstream callbacks/CSV
+code; no diagnostic instrumentation was added. Offline branch is unchanged
+in source; a later replay check below verifies identical output.
+
+Both variants have successful build exit0 records. The first standard build
+produced its executable but its Start-Process -Wait wrapper stalled after the
+build. Only the authenticated, childless wrapper was stopped; an incremental
+standard recheck returned0 and preserved its exact binary SHA. Independent
+built with direct MSBuild invocation. Saved inputs/commands permit audit but
+are investigation scripts, not supported installers.
+
+| Clean Release trial | Standard | Independent |
+| --- | ---: | ---: |
+| First, standard then independent: target CSV rows | 0 | 509 |
+| First: maximum target FrameTime | unavailable | 268.472 ms |
+| Reverse, independent then standard: target CSV rows | 0 | 506 |
+| Reverse: pre-stop logger EventsLost | 83,008 | 0 |
+| Reverse: maximum target FrameTime | unavailable | 267.7015 ms |
+
+First report used --track_etw_status, which intermixes status lines on stdout;
+its original CSV summary read a status line as the header and is invalid.
+The corrected summary removes only those lines and reparses unchanged bytes.
+Reverse trial omits that option: standard stdout is precisely2 BOM bytes,
+independent output has a normal header, and both processes exit0 using a
+14-second timed capture. An earlier untimed harness trial hit a20-second
+process-exit wait timeout, was cleaned up, and is not counted as successful
+A/B evidence. It does not establish why the process-exit option failed.
+
+SHA256 standard:
+`38edb86453a18351b3fced25fd24507fb0d2b8678aeea08da213510d5671d933`;
+independent:
+`92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594`.
+Both are NotSigned. Direct DLL dependency is KERNEL32; delay imports are
+ADVAPI32, SHELL32, tdh, USER32. LICENSE/THIRD_PARTY hashes match current
+bundled notices. This does not finish redistribution, SBOM, signing or clean
+installation checks. Isolation is documented for Windows8.1+; before product
+adoption define its supported OS floor or preserve older-OS behavior.
+
+### Main-agent clean Release product-path E2E
+
+An isolated clone uses current checked-in src/tools with only its local
+PresentMon binary/manifest changed; these experiments did not modify the real product tree.
+The SessionOrchestrator E2E at
+`product-results\20261007T143846Z_67176d50` passed all11 checks:206 live rows
+match206 Raw rows, one267.4229ms candidate joins the exact Raw row, QPC/UTC
+alignment is valid, WPR saves25,427,968 ETL bytes with loss0, extraction exits0,
+and23,039 records normalize without malformed rows. Normalization/correlation
+are partial; candidate status is coverage_unverified, with low-confidence
+DPC/ISR overlap evidence and no absence-based counter-evidence. This does not
+prove the injected hitch was caused by DPC/ISR. PresentMon loss is not reported
+in this product run, rather than measured zero. Observed source-to-detector
+latency is1,082.476ms; session isolation does not resolve that delay.
+
+The main agent performed these Windows experiments; independent
+`gpt-6.1-sol/medium` reviewed the saved sources, raw first-trial CSV and reports,
+PDH records and prior-session evidence. It found no blocker for these bounded
+findings and identified the forced-termination cleanup gap as major.
 
 ## Simultaneous DXGI file sessions with an independent loss observer
 
@@ -124,7 +244,8 @@ Read-only Kernel-EventTracing/Admin event1 records show backing-file-full
 `0xC0000188` for the DWM-named session at 2026-10-05T15:09:25.8709067Z and
 RSX at 2026-10-06T06:41:14.7407717Z. These are historical, different-status
 records, supporting past logger problems without proving the current failing
-peer. AMD PresentMon's command line names RSX; DWM creator remains unknown.
+peer. AMD PresentMon's command line names RSX. This earlier checkpoint did not
+identify the DWM-named origin; the later prior-manifest evidence above does.
 
 Next investigate live consumer/creator attribution read-only and prepare
 an exact upstream session-isolation change with package/dependency/licensing
@@ -151,3 +272,67 @@ existing DWM/RSX sessions still active. Independent `gpt-6.1-sol/medium` review
 recounted the raw CSVs and reviewed the final checkpoint with no blocker, major
 or minor finding; retained JSON parsing, relative-link checks and
 `git diff --check` passed.
+
+## Preventive graceful-stop fix and main-agent Windows check
+
+The collector now tries PresentMon v2.5.1's own message-only window exit
+route before its existing console signal. Windows native adaptation applies
+only to real Popen by default. Window class/title must match upstream and
+its owner PID must match the still-live held child. A foreign window is never
+messaged. Native failures or no matching window retain the existing fallback.
+This is an upstream-specific contract, to recheck on component upgrades.
+
+The main-agent Windows runner uses CREATE_NO_WINDOW with a new process group,
+starts two unique newly owned standard/independent clean Release sessions,
+and invokes the actual collector.stop adapter path. Both accepted WM_QUIT,
+exited0 in approximately 0.10/0.07 seconds, and their loggers were absent
+without xperf cleanup. Standard still reported ETW loss: graceful shutdown
+prevents residual loggers but does not repair the current delivery interference.
+The target is the runner itself with no graphics workload; this verifies
+headless stop and stream completion, not frame CSV content or full GUI E2E.
+
+Both clean binaries also replayed the saved graphics ETL to269 rows and
+byte-identical CSV SHA256
+`51777f770a9f8d9a8f0b59f9187f9ff4a9dcbcc3f21c617bb7f2e8ae0edf430d`.
+Input ETL SHA256 stayed
+`067789b37286b51ac9b110ba6431446456f239444ea3312078b756479f033679`.
+The saved report/runner are in the clean-release evidence directory.
+
+Root integration gates:454 passed,2 skipped, package validation, compileall,
+and diff check passed. Independent6.1-sol/medium code review found no blocker,
+major or minor issue; it noted upstream window-contract coupling and that a
+posted request must be followed by actual exit/logger verification.
+Forced child exit and abrupt parent death can still orphan a logger. This
+small preventive fix does not add historical-session cleanup or an ownership
+claim strong enough for arbitrary QUERY/STOP recovery.
+
+A repeat at14:57 UTC explicitly records forced_termination=false in both
+variants (stop0.104/0.075 seconds, child exit0, own logger absent), standard
+loss7,099, and identical offline CSV hashes. Before/after peer snapshots show
+the old DWM-named logger present and RSX absent. A separate14:58:14 UTC
+read-only xperf/PDH snapshot corroborates DWM present with consumer0 and no
+RSX entry. The investigation did not stop/reconfigure either peer; when or
+why RSX disappeared is unknown. Earlier peer-active evidence remains valid
+only at its recorded times. Current standard loss therefore persists during
+an interval in which RSX was not observed active, strengthening the DWM-named
+lead without substituting for a controlled removal test.
+
+### Headless live product integration repeat
+
+Main-agent SessionOrchestrator E2E using the new collector source and clean
+IndependentSession binary passed all11 checks with CREATE_NO_WINDOW forced
+only by the isolated harness. It saved208 live/Raw rows and one268.2117ms
+candidate matched to its exact row. PresentMon exited0 with
+forced_termination=false, and its exact logger was absent immediately after
+collector.stop. WPR extraction/correlation checks passed; correlation still
+has partial coverage and PresentMon loss is not_reported. Latency1,079.716ms
+remains unresolved. This tests the live CSV pump and headless stop together;
+it does not claim a packaged Tk GUI/installer acceptance test.
+Windows result: `headless-product-results\20261007T150207Z_aa0c3188`.
+Saved compact report and runner are under clean-release evidence.
+An initial harness wrapper omitted the collector.stop positional timeout
+argument and failed before calling real stop. It saved215 Raw rows but no
+successful artifact. Only that new owned child (PID20172, exact session
+command validated) and its unique diagnostic logger were recovered at
+15:01:51 UTC. The wrapper was corrected and the successful repeat above
+followed. This is a harness error, not a product regression.

@@ -1,0 +1,48 @@
+{
+  "standard": {
+    "target_pid": 16400,
+    "header": [],
+    "csv_rows": 0,
+    "target_rows": 0,
+    "max_frame_ms": null,
+    "status_lines": 13,
+    "last_status_line": "[ETW Status] BufferFillPct=4.7% BuffersInUse=12 TotalBuffers=256 EventsLost=102403 BuffersLost=0, OverflowedPresents=0",
+    "pm_rc": 0,
+    "workload_frames": 509
+  },
+  "independent": {
+    "target_pid": 18468,
+    "header": [
+      "Application",
+      "ProcessID",
+      "SwapChainAddress",
+      "PresentRuntime",
+      "SyncInterval",
+      "PresentFlags",
+      "AllowsTearing",
+      "PresentMode",
+      "CPUStartQPC",
+      "FrameTime",
+      "CPUBusy",
+      "CPUWait",
+      "GPULatency",
+      "GPUTime",
+      "GPUBusy",
+      "GPUWait",
+      "DisplayLatency",
+      "DisplayedTime",
+      "AnimationError",
+      "AnimationTime",
+      "MsFlipDelay",
+      "AllInputToPhotonLatency",
+      "ClickToPhotonLatency"
+    ],
+    "csv_rows": 509,
+    "target_rows": 509,
+    "max_frame_ms": 268.472,
+    "status_lines": 13,
+    "last_status_line": "[ETW Status] BufferFillPct=4.7% BuffersInUse=12 TotalBuffers=256 EventsLost=0 BuffersLost=0, OverflowedPresents=0",
+    "pm_rc": 0,
+    "workload_frames": 511
+  }
+}

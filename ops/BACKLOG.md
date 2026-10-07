@@ -16,16 +16,17 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `ETW-PEER-ATTRIBUTION-001` **READY** — Latest checkpoint: direct event19
-  observation identifies DXGI42/43 `0xC0000017` failures in DWM-named, RSX
-  and our healthy standard logger. An isolated nonconsumer realtime control
-  reproduces that exact status and loss propagation to a healthy standard
-  file logger; IndependentSession receives all events and standard recovers
-  when only the synthetic failing sink's provider is disabled. Session names
-  therefore include propagated victims and cannot uniquely identify the
-  original failing peer. Next read-only consumer/creator attribution and
-  upstream isolation/package review; product and existing peers unchanged.
-  Compact evidence and Windows directories are in
+- `ETW-PEER-ATTRIBUTION-001` **IN PROGRESS** — Direct event19 and isolated
+  controls confirm DXGI42/43 failures and cross-session propagation. Supported
+  counters report zero consumers in the DWM-named logger; its name exactly
+  matches a prior PerfLens trial manifest. Historic exit and unique causal
+  peer remain unproven; existing peers are untouched. Clean Release isolation
+  restores 509/506 rows, and main-agent cloned product E2E passes all 11 checks.
+  A new owned-child kill reproduces an orphan logger. The minimal
+  PID-validated message-window graceful stop is implemented, independently
+  reviewed and verified headless on Windows;454 tests pass,2 skip. Historical cleanup, fingerprint recovery
+  and parent-crash watchdog need separate contracts. Binary adoption still
+  needs OS-floor and package gates; offline replay now matches269 rows and CSV SHA. Evidence:
   [ETW-ATTRIBUTION-2026-10-07.md](investigations/ETW-ATTRIBUTION-2026-10-07.md).
   Earlier investigation history: continue read-only investigation of
   which active peer session/provider can explain the standard realtime loss.

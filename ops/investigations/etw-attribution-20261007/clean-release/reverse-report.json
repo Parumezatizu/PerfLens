@@ -1,0 +1,140 @@
+[
+  {
+    "variant": "independent",
+    "session": "PerfLensCleanRelease_independent_8b0568",
+    "exe": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\independent\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+    "sha256": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+    "started_utc": "2026-10-07T14:34:12.768854+00:00",
+    "pid": 20344,
+    "command": [
+      "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\independent\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+      "--process_id",
+      "20344",
+      "--output_stdout",
+      "--qpc_time",
+      "--session_name",
+      "PerfLensCleanRelease_independent_8b0568",
+      "--no_console_stats",
+      "--v2_metrics",
+      "--timed",
+      "14",
+      "--terminate_after_timed"
+    ],
+    "logger_start": {
+      "found": true,
+      "text": "Logger Name           : PerfLensCleanRelease_independent_8b0568\r\nLogger Id             : 2e\r\nLogger Thread Id      : 000000000000B158\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 3\r\nEvents Lost           : 0\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown IndependentSession\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+    },
+    "logger_end": {
+      "found": true,
+      "text": "Logger Name           : PerfLensCleanRelease_independent_8b0568\r\nLogger Id             : 2e\r\nLogger Thread Id      : 000000000000B158\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 227\r\nEvents Lost           : 0\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown IndependentSession\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+    },
+    "workload_rc": 0,
+    "pm_rc": 0,
+    "logger_after": {
+      "found": false
+    },
+    "workload": {
+      "schema_version": 1,
+      "state": "done",
+      "pid": 20344,
+      "driver": "hardware",
+      "hardware_error": "",
+      "qpc_frequency": 10000000,
+      "target_fps": 60,
+      "frame_count": 508,
+      "hitch_frame_index": 120,
+      "hitch_qpc": 5276535131488,
+      "hitch_frame_time_ms": 267.5637
+    },
+    "csv": {
+      "bytes": 186178,
+      "header": [
+        "Application",
+        "ProcessID",
+        "SwapChainAddress",
+        "PresentRuntime",
+        "SyncInterval",
+        "PresentFlags",
+        "AllowsTearing",
+        "PresentMode",
+        "CPUStartQPC",
+        "FrameTime",
+        "CPUBusy",
+        "CPUWait",
+        "GPULatency",
+        "GPUTime",
+        "GPUBusy",
+        "GPUWait",
+        "DisplayLatency",
+        "DisplayedTime",
+        "AnimationError",
+        "AnimationTime",
+        "MsFlipDelay",
+        "AllInputToPhotonLatency",
+        "ClickToPhotonLatency"
+      ],
+      "rows": 506,
+      "target_rows": 506,
+      "max_frame_ms": 267.7015,
+      "encoding": "utf-16"
+    },
+    "stderr": "\uf8f3\uf8f2"
+  },
+  {
+    "variant": "standard",
+    "session": "PerfLensCleanRelease_standard_81c8db",
+    "exe": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\standard\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+    "sha256": "38edb86453a18351b3fced25fd24507fb0d2b8678aeea08da213510d5671d933",
+    "started_utc": "2026-10-07T14:34:28.291055+00:00",
+    "pid": 23292,
+    "command": [
+      "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\standard\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+      "--process_id",
+      "23292",
+      "--output_stdout",
+      "--qpc_time",
+      "--session_name",
+      "PerfLensCleanRelease_standard_81c8db",
+      "--no_console_stats",
+      "--v2_metrics",
+      "--timed",
+      "14",
+      "--terminate_after_timed"
+    ],
+    "logger_start": {
+      "found": true,
+      "text": "Logger Name           : PerfLensCleanRelease_standard_81c8db\r\nLogger Id             : 2e\r\nLogger Thread Id      : 000000000000901C\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 2\r\nEvents Lost           : 2731\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+    },
+    "logger_end": {
+      "found": true,
+      "text": "Logger Name           : PerfLensCleanRelease_standard_81c8db\r\nLogger Id             : 2e\r\nLogger Thread Id      : 000000000000901C\r\nBuffer Size           : 64\r\nMaximum Buffers       : 1024\r\nMinimum Buffers       : 256\r\nNumber of Buffers     : 256\r\nFree Buffers          : 244\r\nBuffers Written       : 243\r\nEvents Lost           : 83008\r\nLog Buffers Lost      : 0\r\nReal Time Buffers Lost: 0\r\nFlush Timer           : 1\r\nAge Limit             : 0\r\nReal Time Mode        : Enabled\r\nLog File Mode         : StopOnHybridShutdown\r\nMaximum File Size     : 0\r\nLog Filename          : \r\nTrace Flags           : \"Microsoft-Windows-D3D9\":0x8000000000000002:0xff+\"Microsoft-Windows-Kernel-Process\":0x8000000000000010:0x4+\"Microsoft-Windows-DxgKrnl\":0x8000841:0x4+\"Microsoft-Windows-Dwm-Core\":0x8000000000000081:0x5+8c9dd1ad-e6e5-4b07-b455-684a9d879900:0xffffffffffffffff:0x5+ae4f8626-8265-40d1-a70b-11b64240e8e9:0x1000000000000000:0x4+\"DX\"::0x4+\"Microsoft-Windows-DXGI\":0x8000000000000002:0xff+\"Microsoft-Windows-Win32k\":0x8400000440c01000:0x4\r\n\r\n"
+    },
+    "workload_rc": 0,
+    "pm_rc": 0,
+    "logger_after": {
+      "found": false
+    },
+    "workload": {
+      "schema_version": 1,
+      "state": "done",
+      "pid": 23292,
+      "driver": "hardware",
+      "hardware_error": "",
+      "qpc_frequency": 10000000,
+      "target_fps": 60,
+      "frame_count": 508,
+      "hitch_frame_index": 120,
+      "hitch_qpc": 5276690245563,
+      "hitch_frame_time_ms": 265.9649
+    },
+    "csv": {
+      "bytes": 2,
+      "header": [],
+      "rows": 0,
+      "target_rows": 0,
+      "max_frame_ms": null,
+      "encoding": "utf-16"
+    },
+    "stderr": "\uf8f3\uf8f2w\u0000a\u0000r\u0000n\u0000i\u0000n\u0000g\u0000:\u0000 \u00001\u00000\u00003\u00002\u00003\u00005\u0000 \u0000E\u0000T\u0000W\u0000 \u0000e\u0000v\u0000e\u0000n\u0000t\u0000s\u0000 \u0000w\u0000e\u0000r\u0000e\u0000 \u0000l\u0000o\u0000s\u0000t\u0000.\u0000\n\u0000\n\u0000"
+  }
+]

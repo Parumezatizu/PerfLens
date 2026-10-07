@@ -1,0 +1,12 @@
+﻿{
+    "variant":  "independent",
+    "build_exit_code":  0,
+    "source_sha256_before":  "62bbc31c6ac2ab2b0f6442d1275e222f3d52ac87987ba70dbd1d914f5a05d687",
+    "source_sha256_after":  "b9dedbf4ff4d02f0256c713ddcedf8c5a592d1b67fec137ceaadd6ec3cb052d8",
+    "executable":  "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\independent\\PresentMon\\build\\Release\\PresentMon-2.5.1-x64.exe",
+    "sha256":  "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+    "archive_sha256":  "c7a5672f88f77398d64ddf94a51c0e3378042ef61d87ddd0ee25b06289bc2d79",
+    "upstream_commit":  "3e06c7dcb922e411bae38503b51ab501be61c37f",
+    "diagnostic_instrumentation":  false,
+    "event_id_filter":  "upstream unchanged"
+}

@@ -1,0 +1,277 @@
+{
+  "schema_version": 1,
+  "started_utc": "2026-10-07T14:39:00.078370+00:00",
+  "windows_session_id": 3,
+  "runner_session_id": 3,
+  "hitch": {
+    "pid": 2748,
+    "driver": "hardware",
+    "qpc_frequency": 10000000,
+    "frame_index": 120,
+    "injected_delay_ms": 250,
+    "qpc_start": 5279266119423,
+    "frame_time_ms": 267.2882
+  },
+  "timing_ms": {
+    "capture_start_call": 1151.42,
+    "live_capture_until_hitch_and_tail": 3817.81,
+    "post_capture_stop_and_analysis": 7661.44
+  },
+  "presentmon": {
+    "executable_sha256": "92a5ab416694e12afb0a07d71d25057a2c92a4ce709659dccb98712943c42594",
+    "pid": 37168,
+    "returncode": 0,
+    "command": [
+      "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\product-clone\\src\\perflens\\components\\presentmon\\PresentMon.exe",
+      "--process_id",
+      "2748",
+      "--output_stdout",
+      "--qpc_time",
+      "--session_name",
+      "20261007T143847Z_python.exe_236bb89f",
+      "--no_console_stats",
+      "--v2_metrics",
+      "--terminate_on_proc_exit"
+    ],
+    "live_quality": {
+      "status": "available",
+      "rows_seen": 206,
+      "valid_timing_rows": 206,
+      "invalid_timing_rows": 0,
+      "candidates_retained": 1,
+      "candidates_dropped": 0,
+      "first_sample_qpc": 5279243951043,
+      "timing_column": "FrameTime",
+      "qpc_column": "CPUStartQPC",
+      "process_column": "ProcessID",
+      "error": null,
+      "presentmon_events_lost": null,
+      "presentmon_event_loss_status": "not_reported"
+    },
+    "rows_seen": 206,
+    "raw_rows": 206,
+    "row_count_equal": true,
+    "raw_candidate_matches": [
+      {
+        "candidate_sequence": 1,
+        "candidate_frame_index": 118,
+        "matched": true,
+        "raw_row": {
+          "raw_data_row": 118,
+          "process_id": 2748,
+          "qpc_ticks": 5279263450006,
+          "frame_time_ms": 267.4229
+        }
+      }
+    ],
+    "candidate_count": 1,
+    "candidates": [
+      {
+        "sequence": 1,
+        "frame_index": 118,
+        "process_id": 2748,
+        "qpc_ticks": 5279263450006,
+        "frame_time_ms": 267.4229,
+        "baseline_ms": 16.7319,
+        "absolute_threshold_ms": 25.0,
+        "relative_threshold_ms": 30.11742,
+        "relative_ratio": 15.982817253270701,
+        "kind": "stutter_candidate"
+      }
+    ],
+    "candidate_observation_latency": [
+      {
+        "sequence": 1,
+        "source_qpc_ticks": 5279263450006,
+        "detected_qpc_ticks": 5279274274768,
+        "qpc_frequency": 10000000,
+        "source_to_detector_ms": 1082.476
+      }
+    ],
+    "stderr_loss_count": null,
+    "stderr_loss_status": "not_reported",
+    "stderr": ""
+  },
+  "wpr": {
+    "start_status": "stopped",
+    "started": true,
+    "stop_status": "stopped",
+    "etl_path": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\product-results\\20261007T143846Z_67176d50\\sessions\\20261007T143847Z_python.exe_236bb89f\\wpr.etl",
+    "etl_size_bytes": 25427968,
+    "measured_buffer_memory_bytes": 33554432,
+    "reserved_buffer_bytes": 33554432,
+    "events_lost": 0,
+    "lost_buffers": 0,
+    "events_lost_status": "measured_by_xperf_tracestats",
+    "lost_buffers_status": "measured_by_xperf_tracestats",
+    "start_elapsed_ms": 103.51469996385276,
+    "stop_elapsed_ms": 1342.3915999010205,
+    "profile_sha256": "ca9d834419baef0bb578a250751830252ee7324b4beda9eb385d179c4e9db77a",
+    "instance_name": "PerfLens-6147149aba3a4d4ca2e6e35bdc7f3d63",
+    "message": "Press Ctrl+C to cancel the stop operation. The trace was successfully saved."
+  },
+  "clock_alignment": {
+    "anchors": [
+      {
+        "label": "wpr_start_requested",
+        "reference_ns": 1791383927932836100,
+        "source_ticks": 5279237038192,
+        "uncertainty_ns": 28900
+      },
+      {
+        "label": "wpr_started",
+        "reference_ns": 1791383928036531600,
+        "source_ticks": 5279238075084,
+        "uncertainty_ns": 35500
+      },
+      {
+        "label": "presentmon_start",
+        "reference_ns": 1791383928480950500,
+        "source_ticks": 5279242519392,
+        "uncertainty_ns": 22600
+      },
+      {
+        "label": "presentmon_stop",
+        "reference_ns": 1791383932421290600,
+        "source_ticks": 5279281922791,
+        "uncertainty_ns": 22700
+      },
+      {
+        "label": "wpr_stop_requested",
+        "reference_ns": 1791383932944878000,
+        "source_ticks": 5279287158653,
+        "uncertainty_ns": 24000
+      },
+      {
+        "label": "wpr_stop_completed",
+        "reference_ns": 1791383934287535400,
+        "source_ticks": 5279300585231,
+        "uncertainty_ns": 23550
+      }
+    ],
+    "frequency": 10000000,
+    "maximum_residual_ns": 41875,
+    "offset_ns": 1.7908560046111667e+18,
+    "origin_reference_ns": 1791383927932836100,
+    "origin_ticks": 5279237038192,
+    "reason": null,
+    "slope_ns_per_tick": 99.9999276126776,
+    "source_domain": "windows_qpc",
+    "target_domain": "windows_utc",
+    "valid": true
+  },
+  "harness_cleanup": {
+    "workload": {
+      "status": "terminated",
+      "pid": 2748,
+      "returncode": 0,
+      "error": null
+    }
+  },
+  "pass": true,
+  "checks": {
+    "target_workload_in_interactive_session": true,
+    "live_parser_rows": true,
+    "raw_rows_match_live_count": true,
+    "at_least_one_real_stutter_candidate": true,
+    "every_candidate_matches_raw_csv": true,
+    "wpr_light_saved_etl": true,
+    "valid_qpc_utc_alignment": true,
+    "etw_extraction_completed": true,
+    "candidate_reached_correlation": true,
+    "candidate_latency_sampled": true,
+    "workload_terminated": true
+  },
+  "etw": {
+    "extraction_status": "extracted",
+    "returncode": 0,
+    "normalization": {
+      "status": "partial",
+      "files_seen": [
+        "cpu_samples.jsonl.gz",
+        "disk_io.jsonl.gz",
+        "hard_faults.jsonl.gz",
+        "dpc_isr.jsonl.gz",
+        "memory_utilization.jsonl.gz"
+      ],
+      "missing_sources": [
+        "memory"
+      ],
+      "records_written": 23039,
+      "malformed_rows": 0,
+      "error": null,
+      "available_categories": [
+        "cpu_sample",
+        "disk_io",
+        "hard_fault",
+        "dpc_isr"
+      ],
+      "source_artifact_sha256": "26c6870efa85b6c367591961e8f01d994a43ffebccc8eb02c09eb95d1d1f0491",
+      "empty_categories": [
+        "memory"
+      ]
+    },
+    "correlation": {
+      "status": "partial",
+      "pre_window_ms": 250,
+      "post_window_ms": 250,
+      "candidates": [
+        {
+          "sequence": 1,
+          "timestamp_utc_ns": 1791383930574015588,
+          "frame_time_ms": 267.4229,
+          "status": "coverage_unverified",
+          "observation": {
+            "cpu_sample_count": 11,
+            "cpu_sample_before_count": 8,
+            "cpu_sample_during_frame_count": 3,
+            "cpu_sample_after_count": 0,
+            "target_cpu_sample_before_count": 7,
+            "target_cpu_sample_during_frame_count": 0,
+            "target_cpu_sample_after_count": 0,
+            "disk_io_count": 0,
+            "disk_io_before_count": 0,
+            "disk_io_during_frame_count": 0,
+            "disk_io_after_count": 0,
+            "disk_io_over_5ms_count": 0,
+            "disk_io_over_5ms_before_count": 0,
+            "disk_io_over_5ms_during_frame_count": 0,
+            "disk_io_over_5ms_after_count": 0,
+            "hard_fault_count": 0,
+            "hard_fault_before_count": 0,
+            "hard_fault_during_frame_count": 0,
+            "hard_fault_after_count": 0,
+            "dpc_isr_count": 2147,
+            "dpc_isr_before_count": 1342,
+            "dpc_isr_during_frame_count": 806,
+            "dpc_isr_after_count": 0,
+            "dpc_isr_overlap_ms": 39.41504,
+            "dpc_isr_before_overlap_ms": 23.770468,
+            "dpc_isr_during_frame_overlap_ms": 15.644572,
+            "dpc_isr_after_overlap_ms": 0.0,
+            "memory_count": 0,
+            "memory_before_count": 0,
+            "memory_during_frame_count": 0,
+            "memory_after_count": 0
+          },
+          "supporting_evidence": [
+            "DPC/ISR intervals overlapped 39.42 ms of the window."
+          ],
+          "counter_evidence": [],
+          "confidence": "low",
+          "unavailable_data": [
+            "memory data was not present in the ETW export.",
+            "The retained ETL time range is unknown; absence is not counter-evidence.",
+            "ETW normalization is partial; missing observations are not counter-evidence."
+          ],
+          "limitation": "Temporal correlation alone does not prove causality."
+        }
+      ],
+      "limitations": [
+        "Temporal proximity is supporting evidence only; it does not establish root cause.",
+        "The retained ETL time range is unknown; absence is not counter-evidence.",
+        "ETW normalization is partial; missing observations are not counter-evidence."
+      ]
+    }
+  }
+}
