@@ -336,3 +336,47 @@ successful artifact. Only that new owned child (PID20172, exact session
 command validated) and its unique diagnostic logger were recovered at
 15:01:51 UTC. The wrapper was corrected and the successful repeat above
 followed. This is a harness error, not a product regression.
+
+### Original bundled binary check after resume
+
+At2026-10-07 22:24 UTC (October8 07:24 JST), the main agent tested the exact
+original bundled executable, SHA9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191.
+It accepted the new headless window stop, exited0 in0.111 seconds without
+forced termination, and left no logger. Standard stderr still reports2,283
+lost events. Offline replay also produced269 rows with the same CSV SHA as
+both clean builds. Thus the preventive stop fix works with the currently
+shipped component, while delivery isolation remains a separate adoption task.
+The broadened first runner failed during offline-report assembly (undefined
+destination variable) after child cleanup; the bundled-only corrected repeat
+above is the successful evidence. No product code changed for that harness fix.
+
+## Latency interpretation and existing stage evidence
+
+The clean runs measure CPUStartQPC→detector, not Present-end→detector.
+Upstream CPUStartQPC denotes the previous frame's Present end and FrameTime
+includes CPU busy/wait. The measured1,082.476/1,079.716ms spans therefore
+include the267.4229/268.2117ms frames themselves. Subtracting FrameTime yields
+approximately815.0531/811.5043ms; this is a timing estimate, not an attributed
+single-stage delay.
+
+An independent6.1-sol/medium read-only review joined the older reverse-order
+instrumented TSV by targetPID22748 and Present-start QPC. Main-agent
+reaggregation matches267 callback/source pairs (median573.1801ms,
+max1,154.9842ms),265 callback→CSV-end pairs (median48.4762ms,
+max1,077.9748ms), and265 CSV-write pairs (median0.041ms,max0.321ms).
+The long callback→CSV outlier is retained; median does not bound all frames.
+Raw TSV SHA3f06c46394e8e718d10dd87a92965619fb2ac3d598acdc723eeb241bfc496197.
+Windows source is the earlier reverse-order A/B directory documented in
+WIN-001, not either clean Release E2E. The summary/script are archived here.
+
+Upstream stdout flushes each CSV row. PerfLens observes a parsed row before
+its separate Raw-file periodic flush. Thus a fixed1-second CSV/Raw flush
+wait is unsupported by that path. The older run directly measures substantial
+source→callback delay, consistent with ETW buffering/consumer scheduling.
+Upstream leaves FlushTimer0, whose realtime default is1second per
+[EVENT_TRACE_PROPERTIES](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/ns-evntrace-event_trace_properties).
+That is a plausible contributor, not proof that flushing alone explains the
+clean-run delay. Provider delivery, event ordering, completed-present waits,
+output scheduling and clean-run pipe timing are not fully separated.
+Next same-run instrumentation should timestamp callback, present dequeue,
+CSV entry/exit, PerfLens readline return and detector, outside the CSV stream.

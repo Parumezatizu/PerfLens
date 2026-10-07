@@ -1,0 +1,24 @@
+{
+  "input_sha256": "3f06c46394e8e718d10dd87a92965619fb2ac3d598acdc723eeb241bfc496197",
+  "pid": 22748,
+  "qpc_frequency": 10000000,
+  "units": "ms",
+  "first_stage_record_per_present": true,
+  "summary": {
+    "source_to_callback": {
+      "count": 267,
+      "median": 573.1801,
+      "max": 1154.9842
+    },
+    "callback_to_csv_end": {
+      "count": 265,
+      "median": 48.4762,
+      "max": 1077.9748
+    },
+    "csv_write": {
+      "count": 265,
+      "median": 0.041,
+      "max": 0.321
+    }
+  }
+}

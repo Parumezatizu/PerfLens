@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 15:02 UTC / October 8 00:02 JST): direct event19 and
+Latest checkpoint (2026-10-07 22:24 UTC / October 8 07:24 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -38,7 +38,8 @@ paths: [attribution checkpoint](investigations/ETW-ATTRIBUTION-2026-10-07.md).
 Independent 6.1-sol/medium reviewed the saved evidence and identified forced-
 exit handling as major. The new adapter passed independent 6.1-sol/medium review and integrated
 454 passed/2 skipped; package validation and compileall passed. Forced exit
-and abrupt parent death remain uncovered; headless live E2E also passed all11 checks (208 rows, normal exit, logger
+and abrupt parent death remain uncovered; original bundled binary also passed headless normal stop and identical269-row
+offline replay. The headless live E2E also passed all11 checks (208 rows, normal exit, logger
 absent). Packaged Tk GUI/installer acceptance remains open.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.

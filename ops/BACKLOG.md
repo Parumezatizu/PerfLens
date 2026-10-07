@@ -24,9 +24,11 @@ starting point when no human decision is required.
   restores 509/506 rows, and main-agent cloned product E2E passes all 11 checks.
   A new owned-child kill reproduces an orphan logger. The minimal
   PID-validated message-window graceful stop is implemented, independently
-  reviewed and verified headless on Windows;454 tests pass,2 skip. Historical cleanup, fingerprint recovery
+  reviewed and verified headless on Windows, including the original bundled
+  executable;454 tests pass,2 skip. Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
-  needs OS-floor and package gates; offline replay now matches269 rows and CSV SHA. Evidence:
+  needs OS-floor and package gates; delay attribution must distinguish
+  CPUStartQPC from Present start and remains a same-run instrumentation task; offline replay now matches269 rows and CSV SHA. Evidence:
   [ETW-ATTRIBUTION-2026-10-07.md](investigations/ETW-ATTRIBUTION-2026-10-07.md).
   Earlier investigation history: continue read-only investigation of
   which active peer session/provider can explain the standard realtime loss.

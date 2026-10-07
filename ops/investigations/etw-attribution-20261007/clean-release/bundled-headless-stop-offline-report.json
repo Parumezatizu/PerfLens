@@ -1,0 +1,39 @@
+{
+  "directory": "C:\\PerfLens-E2E\\investigation\\presentmon-clean-isolation-20261007\\stop-validation-dd9c5871",
+  "peers_before": {
+    "20261005T150227Z_dwm.exe_b41992e7": true,
+    "RSXTraceSession": false
+  },
+  "peers_after": {
+    "20261005T150227Z_dwm.exe_b41992e7": true,
+    "RSXTraceSession": false
+  },
+  "stop_runs": [
+    {
+      "variant": "bundled",
+      "name": "PerfLensHeadlessStop_b884cfbd87db42e2b297f2619d3185aa",
+      "flags": "CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP",
+      "started_utc": 1791411858.8466234,
+      "started_logger": true,
+      "child_pid": 3928,
+      "window_stop_accepted": true,
+      "stop_seconds": 0.11138729995582253,
+      "child_exit": 0,
+      "logger_after_normal_stop": false,
+      "stderr": "warning: 2283 ETW events were lost.\r\n",
+      "forced_termination": false,
+      "logger_after_cleanup": false
+    }
+  ],
+  "offline_etl": "C:\\PerfLens-E2E\\investigation\\20261006T040431Z_graphics_5ddd01d1\\presentmon_graphics.etl",
+  "offline_etl_sha256": "067789b37286b51ac9b110ba6431446456f239444ea3312078b756479f033679",
+  "replays": [
+    {
+      "variant": "bundled",
+      "rc": 0,
+      "rows": 269,
+      "csv_sha256": "51777f770a9f8d9a8f0b59f9187f9ff4a9dcbcc3f21c617bb7f2e8ae0edf430d",
+      "stderr": ""
+    }
+  ]
+}

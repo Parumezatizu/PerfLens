@@ -2,13 +2,19 @@
 
 ## Unreleased
 
+- Clarified that observed CPUStartQPC-to-detector latency includes the hitch
+  frame itself. Reaggregated older stage timestamps: median573.1801 ms
+  source-to-callback and0.041 ms CSV write; retained outliers and cross-run
+  limitations. Same-run delivery/processing/pipe attribution remains open.
+
 - Added PID-validated message-window graceful shutdown for the current
   Windows PresentMon child, with existing signal fallback. Main-agent
   headless tests confirmed clean child exit and logger removal; the live
   product repeat passed all11 checks with208 Raw/live rows. Independent
   review and all454 tests passed (2 skipped). Forced exit and parent crashes
   still require a separate recovery contract. Clean isolation and standard
-  builds also replay the saved ETL to byte-identical269-row CSV.
+  builds also replay the saved ETL to byte-identical269-row CSV. The original
+  bundled executable passed the same normal headless stop and replay check.
 
 - Linked the active DWM-named ETW logger to a saved prior PerfLens trial;
   supported counters report zero current realtime consumers. A new owned-
