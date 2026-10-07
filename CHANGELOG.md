@@ -50,6 +50,27 @@
   closely matched growth in three consecutive intervals. This is a lead for
   shared high-rate event traffic, not provider attribution. Logger thread IDs
   mapped to System PID 4 and did not reveal the session creators.
+- Reprocessed the saved independent ETL and confirmed target DXGI events 42/43
+  use `Level=0` (`LOG_ALWAYS`). The ETL-derived CSV renders `Keyword=0x2`, while
+  raw callback records show `0x8000000000000002`; this representation difference
+  is unexplained. Discord's level 4 alone does not exclude these events, though
+  provider enablement does not prove event arrival. A corrected same-binary
+  direct DXGI dual-sink repeat reproduced the session-mode difference while
+  the DWM-named and RSX peers were verified active: standard mode saw no target
+  42/43 in callback or same-session ETL and reported 1,892 session-wide lost
+  events; IndependentSession recorded 238 of each in both streams with zero
+  loss. Both peers' logger-wide loss counters rose during both runs at similar
+  rates. An earlier `found=false` result was caused by a spacing-sensitive
+  `xperf -loggers` parser and is invalid evidence about peer presence. Active
+  overlap does not establish causation or identify which provider/event was
+  lost. A later read-only 16-second sample found their loss counters rising by
+  64,332 and 64,318, respectively, while both reported zero lost buffers;
+  DWM displayed all 256 buffers free and no new buffers written. Discord
+  remained at zero loss. AMD PresentMon was in Session 3 and Intel's service
+  in Session 0, but the DWM logger creator remains unknown. Pinned upstream
+  v2.5.1 source uses separate live ETW and offline ETL consumption paths and
+  does not set IndependentSession. Existing sessions were left unchanged;
+  attribution remains open.
 - A read-only architecture review reproduced additional major gaps in ETL
   circular-buffer coverage/loss handling, QPC timestamp consistency across
   reanalysis, quality propagation into history/exports, and concurrent

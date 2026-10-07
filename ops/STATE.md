@@ -64,6 +64,27 @@ resolved from the saved scripts and reports. The
 2026-10-06 UAC probe did not reproduce same-process Issue #441 recovery;
 before/after were separate processes. Its independent PowerShell 5.1 JSON
 aggregation bug is fixed and tested.
+
+Reprocessing the saved independent ETL showed target DXGI events 42/43 are
+`Level=0` (`LOG_ALWAYS`). The ETL-derived CSV renders `Keyword=0x2`, while raw
+callback TSV records `0x8000000000000002`; the representation difference is
+unexplained, and Discord's level 4 alone does not exclude these events. A
+direct DXGI dual-sink pair with a corrected `xperf -loggers` parser repeated
+the mode difference while the DWM-named and RSX peers were confirmed active:
+standard mode had no target 42/43 in callback or ETL, 1,892 session-wide lost
+events, and zero lost buffers; IndependentSession recorded 238 of each in both
+streams with zero loss. DWM/RSX counters rose at similar rates in both runs,
+which confirms peer overlap but not causation or provider-specific loss. The
+first pair's `found=false` values came from a spacing-sensitive parser bug and
+are not evidence of peer absence. At 12:04:35–12:04:51 UTC, another read-only
+snapshot showed DWM/RSX loss rising by 64,332/64,318 while both buffer-loss
+counters stayed zero; DWM showed all 256 buffers free and no change in buffers
+written. Discord remained at zero loss. AMD PresentMon was in Session 3 and
+Intel's service in Session 0, but the DWM logger creator is still unknown.
+Pinned upstream v2.5.1 source uses a live real-time logger path and a separate
+offline ETL path; it does not set the IndependentSession flag. See
+`ops/investigations/WIN-001-2026-10-06.md`.
+
 B-004's strict foreign-session guarantee remains limited by the local
 ownership record trust boundary. The extractor is staged locally and opt-in
 for packaging pending review of Microsoft's redistribution conditions.

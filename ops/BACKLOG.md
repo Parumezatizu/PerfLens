@@ -32,11 +32,30 @@ starting point when no human decision is required.
   it. A follow-up read-only time series found DWM and RSX loss counts rising
   within tens of events of each other across three intervals; this suggests
   shared high-rate traffic but does not attribute the loss. Logger thread IDs
-  resolve to System PID 4 and do not identify session creators. Next continue
-  read-only creator/consumer attribution and determine what instrumentation
-  can expose without changing peer state. Do not stop or reconfigure existing
-  DWM/RSX/vendor sessions; if identification requires
-  such an intervention, stop at a concrete experiment design for user review.
+  resolve to System PID 4 and do not identify session creators. Reprocessing
+  the saved ETL found target DXGI 42/43 are Level 0 (`LOG_ALWAYS`); the ETL
+  exporter renders `Keyword=0x2`, while the raw callback TSV records
+  `0x8000000000000002`, an unexplained representation difference. Discord's
+  level 4 alone therefore does not rule them out. A corrected direct DXGI
+  dual-sink repeat on 2026-10-07 confirmed the DWM-named and RSX peers active
+  before and after both runs. Standard mode had no target 42/43 in callback or
+  same-session ETL, 1,892 session-wide lost events, and zero lost buffers;
+  IndependentSession recorded 238 of each in both streams with zero loss.
+  DWM/RSX counters rose at similar rates in both runs. The earlier
+  `found=false` peer values came from a spacing-sensitive parser bug and are
+  invalid; they do not establish peer absence. Active overlap and logger-wide
+  counters still do not establish causation or identify provider/event loss.
+  At 12:04:35–12:04:51 UTC, read-only sampling found DWM/RSX counters increasing
+  by 64,332/64,318 events, with zero buffer loss; DWM showed all 256 buffers
+  free and no new buffers written. Discord remained at zero loss. AMD
+  PresentMon was in Session 3 and Intel's service in Session 0; the DWM logger
+  creator remains unknown.
+  Pinned upstream PresentMon v2.5.1 uses separate live logger and offline ETL
+  paths and does not set IndependentSession. Next continue read-only
+  creator/consumer attribution and investigate ETW delivery without changing
+  peer state. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
+  identification requires such an intervention, stop at a concrete experiment
+  design for user review.
 - `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The
   reverse-order A/B confirms the IndependentSession result, and an isolated
