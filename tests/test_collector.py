@@ -201,6 +201,70 @@ def test_normal_stop_sends_sigint_and_returns_artifact(
     assert artifact.ended_at >= artifact.started_at
 
 
+@pytest.mark.parametrize("accepted", [True, False])
+def test_window_stop_uses_signal_only_when_quit_is_unavailable(
+    executable: Path, tmp_path: Path, accepted: bool,
+) -> None:
+    process = FakeProcess()
+    requests: list[object] = []
+
+    class Adapter:
+        def request_stop(self, child: object) -> bool:
+            requests.append(child)
+            return accepted
+
+    collector = PresentMonCliCollector(
+        executable, popen_factory=lambda *args, **kwargs: process, stop_adapter=Adapter(),
+    )
+    artifact = collector.stop(collector.start(make_request(tmp_path)))
+
+    assert requests == [process]
+    assert process.send_signals == ([] if accepted else [collector._stop_signal()])
+    assert artifact.forced_termination is False
+
+
+def test_window_adapter_exception_falls_back_to_existing_signal(
+    executable: Path, tmp_path: Path,
+) -> None:
+    class Adapter:
+        def request_stop(self, child: object) -> bool:
+            raise OSError("quit unavailable")
+
+    process = FakeProcess()
+    collector = PresentMonCliCollector(
+        executable, popen_factory=lambda *args, **kwargs: process, stop_adapter=Adapter(),
+    )
+    collector.stop(collector.start(make_request(tmp_path)))
+
+    assert process.send_signals == [collector._stop_signal()]
+    assert process.terminate_called is False
+
+
+@pytest.mark.parametrize("platform, fake_factory", [("linux", False), ("linux", True), ("win32", True)])
+def test_native_window_adapter_is_disabled_for_linux_and_fake_factories(
+    executable: Path, monkeypatch: pytest.MonkeyPatch, platform: str, fake_factory: bool,
+) -> None:
+    def forbidden() -> object:
+        pytest.fail("native stop adapter must not be created")
+
+    monkeypatch.setattr(collector_module.sys, "platform", platform)
+    monkeypatch.setattr(collector_module, "WindowsPresentMonStopAdapter", forbidden)
+    kwargs = {"popen_factory": lambda *args, **kwargs: FakeProcess()} if fake_factory else {}
+    PresentMonCliCollector(executable, **kwargs)
+
+
+def test_windows_real_popen_selects_native_stop_adapter(
+    executable: Path, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    adapter = object()
+    monkeypatch.setattr(collector_module.sys, "platform", "win32")
+    monkeypatch.setattr(collector_module, "WindowsPresentMonStopAdapter", lambda: adapter)
+
+    collector = PresentMonCliCollector(executable)
+
+    assert collector._stop_adapter is adapter
+
+
 def test_bounded_text_decodes_utf16le_windows_diagnostics() -> None:
     output = "warning: 98589 ETW events were lost.\r\n".encode("utf-16-le")
 

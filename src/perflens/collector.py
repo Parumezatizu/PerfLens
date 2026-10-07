@@ -9,6 +9,7 @@ import os
 import re
 import signal
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -21,6 +22,7 @@ from typing import Callable, Protocol
 from .clock_sync import ClockAnchor, ClockSyncError, query_windows_qpc_anchor
 from .processes import ProcessIdentity
 from .stutter_detector import StutterCandidate, StutterDetector
+from .windows_presentmon import PresentMonStopAdapter, WindowsPresentMonStopAdapter
 
 
 _MAX_OUTPUT_CHARS = 64 * 1024
@@ -394,6 +396,7 @@ class PresentMonCliCollector:
         component_version: str | None = None,
         upstream_tag: str | None = None,
         upstream_commit: str | None = None,
+        stop_adapter: PresentMonStopAdapter | None = None,
     ) -> None:
         try:
             resolved_executable = Path(executable_path).expanduser().resolve()
@@ -427,6 +430,9 @@ class PresentMonCliCollector:
         self._upstream_tag = upstream_tag
         self._upstream_commit = upstream_commit
         self._active_handle: CaptureHandle | None = None
+        self._stop_adapter = stop_adapter
+        if self._stop_adapter is None and sys.platform == "win32" and popen_factory is None:
+            self._stop_adapter = WindowsPresentMonStopAdapter()
 
     @property
     def executable_path(self) -> Path:
@@ -593,7 +599,8 @@ class PresentMonCliCollector:
             # usable capture into an error or touching the game process.
             if _poll_process(process) is None:
                 try:
-                    process.send_signal(self._stop_signal())
+                    if not self._request_window_stop(process):
+                        process.send_signal(self._stop_signal())
                 except Exception as exc:
                     # The child may have exited between poll() and send_signal().
                     # Only fail if it is still running; otherwise collect its
@@ -678,6 +685,16 @@ class PresentMonCliCollector:
             raise ValueError("output_pathは絶対パスである必要があります")
         if request.output_path.exists() and request.output_path.is_dir():
             raise ValueError("output_pathにはファイルパスを指定してください")
+
+    def _request_window_stop(self, process: object) -> bool:
+        if self._stop_adapter is None:
+            return False
+        try:
+            return self._stop_adapter.request_stop(process)
+        except Exception:
+            # An optional adapter failure must not bypass the existing child
+            # signal, wait and termination lifecycle.
+            return False
 
     @staticmethod
     def _creationflags() -> int:
