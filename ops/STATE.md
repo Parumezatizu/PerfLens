@@ -38,6 +38,11 @@ candidate observation correlated with available CPU/disk ETW evidence. The
 bundled PresentMon binary remains unchanged; read-only peer attribution and
 source/package provenance review remain. The first-sync delay and one run's
 roughly 901 ms source-to-observation QPC gap also remain unexplained. The
+2026-10-07 read-only `EnumerateTraceGuidsEx` query found the DXGI provider
+enabled in the Discord, DWM-named, and RSX sessions for 53 process registrations
+plus one pre-enabled instance in each. This confirms broad shared enable
+configuration, not event arrival, session ownership, or loss attribution; all
+existing sessions and vendor processes remain untouched. The
 2026-10-06 UAC probe did not reproduce same-process Issue #441 recovery;
 before/after were separate processes. Its independent PowerShell 5.1 JSON
 aggregation bug is fixed and tested.

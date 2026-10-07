@@ -19,9 +19,14 @@ starting point when no human decision is required.
 - `ETW-PEER-ATTRIBUTION-001` **READY** — Continue read-only investigation of
   which active peer session/provider can explain the standard realtime loss.
   The matched logger-mode A/B now reproduces in both run orders and places the
-  missing target DXGI sequence before PresentMon's callback. Do not stop or
-  reconfigure existing DWM/RSX/vendor sessions; if identification requires
-  such an intervention, stop at a concrete experiment design for user review.
+  missing target DXGI sequence before PresentMon's callback. A provider query
+  found that LoggerIds 40–42 each enabled DXGI for 53 process registrations
+  plus one pre-enabled instance, with different filters; this shows shared
+  enable configuration but not event arrival, session ownership, or which
+  logger caused loss. Next identify session creators from existing read-only
+  evidence. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
+  identification requires such an intervention, stop at a concrete experiment
+  design for user review.
 - `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change,
   source/build provenance, and integration/package behavior before changing
   the bundled binary. The reverse-order A/B confirms the IndependentSession

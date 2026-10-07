@@ -30,6 +30,13 @@
   row, WPR ETL extraction, and partial correlation with available CPU/disk
   evidence. The original packaged binary remains unchanged; read-only
   attribution and source/package review remain in progress.
+- Queried active DXGI provider registrations and session enable settings on
+  Windows without changing ETW state. Three existing peer sessions each had
+  DXGI enabled for 53 registered process instances plus one pre-enabled
+  instance, across 37 executable image paths (plus the PID-0 placeholder).
+  The session filters differ, and the query cannot identify event arrival,
+  session creators, or provider-specific loss; AMD/Intel/DWM/RSX components
+  and sessions remain untouched.
 - A read-only architecture review reproduced additional major gaps in ETL
   circular-buffer coverage/loss handling, QPC timestamp consistency across
   reanalysis, quality propagation into history/exports, and concurrent
