@@ -380,3 +380,26 @@ clean-run delay. Provider delivery, event ordering, completed-present waits,
 output scheduling and clean-run pipe timing are not fully separated.
 Next same-run instrumentation should timestamp callback, present dequeue,
 CSV entry/exit, PerfLens readline return and detector, outside the CSV stream.
+
+## Prepared counterfactual intervention (not executed)
+
+[Plan, public-API gate and self-test](etw-attribution-20261007/counterfactual/)
+are staged on Windows at
+`C:\PerfLens-E2E\investigation\orphan-counterfactual-20261008`.
+The gate accepts only the exact historical logger or self-test nonce names.
+STOP requires explicit GUID and decimal handle, fresh matching identity/mode
+and supported PDH zero-consumer evidence. Unknown conditions refuse STOP.
+Strict GUID parsing rejects ProgID before COM conversion. QUERY→STOP cannot
+atomically exclude consumer/config changes or logger replacement.
+
+At22:34:15 UTC, main-owned self-test created a provider-free independent
+realtime logger, refused a mismatched GUID, verified it remained, stopped
+only that new logger, and queried ERROR_WMI_INSTANCE_NOT_FOUND4201. All
+unrelated-name/ProgID/overflow-handle inputs returned64. Gate binary SHA
+ab03c30bacbbbf0ea454e4304bd20e4deda3dbfb4d4b39896865e7d05486ace2.
+Old logger query returned consumer0, GUID
+{3C24B945-C03E-11F1-916D-C8A3E87FC7B0},handle41,mode8388864 and812,897,898
+logger-wide lost events. No existing STOP was performed.
+This prepares a reviewable one-session stop plus before/after standard
+PresentMon comparison; user approval remains required. Saving configuration
+cannot restore discarded old trace buffers or the original logger identity.

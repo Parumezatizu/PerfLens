@@ -1,0 +1,30 @@
+{
+  "utc": "2026-10-07T22:34:15.3881044Z",
+  "exe_sha256": "ab03c30bacbbbf0ea454e4304bd20e4deda3dbfb4d4b39896865e7d05486ace2",
+  "runs": [
+    {
+      "stdout": "{\"name\":\"PerfLensCounterfactualSelfTest_c81ad20f305d42eb863031fe706d1ddd\",\"guid\":\"{7B39DA7E-C245-11F1-916D-C8A3E87FC7B0}\",\"handle\":42,\"mode\":142606592,\"events_lost\":0,\"buffers_lost\":0,\"consumer_query_ok\":true,\"consumers\":0}\r\n{\"name\":\"PerfLensCounterfactualSelfTest_c81ad20f305d42eb863031fe706d1ddd\",\"guid\":\"{7B39DA7E-C245-11F1-916D-C8A3E87FC7B0}\",\"handle\":42,\"mode\":142606592,\"events_lost\":0,\"buffers_lost\":0,\"consumer_query_ok\":true,\"consumers\":0}\r\n",
+      "rc": 0,
+      "stderr": "refused_fingerprint_or_consumer_state\r\nstop_result=0\r\npost_stop_query=4201\r\nselftest_result=0\r\n",
+      "arguments": "--self-test"
+    },
+    {
+      "stdout": "",
+      "rc": 64,
+      "stderr": "usage: --query ALLOWED_NAME | --stop ALLOWED_NAME EXPECTED_GUID DECIMAL_HANDLE | --self-test\r\n",
+      "arguments": "--stop RSXTraceSession x 1"
+    },
+    {
+      "stdout": "",
+      "rc": 64,
+      "stderr": "",
+      "arguments": "--stop PerfLensCounterfactualSelfTest_00000000000000000000000000000000 Excel.Application 1"
+    },
+    {
+      "stdout": "",
+      "rc": 64,
+      "stderr": "",
+      "arguments": "--stop PerfLensCounterfactualSelfTest_00000000000000000000000000000000 {00000000-0000-0000-0000-000000000001} 18446744073709551616"
+    }
+  ]
+}

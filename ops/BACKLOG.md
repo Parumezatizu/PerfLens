@@ -25,7 +25,9 @@ starting point when no human decision is required.
   A new owned-child kill reproduces an orphan logger. The minimal
   PID-validated message-window graceful stop is implemented, independently
   reviewed and verified headless on Windows, including the original bundled
-  executable;454 tests pass,2 skip. Historical cleanup, fingerprint recovery
+  executable;454 tests pass,2 skip. A guarded one-session counterfactual
+  executor is staged/self-tested; existing-peer intervention awaits approval.
+  Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
   needs OS-floor and package gates; delay attribution must distinguish
   CPUStartQPC from Present start and remains a same-run instrumentation task; offline replay now matches269 rows and CSV SHA. Evidence:

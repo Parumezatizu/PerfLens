@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 22:24 UTC / October 8 07:24 JST): direct event19 and
+Latest checkpoint (2026-10-07 22:34 UTC / October 8 07:34 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -31,7 +31,9 @@ restore CSV in both orders (509/506 rows versus standard zero). Reverse
 queried loss is 0 versus standard 83,008. Main-agent cloned product-path E2E
 passed all 11 checks: 206 live/Raw rows and one 267.4229 ms candidate.
 WPR loss was zero; PresentMon loss was not reported in that product run.
-Correlation stays partial; source-to-detector latency 1,082.476 ms is unresolved.
+Correlation stays partial; CPUStartQPC-to-detector span1,082.476ms includes
+the267.4229ms frame. Older stage evidence places substantial delay before
+callback, but the clean-run residual has not been uniquely attributed.
 The bundled binary is unchanged. Offline replay produced identical269-row CSV; OS compatibility and package
 signing/SBOM/redistribution gates remain before adoption. Evidence and Windows
 paths: [attribution checkpoint](investigations/ETW-ATTRIBUTION-2026-10-07.md).
@@ -41,6 +43,13 @@ exit handling as major. The new adapter passed independent 6.1-sol/medium review
 and abrupt parent death remain uncovered; original bundled binary also passed headless normal stop and identical269-row
 offline replay. The headless live E2E also passed all11 checks (208 rows, normal exit, logger
 absent). Packaged Tk GUI/installer acceptance remains open.
+A fingerprint/consumer-guarded counterfactual executor is staged at
+`C:\PerfLens-E2E\investigation\orphan-counterfactual-20261008`.
+New owned empty-session self-test passes mismatch refusal and exact-stop
+absence; unrelated names, ProgID and handle overflow are rejected. The
+existing DWM-named logger has only been queried. Its proposed one-session
+stop requires user approval under the existing-peer restriction; parent-
+crash recovery and arbitrary historical cleanup are still excluded.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Prepared a bounded investigation-only counterfactual gate with exact name,
+  GUID/handle, fresh realtime mode and zero-consumer checks. Windows self-test
+  stopped only its newly created empty session after verifying mismatch
+  refusal. Existing-peer intervention is not executed or authorized yet.
+
 - Clarified that observed CPUStartQPC-to-detector latency includes the hitch
   frame itself. Reaggregated older stage timestamps: median573.1801 ms
   source-to-callback and0.041 ms CSV write; retained outliers and cross-run
