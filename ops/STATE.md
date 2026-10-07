@@ -52,8 +52,13 @@ mode with zero loss, while the DWM-named session and AMD-associated RSX session
 had 722.4 million and 495.6 million logger-wide lost events respectively.
 The AMD process explicitly names `RSXTraceSession`; the DWM session creator is
 still unknown. Intel's service was running without a logger visibly owned by
-Intel. Existing sessions and vendor processes remain untouched, and these
-counters do not identify a causal peer or provider. An independent
+Intel. A read-only resample through 11:16:49 UTC found the DWM and RSX
+logger-wide loss counters rose by 349,779 and 349,737 respectively in 77
+seconds, with similarly close increments in three consecutive intervals;
+Discord remained at zero. This is a lead for shared high-rate event traffic,
+not provider attribution or proof of cause. The three logger thread IDs map to
+System PID 4, so this does not identify session creators. Existing sessions
+and vendor processes remain untouched. An independent
 `gpt-6.1-sol/medium` review found no blocker; its build-provenance question was
 resolved from the saved scripts and reports. The
 2026-10-06 UAC probe did not reproduce same-process Issue #441 recovery;

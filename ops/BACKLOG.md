@@ -29,9 +29,13 @@ starting point when no human decision is required.
   high aggregate loss in the DWM-named and AMD-associated RSX sessions; AMD's
   process explicitly names RSXTraceSession. The DWM session creator remains
   unidentified, and available Security/Task Scheduler records did not resolve
-  it. Next continue read-only creator/consumer attribution and determine what
-  instrumentation can expose without changing peer state. Do not stop or
-  reconfigure existing DWM/RSX/vendor sessions; if identification requires
+  it. A follow-up read-only time series found DWM and RSX loss counts rising
+  within tens of events of each other across three intervals; this suggests
+  shared high-rate traffic but does not attribute the loss. Logger thread IDs
+  resolve to System PID 4 and do not identify session creators. Next continue
+  read-only creator/consumer attribution and determine what instrumentation
+  can expose without changing peer state. Do not stop or reconfigure existing
+  DWM/RSX/vendor sessions; if identification requires
   such an intervention, stop at a concrete experiment design for user review.
 - `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The

@@ -45,6 +45,11 @@
   AMD process explicitly names RSXTraceSession; the DWM session creator remains
   unknown. These counters do not identify a provider or causal peer, and no
   existing logger or vendor process was changed.
+- A subsequent read-only ETW counter series found the DWM-named and RSX
+  `EventsLost` totals rising by 349,779 and 349,737 over 77 seconds, with
+  closely matched growth in three consecutive intervals. This is a lead for
+  shared high-rate event traffic, not provider attribution. Logger thread IDs
+  mapped to System PID 4 and did not reveal the session creators.
 - A read-only architecture review reproduced additional major gaps in ETL
   circular-buffer coverage/loss handling, QPC timestamp consistency across
   reanalysis, quality propagation into history/exports, and concurrent
