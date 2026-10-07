@@ -4,6 +4,7 @@ import json
 import gzip
 import hashlib
 import shutil
+from dataclasses import replace
 from types import SimpleNamespace
 from datetime import datetime, timezone
 from pathlib import Path
@@ -122,12 +123,27 @@ class FakeWprCollector:
             etl_size_bytes=etl_path.stat().st_size,
             etl_sha256=hashlib.sha256(etl_path.read_bytes()).hexdigest(),
             events_lost=0,
-            events_lost_status="reported",
+            events_lost_status="measured_by_xperf_tracestats",
+            lost_buffers=0,
+            lost_buffers_status="measured_by_xperf_tracestats",
             clock_anchors=(
                 ClockAnchor(30_090, 1_800_000_003_009_000_000, 100, "wpr_stop_requested"),
                 ClockAnchor(30_100, 1_800_000_003_010_000_000, 100, "wpr_stop_completed"),
             ),
         )
+
+
+def test_etw_loss_status_requires_both_measured_zero_counters(tmp_path: Path) -> None:
+    collector = FakeWprCollector()
+    handle = collector.start("test-session")
+    quality = collector.stop(handle, tmp_path / "capture.etl")
+
+    assert SessionOrchestrator._etw_loss_status(quality) == "verified_zero"
+    assert SessionOrchestrator._etw_loss_status(replace(quality, events_lost=1)) == "loss_detected"
+    assert SessionOrchestrator._etw_loss_status(replace(quality, lost_buffers=1)) == "loss_detected"
+    assert SessionOrchestrator._etw_loss_status(
+        replace(quality, lost_buffers=None, lost_buffers_status="unknown")
+    ) == "unknown"
 
 
 class FakeTraceProcessingAdapter:
@@ -274,9 +290,14 @@ def test_session_integrates_wpr_etl_and_post_capture_etw_correlation(tmp_path: P
     assert result.paths.stutter_candidates_path.is_file()
     assert result.wpr_quality is not None and result.wpr_quality.status == "stopped"
     assert result.etw_correlation is not None
-    assert result.etw_correlation.status == "available"
+    assert result.etw_correlation.status == "partial"
     assert result.etw_correlation.candidates[0].confidence == "low"
+    assert result.etw_correlation.candidates[0].status == "coverage_unverified"
     assert result.etw_correlation.candidates[0].supporting_evidence
+    assert result.etw_correlation.candidates[0].counter_evidence == ()
+    assert "retained ETL time range is unknown" in " ".join(
+        result.etw_correlation.candidates[0].unavailable_data
+    )
     normalized_record = json.loads(result.paths.etw_normalized_path.read_text(encoding="utf-8").splitlines()[0])
     assert normalized_record["source_artifact_sha256"] == result.wpr_quality.etl_sha256
     manifest = result.platform_manifest

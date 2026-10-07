@@ -51,19 +51,26 @@ failure is fixed: PresentMon and WPR stop are now attempted even if writing
 regression tests pass, and independent patch review found no blocker, major,
 or minor issue; one non-blocking note is recorded in the review result. The
 full suite passed (429 passed, 2 skipped), and package validation, compileall,
-and `git diff --check` passed. The remaining major items are: (1) WPR Memory
-circular-buffer active time is being treated as complete ETL coverage, and
-ETW event/buffer loss does not suppress negative evidence; (2) Platform Raw
-normalization drops QPC frequency, so a capture's timestamps differ between
-first analysis and history reanalysis, while `Run.started_at` uses process
-creation time; (3) capture/ETW quality is not preserved through history,
-comparison, and Raw-free exports; and (4) concurrent writes to one Run can
-both succeed while the last manifest replacement loses an Artifact reference.
+and `git diff --check` passed. ETW-COVERAGE-001 now prevents absence evidence
+unless retained coverage is explicitly complete, both event and buffer loss
+are verified zero, normalization is complete, and the full correlation window
+fits inside capture bounds. The first independent review found a partial-
+window boundary case; it was fixed and re-reviewed with no blocker, major, or
+minor issues. The updated full suite passed (434 passed, 2 skipped), with
+package validation, compileall, and diff check also passing. Stutter Light
+remains retention-unknown because the circular ETL's exact retained time range
+is not available; this is tracked separately as ETL-RETENTION-001. The
+remaining major items are: (3) Platform Raw normalization drops QPC frequency,
+so a capture's timestamps differ between first analysis and history
+reanalysis, while `Run.started_at` uses process creation time; (4) capture/ETW
+quality is not preserved through history, comparison, and Raw-free exports;
+and (5) concurrent writes to one Run can both succeed while the last manifest
+replacement loses an Artifact reference.
 The reviewer also noted that optional AI prompt failure currently marks an
 otherwise saved capture failed, and that ETW target scoping could distinguish
 target/system/other more explicitly. See `ops/BACKLOG.md`; priorities are
-stop cleanup, ETW coverage/loss, timestamp identity, quality propagation, and
-Run-level writer exclusion.
+PresentMon session-mode validation, retained ETL extent, timestamp identity,
+quality propagation, and Run-level writer exclusion.
 
 ## Baseline
 

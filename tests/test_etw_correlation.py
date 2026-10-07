@@ -105,6 +105,8 @@ def test_stutter_correlates_hard_fault_disk_and_dpc_with_before_during_after_win
         _alignment(),
         capture_start_utc_ns=BASE_UTC_NS,
         capture_stop_utc_ns=BASE_UTC_NS + 3_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
     )
 
     event = report.candidates[0]
@@ -137,6 +139,8 @@ def test_stutter_correlation_distinguishes_empty_window_and_outside_trace() -> N
         available_categories=available,
         capture_start_utc_ns=BASE_UTC_NS,
         capture_stop_utc_ns=BASE_UTC_NS + 2_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
     ).candidates[0]
     outside = correlate_stutter_candidates(
         (_candidate(40_000),),
@@ -165,10 +169,10 @@ def test_weak_single_signal_does_not_claim_high_confidence() -> None:
 
     assert report.candidates[0].confidence == "low"
     assert report.candidates[0].supporting_evidence
-    assert len(report.candidates[0].unavailable_data) == 4
+    assert len(report.candidates[0].unavailable_data) == 6
 
 
-def test_capture_bounds_cover_quiet_endpoints_without_using_event_extrema() -> None:
+def test_wpr_capture_bounds_do_not_certify_quiet_etl_coverage() -> None:
     report = correlate_stutter_candidates(
         (_candidate(),),
         (),
@@ -180,9 +184,10 @@ def test_capture_bounds_cover_quiet_endpoints_without_using_event_extrema() -> N
     )
 
     assert report.status == "partial"
-    assert report.candidates[0].status == "correlated"
+    assert report.candidates[0].status == "coverage_unverified"
     assert report.candidates[0].confidence == "unknown"
     assert "capture start/stop bounds" not in " ".join(report.candidates[0].unavailable_data)
+    assert "absence is not counter-evidence" in " ".join(report.candidates[0].unavailable_data)
 
 
 def test_correlation_requires_capture_bounds_and_does_not_infer_them_from_records() -> None:
@@ -194,3 +199,80 @@ def test_correlation_requires_capture_bounds_and_does_not_infer_them_from_record
 
     assert report.status == "insufficient_trace_bounds"
     assert report.candidates[0].status == "trace_bounds_unavailable"
+
+
+def test_circular_trace_bounds_do_not_make_missing_events_counter_evidence() -> None:
+    report = correlate_stutter_candidates(
+        (_candidate(),),
+        (),
+        _alignment(),
+        available_categories={"cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"},
+        capture_start_utc_ns=BASE_UTC_NS,
+        capture_stop_utc_ns=BASE_UTC_NS + 10_000_000_000,
+        trace_coverage_status="unknown",
+        trace_loss_status="verified_zero",
+    )
+
+    event = report.candidates[0]
+    assert report.status == "partial"
+    assert event.status == "coverage_unverified"
+    assert event.counter_evidence == ()
+    assert event.confidence == "unknown"
+    assert any("retained ETL time range is unknown" in item for item in event.unavailable_data)
+
+
+def test_partial_correlation_window_cannot_report_absence_with_verified_quality() -> None:
+    report = correlate_stutter_candidates(
+        (_candidate(),),
+        (),
+        _alignment(),
+        available_categories={"cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"},
+        capture_start_utc_ns=BASE_UTC_NS + 900_000_000,
+        capture_stop_utc_ns=BASE_UTC_NS + 1_250_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+
+    event = report.candidates[0]
+    assert event.status == "partial_window"
+    assert event.counter_evidence == ()
+    assert any("does not cover the complete" in item for item in event.unavailable_data)
+
+
+def test_lost_events_prevent_absence_evidence_even_with_complete_coverage() -> None:
+    report = correlate_stutter_candidates(
+        (_candidate(),),
+        (),
+        _alignment(),
+        available_categories={"cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"},
+        capture_start_utc_ns=BASE_UTC_NS,
+        capture_stop_utc_ns=BASE_UTC_NS + 2_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="loss_detected",
+    )
+
+    event = report.candidates[0]
+    assert report.status == "partial"
+    assert event.status == "trace_loss_detected"
+    assert event.counter_evidence == ()
+    assert any("WPR reported lost events or buffers" in item for item in event.unavailable_data)
+
+
+def test_partial_normalization_prevents_absence_evidence() -> None:
+    report = correlate_stutter_candidates(
+        (_candidate(),),
+        (),
+        _alignment(),
+        available_categories={"cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"},
+        source_status="partial",
+        capture_start_utc_ns=BASE_UTC_NS,
+        capture_stop_utc_ns=BASE_UTC_NS + 2_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+
+    event = report.candidates[0]
+    assert report.status == "partial"
+    assert event.status == "normalization_partial"
+    assert event.counter_evidence == ()
+    assert any("normalization is partial" in item for item in event.unavailable_data)

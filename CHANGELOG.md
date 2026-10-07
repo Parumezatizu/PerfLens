@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Prevented ETW correlation from treating missing observations as
+  counter-evidence unless the retained interval is explicitly complete, both
+  WPR loss counters are verified zero, and normalization is complete. The
+  current circular Memory profile now reports coverage as unknown and
+  correlation as partial while retaining positive observations. Added tests
+  for unknown retention, reported loss, and partial normalization.
 - Fixed a stop-path failure where inability to save the intermediate
   `stopping` status could skip both PresentMon and WPR shutdown while marking
   the session inactive. The stop path now attempts owned collector cleanup

@@ -583,16 +583,21 @@ metadata, while absolute foreign-session protection against same-user forgery
 remains blocked pending an OS-protected ownership authority or a manual-only
 policy for unverifiable sessions.
 
-## ADR-039: cross-source ETW correlation requires verified QPC coverage
+## ADR-039: cross-source ETW correlation requires verified retained coverage
 
 **Status: accepted for the first PresentMon/WPR correlation.**
 
 PresentMon and WPR source timestamps are mapped through measured QPC/precise
 UTC anchors. Correlation requires a stable validated clock fit plus confirmed
-WPR start and requested-stop bounds. The first/last exported event must never
-be used as a substitute for trace coverage; quiet periods are valid intervals.
-If clock or capture bounds are unavailable, the report says so and does not
-join sources. Coincident ETW events remain evidence, not proof of root cause.
+WPR recording start/stop bounds. Those bounds do not establish which time range
+survived a circular Memory-mode capture. The first/last exported event and ETW
+session StartTime/StopTime must not be used as substitutes for retained ETL
+coverage. Until retained coverage is verified, missing observations cannot be
+used as counter-evidence and the report must identify coverage as unknown. Any
+reported ETW event or buffer loss, unknown loss counters, or incomplete
+normalization also prevents absence claims. Quiet periods remain valid only
+inside a verified retained interval. Coincident ETW events remain evidence,
+not proof of root cause.
 
 ## ADR-040: TraceProcessing binaries are opt-in build artifacts
 

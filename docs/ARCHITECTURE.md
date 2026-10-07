@@ -109,14 +109,19 @@ PerfLens record, including same-name sessions with only an unconfirmed
 `starting` record, are never stopped.
 
 PresentMon and WPR anchors pair QPC with precise UTC. Post-capture correlation
-requires a validated QPC-to-UTC fit and conservative WPR start/stop bounds;
-missing synchronization or bounds refuse correlation. Quiet ETW intervals do
-not define trace coverage, and empty extractor files do not prove provider
-availability. CPU sample, disk I/O, hard fault, and DPC/ISR observations are
-presented as evidence with confidence and limits, never as proof of causality.
-The ETL remains an immutable Raw Artifact with SHA-256, size, WPR profile,
-buffer, loss, duration, and clock provenance. Legacy Runs without an ETL are
-still readable.
+requires a validated QPC-to-UTC fit and confirmed WPR recording activity
+bounds; those anchors do not prove the time range retained in a circular
+Memory-mode ETL. The current profile cannot establish its oldest retained
+event, so it marks ETL coverage unknown and does not treat missing observations
+as counter-evidence. A future path may use absence as evidence only when the
+retained interval is verified, WPR reports zero lost events and buffers, and
+normalization is complete. The first/last exported category event must never
+stand in for trace coverage; quiet ETW intervals are valid. Empty extractor
+files do not prove provider availability. CPU sample, disk I/O, hard fault,
+and DPC/ISR observations are presented as evidence with confidence and limits,
+never as proof of causality. The ETL remains an immutable Raw Artifact with
+SHA-256, size, WPR profile, buffer, loss, duration, and clock provenance.
+Legacy Runs without an ETL are still readable.
 
 The existing TraceProcessing C# extractor is reused through a source-neutral
 post-capture adapter. `tools/wpr_etl/windows/publish-extractor.sh` produces an

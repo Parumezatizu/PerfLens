@@ -16,24 +16,31 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `ETW-COVERAGE-001` **READY** — Make Stutter Light correlation honor the ETL's
-  actual retained coverage and loss quality. WPR start/stop bounds currently
-  describe the active interval, not necessarily the time range still present
-  in a memory-circular ETL. Prevent missing observations in overwritten or lost
-  ranges from being reported as evidence of absence; add tests for wrap and
-  loss. See the 2026-10-07 architecture review summarized in `ops/STATE.md`.
-- `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
-  machine, then verify signature, DLL dependencies, notices, and SBOM.
-
-## P1
-
-- `SRC-002` **OPEN** — Validate the PresentMon session-mode finding with a
+- `ETW-COVERAGE-001` **COMPLETE** — Prevent unsupported ETW absence claims.
+  Counter-evidence now requires explicitly complete retained coverage, verified
+  zero event and buffer loss, complete normalization, and a correlation window
+  fully inside capture bounds. Stutter Light's circular ETL remains
+  retention-unknown, so its report is partial while positive observations are
+  preserved. Independent review found and verified a partial-window boundary
+  fix; no blocker, major, or minor issues remain. Full suite: 434 passed, 2
+  skipped; package validation, compileall, and diff check passed.
+- `SRC-002` **READY** — Validate the PresentMon session-mode finding with a
   reverse-order A/B, then review the exact upstream source change, provenance,
   and package behavior before changing the bundled binary. An isolated
   PerfLens clone using an IndependentSession diagnostic build passed live CSV,
   candidate, WPR extraction, and partial CPU/disk correlation checks; the
   official packaged binary remains unchanged. The specific competing ETW
   session/provider is not identified.
+- `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
+  machine, then verify signature, DLL dependencies, notices, and SBOM.
+
+## P1
+
+- `ETL-RETENTION-001` **OPEN** — Determine what retained-time extent can be
+  reported from the circular Memory ETL without presenting event min/max or
+  session bounds as proof of continuous provider coverage. TraceProcessing
+  session metadata does not identify the oldest retained event; any extracted
+  event extent must remain explicitly distinct from complete coverage.
 - `TIME-001` — Preserve QPC frequency and versioned time semantics through
   import, normalization, and history reanalysis so the same Raw CSV produces
   the same timestamps and Run start time represents capture start.

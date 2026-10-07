@@ -29,6 +29,8 @@ _SOURCE_FILES: dict[str, tuple[str, ...]] = {
     "memory": ("memory_utilization.jsonl.gz",),
 }
 _MAX_ROW_BYTES = 1024 * 1024
+_TRACE_COVERAGE_STATUSES = frozenset({"complete", "partial", "unknown"})
+_TRACE_LOSS_STATUSES = frozenset({"verified_zero", "loss_detected", "unknown"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -268,6 +270,8 @@ def correlate_stutter_candidates(
     source_status: str = "available",
     capture_start_utc_ns: int | None = None,
     capture_stop_utc_ns: int | None = None,
+    trace_coverage_status: str = "unknown",
+    trace_loss_status: str = "unknown",
 ) -> CorrelationReport:
     """Compare captured ETW observations around each candidate, without causality claims."""
 
@@ -277,6 +281,10 @@ def correlate_stutter_candidates(
         raise ValueError("pre_window_msは0以上の整数である必要があります")
     if isinstance(post_window_ms, bool) or not isinstance(post_window_ms, int) or post_window_ms < 0:
         raise ValueError("post_window_msは0以上の整数である必要があります")
+    if trace_coverage_status not in _TRACE_COVERAGE_STATUSES:
+        raise ValueError("trace_coverage_statusはcomplete、partial、unknownのいずれかである必要があります")
+    if trace_loss_status not in _TRACE_LOSS_STATUSES:
+        raise ValueError("trace_loss_statusはverified_zero、loss_detected、unknownのいずれかである必要があります")
     if not alignment.valid:
         return CorrelationReport("insufficient_synchronization", pre_window_ms, post_window_ms, (), (alignment.reason or "Clock synchronization is unavailable.",))
     if source_status not in {"available", "partial"}:
@@ -322,17 +330,31 @@ def correlate_stutter_candidates(
     if not valid_times:
         return CorrelationReport("no_candidates", pre_window_ms, post_window_ms, (), ("No candidate could be mapped to the ETW UTC clock.",))
     if capture_start_utc_ns is None or capture_stop_utc_ns is None:
+        quality_limitations = _trace_quality_limitations(trace_coverage_status, trace_loss_status, source_status)
         reports = tuple(
             CorrelatedCandidate(
                 candidate.sequence, event_ns, candidate.frame_time_ms,
                 "trace_bounds_unavailable", {}, (), (), "unknown",
-                tuple(dict.fromkeys((*_unavailable(available), "ETW capture start/stop bounds are unavailable."))),
+                tuple(dict.fromkeys((
+                    *_unavailable(available),
+                    "ETW capture start/stop bounds are unavailable.",
+                    *quality_limitations,
+                ))),
             )
             for candidate, event_ns in valid_times
         )
         return CorrelationReport("insufficient_trace_bounds", pre_window_ms, post_window_ms, reports,
-                                 ("ETW coverage cannot be inferred from the first and last exported events.",))
+                                 (
+                                     "ETW coverage cannot be inferred from the first and last exported events.",
+                                     *quality_limitations,
+                                 ))
     trace_start, trace_stop = capture_start_utc_ns, capture_stop_utc_ns
+    quality_limitations = _trace_quality_limitations(trace_coverage_status, trace_loss_status, source_status)
+    absence_evidence_allowed = (
+        source_status == "available"
+        and trace_coverage_status == "complete"
+        and trace_loss_status == "verified_zero"
+    )
     pre_ns = pre_window_ms * 1_000_000
     post_ns = post_window_ms * 1_000_000
     reports: list[CorrelatedCandidate] = []
@@ -353,6 +375,7 @@ def correlate_stutter_candidates(
             continue
         observation: dict[str, int | float] = {}
         unavailable = list(_unavailable(available))
+        unavailable.extend(quality_limitations)
         partial_window = left < trace_start or right > trace_stop
         if partial_window:
             unavailable.append("The ETW trace does not cover the complete before/after correlation window.")
@@ -381,7 +404,7 @@ def correlate_stutter_candidates(
                 observation[f"{category}_{segment}_count"] = len(matched)
             if category not in available:
                 continue
-            if not matching:
+            if not matching and absence_evidence_allowed and not partial_window:
                 counter.append(f"No {category.replace('_', ' ')} observation overlapped the correlation window.")
             if category == "disk_io":
                 slow_by_segment = {
@@ -420,14 +443,51 @@ def correlate_stutter_candidates(
                 for segment, matched in segment_matches.items():
                     count = sum(1 for _start, _stop, pid, _duration, _service in matched if pid == candidate.process_id)
                     observation[f"target_cpu_sample_{segment}_count"] = count
-        confidence = "medium" if corroborating_categories >= 2 else "low" if corroborating_categories else "unknown"
+        confidence = (
+            "medium" if corroborating_categories >= 2 and absence_evidence_allowed
+            else "low" if corroborating_categories else "unknown"
+        )
+        candidate_status = "partial_window" if partial_window else (
+            "correlated" if absence_evidence_allowed else _unverified_quality_status(
+                trace_coverage_status, trace_loss_status, source_status
+            )
+        )
         reports.append(CorrelatedCandidate(
             candidate.sequence, event_ns, candidate.frame_time_ms,
-            "partial_window" if partial_window else "correlated", observation,
+            candidate_status, observation,
             tuple(support), tuple(counter), confidence, tuple(unavailable),
         ))
-    report_status = "partial" if source_status == "partial" else "available"
-    return CorrelationReport(report_status, pre_window_ms, post_window_ms, tuple(reports), ("Temporal proximity is supporting evidence only; it does not establish root cause.",))
+    report_status = "partial" if source_status == "partial" or not absence_evidence_allowed else "available"
+    limitations = (
+        "Temporal proximity is supporting evidence only; it does not establish root cause.",
+        *quality_limitations,
+    )
+    return CorrelationReport(report_status, pre_window_ms, post_window_ms, tuple(reports), limitations)
+
+
+def _trace_quality_limitations(coverage_status: str, loss_status: str, source_status: str) -> tuple[str, ...]:
+    limitations: list[str] = []
+    if coverage_status == "partial":
+        limitations.append("The retained ETL is known to cover only part of the capture interval; absence is not counter-evidence.")
+    elif coverage_status == "unknown":
+        limitations.append("The retained ETL time range is unknown; absence is not counter-evidence.")
+    if loss_status == "loss_detected":
+        limitations.append("WPR reported lost events or buffers; absence is not counter-evidence.")
+    elif loss_status == "unknown":
+        limitations.append("WPR event and buffer loss could not both be verified as zero; absence is not counter-evidence.")
+    if source_status == "partial":
+        limitations.append("ETW normalization is partial; missing observations are not counter-evidence.")
+    return tuple(limitations)
+
+
+def _unverified_quality_status(coverage_status: str, loss_status: str, source_status: str) -> str:
+    if coverage_status != "complete":
+        return "coverage_unverified"
+    if loss_status == "loss_detected":
+        return "trace_loss_detected"
+    if source_status == "partial":
+        return "normalization_partial"
+    return "trace_loss_unverified"
 
 
 def _normalize_record(category: str, row: object) -> EtwNormalizedRecord:

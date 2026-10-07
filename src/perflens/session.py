@@ -857,11 +857,15 @@ class SessionOrchestrator:
             source_status=handle.etw_normalization_quality.status,
             capture_start_utc_ns=self._etw_capture_bounds(handle)[0],
             capture_stop_utc_ns=self._etw_capture_bounds(handle)[1],
+            # Memory-mode WPR is circular. Session anchors bound recording
+            # activity, but do not establish the oldest event retained in ETL.
+            trace_coverage_status="unknown",
+            trace_loss_status=self._etw_loss_status(handle.wpr_quality),
         )
 
     @staticmethod
     def _etw_capture_bounds(handle: SessionHandle) -> tuple[int | None, int | None]:
-        """Return conservative coverage bounds from the owned WPR QPC anchors."""
+        """Return WPR recording activity bounds, not proof of ETL retention."""
 
         if (
             handle.wpr_handle is None
@@ -888,6 +892,25 @@ class SessionOrchestrator:
             return handle.clock_alignment.map_ticks(start.source_ticks), handle.clock_alignment.map_ticks(stop.source_ticks)
         except Exception:
             return None, None
+
+    @staticmethod
+    def _etw_loss_status(quality: WprCaptureQuality | None) -> str:
+        """Classify only verified zero-loss totals as safe for absence evidence."""
+
+        if quality is None:
+            return "unknown"
+        if (quality.events_lost is not None and quality.events_lost > 0) or (
+            quality.lost_buffers is not None and quality.lost_buffers > 0
+        ):
+            return "loss_detected"
+        if (
+            quality.events_lost == 0
+            and quality.events_lost_status == "measured_by_xperf_tracestats"
+            and quality.lost_buffers == 0
+            and quality.lost_buffers_status == "measured_by_xperf_tracestats"
+        ):
+            return "verified_zero"
+        return "unknown"
 
     def _read_capture(
         self,
