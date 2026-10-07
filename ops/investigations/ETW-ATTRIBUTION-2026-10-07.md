@@ -403,3 +403,35 @@ logger-wide lost events. No existing STOP was performed.
 This prepares a reviewable one-session stop plus before/after standard
 PresentMon comparison; user approval remains required. Saving configuration
 cannot restore discarded old trace buffers or the original logger identity.
+
+## Additional bundled baseline (October 7 22:39–22:40 UTC)
+
+Windows result directory:
+`C:\PerfLens-E2E\investigation\presentmon-clean-isolation-20261007\counterfactual_baseline_20261007T223947Z_153711`.
+The report and executed runner are retained under `counterfactual/`.
+Three sequential runs of the hash-verified original bundled binary returned
+zero target CSV rows (UTF-16 BOM only), with pre-stop queried Events Lost
+23,829 / 24,100 / 23,966. Its final stderr reports 27,014 / 27,142 / 26,929;
+these are later counters, not the pre-stop snapshots. The clean Release
+independent candidate then returned504 target rows, maximum265.673ms and
+pre-stop loss0. Hardware workloads produced505 /506 /506 /506 frames.
+All four workload and PresentMon processes returned0 and post-exit queries
+reported each newly owned logger absent; no emergency logger STOP was used.
+The scheduled wrapper completed0. Existing peers were not stopped.
+
+A post-run read-only snapshot at22:42:31 UTC found the DWM-named logger still
+active with PDH consumers0 and813,199,761 logger-wide lost events; RSX was
+absent. This is a post-run snapshot, not continuous peer monitoring.
+This sequential bundled-versus-clean comparison supports repeatability,
+not unique culprit identification or a flag-only experiment by itself. The
+earlier matched clean-build A/B supplies the source-mode comparison.
+
+Independent6.1-sol/medium review confirmed these results and identified
+future-runner error paths: xperf failure was conflated with absence, and a
+child wait failure could bypass remaining cleanup. The executed script is
+retained unchanged. The separate revised runner now rejects failed queries,
+tries both child cleanups and owned-session cleanup despite child errors,
+and fails on nonzero STOP. Marker write failure also cannot bypass cleanup. It decodes stderr with BOM awareness. Five Linux
+failure-injection tests pass; the revised runner has not repeated the full
+Windows measurement yet. Product code and the existing-peer STOP gate are
+unchanged.

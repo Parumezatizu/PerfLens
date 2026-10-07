@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 22:34 UTC / October 8 07:34 JST): direct event19 and
+Latest checkpoint (2026-10-07 22:42 UTC / October 8 07:42 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -50,6 +50,12 @@ absence; unrelated names, ProgID and handle overflow are rejected. The
 existing DWM-named logger has only been queried. Its proposed one-session
 stop requires user approval under the existing-peer restriction; parent-
 crash recovery and arbitrary historical cleanup are still excluded.
+Additional original-bundled baseline repeats zero CSV three times with
+pre-stop loss23,829/24,100/23,966; independent control yields504 target rows
+and pre-stop loss0. All four processes exit0 and their owned loggers disappear.
+The existing DWM logger remains active with consumer0 in a post-run snapshot;
+its intervention is still awaiting approval. Candidate dependency/license/SBOM
+staging continues outside product files.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

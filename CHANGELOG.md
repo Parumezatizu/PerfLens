@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Repeated the original bundled live failure three times (zero CSV rows);
+  the clean independent control returned504 rows and pre-stop loss0. Retained
+  separate final loss values, existing-peer snapshot and executed harness.
+  Hardened the future investigation runner against failed logger queries and
+  interrupted child cleanup, with five failure-injection tests. Existing-peer
+  intervention still awaits approval; product packaging remains unchanged.
+
 - Prepared a bounded investigation-only counterfactual gate with exact name,
   GUID/handle, fresh realtime mode and zero-consumer checks. Windows self-test
   stopped only its newly created empty session after verifying mismatch

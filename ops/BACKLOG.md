@@ -27,6 +27,8 @@ starting point when no human decision is required.
   reviewed and verified headless on Windows, including the original bundled
   executable;454 tests pass,2 skip. A guarded one-session counterfactual
   executor is staged/self-tested; existing-peer intervention awaits approval.
+  Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
+  Candidate dependencies/notices/SBOM are being staged outside the product.
   Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
   needs OS-floor and package gates; delay attribution must distinguish
