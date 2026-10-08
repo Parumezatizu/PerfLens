@@ -176,6 +176,23 @@ ceiling permits it. If the export or prior outputs are unavailable, or the
 measured requirement exceeds the safe ceiling, mark this acceptance gate
 unverified and record why; do not make an uncontrolled large replay.
 
+Phase 1 implementation is complete and independently reviewed. The standalone
+CLI now delegates to the packaged shared core, which returns immutable safe
+candidate summaries and input-quality provenance without exposing raw ETW rows,
+paths, stacks, or free text. Golden hashes pin all five CLI outputs under the
+default, trimmed, and CPU-context options. Tests cover missing, empty, malformed,
+and corrupt inputs, Raw immutability, deterministic output, and legacy failure
+side effects. A real Light export (356,490 compressed bytes, 9,236 JSONL rows)
+produced identical hashes for all five outputs with the pre-refactor analyzer
+and the shared-core CLI. Its measured analyzer RSS was about 43 MiB.
+
+The large-export equivalence gate remains **unverified**. The old analyzer was
+attempted only under 6 GiB and 8 GiB address-space caps against the saved
+175 MiB TraceProcessing export from a 10.97 GB ETL; both attempts ended in
+`MemoryError` while loading `ready_threads.jsonl.gz` and created no reports.
+No uncapped retry was made. Phase 2 therefore adds a product-side input and
+extraction resource preflight; this does not alter the standalone CLI behavior.
+
 ### Phase 2 — product, history, and GUI
 
 Add an optional post-stop ETL-analysis service that consumes the existing

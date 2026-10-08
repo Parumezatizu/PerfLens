@@ -120,11 +120,14 @@ starting point when no human decision is required.
 ## P1
 
 - `ETL-ANALYSIS-INTEGRATION-001` **IN PROGRESS** (GitHub #16, approved) —
-  Phase 0 is complete and independently reviewed: it maps the standalone A–G
-  analyzer to current TraceProcessing, source-neutral ETW, Run, history, and GUI
-  boundaries. Phase 1 will extract a shared computation seam without changing
-  CLI outputs or Raw data; Phase 2 will add a separate versioned result to the
-  post-stop/history/GUI paths. Phase 1 is next.
+  Phase 0 is complete and independently reviewed. Phase 1's packaged shared
+  core, safe result DTO, input-quality reporting, and compatibility tests are
+  implemented and independently reviewed. All five CLI artifacts matched the
+  pre-refactor CLI on a real Light export. The old 175 MiB export from a
+  10.97 GB ETL failed under 6 GiB and 8 GiB address-space caps while loading
+  `ready_threads`; large-export equivalence remains unverified, with no
+  uncapped replay. Phase 2 is next: enforce input/extraction resource bounds,
+  then add a separate versioned result to post-stop, history, and GUI paths.
   This is independent work alongside the active P0 ETW peer-attribution task;
   it does not replace or defer P0. Current Light coverage cannot support all
   A–G rules, and missing/empty evidence or unknown circular-trace coverage
@@ -183,7 +186,7 @@ under the earlier user-authorized P0 objective; no new Issue interrupted it.
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |
-| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phase 0 reviewed, Phase 1 next, run independently without interrupting P0 |
+| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phase 0 reviewed, Phase 1 reviewed with large-export equivalence unverified, Phase 2 next; run independently without interrupting P0 |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import csv
+import hashlib
 import gzip
 import json
 import sys
+from dataclasses import FrozenInstanceError, fields
 from pathlib import Path
 
 import pytest
@@ -11,12 +13,45 @@ import pytest
 ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
-from tools.wpr_etl.analyze import EVENT_COLUMNS, _feature_seeds, analyze, main  # noqa: E402
+from perflens.etl_analysis_core import analyze_raw_export as shared_analyze_raw_export  # noqa: E402
+from tools.wpr_etl.analyze import (  # noqa: E402
+    AnalysisCandidate,
+    Candidate,
+    EVENT_COLUMNS,
+    _feature_seeds,
+    analyze,
+    analyze_raw_export,
+    main,
+)
 
 
 NS_MS = 1_000_000
 BIN_NS = 5 * NS_MS
 TARGET = "Client-Win64-Shipping.exe"
+
+_LEGACY_OUTPUT_SHA256 = {
+    "default": {
+        "cause_summary.csv": "8f9a29c659441bc332949587798674c603bd5d4484cb567613ecb3f0d675a65c",
+        "event_windows.csv": "0721cd4787fdeef8e8dd10705e3dce8bd412ea3cccade7b5fbdaba1713f93e85",
+        "events.csv": "f4330f9bacc096d935ee45191b817956ed82d2959f421a1267835856cdbd8d4a",
+        "report.md": "13a703a1c7613caf5eca03797155de67a037454c558806a390459cab2047b278",
+        "timeline.csv": "ac455b257e14a051db359275f767ba557f5fdbfad5b535062a299bf9b4c57902",
+    },
+    "trim4": {
+        "cause_summary.csv": "a92436935e4e857c624eb3abccdb9a345cfd77fa18fbdaa67db64bb004fbbde4",
+        "event_windows.csv": "3b135032dd1edc9f4c9b696ff2d1eb75c69b14d3d2473944bfeebd7abf517f14",
+        "events.csv": "d7fcb9689a1ae059524bfb44482c8439526f1b475d6d3088e2fd55b5b74f5dbd",
+        "report.md": "4e8d1235e3c16f006df821f9e5179e864bb012ba4966808f2d6aa88429f96c89",
+        "timeline.csv": "57d56dda8147ea71179639ec4129977e72487911ae9435d29a8f6f8d59c3bdba",
+    },
+    "context2": {
+        "cause_summary.csv": "e47cc1f36ec66671f251cbe760c8cff9cdd4bdd6976d2cc7ef7282f54cb035fc",
+        "event_windows.csv": "c713ecbe6f5f176c5de4ac9b993e4d71dc2cc50e5ee2929c40edc88650a48b15",
+        "events.csv": "512e1ea182e632fef403d75acb82b7c46d01c6c2dde2b849eaeac2f4cc72608c",
+        "report.md": "2e3046681985d0a08cc538a01927ca7f18c0821d44c36a76a7b93b6bd6086c8c",
+        "timeline.csv": "320200bbb5a86d7cb0e59b3d93345014d01cd436668c51a67e2652b13d593602",
+    },
+}
 
 
 def _write_gzip_jsonl(path: Path, rows: list[dict]) -> None:
@@ -184,6 +219,137 @@ def _read_csv(path: Path) -> list[dict[str, str]]:
         return list(csv.DictReader(stream))
 
 
+def _raw_hashes(raw_dir: Path) -> dict[str, str]:
+    return {
+        path.relative_to(raw_dir).as_posix(): hashlib.sha256(path.read_bytes()).hexdigest()
+        for path in sorted(raw_dir.rglob("*"))
+        if path.is_file()
+    }
+
+
+def test_legacy_outputs_match_pre_refactor_baseline_hashes(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    profiles = (
+        ("default", {}),
+        ("trim4", {"exclude_edge_seconds": 4.0}),
+        ("context2", {"exclude_edge_seconds": 2.0, "require_cpu_bin_context": True}),
+    )
+
+    for profile, options in profiles:
+        output_dir = tmp_path / profile
+        candidates, status = analyze(raw_dir, output_dir, **options)
+        assert candidates
+        assert isinstance(candidates[0], Candidate)
+        assert not status.warnings
+        for filename, expected_sha256 in _LEGACY_OUTPUT_SHA256[profile].items():
+            actual_sha256 = hashlib.sha256((output_dir / filename).read_bytes()).hexdigest()
+            assert actual_sha256 == expected_sha256, f"{profile}/{filename} changed"
+
+
+def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    before = _raw_hashes(raw_dir)
+    unused_output = tmp_path / "must-not-be-created"
+
+    assert analyze_raw_export is shared_analyze_raw_export
+    result = shared_analyze_raw_export(raw_dir)
+
+    assert result.schema_version == 1
+    assert result.analysis_version == "wpr-etl-analysis/1"
+    assert result.timestamp_basis == "etl_relative_ns"
+    assert result.options.exclude_edge_seconds == 0.0
+    assert result.options.require_cpu_bin_context is False
+    assert result.candidates
+    dto = next(candidate for candidate in result.candidates if "disk_io" in candidate.evidence_codes)
+    assert isinstance(dto, AnalysisCandidate)
+    assert tuple(field.name for field in fields(dto)) == (
+        "candidate_id", "start_rel_ns", "stop_rel_ns", "category", "confidence", "evidence_codes"
+    )
+    assert all(code in {
+        "cpu_idle_spike", "disk_io", "dpc_isr", "game_cpu_drop",
+        "hard_fault_burst", "ready_latency", "thread_one_lcpu",
+    } for code in dto.evidence_codes)
+    assert not hasattr(dto, "seeds")
+    assert not hasattr(dto, "correlated_io")
+    assert "Wuthering" not in repr(result)
+    with pytest.raises(FrozenInstanceError):
+        dto.category = "mutated"  # type: ignore[misc]
+    assert result.quality.files_seen
+    assert result.quality.empty_files == ()
+    assert result.quality.missing_files == ()
+    assert not unused_output.exists()
+    assert _raw_hashes(raw_dir) == before
+
+    cli_output = tmp_path / "cli-output"
+    assert main(["--raw-dir", str(raw_dir), "--output-dir", str(cli_output)]) == 0
+    assert _raw_hashes(raw_dir) == before
+    for filename, expected_sha256 in _LEGACY_OUTPUT_SHA256["default"].items():
+        actual_sha256 = hashlib.sha256((cli_output / filename).read_bytes()).hexdigest()
+        assert actual_sha256 == expected_sha256, f"CLI {filename} changed"
+
+
+def test_cli_help_retains_legacy_description(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as exc:
+        main(["--help"])
+
+    assert exc.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "Deterministic analysis of WprEtlExtractor JSONL exports." in help_text
+    assert "without a simultaneous PresentMon" in help_text
+
+
+def test_empty_source_quality_is_reported_without_changing_legacy_classification(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    _write_gzip_jsonl(raw_dir / "ready_threads.jsonl.gz", [])
+
+    result = analyze_raw_export(raw_dir)
+
+    assert "ready_threads.jsonl.gz" in result.quality.empty_files
+    assert "ready_threads.jsonl.gz" not in result.quality.incomplete_files
+    categories = {candidate.category for candidate in result.candidates}
+    assert "A" in categories
+    assert "F" in categories
+
+
+def test_output_free_quality_reports_missing_files(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    (raw_dir / "disk_io.jsonl.gz").unlink()
+
+    result = analyze_raw_export(raw_dir)
+
+    assert "disk_io.jsonl.gz" in result.quality.missing_files
+    assert "disk_io.jsonl.gz" in result.quality.incomplete_files
+
+
+def test_output_free_quality_reports_broken_gzip(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    (raw_dir / "dpc_isr.jsonl.gz").write_bytes(b"not a gzip stream")
+
+    result = analyze_raw_export(raw_dir)
+
+    assert "dpc_isr.jsonl.gz" in result.quality.incomplete_files
+    assert "dpc_isr.jsonl.gz" not in result.quality.empty_files
+    assert any("dpc_isr.jsonl.gz could not be fully read" in warning for warning in result.quality.warnings)
+
+
+def test_output_free_quality_reports_malformed_json_rows(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    with gzip.open(raw_dir / "cpu_samples.jsonl.gz", "at", encoding="utf-8") as stream:
+        stream.write("not valid JSON\n")
+
+    result = analyze_raw_export(raw_dir)
+
+    assert ("cpu_samples.jsonl.gz", 1) in result.quality.malformed_rows
+    assert "cpu_samples.jsonl.gz" in result.quality.incomplete_files
+    assert any("skipped 1 malformed row(s)" in warning for warning in result.quality.warnings)
+
+
 def test_synthetic_etw_export_produces_correlated_stutter_candidates(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw"
     output_dir = tmp_path / "analysis"
@@ -326,6 +492,17 @@ def test_refuses_to_write_analysis_inside_raw_export(tmp_path: Path) -> None:
 
     with pytest.raises(ValueError, match="outside raw-dir"):
         analyze(raw_dir, raw_dir / "analysis")
+
+
+def test_invalid_option_is_rejected_before_output_directory_creation(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    output_dir = tmp_path / "invalid-analysis"
+    _fixture(raw_dir)
+
+    with pytest.raises(ValueError, match="exclude-edge-seconds must be a finite"):
+        analyze(raw_dir, output_dir, exclude_edge_seconds=-1.0)
+
+    assert not output_dir.exists()
 
 
 def test_invalid_dpc_fragment_is_ignored_while_valid_aggregate_fragments_are_kept(tmp_path: Path) -> None:

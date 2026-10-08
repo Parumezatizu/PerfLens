@@ -2,15 +2,17 @@
 
 ## Unreleased
 
-- Started approved GitHub Issue #16 alongside the active P0 ETW investigation.
-  Phase 0 records the evidence/quality and time mapping for the standalone A–G
-  ETL analyzer, current TraceProcessing and product history/GUI paths, and the
-  compatibility boundary. Light-profile evidence gaps remain unknown rather
-  than negative evidence; no Raw or legacy `analysis.json` contract changes.
-  Independent Luna review approved Phase 0. `git diff --check` and relative
-  Markdown-link checks pass. Phase 1 must preserve all standalone CLI outputs,
-  then run bounded compatibility and old-export equivalence checks before
-  Phase 2 integration.
+- Advanced approved GitHub Issue #16 alongside the active P0 ETW investigation.
+  Phase 1 adds a packaged shared ETL analysis core and immutable product DTOs
+  that expose no raw ETW rows or paths. Golden tests preserve all five CLI
+  outputs and cover missing, empty, malformed, and corrupt input. Independent
+  Luna review approved the seam, and all five outputs on a real Light export
+  match the pre-refactor CLI. The old 175 MiB export from a 10.97 GB ETL failed
+  under 6 GiB and 8 GiB address-space caps during `ready_threads` loading, so
+  large-export equivalence remains unverified; no uncapped replay was made.
+  Phase 2 will add product resource preflight and post-stop/history/GUI
+  integration. Light-profile evidence gaps remain unknown rather than negative;
+  no Raw or legacy `analysis.json` contract changes.
 
 - Prepared and Windows-built a guarded one-session ETW counterfactual after
   explicit approval for the exact legacy logger. The first scheduled task
