@@ -10,8 +10,11 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-Latest checkpoint (2026-10-08 13:07 UTC / October 8 22:07 JST): GitHub Issue #12
-and #17 are approved and open. #16 remains open but currently has no `approved`
+Latest checkpoint (2026-10-08 13:10 UTC / October 8 22:10 JST): Changes are
+committed and pushed as `7b19051708aa19d3d603950d9746bbdc7ac62499`; result
+comments were posted to [Issue #12](https://github.com/Parumezatizu/PerfLens/issues/12#issuecomment-6060596662)
+and [Issue #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6060597022).
+Both Issues remain approved and open. #16 remains open but currently has no `approved`
 label; its already-authorized Phases 0–2 work is retained, with no new #16 scope
 started in this checkpoint. #12 Phase A is prepared and validated
 as an observer only: its read-only PDH sampler and offline aggregator support
@@ -41,8 +44,9 @@ investigation was not interrupted. Validation passed: 536 tests passed, 2
 skipped; Windows package consistency, `compileall`, and `git diff --check`
 passed. Independent review identified and the benchmark now rejects a temporary
 directory root inside a read-only Raw export; candidate counting is timed
-identically in both benchmark modes. The work is ready for final review and
-normal commit/push.
+identically in both benchmark modes. Independent review found no remaining
+blocker, major, or minor findings. No real-game+WPR run or existing ETW session
+intervention was performed.
 
 Latest checkpoint (2026-10-08 10:26 UTC / October 8 19:26 JST): GitHub Issue
 #16 (`ETL-ANALYSIS-INTEGRATION-001`) is OPEN with `approved` and `P1` labels.
