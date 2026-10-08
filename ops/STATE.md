@@ -12,6 +12,14 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
+Latest governance sync (2026-10-08 05:20 UTC / October 8 14:20 JST):
+Fetched `origin/master` and fast-forwarded local `master` from0d80fe1 to
+175f33a. The remote commit changed only `AGENTS.md`; there were no preexisting
+local changes to overwrite. GitHub CLI authentication is active as Parumezatizu,
+and `gh issue list --state open --limit 100` returned zero issues. No approved
+Issue task was available, so the ongoing P0 ETW peer attribution remains the
+next task; the new Issue workflow is now followed at cycle boundaries.
+
 Latest checkpoint (2026-10-08 04:16 UTC / October 8 13:16 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current

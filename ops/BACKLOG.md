@@ -133,6 +133,12 @@ hash and add the next task to `READY`.
 
 ## Completed
 
+- `GITHUB-ISSUE-WORKFLOW-001` — Applied `AGENTS.md` update from `175f33a`
+  using an inspected fast-forward; confirmed GitHub authentication and zero open
+  Issues. No task was injected or reordered; existing P0 ETW peer attribution
+  remains active. State, backlog, and changelog synchronized.
+
+
 - `GITHUB-001` — Connected Private `Parumezatizu/PerfLens`, preserved100 commits
   on master and verified normal Push/local-remote SHA at19431c6. Added reviewed
   ignore boundaries and `docs/GITHUB_WORKFLOW.md`; no force/history rewrite.

@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Applied the approved GitHub Issue workflow from `175f33a` by fast-forwarding
+  only the inspected `AGENTS.md` commit. Verified the `Parumezatizu` CLI login;
+  there are no open Issues to schedule or report against. The existing P0 task
+  remains unchanged.
+
+
 - Verified a diagnostic-only own-session periodic ETW FLUSH comparison on Windows
   in both orders:4 runs,210 strict rows each, zero loss/drops and normal cleanup.
   Callback median falls from1.22s to0.15s; hitch detection total1.74s to0.43–0.46s.
