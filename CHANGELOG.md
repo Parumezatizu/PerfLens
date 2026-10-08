@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Verified a diagnostic-only own-session periodic ETW FLUSH comparison on Windows
+  in both orders:4 runs,210 strict rows each, zero loss/drops and normal cleanup.
+  Callback median falls from1.22s to0.15s; hitch detection total1.74s to0.43–0.46s.
+  Fixed diagnostic readiness/output-buffer errors, preserved failed attempts,
+  and passed22 focused tests. Product and existing peer sessions are unchanged.
+
 - Connected the existing master history to Private `Parumezatizu/PerfLens` and
   verified normal Push. Added reviewed secret/runtime/generated-file ignore
   boundaries and future commit/Push guidance. Preserved existing files/history.

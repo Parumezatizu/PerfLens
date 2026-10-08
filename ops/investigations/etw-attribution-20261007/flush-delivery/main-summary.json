@@ -1,0 +1,1058 @@
+{
+  "forward": {
+    "off": {
+      "run": "run-on-off-8af4d61409ed4c73ad3b84e1ed036be2",
+      "results_pass": true,
+      "checks": {
+        "target_workload_in_interactive_session": true,
+        "live_parser_rows": true,
+        "raw_rows_match_live_count": true,
+        "at_least_one_real_stutter_candidate": true,
+        "every_candidate_matches_raw_csv": true,
+        "wpr_light_saved_etl": true,
+        "valid_qpc_utc_alignment": true,
+        "etw_extraction_completed": true,
+        "candidate_reached_correlation": true,
+        "candidate_latency_sampled": true,
+        "workload_terminated": true,
+        "flush_probe_completed": true,
+        "own_presentmon_session_loss_free": true,
+        "own_presentmon_logger_stopped_normally_and_absent": true,
+        "own_session_name_absent_before_presentmon_start": true,
+        "outer_runner_acceptance_persisted": true
+      },
+      "csv_rows": 210,
+      "strict_matched": 210,
+      "unmatched": [],
+      "duplicates": [],
+      "pm_metadata": {
+        "records_total": 13634,
+        "records_written": 13634,
+        "records_overwritten": 0,
+        "qpc_frequency": 10000000,
+        "events_lost_total": 0,
+        "buffers_lost_total": 0,
+        "overflowed_presents_total": 0
+      },
+      "python_counts": {
+        "total_lines": 212,
+        "line_drops": 0,
+        "event_drops": 0,
+        "retained_bytes": 28647
+      },
+      "summary": {
+        "cpu_start_to_present_start": {
+          "count": 210,
+          "median": 16.424599999999998,
+          "p95": 17.8765,
+          "max": 269.2448,
+          "min": 14.8599
+        },
+        "present_start_to_callback": {
+          "count": 210,
+          "median": 1216.7827499999999,
+          "p95": 1929.6699,
+          "max": 2012.8864,
+          "min": 5.7088
+        },
+        "callback_to_complete7": {
+          "count": 210,
+          "median": 0.0024,
+          "p95": 0.0044,
+          "max": 0.0127,
+          "min": 0.0018
+        },
+        "complete7_to_dequeue10": {
+          "count": 210,
+          "median": 53.60325,
+          "p95": 108.1411,
+          "max": 108.2064,
+          "min": 8.4102
+        },
+        "dequeue10_to_csv_entry": {
+          "count": 210,
+          "median": 0.37805,
+          "p95": 1.0224,
+          "max": 1.1588,
+          "min": 0.0076
+        },
+        "csv_entry_to_csv_exit": {
+          "count": 210,
+          "median": 0.012,
+          "p95": 0.0247,
+          "max": 0.0897,
+          "min": 0.0066
+        },
+        "csv_entry_to_readline": {
+          "count": 210,
+          "median": 0.6143000000000001,
+          "p95": 0.7531,
+          "max": 0.8085,
+          "min": 0.0596
+        },
+        "csv_exit_to_readline": {
+          "count": 210,
+          "median": 0.60215,
+          "p95": 0.7313,
+          "max": 0.8018,
+          "min": 0.0246
+        },
+        "readline_to_observe_entry": {
+          "count": 210,
+          "median": 0.0065,
+          "p95": 0.0205,
+          "max": 0.0356,
+          "min": 0.0049
+        },
+        "observe_entry_to_detector_entry": {
+          "count": 210,
+          "median": 0.0030499999999999998,
+          "p95": 0.0079,
+          "max": 0.0221,
+          "min": 0.0023
+        },
+        "detector_entry_to_detector_return": {
+          "count": 210,
+          "median": 0.0039,
+          "p95": 0.0114,
+          "max": 0.0211,
+          "min": 0.0027
+        },
+        "cpu_start_to_detector_return": {
+          "count": 210,
+          "median": 1283.5671499999999,
+          "p95": 2016.3706,
+          "max": 2137.7366,
+          "min": 78.357
+        }
+      },
+      "hitches": [
+        {
+          "csv_row": 119,
+          "line_ordinal": 120,
+          "process_id": 39784,
+          "thread_id": 27412,
+          "swapchain": 2787058337888,
+          "frame_time_ms": 269.4381,
+          "candidate_sequence": 1,
+          "point_counts": {
+            "callback": 1,
+            "complete7": 1,
+            "dequeue10": 1
+          },
+          "ticks": {
+            "cpu_start": 5768423431585,
+            "present_start": 5768426124033,
+            "callback": 5768439727269,
+            "complete7": 5768439727291,
+            "dequeue10": 5768440807905,
+            "csv_entry": 5768440811349,
+            "csv_exit": 5768440811449,
+            "readline": 5768440818245,
+            "observe_entry": 5768440818303,
+            "detector_entry": 5768440818329,
+            "detector_return": 5768440818461
+          },
+          "latency_ms": {
+            "cpu_start_to_present_start": 269.2448,
+            "present_start_to_callback": 1360.3236,
+            "callback_to_complete7": 0.0022,
+            "complete7_to_dequeue10": 108.0614,
+            "dequeue10_to_csv_entry": 0.3444,
+            "csv_entry_to_csv_exit": 0.01,
+            "csv_entry_to_readline": 0.6896,
+            "csv_exit_to_readline": 0.6796,
+            "readline_to_observe_entry": 0.0058,
+            "observe_entry_to_detector_entry": 0.0026,
+            "detector_entry_to_detector_return": 0.0132,
+            "cpu_start_to_detector_return": 1738.6876
+          }
+        }
+      ],
+      "raw_sha256": "afc55217d06150cd426dd6bdbfcd807e549a0ffca6a2a39059f711a9a5c1f715",
+      "flush_probe": {
+        "schema_version": 1,
+        "mode": "off",
+        "interval_ms": null,
+        "run_nonce": "8af4d61409ed4c73ad3b84e1ed036be2",
+        "session_name": "20261008T041403Z_python.exe_ed8abcd5",
+        "session_id": "20261008T041403Z_python.exe_ed8abcd5",
+        "presentmon_pid": 47036,
+        "presentmon_creation_filetime": 134359064441230103,
+        "qpc_frequency": 10000000,
+        "status": "off_completed",
+        "error": null,
+        "startup_readiness": {
+          "ready": true,
+          "wait_ms": 412.412,
+          "timeout_ms": 3000,
+          "poll_interval_ms": 50,
+          "query_attempts": 2,
+          "not_found_responses": 1,
+          "zero_consumer_responses": 0
+        },
+        "skipped_ticks": 0,
+        "initial": {
+          "session_guid": "7B39E178-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "final_before_presentmon_stop": {
+          "session_guid": "7B39E178-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "own_session_loss_free": true,
+        "flush_count": 0,
+        "limits": {
+          "max_active_seconds": 40.0,
+          "max_flush_calls": 350
+        }
+      },
+      "flush_api_duration_ms": {
+        "count": 0,
+        "median": null,
+        "max": null
+      },
+      "actual_flush_intervals_ms": {
+        "count": 0,
+        "median": null,
+        "min": null,
+        "max": null
+      },
+      "stop_observations": [
+        {
+          "name": "20261008T041403Z_python.exe_ed8abcd5",
+          "returncode": 0,
+          "forced": false,
+          "logger_absent": true,
+          "logger_query": {
+            "found": false,
+            "query_returncode": 0,
+            "recognized_logger_count": 41,
+            "query_stdout_sha256": "5365526ae5ffb5d5230236aceb18723c7892c05905857cfd75f91891d3ebb322"
+          }
+        }
+      ],
+      "prestart_acceptance": true,
+      "harness_hashes": {
+        "run_harness.py": "ac04c9fe12eb1ead7b8650c401b7721278611e115cd013b4388718f378edbcd1",
+        "latency_hooks.py": "2098440cf12faf254a88106b8e6972019669fab1451787c3cc5795f8e9e95532",
+        "diagnostic_run_capture.py": "e054ff69d756cbaf9b12fc4058cfd1fedb9b3ba73dd305c4509aa3c72dcf7970",
+        "flush_probe.py": "ea14636b10ab34c4d7cf406df6f409d8fa78f10c620f95c71e430e47078bc520"
+      },
+      "source_hashes": {
+        "collector.py": "b8c5d9adc3611d74860db6729c54ac43c3674620e3a262c772ba3f06b6ffc2ef",
+        "stutter_detector.py": "48c01485d117b2a86248e0dd0d383cc0aeed8aece23ca21a1894d9acd73e0e51",
+        "windows_presentmon.py": "da3df058a2febb4441441edfe84ea8c8479b2027d99bd12a2aeb89a4e3d69e1f"
+      },
+      "start_preflights": [
+        {
+          "session_name": "20261008T041403Z_python.exe_ed8abcd5",
+          "status": "confirmed_absent",
+          "query_return_code": 4201,
+          "run_nonce": "8af4d61409ed4c73ad3b84e1ed036be2",
+          "start_returned": true
+        }
+      ],
+      "stop_acceptance": true,
+      "result_persisted": true,
+      "diagnostic_binary_sha256": "881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc"
+    },
+    "periodic100": {
+      "run": "run-on-periodic100-0f61b849b23546ed9646ac67dae63607",
+      "results_pass": true,
+      "checks": {
+        "target_workload_in_interactive_session": true,
+        "live_parser_rows": true,
+        "raw_rows_match_live_count": true,
+        "at_least_one_real_stutter_candidate": true,
+        "every_candidate_matches_raw_csv": true,
+        "wpr_light_saved_etl": true,
+        "valid_qpc_utc_alignment": true,
+        "etw_extraction_completed": true,
+        "candidate_reached_correlation": true,
+        "candidate_latency_sampled": true,
+        "workload_terminated": true,
+        "flush_probe_completed": true,
+        "own_presentmon_session_loss_free": true,
+        "own_presentmon_logger_stopped_normally_and_absent": true,
+        "own_session_name_absent_before_presentmon_start": true,
+        "outer_runner_acceptance_persisted": true
+      },
+      "csv_rows": 210,
+      "strict_matched": 210,
+      "unmatched": [],
+      "duplicates": [],
+      "pm_metadata": {
+        "records_total": 13642,
+        "records_written": 13642,
+        "records_overwritten": 0,
+        "qpc_frequency": 10000000,
+        "events_lost_total": 0,
+        "buffers_lost_total": 0,
+        "overflowed_presents_total": 0
+      },
+      "python_counts": {
+        "total_lines": 212,
+        "line_drops": 0,
+        "event_drops": 0,
+        "retained_bytes": 28647
+      },
+      "summary": {
+        "cpu_start_to_present_start": {
+          "count": 210,
+          "median": 16.45355,
+          "p95": 17.7895,
+          "max": 268.8695,
+          "min": 14.9032
+        },
+        "present_start_to_callback": {
+          "count": 210,
+          "median": 152.2559,
+          "p95": 200.125,
+          "max": 272.7405,
+          "min": 2.0511
+        },
+        "callback_to_complete7": {
+          "count": 210,
+          "median": 0.0025,
+          "p95": 0.0072,
+          "max": 0.0084,
+          "min": 0.0019
+        },
+        "complete7_to_dequeue10": {
+          "count": 210,
+          "median": 49.554050000000004,
+          "p95": 105.0535,
+          "max": 106.3615,
+          "min": 1.2295
+        },
+        "dequeue10_to_csv_entry": {
+          "count": 210,
+          "median": 0.07050000000000001,
+          "p95": 0.2101,
+          "max": 0.3316,
+          "min": 0.0033
+        },
+        "csv_entry_to_csv_exit": {
+          "count": 210,
+          "median": 0.012750000000000001,
+          "p95": 0.0312,
+          "max": 0.2831,
+          "min": 0.0067
+        },
+        "csv_entry_to_readline": {
+          "count": 210,
+          "median": 0.14495,
+          "p95": 0.3731,
+          "max": 0.5239,
+          "min": 0.0385
+        },
+        "csv_exit_to_readline": {
+          "count": 210,
+          "median": 0.12895,
+          "p95": 0.3578,
+          "max": 0.5127,
+          "min": -0.003
+        },
+        "readline_to_observe_entry": {
+          "count": 210,
+          "median": 0.0117,
+          "p95": 0.0305,
+          "max": 0.3948,
+          "min": 0.0059
+        },
+        "observe_entry_to_detector_entry": {
+          "count": 210,
+          "median": 0.00485,
+          "p95": 0.0139,
+          "max": 0.0252,
+          "min": 0.0027
+        },
+        "detector_entry_to_detector_return": {
+          "count": 210,
+          "median": 0.00615,
+          "p95": 0.0147,
+          "max": 0.0244,
+          "min": 0.0031
+        },
+        "cpu_start_to_detector_return": {
+          "count": 210,
+          "median": 221.20965,
+          "p95": 296.4676,
+          "max": 426.9288,
+          "min": 64.4561
+        }
+      },
+      "hitches": [
+        {
+          "csv_row": 119,
+          "line_ordinal": 120,
+          "process_id": 15760,
+          "thread_id": 13112,
+          "swapchain": 1912265889824,
+          "frame_time_ms": 271.0433,
+          "candidate_sequence": 1,
+          "point_counts": {
+            "callback": 1,
+            "complete7": 1,
+            "dequeue10": 1
+          },
+          "ticks": {
+            "cpu_start": 5768544115149,
+            "present_start": 5768546803844,
+            "callback": 5768547997950,
+            "complete7": 5768547998013,
+            "dequeue10": 5768548382397,
+            "csv_entry": 5768548382430,
+            "csv_exit": 5768548382626,
+            "readline": 5768548383915,
+            "observe_entry": 5768548384129,
+            "detector_entry": 5768548384253,
+            "detector_return": 5768548384437
+          },
+          "latency_ms": {
+            "cpu_start_to_present_start": 268.8695,
+            "present_start_to_callback": 119.4106,
+            "callback_to_complete7": 0.0063,
+            "complete7_to_dequeue10": 38.4384,
+            "dequeue10_to_csv_entry": 0.0033,
+            "csv_entry_to_csv_exit": 0.0196,
+            "csv_entry_to_readline": 0.1485,
+            "csv_exit_to_readline": 0.1289,
+            "readline_to_observe_entry": 0.0214,
+            "observe_entry_to_detector_entry": 0.0124,
+            "detector_entry_to_detector_return": 0.0184,
+            "cpu_start_to_detector_return": 426.9288
+          }
+        }
+      ],
+      "raw_sha256": "39afe6db14024cb8d4a75cc671231e87763800a3888daaa75651dd5432ffff99",
+      "flush_probe": {
+        "schema_version": 1,
+        "mode": "periodic100",
+        "interval_ms": 100,
+        "run_nonce": "0f61b849b23546ed9646ac67dae63607",
+        "session_name": "20261008T041415Z_python.exe_309855d7",
+        "session_id": "20261008T041415Z_python.exe_309855d7",
+        "presentmon_pid": 19728,
+        "presentmon_creation_filetime": 134359064561906711,
+        "qpc_frequency": 10000000,
+        "status": "completed",
+        "error": null,
+        "startup_readiness": {
+          "ready": true,
+          "wait_ms": 404.73,
+          "timeout_ms": 3000,
+          "poll_interval_ms": 50,
+          "query_attempts": 2,
+          "not_found_responses": 1,
+          "zero_consumer_responses": 0
+        },
+        "skipped_ticks": 0,
+        "initial": {
+          "session_guid": "7B39E189-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "final_before_presentmon_stop": {
+          "session_guid": "7B39E189-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "own_session_loss_free": true,
+        "flush_count": 37,
+        "limits": {
+          "max_active_seconds": 40.0,
+          "max_flush_calls": 350
+        }
+      },
+      "flush_api_duration_ms": {
+        "count": 37,
+        "median": 0.0863,
+        "max": 0.1178
+      },
+      "actual_flush_intervals_ms": {
+        "count": 36,
+        "median": 100.87335,
+        "min": 100.3496,
+        "max": 101.29
+      },
+      "stop_observations": [
+        {
+          "name": "20261008T041415Z_python.exe_309855d7",
+          "returncode": 0,
+          "forced": false,
+          "logger_absent": true,
+          "logger_query": {
+            "found": false,
+            "query_returncode": 0,
+            "recognized_logger_count": 41,
+            "query_stdout_sha256": "ba9621c36c211956d1db59e4a7867dcccec5ac3587c3f5d1d5aa198c4a5e7fdc"
+          }
+        }
+      ],
+      "prestart_acceptance": true,
+      "harness_hashes": {
+        "run_harness.py": "ac04c9fe12eb1ead7b8650c401b7721278611e115cd013b4388718f378edbcd1",
+        "latency_hooks.py": "2098440cf12faf254a88106b8e6972019669fab1451787c3cc5795f8e9e95532",
+        "diagnostic_run_capture.py": "e054ff69d756cbaf9b12fc4058cfd1fedb9b3ba73dd305c4509aa3c72dcf7970",
+        "flush_probe.py": "ea14636b10ab34c4d7cf406df6f409d8fa78f10c620f95c71e430e47078bc520"
+      },
+      "source_hashes": {
+        "collector.py": "b8c5d9adc3611d74860db6729c54ac43c3674620e3a262c772ba3f06b6ffc2ef",
+        "stutter_detector.py": "48c01485d117b2a86248e0dd0d383cc0aeed8aece23ca21a1894d9acd73e0e51",
+        "windows_presentmon.py": "da3df058a2febb4441441edfe84ea8c8479b2027d99bd12a2aeb89a4e3d69e1f"
+      },
+      "start_preflights": [
+        {
+          "session_name": "20261008T041415Z_python.exe_309855d7",
+          "status": "confirmed_absent",
+          "query_return_code": 4201,
+          "run_nonce": "0f61b849b23546ed9646ac67dae63607",
+          "start_returned": true
+        }
+      ],
+      "stop_acceptance": true,
+      "result_persisted": true,
+      "diagnostic_binary_sha256": "881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc"
+    }
+  },
+  "reverse": {
+    "periodic100": {
+      "run": "run-on-periodic100-42ffdbc7f77044239075b71574976e94",
+      "results_pass": true,
+      "checks": {
+        "target_workload_in_interactive_session": true,
+        "live_parser_rows": true,
+        "raw_rows_match_live_count": true,
+        "at_least_one_real_stutter_candidate": true,
+        "every_candidate_matches_raw_csv": true,
+        "wpr_light_saved_etl": true,
+        "valid_qpc_utc_alignment": true,
+        "etw_extraction_completed": true,
+        "candidate_reached_correlation": true,
+        "candidate_latency_sampled": true,
+        "workload_terminated": true,
+        "flush_probe_completed": true,
+        "own_presentmon_session_loss_free": true,
+        "own_presentmon_logger_stopped_normally_and_absent": true,
+        "own_session_name_absent_before_presentmon_start": true,
+        "outer_runner_acceptance_persisted": true
+      },
+      "csv_rows": 210,
+      "strict_matched": 210,
+      "unmatched": [],
+      "duplicates": [],
+      "pm_metadata": {
+        "records_total": 13658,
+        "records_written": 13658,
+        "records_overwritten": 0,
+        "qpc_frequency": 10000000,
+        "events_lost_total": 0,
+        "buffers_lost_total": 0,
+        "overflowed_presents_total": 0
+      },
+      "python_counts": {
+        "total_lines": 212,
+        "line_drops": 0,
+        "event_drops": 0,
+        "retained_bytes": 28437
+      },
+      "summary": {
+        "cpu_start_to_present_start": {
+          "count": 210,
+          "median": 16.41895,
+          "p95": 17.7907,
+          "max": 267.0046,
+          "min": 14.7701
+        },
+        "present_start_to_callback": {
+          "count": 210,
+          "median": 150.94625,
+          "p95": 197.6466,
+          "max": 217.729,
+          "min": 1.776
+        },
+        "callback_to_complete7": {
+          "count": 210,
+          "median": 0.00265,
+          "p95": 0.007,
+          "max": 0.0085,
+          "min": 0.0019
+        },
+        "complete7_to_dequeue10": {
+          "count": 210,
+          "median": 48.56205,
+          "p95": 102.1815,
+          "max": 104.7673,
+          "min": 1.016
+        },
+        "dequeue10_to_csv_entry": {
+          "count": 210,
+          "median": 0.07930000000000001,
+          "p95": 0.2234,
+          "max": 0.3469,
+          "min": 0.0039
+        },
+        "csv_entry_to_csv_exit": {
+          "count": 210,
+          "median": 0.0132,
+          "p95": 0.0418,
+          "max": 0.1298,
+          "min": 0.0067
+        },
+        "csv_entry_to_readline": {
+          "count": 210,
+          "median": 0.13219999999999998,
+          "p95": 0.2837,
+          "max": 0.5461,
+          "min": 0.0391
+        },
+        "csv_exit_to_readline": {
+          "count": 210,
+          "median": 0.1131,
+          "p95": 0.2768,
+          "max": 0.5339,
+          "min": 0.0047
+        },
+        "readline_to_observe_entry": {
+          "count": 210,
+          "median": 0.01125,
+          "p95": 0.0291,
+          "max": 0.3641,
+          "min": 0.0052
+        },
+        "observe_entry_to_detector_entry": {
+          "count": 210,
+          "median": 0.0047,
+          "p95": 0.0123,
+          "max": 0.0238,
+          "min": 0.0025
+        },
+        "detector_entry_to_detector_return": {
+          "count": 210,
+          "median": 0.0059,
+          "p95": 0.0159,
+          "max": 0.0706,
+          "min": 0.0029
+        },
+        "cpu_start_to_detector_return": {
+          "count": 210,
+          "median": 218.4429,
+          "p95": 295.5677,
+          "max": 456.5455,
+          "min": 102.6849
+        }
+      },
+      "hitches": [
+        {
+          "csv_row": 119,
+          "line_ordinal": 120,
+          "process_id": 4388,
+          "thread_id": 32464,
+          "swapchain": 2793620565504,
+          "frame_time_ms": 267.232,
+          "candidate_sequence": 1,
+          "point_counts": {
+            "callback": 1,
+            "complete7": 1,
+            "dequeue10": 1
+          },
+          "ticks": {
+            "cpu_start": 5769393365660,
+            "present_start": 5769396035706,
+            "callback": 5769397200017,
+            "complete7": 5769397200085,
+            "dequeue10": 5769397928758,
+            "csv_entry": 5769397928801,
+            "csv_exit": 5769397929058,
+            "readline": 5769397930619,
+            "observe_entry": 5769397930822,
+            "detector_entry": 5769397930898,
+            "detector_return": 5769397931115
+          },
+          "latency_ms": {
+            "cpu_start_to_present_start": 267.0046,
+            "present_start_to_callback": 116.4311,
+            "callback_to_complete7": 0.0068,
+            "complete7_to_dequeue10": 72.8673,
+            "dequeue10_to_csv_entry": 0.0043,
+            "csv_entry_to_csv_exit": 0.0257,
+            "csv_entry_to_readline": 0.1818,
+            "csv_exit_to_readline": 0.1561,
+            "readline_to_observe_entry": 0.0203,
+            "observe_entry_to_detector_entry": 0.0076,
+            "detector_entry_to_detector_return": 0.0217,
+            "cpu_start_to_detector_return": 456.5455
+          }
+        }
+      ],
+      "raw_sha256": "d281984e24ff7614be4227d500ae1fd01c709e474c1f05e2822ddadcec418412",
+      "flush_probe": {
+        "schema_version": 1,
+        "mode": "periodic100",
+        "interval_ms": 100,
+        "run_nonce": "42ffdbc7f77044239075b71574976e94",
+        "session_name": "20261008T041539Z_python.exe_bd695d76",
+        "session_id": "20261008T041539Z_python.exe_bd695d76",
+        "presentmon_pid": 22052,
+        "presentmon_creation_filetime": 134359065411459021,
+        "qpc_frequency": 10000000,
+        "status": "completed",
+        "error": null,
+        "startup_readiness": {
+          "ready": true,
+          "wait_ms": 370.839,
+          "timeout_ms": 3000,
+          "poll_interval_ms": 50,
+          "query_attempts": 2,
+          "not_found_responses": 1,
+          "zero_consumer_responses": 0
+        },
+        "skipped_ticks": 0,
+        "initial": {
+          "session_guid": "7B39E1BB-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "final_before_presentmon_stop": {
+          "session_guid": "7B39E1BB-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "own_session_loss_free": true,
+        "flush_count": 37,
+        "limits": {
+          "max_active_seconds": 40.0,
+          "max_flush_calls": 350
+        }
+      },
+      "actual_flush_intervals_ms": {
+        "count": 36,
+        "median": 100.7373,
+        "min": 100.2786,
+        "max": 101.3363
+      },
+      "flush_api_duration_ms": {
+        "count": 37,
+        "median": 0.0825,
+        "max": 0.1122
+      },
+      "stop_observations": [
+        {
+          "name": "20261008T041539Z_python.exe_bd695d76",
+          "returncode": 0,
+          "forced": false,
+          "logger_absent": true,
+          "logger_query": {
+            "found": false,
+            "query_returncode": 0,
+            "recognized_logger_count": 41,
+            "query_stdout_sha256": "d86e88f2037826d92e7a8c99b3168eeb757e102fa38cb49c59b6e8f02d61bb36"
+          }
+        }
+      ],
+      "harness_hashes": {
+        "run_harness.py": "ac04c9fe12eb1ead7b8650c401b7721278611e115cd013b4388718f378edbcd1",
+        "latency_hooks.py": "2098440cf12faf254a88106b8e6972019669fab1451787c3cc5795f8e9e95532",
+        "diagnostic_run_capture.py": "e054ff69d756cbaf9b12fc4058cfd1fedb9b3ba73dd305c4509aa3c72dcf7970",
+        "flush_probe.py": "ea14636b10ab34c4d7cf406df6f409d8fa78f10c620f95c71e430e47078bc520"
+      },
+      "source_hashes": {
+        "collector.py": "b8c5d9adc3611d74860db6729c54ac43c3674620e3a262c772ba3f06b6ffc2ef",
+        "stutter_detector.py": "48c01485d117b2a86248e0dd0d383cc0aeed8aece23ca21a1894d9acd73e0e51",
+        "windows_presentmon.py": "da3df058a2febb4441441edfe84ea8c8479b2027d99bd12a2aeb89a4e3d69e1f"
+      },
+      "prestart_acceptance": true,
+      "start_preflights": [
+        {
+          "session_name": "20261008T041539Z_python.exe_bd695d76",
+          "status": "confirmed_absent",
+          "query_return_code": 4201,
+          "run_nonce": "42ffdbc7f77044239075b71574976e94",
+          "start_returned": true
+        }
+      ],
+      "stop_acceptance": true,
+      "result_persisted": true,
+      "diagnostic_binary_sha256": "881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc"
+    },
+    "off": {
+      "run": "run-on-off-f47de073b9a743578d98dec66f9a2e09",
+      "results_pass": true,
+      "checks": {
+        "target_workload_in_interactive_session": true,
+        "live_parser_rows": true,
+        "raw_rows_match_live_count": true,
+        "at_least_one_real_stutter_candidate": true,
+        "every_candidate_matches_raw_csv": true,
+        "wpr_light_saved_etl": true,
+        "valid_qpc_utc_alignment": true,
+        "etw_extraction_completed": true,
+        "candidate_reached_correlation": true,
+        "candidate_latency_sampled": true,
+        "workload_terminated": true,
+        "flush_probe_completed": true,
+        "own_presentmon_session_loss_free": true,
+        "own_presentmon_logger_stopped_normally_and_absent": true,
+        "own_session_name_absent_before_presentmon_start": true,
+        "outer_runner_acceptance_persisted": true
+      },
+      "csv_rows": 210,
+      "strict_matched": 210,
+      "unmatched": [],
+      "duplicates": [],
+      "pm_metadata": {
+        "records_total": 13634,
+        "records_written": 13634,
+        "records_overwritten": 0,
+        "qpc_frequency": 10000000,
+        "events_lost_total": 0,
+        "buffers_lost_total": 0,
+        "overflowed_presents_total": 0
+      },
+      "python_counts": {
+        "total_lines": 212,
+        "line_drops": 0,
+        "event_drops": 0,
+        "retained_bytes": 28647
+      },
+      "summary": {
+        "cpu_start_to_present_start": {
+          "count": 210,
+          "median": 16.45,
+          "p95": 17.848,
+          "max": 267.8087,
+          "min": 14.799
+        },
+        "present_start_to_callback": {
+          "count": 210,
+          "median": 1221.7345500000001,
+          "p95": 1936.6683,
+          "max": 2019.8608,
+          "min": 6.4387
+        },
+        "callback_to_complete7": {
+          "count": 210,
+          "median": 0.0024,
+          "p95": 0.0035,
+          "max": 0.0107,
+          "min": 0.0017
+        },
+        "complete7_to_dequeue10": {
+          "count": 210,
+          "median": 59.87025,
+          "p95": 107.7507,
+          "max": 107.8132,
+          "min": 9.4691
+        },
+        "dequeue10_to_csv_entry": {
+          "count": 210,
+          "median": 0.3316,
+          "p95": 0.9194,
+          "max": 1.081,
+          "min": 0.0081
+        },
+        "csv_entry_to_csv_exit": {
+          "count": 210,
+          "median": 0.0069,
+          "p95": 0.0264,
+          "max": 0.3661,
+          "min": 0.0061
+        },
+        "csv_entry_to_readline": {
+          "count": 210,
+          "median": 0.56525,
+          "p95": 1.0958,
+          "max": 1.2761,
+          "min": 0.0414
+        },
+        "csv_exit_to_readline": {
+          "count": 210,
+          "median": 0.55385,
+          "p95": 1.0812,
+          "max": 1.2628,
+          "min": 0.0047
+        },
+        "readline_to_observe_entry": {
+          "count": 210,
+          "median": 0.0065,
+          "p95": 0.022,
+          "max": 0.0508,
+          "min": 0.0049
+        },
+        "observe_entry_to_detector_entry": {
+          "count": 210,
+          "median": 0.003,
+          "p95": 0.0105,
+          "max": 0.0183,
+          "min": 0.0023
+        },
+        "detector_entry_to_detector_return": {
+          "count": 210,
+          "median": 0.0038,
+          "p95": 0.0148,
+          "max": 0.0438,
+          "min": 0.0027
+        },
+        "cpu_start_to_detector_return": {
+          "count": 210,
+          "median": 1291.1442,
+          "p95": 2022.2898,
+          "max": 2144.1677,
+          "min": 83.5081
+        }
+      },
+      "hitches": [
+        {
+          "csv_row": 119,
+          "line_ordinal": 120,
+          "process_id": 27156,
+          "thread_id": 37648,
+          "swapchain": 1719960788080,
+          "frame_time_ms": 269.4791,
+          "candidate_sequence": 1,
+          "point_counts": {
+            "callback": 1,
+            "complete7": 1,
+            "dequeue10": 1
+          },
+          "ticks": {
+            "cpu_start": 5769512585926,
+            "present_start": 5769515264013,
+            "callback": 5769528948884,
+            "complete7": 5769528948908,
+            "dequeue10": 5769530025514,
+            "csv_entry": 5769530028373,
+            "csv_exit": 5769530028442,
+            "readline": 5769530039523,
+            "observe_entry": 5769530039576,
+            "detector_entry": 5769530039601,
+            "detector_return": 5769530039725
+          },
+          "latency_ms": {
+            "cpu_start_to_present_start": 267.8087,
+            "present_start_to_callback": 1368.4871,
+            "callback_to_complete7": 0.0024,
+            "complete7_to_dequeue10": 107.6606,
+            "dequeue10_to_csv_entry": 0.2859,
+            "csv_entry_to_csv_exit": 0.0069,
+            "csv_entry_to_readline": 1.115,
+            "csv_exit_to_readline": 1.1081,
+            "readline_to_observe_entry": 0.0053,
+            "observe_entry_to_detector_entry": 0.0025,
+            "detector_entry_to_detector_return": 0.0124,
+            "cpu_start_to_detector_return": 1745.3799
+          }
+        }
+      ],
+      "raw_sha256": "a5ed591b8be7fcf38ebc749abbf6e50e6f92b467ea659a6312f69977f2e4e9a5",
+      "flush_probe": {
+        "schema_version": 1,
+        "mode": "off",
+        "interval_ms": null,
+        "run_nonce": "f47de073b9a743578d98dec66f9a2e09",
+        "session_name": "20261008T041552Z_python.exe_98f460d1",
+        "session_id": "20261008T041552Z_python.exe_98f460d1",
+        "presentmon_pid": 33780,
+        "presentmon_creation_filetime": 134359065530456645,
+        "qpc_frequency": 10000000,
+        "status": "off_completed",
+        "error": null,
+        "startup_readiness": {
+          "ready": true,
+          "wait_ms": 404.292,
+          "timeout_ms": 3000,
+          "poll_interval_ms": 50,
+          "query_attempts": 2,
+          "not_found_responses": 1,
+          "zero_consumer_responses": 0
+        },
+        "skipped_ticks": 0,
+        "initial": {
+          "session_guid": "7B39E1CC-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "final_before_presentmon_stop": {
+          "session_guid": "7B39E1CC-C245-11F1-916D-C8A3E87FC7B0",
+          "trace_handle": 46,
+          "log_file_mode": 138412288,
+          "events_lost": 0,
+          "buffers_lost": 0
+        },
+        "own_session_loss_free": true,
+        "flush_count": 0,
+        "limits": {
+          "max_active_seconds": 40.0,
+          "max_flush_calls": 350
+        }
+      },
+      "actual_flush_intervals_ms": {
+        "count": 0,
+        "median": null,
+        "min": null,
+        "max": null
+      },
+      "flush_api_duration_ms": {
+        "count": 0,
+        "median": null,
+        "max": null
+      },
+      "stop_observations": [
+        {
+          "name": "20261008T041552Z_python.exe_98f460d1",
+          "returncode": 0,
+          "forced": false,
+          "logger_absent": true,
+          "logger_query": {
+            "found": false,
+            "query_returncode": 0,
+            "recognized_logger_count": 41,
+            "query_stdout_sha256": "f7e303a39486e7dbd57d61dc6fc3a017c5f9ddac6f73e7bdd65bb871e5359d0f"
+          }
+        }
+      ],
+      "harness_hashes": {
+        "run_harness.py": "ac04c9fe12eb1ead7b8650c401b7721278611e115cd013b4388718f378edbcd1",
+        "latency_hooks.py": "2098440cf12faf254a88106b8e6972019669fab1451787c3cc5795f8e9e95532",
+        "diagnostic_run_capture.py": "e054ff69d756cbaf9b12fc4058cfd1fedb9b3ba73dd305c4509aa3c72dcf7970",
+        "flush_probe.py": "ea14636b10ab34c4d7cf406df6f409d8fa78f10c620f95c71e430e47078bc520"
+      },
+      "source_hashes": {
+        "collector.py": "b8c5d9adc3611d74860db6729c54ac43c3674620e3a262c772ba3f06b6ffc2ef",
+        "stutter_detector.py": "48c01485d117b2a86248e0dd0d383cc0aeed8aece23ca21a1894d9acd73e0e51",
+        "windows_presentmon.py": "da3df058a2febb4441441edfe84ea8c8479b2027d99bd12a2aeb89a4e3d69e1f"
+      },
+      "prestart_acceptance": true,
+      "start_preflights": [
+        {
+          "session_name": "20261008T041552Z_python.exe_98f460d1",
+          "status": "confirmed_absent",
+          "query_return_code": 4201,
+          "run_nonce": "f47de073b9a743578d98dec66f9a2e09",
+          "start_returned": true
+        }
+      ],
+      "stop_acceptance": true,
+      "result_persisted": true,
+      "diagnostic_binary_sha256": "881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc"
+    }
+  }
+}

@@ -519,3 +519,24 @@ remain unchanged. Independent6.1-sol/medium review reaggregated main report
 from actual Raw with full JSON equality and found no blocker/major/minor.
 Main reran all5 diagnostic tests successfully. Product/peers remain unchanged;
 existing-peer counterfactual intervention still awaits explicit approval.
+
+
+## 2026-10-08 04:16 UTC — own-session flush delivery comparison
+
+Main Windows comparisons in both orders pass13 inner checks and outer
+prestart/normalstop/loggerabsence persistence gates:4 runs each210 exact rows,
+zero PM event/buffer/overflow/ring/Python loss. Callback medians OFF1216.78275/
+1221.73455ms vs ON152.2559/150.94625ms; hitch total1738.6876/1745.3799ms vs
+426.9288/456.5455ms (frame spans267–269ms included). Each ON has37 FLUSH calls,
+actual median100.87335/100.7373ms. This supports a substantial ETW buffer
+delivery contribution, not unique default-timer causation or game overhead
+acceptance. Earlier output tails are not explained by this new result.
+Exact same binary/source/hooks in all arms; ON also executes periodic safety
+guards. Product/peer configuration remains unchanged. Compact report:
+[flush-delivery](etw-attribution-20261007/flush-delivery/README.md).
+Raw/source versions/failed attempts are retained in ignored artifacts and Windows.
+Initial readiness4201 and output-buffer FLUSH234 were diagnostic failures,
+fixed before the four accepted runs. Focused22 tests pass; Windows compiler
+case skips, native ABI/QPC/hash passes. Final6.1-sol/medium review independently
+reaggregates all4 full reports with exact equality, verifies all16 saved checks,
+Raw/input hashes and normal cleanup; no blocker/major/minor.

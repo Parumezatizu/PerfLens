@@ -34,6 +34,10 @@ ETWセッションが他の通常セッションへ欠落を波及させる仕�
 元データと診断入力は `artifacts/same-run-latency-20261008/`、Windows側は
 `C:\PerfLens-E2E\investigation\same-run-latency-20261008` に保存しています。
 
+さらにETWのバッファ送出を診断用に約100ms間隔で促す比較を、実行順を逆にしても確認しました。全4回でCSV210行・イベント損失0・正常終了です。イベント到達の中央値は通常の約1.22秒から約0.15秒、引っ掛かりの処理開始から検出までは約1.74秒から約0.43～0.46秒になりました。この合計には約267～269msのフレーム処理自体も含まれます。ETWのバッファ送出待ちが大きく寄与する証拠ですが、唯一の原因や実ゲームでの追加負荷までは確定していません。製品にはまだ組み込んでいません。成果物は `artifacts/flush-delivery-20261008/`、Windowsは `C:\PerfLens-E2E\investigation\flush-delivery-20261008-revision3` です。
+
+GitHub保存先は非公開の [Parumezatizu/PerfLens](https://github.com/Parumezatizu/PerfLens)、ブランチは `master` です。既存履歴を保持した通常Pushが完了しています。
+
 ETWの独立セッション設定を加えたReleaseビルドでは、当初の2回ともCSV出力が
 復活しました。隔離したPerfLensの実機試験も11項目すべて通過し、206行と
 約267ミリ秒のスタッター候補を記録しました。元の同梱PresentMonはまだ

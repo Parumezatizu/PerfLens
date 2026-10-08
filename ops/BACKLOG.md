@@ -35,10 +35,16 @@ starting point when no human decision is required.
   hitch1,809.272ms includes266.9872ms CPU span and1,510.9257ms callback-before
   delivery. Other processing/output tails persist; unique flush cause remains
   unproven. Independent6.1-sol/medium review has no blocker/major/minor.
+  New own-session periodic FLUSH comparison passes in both orders:4 runs each
+  210 strict rows/loss0/normalstop/loggerabsence; callback median1.217/1.222s
+  OFF vs0.152/0.151s ON, hitch total1.739/1.745s vs0.427/0.457s. ETW buffer
+  delivery contributes substantially; unique timer causation/older tails remain
+  unproven. Diagnostic22 tests and final6.1-sol/medium evidence review pass.
   Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
-  needs OS-floor and package gates; delay attribution must distinguish
-  CPUStartQPC from Present start and remains a same-run instrumentation task; offline replay now matches269 rows and CSV SHA. Evidence:
+  needs OS-floor and package gates; remaining older output-tail attribution
+  and real-game overhead need separate validation. CPUStartQPC is distinct from
+  Present start; offline replay now matches269 rows and CSV SHA. Evidence:
   [ETW-ATTRIBUTION-2026-10-07.md](investigations/ETW-ATTRIBUTION-2026-10-07.md).
   Earlier investigation history: continue read-only investigation of
   which active peer session/provider can explain the standard realtime loss.

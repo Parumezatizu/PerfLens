@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 23:03 UTC / October 8 08:03 JST): direct event19 and
+Latest checkpoint (2026-10-08 04:16 UTC / October 8 13:16 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -76,8 +76,22 @@ and large generated files are excluded; scan limits are documented in
 `docs/GITHUB_WORKFLOW.md`. Subsequent reviewed checkpoints may be normally pushed.
 Use Luna/max for routine investigation and implementation. New Sol agents use
 medium or lower, with6.1-sol/medium retained for independent final evaluation.
-A Luna read-only source investigation is preparing the smallest next delivery
-latency comparison; product and existing peer sessions remain unchanged.
+Luna prepared a bounded own-session FLUSH diagnostic; main Windows comparison
+passed in both orders,4 runs/210 strict rows each/zero loss and drops/normal
+stop/logger absence. Callback medians OFF1,216.8/1,221.7ms vs ON152.3/150.9ms;
+hitch total OFF1,738.7/1,745.4ms vs ON426.9/456.5ms. This strongly supports
+ETW buffer delivery as a substantial contributor, not unique FlushTimer causation.
+Periodic safety guards add workload; older processing/output tails are not explained.
+22 diagnostic tests and native Windows ABI/QPC pass (one Windows compiler skip);
+code review and final6.1-sol/medium evidence review have no blocker/major/minor.
+Independent temporary-copy reaggregation matches all4 full phase reports;
+all16 persisted checks, exact inputs and Raw hashes match. Compact report:
+`investigations/etw-attribution-20261007/flush-delivery/`; persistent Raw/inputs:
+`artifacts/flush-delivery-20261008/`; Windows successful base ends revision3.
+Startup4201 and FLUSH234 diagnostic failures are preserved separately.
+Product and existing peer sessions remain unchanged. A resume read-only snapshot
+at03:50UTC reports old DWM name consumer0/loss819,797,014; RSX not enumerated.
+Current xperf LoggerId29 differs from earlier snapshot; never reuse old fingerprint.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 
