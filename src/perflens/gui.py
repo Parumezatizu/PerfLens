@@ -157,6 +157,12 @@ def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
     if outcome.source_etl_artifact_id:
         lines.append(f"入力ETL Artifact: {outcome.source_etl_artifact_id}")
     if outcome.candidates:
+        confidence_labels = {
+            "high": "高",
+            "medium": "中",
+            "low": "低",
+            "unknown": "不明",
+        }
         for candidate in outcome.candidates[:5]:
             try:
                 start = candidate.start_rel_ns / 1_000_000_000
@@ -164,9 +170,13 @@ def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
                 interval = f"{start:.3f}–{stop:.3f} s"
             except (OverflowError, TypeError, ValueError):
                 interval = "時刻不明"
+            product_confidence = confidence_labels.get(candidate.product_confidence, "不明")
+            if candidate.product_confidence == "unknown":
+                product_confidence += "（分類保留）" if candidate.withheld else "（原因未特定）"
             line = (
                 f"• {candidate.category} (analyzer {candidate.analyzer_category}), "
-                f"{interval}, 確信度 {candidate.confidence}"
+                f"{interval}, 製品分類確信度 {product_confidence}、"
+                f"解析器出力の確信度 {confidence_labels.get(candidate.analyzer_confidence, '不明')}"
             )
             evidence = [
                 _ETL_EVIDENCE_LABELS[code]

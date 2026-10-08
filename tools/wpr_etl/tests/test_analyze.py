@@ -1103,6 +1103,10 @@ def test_semantically_invalid_dpc_marks_input_incomplete_without_changing_cli_ou
     assert "dpc_isr.jsonl.gz" in status.incomplete_files
     assert any("Ignored 1 DPC/ISR interval fragment" in warning for warning in status.warnings)
     assert {candidate.category for candidate in candidates} >= {"A", "F", "G"}
+    analyzer_by_category = {candidate.category: candidate for candidate in result.candidates}
+    assert analyzer_by_category["A"].confidence == "high"
+    assert analyzer_by_category["F"].confidence == "low"
+    assert analyzer_by_category["G"].confidence == "high"
     expected_sha256 = {
         "cause_summary.csv": "8f9a29c659441bc332949587798674c603bd5d4484cb567613ecb3f0d675a65c",
         "event_windows.csv": "0721cd4787fdeef8e8dd10705e3dce8bd412ea3cccade7b5fbdaba1713f93e85",
@@ -1184,11 +1188,21 @@ def test_product_withholds_negative_dpc_evidence_but_keeps_observed_g_with_limit
     for category in ("A", "F"):
         candidate = by_analyzer_category[category]
         assert candidate.category == "unknown"
+        assert candidate.product_confidence == "unknown"
         assert any(item.reason_code == "negative_evidence_incomplete" for item in candidate.withheld)
+    assert by_analyzer_category["A"].analyzer_confidence == "high"
+    assert by_analyzer_category["F"].analyzer_confidence == "low"
     positive_g = by_analyzer_category["G"]
     assert positive_g.category == "G"
     assert "dpc_isr" in positive_g.evidence_codes
     assert positive_g.withheld == ()
+    assert positive_g.analyzer_confidence == "high"
+    assert positive_g.product_confidence == "medium"
+    assert by_analyzer_category["unknown"].product_confidence == "unknown"
+    surviving_mixed = by_analyzer_category["mixed:C+D"]
+    assert surviving_mixed.category == "mixed:C+D"
+    assert surviving_mixed.analyzer_confidence == "medium"
+    assert surviving_mixed.product_confidence == "medium"
     assert _raw_hashes(raw_dir) == before
 
 

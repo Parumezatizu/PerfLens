@@ -2,6 +2,24 @@
 
 ## Unreleased
 
+- Reproduced and fixed the additional #17 review finding that product evidence
+  gates could change a category while leaving the analyzer's confidence
+  attached to the result. The DTO now keeps `confidence` as analyzer
+  confidence and adds `product_confidence` for the final product category;
+  unknown/withheld categories use unknown product confidence, fully supported
+  categories retain analyzer confidence, and partially withheld mixed results
+  or observed G with incomplete DPC input cap high product confidence at
+  medium. The GUI labels these meanings separately. Product Artifact schema/
+  producer advanced from v2 to v3, so v2 results are retained in history but
+  reanalyzed; cache validation rejects missing quality rows and G when DPC is
+  missing or empty. Regression coverage includes A/F, G, unknown, mixed,
+  analyzer confidence, history reuse, old v2 artifacts, DTO positional
+  compatibility, and GUI presentation. Final Linux validation: root suite 543
+  passed / 2 skipped, ETL/CLI suite 34 passed, combined suite 577 passed / 2
+  skipped (579 collected); package consistency, `compileall`, and diff checks
+  pass. Independent Luna review found no blocker, major, or minor issue.
+  Changes are ready for normal commit/push; Issues #16 and #17 remain open.
+
 - Reproduced and fixed the two independent review findings on Issue #17. The
   shared ETL analyzer now records semantically rejected DPC/ISR fragments as
   incomplete input quality after legacy candidate classification, preserving

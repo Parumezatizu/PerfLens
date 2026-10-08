@@ -10,6 +10,35 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-08 22:27 UTC / October 9 07:27 JST): At intake,
+the worktree was clean and local `master` matched fetched `origin/master` at
+`cbb34bb`. Approved Issues #12, #16, and #17 remain open. The current P0 ETW
+peer-attribution investigation was not interrupted. The additional independent
+review on #17 comment `6070115691` reproduced against the mixed valid/invalid
+DPC fixture: the shared analyzer returned A/high, F/low, and G/high; product
+gates withheld A/F but exposed the copied analyzer confidence as though it
+described the final classification, and retained G/high with incomplete DPC
+input.
+
+The DTO now preserves `confidence` as the shared analyzer's value and adds
+`product_confidence` for the final product classification. Withheld/unknown
+product results use unknown product confidence; fully supported results retain
+the analyzer value; a partially withheld mixed result or observed G with an
+incomplete DPC stream caps high product confidence at medium. The GUI names
+both values separately. Product Artifact schema/producer v3 invalidates v2
+results for reanalysis while retaining old artifacts in history; v3 reuse
+requires the complete quality-row set and rejects G if DPC quality is missing
+or empty. The old positional DTO constructor remains valid.
+
+Final Linux gates pass: root suite 543 passed / 2 skipped, ETL/CLI suite 34
+passed, and default combined suite 577 passed / 2 skipped (579 collected).
+Windows package consistency, `compileall`, and `git diff --check` pass. CLI
+five-output golden hashes and Raw fixture hashes remain unchanged. Independent
+Luna review found no blocker, major, or minor issue. Implementation is ready
+for normal commit/push and Issue reporting. No real-game/WPR test, ETW/session,
+DWM/RSX/vendor, service, or security-policy change was performed; the active
+P0 remains untouched. Issues #16 and #17 remain open.
+
 Latest checkpoint (2026-10-08 15:33 UTC / October 9 00:33 JST): Started from
 clean `master` at `f402cfe`, fetched `origin`, and reviewed `AGENTS.md`, the
 design/quality/state/backlog documents, and the current comments on approved

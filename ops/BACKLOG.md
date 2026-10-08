@@ -128,8 +128,18 @@ starting point when no human decision is required.
   summaries. The #17 input-quality fix also makes semantically rejected DPC
   intervals visible to product quality; negative-evidence A/F are withheld,
   while a surviving observed G remains with an incomplete-input limitation.
-  Product result schema v2 prevents stale v1 artifacts from being treated as
-  current. Focused Linux tests pass; a saved 16 MiB Windows ETL completed
+  The #17 confidence review found that a withheld category could retain the
+  analyzer's confidence as though it described the final classification. The
+  DTO now preserves `confidence` as the analyzer value and adds
+  `product_confidence` for the gated product result. Withheld results use
+  unknown product confidence; fully supported results retain their confidence;
+  partially withheld mixed results and observed G with incomplete DPC input
+  cap high product confidence at medium. The GUI labels both values. Product
+  schema/producer v3 prevents stale v2 artifacts from being treated as current
+  while preserving old artifacts in history. V3 cache validation requires all
+  quality rows and rejects G when DPC is missing or empty. Linux root suite:
+  543 passed / 2 skipped; ETL suite: 34 passed; combined suite: 577 passed / 2
+  skipped. Focused Linux tests pass; a saved 16 MiB Windows ETL completed
   extraction, product persistence, and history reuse with the existing local
   extractor. The Windows fixture is not real-game acceptance. The old analyzer
   failed on the 175 MiB export under 6 GiB and 8 GiB address-space caps while
@@ -172,10 +182,18 @@ starting point when no human decision is required.
   legacy CLI hashes/classifications, and default pytest discovery now collects
   both test directories. A product fixture verifies A/F withholding, valid
   observed G retention with `input_quality_incomplete`, and v1-artifact
-  invalidation without deleting history. Current Linux counts: root suite 537
-  passed / 2 skipped; ETL suite 34 passed; combined default gate 571 passed / 2
-  skipped (573 collected). Package consistency, compileall, and diff check pass.
-  Independent review found no blocker or major issue. Other retained
+  invalidation without deleting history. The additional review in comment
+  `6070115691` reproduced analyzer confidence persisting after product gates
+  withheld A/F and showed G/high with incomplete DPC input. The product DTO
+  now separates analyzer `confidence` from `product_confidence`; product
+  unknown uses unknown confidence, fully supported classifications retain
+  confidence, and partial mixed/G evidence caps a high product value at
+  medium. The GUI labels both values. Schema/producer v3 forces v2 artifact
+  reanalysis without deleting history; cache validation rejects missing
+  quality rows and G with missing/empty DPC. Final Linux counts: root suite
+  543 passed / 2 skipped; ETL suite 34 passed; combined default gate 577 passed
+  / 2 skipped (579 collected). Package consistency, compileall, and diff check
+  pass. Independent Luna review found no blocker, major, or minor issue. Other retained
   event/timeline/result collections still scale with input or output size, and
   SQLite page limits are not an OS disk quota. Existing product limits remain
   unchanged. See

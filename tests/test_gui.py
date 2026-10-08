@@ -48,6 +48,8 @@ def test_etl_summary_handles_unrepresentably_large_event_times() -> None:
         category="unknown",
         analyzer_category="unknown",
         confidence="low",
+        analyzer_confidence="low",
+        product_confidence="unknown",
         evidence_codes=(),
         withheld=(),
     )
@@ -63,6 +65,34 @@ def test_etl_summary_handles_unrepresentably_large_event_times() -> None:
     summary = gui._etl_analysis_summary(outcome)
 
     assert "時刻不明" in summary
+
+
+def test_etl_summary_separates_product_confidence_from_analyzer_hypothesis() -> None:
+    candidate = SimpleNamespace(
+        start_rel_ns=1_000_000_000,
+        stop_rel_ns=2_000_000_000,
+        category="unknown",
+        analyzer_category="A",
+        confidence="high",
+        analyzer_confidence="high",
+        product_confidence="unknown",
+        evidence_codes=("thread_one_lcpu",),
+        withheld=(SimpleNamespace(category="A", reason_code="negative_evidence_incomplete"),),
+    )
+    outcome = SimpleNamespace(
+        status="analyzed",
+        reason_code=None,
+        source_etl_artifact_id=None,
+        candidates=(candidate,),
+        input_quality=(),
+        limitation_codes=("candidate_only", "input_quality_incomplete"),
+    )
+
+    summary = gui._etl_analysis_summary(outcome)
+
+    assert "製品分類確信度 不明（分類保留）" in summary
+    assert "解析器出力の確信度 高" in summary
+    assert "未提示の分類: A" in summary
 
 
 def test_save_summary_json_uses_raw_free_export_and_protects_local_roots(monkeypatch, tmp_path: Path) -> None:

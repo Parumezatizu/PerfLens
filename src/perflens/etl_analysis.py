@@ -32,8 +32,8 @@ from .etl_analysis_core import (
 
 
 ETL_ANALYSIS_FORMAT = "perflens.etl-analysis"
-ETL_ANALYSIS_SCHEMA_VERSION = "2"
-ETL_ANALYSIS_PRODUCER = "perflens-etl-analysis-v2"
+ETL_ANALYSIS_SCHEMA_VERSION = "3"
+ETL_ANALYSIS_PRODUCER = "perflens-etl-analysis-v3"
 
 _COVERAGE_STATUSES = frozenset({"complete", "partial", "unknown"})
 _LOSS_STATUSES = frozenset({"verified_zero", "loss_detected", "unknown"})
@@ -193,6 +193,13 @@ class EtlWithheldClassification:
 
 @dataclass(frozen=True, slots=True)
 class EtlAnalysisCandidate:
+    """Product classification and both confidence meanings for one candidate.
+
+    ``confidence`` retains its existing meaning: the shared analyzer's
+    confidence in its hypothesis. ``product_confidence`` reflects the final
+    product category after evidence-completeness gates.
+    """
+
     candidate_id: str
     start_rel_ns: int
     stop_rel_ns: int
@@ -201,6 +208,13 @@ class EtlAnalysisCandidate:
     confidence: str
     evidence_codes: tuple[str, ...]
     withheld: tuple[EtlWithheldClassification, ...] = ()
+    product_confidence: str = "unknown"
+
+    @property
+    def analyzer_confidence(self) -> str:
+        """Explicit alias for the backwards-compatible analyzer confidence."""
+
+        return self.confidence
 
 
 @dataclass(frozen=True, slots=True)
@@ -600,6 +614,34 @@ def _parse_categories(value: str) -> tuple[str, ...]:
     return ()
 
 
+_CONFIDENCE_RANK = {"low": 0, "medium": 1, "high": 2}
+
+
+def _product_confidence(
+    analyzer_confidence: str,
+    category: str,
+    withheld: tuple[EtlWithheldClassification, ...],
+    dpc_status: str,
+) -> str:
+    """Return confidence in the final, product-approved category.
+
+    A withheld/unknown result has no product-approved cause. When only some
+    mixed components survive, or a G result comes from a partial DPC stream,
+    preserve analyzer confidence but cap product confidence at medium because
+    the available evidence cannot rule out competing causes.
+    """
+
+    if category == "unknown" or analyzer_confidence == "unknown":
+        return "unknown"
+    categories = _parse_categories(category)
+    partially_supported = bool(withheld) or (
+        "G" in categories and dpc_status == "incomplete"
+    )
+    if partially_supported and _CONFIDENCE_RANK[analyzer_confidence] > _CONFIDENCE_RANK["medium"]:
+        return "medium"
+    return analyzer_confidence
+
+
 def _gate_component(
     category: str,
     evidence: frozenset[str],
@@ -732,6 +774,12 @@ def _product_candidates(
             ),
             category=category,
             confidence=item.confidence,
+            product_confidence=_product_confidence(
+                item.confidence,
+                category,
+                tuple(withheld),
+                file_quality["dpc_isr.jsonl.gz"].status,
+            ),
             evidence_codes=evidence,
             withheld=tuple(withheld),
         ))
@@ -761,6 +809,7 @@ def _candidate_payload(candidates: tuple[EtlAnalysisCandidate, ...]) -> list[dic
             "analyzer_category": item.analyzer_category,
             "category": item.category,
             "confidence": item.confidence,
+            "product_confidence": item.product_confidence,
             "evidence_codes": list(item.evidence_codes),
             "withheld": [
                 {"category": withheld.category, "reason_code": withheld.reason_code}
@@ -911,6 +960,25 @@ def _decode_artifact(
                 parse_failure_count=parse_failure_count,
             ))
         candidates = tuple(_candidate_from_payload(item) for item in candidates_raw)
+        if tuple(item.filename for item in quality) != _KNOWN_FILES:
+            return None
+        dpc_status = quality[_KNOWN_FILES.index("dpc_isr.jsonl.gz")].status
+        if any(
+            "G" in _parse_categories(candidate.category)
+            and dpc_status not in {"available", "incomplete"}
+            for candidate in candidates
+        ):
+            return None
+        if any(
+            candidate.product_confidence != _product_confidence(
+                candidate.analyzer_confidence,
+                candidate.category,
+                candidate.withheld,
+                dpc_status,
+            )
+            for candidate in candidates
+        ):
+            return None
         if any(not isinstance(code, str) or not _CANDIDATE_ID.fullmatch(code) for code in limitations_raw):
             return None
     except (KeyError, TypeError, ValueError):
@@ -936,6 +1004,7 @@ def _candidate_from_payload(item: object) -> EtlAnalysisCandidate:
     analyzer_category = item.get("analyzer_category")
     category = item.get("category")
     confidence = item.get("confidence")
+    product_confidence = item.get("product_confidence")
     if (
         not isinstance(candidate_id, str)
         or not _CANDIDATE_ID.fullmatch(candidate_id)
@@ -944,6 +1013,7 @@ def _candidate_from_payload(item: object) -> EtlAnalysisCandidate:
         or not isinstance(category, str)
         or category not in _CATEGORIES | {"unknown"} and not _parse_categories(category)
         or confidence not in {"high", "medium", "low", "unknown"}
+        or product_confidence not in {"high", "medium", "low", "unknown"}
     ):
         raise ValueError("candidate payload is invalid")
     start, stop = item.get("start_rel_ns"), item.get("stop_rel_ns")
@@ -968,14 +1038,15 @@ def _candidate_from_payload(item: object) -> EtlAnalysisCandidate:
             raise ValueError("candidate payload is invalid")
         withheld.append(EtlWithheldClassification(entry["category"], entry["reason_code"]))
     return EtlAnalysisCandidate(
-        candidate_id,
-        start,
-        stop,
-        analyzer_category,
-        category,
-        confidence,
-        tuple(evidence),
-        tuple(withheld),
+        candidate_id=candidate_id,
+        start_rel_ns=start,
+        stop_rel_ns=stop,
+        analyzer_category=analyzer_category,
+        category=category,
+        confidence=confidence,
+        evidence_codes=tuple(evidence),
+        withheld=tuple(withheld),
+        product_confidence=product_confidence,
     )
 
 

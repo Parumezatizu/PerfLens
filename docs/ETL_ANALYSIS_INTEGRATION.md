@@ -62,13 +62,39 @@ engine or a replacement for the legacy session JSON.
 The shared analyzer keeps its existing category values (`A`–`G`, `mixed`, or
 `unknown`) and confidence rules for the standalone CLI. The product wrapper
 also reports evidence quality for each required input as `available`,
-`partial`, or `unavailable`; these quality labels do not replace the analyzer's
-cause category. A product-facing category may be withheld as `unknown` when the
-required evidence contract is not met. All categories remain candidates, not
-proof of root cause. Missing, empty, malformed, incomplete, or out-of-window
-inputs cannot count as negative evidence. In particular, an empty TraceProcessing
-output file means that the category supplied no observations; it does not prove
-that the provider was enabled and quiet.
+`missing`, `empty`, or `incomplete`; these quality labels do not replace the
+analyzer's cause category. A product-facing category may be withheld as
+`unknown` when the required evidence contract is not met. All categories
+remain candidates, not proof of root cause. Missing, empty, malformed,
+incomplete, or out-of-window inputs cannot count as negative evidence. In
+particular, an empty TraceProcessing output file means that the category
+supplied no observations; it does not prove that the provider was enabled and
+quiet.
+
+The result distinguishes two ordinal confidence values. `confidence` remains
+the shared analyzer's confidence in its un-gated hypothesis for compatibility;
+`analyzer_confidence` is an explicit DTO alias for that value. The product's
+`product_confidence` applies these rules after its evidence gates:
+
+- A product category of `unknown` has product confidence `unknown`, including
+  when the analyzer returned a high-confidence category that was withheld.
+- A fully supported category retains the analyzer's confidence. Unrelated
+  incomplete inputs do not lower an otherwise supported category.
+- If a mixed analyzer result has one or more components withheld while another
+  component remains supported, product confidence is capped at `medium`.
+- A supported G result backed by a semantically incomplete DPC/ISR input is
+  capped at `medium`: the observed interval remains positive evidence, while
+  the partial stream cannot rule out competing causes.
+- Analyzer confidence is preserved in each case so the source analyzer output
+  remains auditable; it is never presented as product confidence.
+
+The GUI labels product-classification confidence and confidence in the
+analyzer's original output separately, including when that original output is
+`unknown`. Product ETL Artifact schema/producer v3 persists both
+values and validates their relation on reuse. Schema v2 artifacts are retained
+in Run history but are not reused after this meaning change; reanalysis writes
+a v3 result. The shared analyzer result/API, CLI category rules, and five
+standalone output artifacts remain unchanged.
 
 | Rule | Existing analyzer evidence | Stutter Light boundary | Product behavior when evidence is insufficient |
 | --- | --- | --- | --- |
@@ -120,7 +146,8 @@ assuming that a selected profile guarantees all providers or fields.
   ID and SHA-256, TraceProcessing export/schema version, WPR profile, input
   categories and missing/empty/incomplete status, timestamp basis, coverage and
   loss quality, extractor parse-failure counters from its metadata when
-  present, and the analyzer's confidence and limitations.
+  present, both analyzer and product confidence values, and the analyzer's
+  limitations.
 - Existing circular Memory ETL coverage remains `unknown`. First/last exported
   event timestamps and session start/stop do not establish a continuous
   retained interval. No absent event or rule may be reported as counterevidence

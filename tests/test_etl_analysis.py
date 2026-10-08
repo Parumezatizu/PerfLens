@@ -14,8 +14,11 @@ from perflens.domain import Artifact, Run
 from perflens.etl_analysis import (
     ETL_ANALYSIS_FORMAT,
     ETL_ANALYSIS_SCHEMA_VERSION,
+    EtlAnalysisCandidate,
     EtlAnalysisLimits,
     EtlAnalysisService,
+    _artifact_for_payload,
+    _decode_artifact,
 )
 from perflens.etl_analysis_core import (
     ANALYSIS_RESULT_SCHEMA_VERSION,
@@ -106,6 +109,8 @@ def _result(
     category: str = "unknown",
     evidence: tuple[str, ...] = (),
     *,
+    confidence: str = "medium",
+    incomplete_files: tuple[str, ...] = (),
     warnings: tuple[str, ...] = ("private path /secret/warning",),
     schema_version: int = ANALYSIS_RESULT_SCHEMA_VERSION,
     timestamp_basis: str = "etl_relative_ns",
@@ -116,13 +121,13 @@ def _result(
         analysis_version=ANALYSIS_VERSION,
         timestamp_basis=timestamp_basis,
         options=AnalysisOptions(),
-        candidates=(AnalysisCandidate("E000001", 100, 200, category, "medium", evidence),),
+        candidates=(AnalysisCandidate("E000001", 100, 200, category, confidence, evidence),),
         quality=AnalysisInputQuality(
             files_seen=tuple((name, 1) for name in names if name != "metadata.json"),
             malformed_rows=(),
             missing_files=(),
             empty_files=(),
-            incomplete_files=(),
+            incomplete_files=incomplete_files,
             warnings=warnings,
         ),
     )
@@ -160,10 +165,24 @@ def _raw_fingerprint(root: Path) -> str:
     return digest.hexdigest()
 
 
-def _analyze(tmp_path: Path, category: str, evidence: tuple[str, ...], *, coverage="unknown", loss="unknown", omit=(), empty=()):
+def _analyze(
+    tmp_path: Path,
+    category: str,
+    evidence: tuple[str, ...],
+    *,
+    analyzer_confidence: str = "medium",
+    incomplete_files: tuple[str, ...] = (),
+    coverage="unknown",
+    loss="unknown",
+    omit=(),
+    empty=(),
+):
     store, run, source = _run_store(tmp_path)
     raw = _raw_export(tmp_path / "raw", omit=omit, empty=empty)
-    outcome = _service(store, _result(category, evidence)).analyze_export(
+    outcome = _service(
+        store,
+        _result(category, evidence, confidence=analyzer_confidence, incomplete_files=incomplete_files),
+    ).analyze_export(
         run.run_id,
         source,
         raw,
@@ -173,6 +192,60 @@ def _analyze(tmp_path: Path, category: str, evidence: tuple[str, ...], *, covera
         trace_loss_status=loss,
     )
     return store, run, source, raw, outcome
+
+
+def test_candidate_dto_keeps_existing_positional_constructor_compatible():
+    candidate = EtlAnalysisCandidate(
+        "E000001",
+        100,
+        200,
+        "A",
+        "unknown",
+        "high",
+        ("thread_one_lcpu",),
+        (),
+    )
+
+    assert candidate.confidence == candidate.analyzer_confidence == "high"
+    assert candidate.product_confidence == "unknown"
+
+
+@pytest.mark.parametrize("corruption", ("omit_dpc_quality", "mark_dpc_missing"))
+def test_v3_cache_rejects_g_when_dpc_quality_is_not_complete(
+    tmp_path: Path,
+    corruption: str,
+):
+    store, run, source = _run_store(tmp_path)
+    raw = _raw_export(tmp_path / "raw")
+    outcome = _service(
+        store,
+        _result("G", ("dpc_isr", "cpu_idle_spike"), confidence="high"),
+    ).analyze_export(
+        run.run_id,
+        source,
+        raw,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+    assert outcome.artifact is not None
+
+    with store.open(outcome.artifact) as stream:
+        payload = json.loads(stream.read().decode("ascii"))
+    quality = payload["input_quality"]
+    if corruption == "omit_dpc_quality":
+        payload["input_quality"] = [
+            item for item in quality if item["filename"] != "dpc_isr.jsonl.gz"
+        ]
+    else:
+        dpc = next(item for item in quality if item["filename"] == "dpc_isr.jsonl.gz")
+        dpc["status"] = "missing"
+    encoded = json.dumps(payload, sort_keys=True, separators=(",", ":")).encode("ascii")
+    malformed = store.put(
+        _artifact_for_payload(run.run_id, encoded),
+        _bytesio(encoded),
+    )
+
+    assert _decode_artifact(store, malformed, store.read_manifest(run.run_id)) is None
 
 
 def test_persists_separate_deterministic_artifact_and_reuses_exact_export(tmp_path: Path):
@@ -211,6 +284,8 @@ def test_persists_separate_deterministic_artifact_and_reuses_exact_export(tmp_pa
     with store.open(prior_analysis) as stream:
         assert stream.read() == prior_analysis_bytes
     assert service.load_existing(run.run_id) == second
+    assert second.candidates[0].analyzer_confidence == "medium"
+    assert second.candidates[0].product_confidence == "unknown"
 
 
 def test_previous_product_schema_is_not_reused_and_reanalysis_preserves_history(tmp_path: Path):
@@ -245,8 +320,9 @@ def test_previous_product_schema_is_not_reused_and_reanalysis_preserves_history(
         schema_version="1",
     )
     old_source = store.put(old_source, _bytesio(b"immutable-etl-source"))
-    old_payload["schema_version"] = "1"
-    old_payload["producer"] = "perflens-etl-analysis-v1"
+    old_payload["schema_version"] = "2"
+    old_payload["producer"] = "perflens-etl-analysis-v2"
+    old_payload.pop("product_confidence", None)
     old_payload["run_id"] = old_run.run_id
     old_payload["source_etl"] = {
         "artifact_id": old_source.artifact_id,
@@ -259,12 +335,16 @@ def test_previous_product_schema_is_not_reused_and_reanalysis_preserves_history(
         source=ETL_ANALYSIS_FORMAT,
         uri="artifacts/" + hashlib.sha256(b"artifact:old-etl-analysis-schema").hexdigest() + ".bin",
         content_type="application/json",
-        producer="perflens-etl-analysis-v1",
-        schema_version="1",
+        producer="perflens-etl-analysis-v2",
+        schema_version="2",
     )
     previous = store.put(previous, _bytesio(json.dumps(old_payload).encode("ascii")))
     calls: list[str] = []
-    service = _service(store, _result("G", ("dpc_isr", "cpu_idle_spike")), calls=calls)
+    service = _service(
+        store,
+        _result("G", ("dpc_isr", "cpu_idle_spike"), confidence="high"),
+        calls=calls,
+    )
     assert service.load_existing(old_run.run_id) is None
 
     outcome = service.analyze_export(
@@ -278,9 +358,20 @@ def test_previous_product_schema_is_not_reused_and_reanalysis_preserves_history(
     assert outcome.status == "analyzed"
     assert outcome.artifact is not None
     assert outcome.manifest is not None
-    assert outcome.artifact.schema_version == ETL_ANALYSIS_SCHEMA_VERSION == "2"
+    assert outcome.artifact.schema_version == ETL_ANALYSIS_SCHEMA_VERSION == "3"
     assert outcome.artifact.artifact_id != previous.artifact_id
     assert previous.artifact_id in outcome.manifest.run.artifact_ids
+    assert outcome.candidates[0].confidence == "high"
+    assert outcome.candidates[0].product_confidence == "high"
+    reused = service.analyze_export(
+        old_run.run_id,
+        old_source,
+        raw,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+    assert reused.status == "reused"
+    assert reused.candidates[0].product_confidence == "high"
     assert calls == ["called"]
 
 
@@ -369,11 +460,63 @@ def test_a_can_use_complete_nonempty_ready_input_as_negative_evidence(tmp_path: 
         tmp_path,
         "A",
         ("thread_one_lcpu",),
+        analyzer_confidence="high",
         coverage="complete",
         loss="verified_zero",
     )
     assert outcome.candidates[0].category == "A"
     assert outcome.candidates[0].withheld == ()
+    assert outcome.candidates[0].analyzer_confidence == "high"
+    assert outcome.candidates[0].product_confidence == "high"
+
+
+def test_original_unknown_category_never_has_high_product_confidence(tmp_path: Path):
+    _store, _run, _source, _raw, outcome = _analyze(
+        tmp_path,
+        "unknown",
+        ("game_cpu_drop",),
+        analyzer_confidence="high",
+        coverage="complete",
+        loss="verified_zero",
+    )
+
+    candidate = outcome.candidates[0]
+    assert candidate.analyzer_category == "unknown"
+    assert candidate.category == "unknown"
+    assert candidate.analyzer_confidence == "high"
+    assert candidate.product_confidence == "unknown"
+
+
+def test_partially_withheld_mixed_classification_caps_product_confidence(tmp_path: Path):
+    store, run, _source, _raw, outcome = _analyze(
+        tmp_path,
+        "mixed:A+G",
+        ("thread_one_lcpu", "dpc_isr", "cpu_idle_spike"),
+        analyzer_confidence="high",
+        incomplete_files=("dpc_isr.jsonl.gz",),
+        coverage="complete",
+        loss="verified_zero",
+    )
+
+    candidate = outcome.candidates[0]
+    assert candidate.analyzer_category == "mixed:A+G"
+    assert candidate.category == "G"
+    assert candidate.analyzer_confidence == "high"
+    assert candidate.product_confidence == "medium"
+    assert [(item.category, item.reason_code) for item in candidate.withheld] == [
+        ("A", "negative_evidence_incomplete")
+    ]
+    assert candidate.evidence_codes == ("cpu_idle_spike", "dpc_isr", "thread_one_lcpu")
+    assert outcome.artifact is not None
+    assert outcome.run_id is not None
+    with store.open(outcome.artifact) as stream:
+        candidate_payload = json.loads(stream.read().decode("ascii"))["candidates"][0]
+    assert candidate_payload["confidence"] == "high"
+    assert candidate_payload["product_confidence"] == "medium"
+    reused = EtlAnalysisService(store).load_existing(outcome.run_id)
+    assert reused is not None
+    assert reused.candidates[0].analyzer_confidence == "high"
+    assert reused.candidates[0].product_confidence == "medium"
 
 
 def test_extractor_parse_failures_make_related_inputs_incomplete_and_are_persisted_safely(tmp_path: Path):

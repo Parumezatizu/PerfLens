@@ -13,6 +13,14 @@ import pytest
 from perflens.artifact_store import FilesystemArtifactStore
 from perflens.domain import Artifact, Environment, Run
 from perflens.etl_analysis import EtlAnalysisService
+from perflens.etl_analysis_core import (
+    ANALYSIS_RESULT_SCHEMA_VERSION,
+    ANALYSIS_VERSION,
+    AnalysisCandidate,
+    AnalysisInputQuality,
+    AnalysisOptions,
+    AnalysisResult,
+)
 from perflens.etl_analysis_history import EtlHistoryAnalysisService
 from perflens.etw_correlation import EtwExtractionResult
 
@@ -139,11 +147,18 @@ class _Extractor:
         return EtwExtractionResult(self.status, str(output_directory), 42, 1.0)
 
 
-def _service(store: FilesystemArtifactStore, extractor: _Extractor, scratch: Path, **kwargs):
+def _service(
+    store: FilesystemArtifactStore,
+    extractor: _Extractor,
+    scratch: Path,
+    *,
+    analysis_service: EtlAnalysisService | None = None,
+    **kwargs,
+):
     return EtlHistoryAnalysisService(
         store,
         extractor=extractor,
-        analysis_service=EtlAnalysisService(store),
+        analysis_service=analysis_service or EtlAnalysisService(store),
         scratch_parent=scratch,
         scratch_reserve_bytes=1,
         **kwargs,
@@ -215,7 +230,23 @@ def test_history_reuses_existing_analysis_without_extractor(tmp_path: Path):
     assert etl is not None
     export = tmp_path / "export-fixture"
     _write_export(export)
-    analyzer = EtlAnalysisService(store)
+    candidate_files = tuple((name, 0) for name in _EXPORT_FILES)
+    raw_result = AnalysisResult(
+        schema_version=ANALYSIS_RESULT_SCHEMA_VERSION,
+        analysis_version=ANALYSIS_VERSION,
+        timestamp_basis="etl_relative_ns",
+        options=AnalysisOptions(),
+        candidates=(AnalysisCandidate("candidate-a", 0, 10, "A", "high", ("thread_one_lcpu",)),),
+        quality=AnalysisInputQuality(
+            files_seen=candidate_files,
+            malformed_rows=(),
+            missing_files=(),
+            empty_files=(),
+            incomplete_files=(),
+            warnings=(),
+        ),
+    )
+    analyzer = EtlAnalysisService(store, analyzer=lambda _directory: raw_result)
     created = analyzer.analyze_export(
         run.run_id,
         etl,
@@ -227,11 +258,20 @@ def test_history_reuses_existing_analysis_without_extractor(tmp_path: Path):
     )
     extractor = _Extractor(export)
 
-    loaded = _service(store, extractor, tmp_path / "scratch").analyze(run.run_id)
+    loaded = _service(
+        store,
+        extractor,
+        tmp_path / "scratch",
+        analysis_service=analyzer,
+    ).analyze(run.run_id)
 
     assert created.status == "analyzed"
     assert loaded.status == "reused"
     assert loaded.artifact == created.artifact
+    assert created.candidates[0].analyzer_confidence == "high"
+    assert created.candidates[0].product_confidence == "unknown"
+    assert loaded.candidates[0].analyzer_confidence == "high"
+    assert loaded.candidates[0].product_confidence == "unknown"
     assert extractor.calls == []
 
 
