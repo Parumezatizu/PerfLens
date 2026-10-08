@@ -28,7 +28,21 @@ starting point when no human decision is required.
   PID-validated message-window graceful stop is implemented, independently
   reviewed and verified headless on Windows, including the original bundled
   executable;454 tests pass,2 skip. A guarded one-session counterfactual
-  executor is staged/self-tested; existing-peer intervention awaits approval.
+  executor is staged; the user approved one stop of the exact legacy logger.
+  Windows build and PowerShell parsing pass, but Enterprise Code Integrity
+  events 3033/3077 blocked unsigned `trace_gate.exe` before the experiment.
+  The initial scheduled task also exited before the runner on its integrity-SID
+  lookup; that lookup is corrected, but no new task was run after confirming
+  the signing block. No target STOP, observer, or PresentMon cohort ran and no
+  system policy was changed. Resume through an approved Enterprise-signed
+  helper build; the signed-tool route was inspected and cannot expose the
+  logger GUID needed by the approved guard. Provider levels/masks and stable
+  configuration are now pinned to the reviewed snapshot, and helper SHA-256
+  values are pinned. The host's effective execution policy is Restricted, so
+  the task retains a process-scoped `ExecutionPolicy Bypass` only to launch its
+  local script; no persistent policy is changed and Code Integrity still
+  blocks the unsigned native helper. Evidence:
+  [counterfactual execution blocker](investigations/etw-attribution-20261007/counterfactual/EXECUTION-BLOCK-20261008.md).
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

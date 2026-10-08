@@ -4,6 +4,9 @@
 #ifndef _UNICODE
 #define _UNICODE
 #endif
+#ifndef NOMINMAX
+#define NOMINMAX
+#endif
 #include <windows.h>
 #include <evntrace.h>
 #include <pdh.h>
@@ -19,6 +22,9 @@
 
 static constexpr wchar_t kHistorical[] = L"20261005T150227Z_dwm.exe_b41992e7";
 static constexpr wchar_t kOwnPrefix[] = L"PerfLensCounterfactualSelfTest_";
+static const GUID kHistoricalGuid = {0x3c24b945, 0xc03e, 0x11f1, {0x91, 0x6d, 0xc8, 0xa3, 0xe8, 0x7f, 0xc7, 0xb0}};
+static constexpr ULONG64 kHistoricalHandle = 41;
+static constexpr ULONG kHistoricalMode = 8388864;
 struct Query {
     std::vector<unsigned char> bytes;
     Query() : bytes(sizeof(EVENT_TRACE_PROPERTIES) + 2 * 32768 * sizeof(wchar_t)) {
@@ -29,12 +35,15 @@ struct Query {
     }
     EVENT_TRACE_PROPERTIES* props() { return reinterpret_cast<EVENT_TRACE_PROPERTIES*>(bytes.data()); }
 };
-static bool allowed(const std::wstring& name) {
+static bool allowed_query(const std::wstring& name) {
     if (name == kHistorical) return true;
     std::wstring prefix = kOwnPrefix;
     if (name.size() != prefix.size() + 32 || name.compare(0, prefix.size(), prefix)) return false;
     for (auto c : name.substr(prefix.size())) if (!((c >= L'0' && c <= L'9') || (c >= L'a' && c <= L'f'))) return false;
     return true;
+}
+static bool allowed_stop(const std::wstring& name) {
+    return name == kHistorical;
 }
 static std::wstring guid_text(const GUID& g) {
     wchar_t text[40]{};
@@ -56,6 +65,15 @@ static bool handle_arg(const wchar_t* text, ULONG64& value) {
     errno = 0; wchar_t* end = nullptr;
     value = _wcstoui64(text, &end, 10);
     return errno != ERANGE && end && !*end && value != 0;
+}
+static bool mode_arg(const wchar_t* text, ULONG& value) {
+    if (!text || !*text) return false;
+    for (const wchar_t* p = text; *p; ++p) if (*p < L'0' || *p > L'9') return false;
+    errno = 0; wchar_t* end = nullptr;
+    const auto parsed = wcstoul(text, &end, 10);
+    if (errno == ERANGE || !end || *end || parsed > std::numeric_limits<ULONG>::max()) return false;
+    value = static_cast<ULONG>(parsed);
+    return true;
 }
 static bool consumers(const std::wstring& name, LONGLONG& value) {
     PDH_HQUERY query{}; PDH_HCOUNTER counter{};
@@ -80,21 +98,24 @@ static void print_query(const std::wstring& name, EVENT_TRACE_PROPERTIES* p, boo
         p->LogFileMode, p->EventsLost, p->LogBuffersLost + p->RealTimeBuffersLost,
         count_ok ? L"true" : L"false", count_ok ? count : -1);
 }
-static int guarded_stop(const std::wstring& name, const GUID& expected, ULONG64 handle, bool mismatch_test = false) {
+static int guarded_stop(const std::wstring& name, const GUID& expected, ULONG64 handle, ULONG expected_mode, bool mismatch_test = false) {
     Query first;
     auto rc = ControlTraceW(0, name.c_str(), first.props(), EVENT_TRACE_CONTROL_QUERY);
     if (rc != ERROR_SUCCESS) { std::fprintf(stderr, "query_failed=%lu\n", rc); return 2; }
     LONGLONG count = -1;
     bool count_ok = consumers(name, count);
     print_query(name, first.props(), count_ok, count);
-    if (!fingerprint(first.props(), expected, handle) || !count_ok || count != 0 || !(first.props()->LogFileMode & EVENT_TRACE_REAL_TIME_MODE)) {
+    if (!fingerprint(first.props(), expected, handle) || !count_ok || count != 0 ||
+        first.props()->LogFileMode != expected_mode || !(expected_mode & EVENT_TRACE_REAL_TIME_MODE)) {
         std::fprintf(stderr, "refused_fingerprint_or_consumer_state\n"); return 3;
     }
     if (mismatch_test) return 4;
     Query fresh;
     rc = ControlTraceW(0, name.c_str(), fresh.props(), EVENT_TRACE_CONTROL_QUERY);
     LONGLONG fresh_count = -1;
-    if (rc != ERROR_SUCCESS || !fingerprint(fresh.props(), expected, handle) || !(fresh.props()->LogFileMode & EVENT_TRACE_REAL_TIME_MODE) || fresh.props()->LogFileMode != first.props()->LogFileMode || !consumers(name, fresh_count) || fresh_count != 0) {
+    if (rc != ERROR_SUCCESS || !fingerprint(fresh.props(), expected, handle) ||
+        fresh.props()->LogFileMode != expected_mode || !(fresh.props()->LogFileMode & EVENT_TRACE_REAL_TIME_MODE) ||
+        !consumers(name, fresh_count) || fresh_count != 0) {
         std::fprintf(stderr, "refused_fresh_state\n"); return 3;
     }
     // Windows exposes no atomic GUID compare-and-stop. This remains a reviewed
@@ -114,15 +135,16 @@ static int self_test() {
     for (auto c : text) if (c != L'{' && c != L'}' && c != L'-') name += static_cast<wchar_t>(std::towlower(c));
     Query setup; auto p = setup.props();
     p->Wnode.Flags = WNODE_FLAG_TRACED_GUID; p->Wnode.ClientContext = 1;
+    p->Wnode.Guid = nonce;
     p->LogFileMode = EVENT_TRACE_REAL_TIME_MODE | EVENT_TRACE_INDEPENDENT_SESSION_MODE;
     p->BufferSize = 64; p->MinimumBuffers = 2; p->MaximumBuffers = 2;
     TRACEHANDLE handle{};
     auto rc = StartTraceW(&handle, name.c_str(), p);
     if (rc != ERROR_SUCCESS) { std::fprintf(stderr,"selftest_start=%lu\n",rc);return 11; }
     GUID expected = p->Wnode.Guid; GUID wrong = expected; wrong.Data1 ^= 1;
-    int mismatch = guarded_stop(name, wrong, handle);
+    int mismatch = guarded_stop(name, wrong, handle, p->LogFileMode);
     Query remained; auto intact = ControlTraceW(0, name.c_str(), remained.props(), EVENT_TRACE_CONTROL_QUERY);
-    int result = (mismatch == 3 && intact == ERROR_SUCCESS) ? guarded_stop(name, expected, handle) : 12;
+    int result = (mismatch == 3 && intact == ERROR_SUCCESS && !allowed_stop(name)) ? guarded_stop(name, expected, handle, p->LogFileMode) : 12;
     // Only the session started in this invocation is eligible for emergency cleanup.
     if (result != 0) { Query cleanup; ControlTraceW(handle, nullptr, cleanup.props(), EVENT_TRACE_CONTROL_STOP); }
     std::fprintf(stderr,"selftest_result=%d\n",result);return result;
@@ -130,9 +152,9 @@ static int self_test() {
 int wmain(int argc, wchar_t** argv) {
     if (argc == 2 && !wcscmp(argv[1], L"--self-test")) return self_test();
     bool query = argc == 3 && !wcscmp(argv[1], L"--query");
-    bool stop = argc == 5 && !wcscmp(argv[1], L"--stop");
-    if ((!query && !stop) || !allowed(argv[2])) {
-        std::fprintf(stderr,"usage: --query ALLOWED_NAME | --stop ALLOWED_NAME EXPECTED_GUID DECIMAL_HANDLE | --self-test\n");return 64;
+    bool stop = argc == 6 && !wcscmp(argv[1], L"--stop");
+    if ((!query && !stop) || (query && !allowed_query(argv[2])) || (stop && !allowed_stop(argv[2]))) {
+        std::fprintf(stderr,"usage: --query ALLOWED_NAME | --stop HISTORICAL_NAME EXPECTED_GUID DECIMAL_HANDLE DECIMAL_MODE | --self-test\n");return 64;
     }
     std::wstring name = argv[2];
     if (query) {
@@ -140,7 +162,9 @@ int wmain(int argc, wchar_t** argv) {
         if(rc!=ERROR_SUCCESS){std::fprintf(stderr,"query_failed=%lu\n",rc);return 2;}
         LONGLONG count=-1; bool ok=consumers(name,count);print_query(name,q.props(),ok,count);return ok?0:7;
     }
-    GUID expected{}; ULONG64 handle{};
-    if (!strict_guid_arg(argv[3]) || FAILED(CLSIDFromString(argv[3], &expected)) || guid_equal(expected, GUID_NULL) || !handle_arg(argv[4],handle)) return 64;
-    return guarded_stop(name,expected,handle);
+    GUID expected{}; ULONG64 handle{}; ULONG mode{};
+    if (!strict_guid_arg(argv[3]) || FAILED(CLSIDFromString(argv[3], &expected)) || guid_equal(expected, GUID_NULL) ||
+        !handle_arg(argv[4],handle) || !mode_arg(argv[5],mode) ||
+        !guid_equal(expected, kHistoricalGuid) || handle != kHistoricalHandle || mode != kHistoricalMode) return 64;
+    return guarded_stop(name,kHistoricalGuid,kHistoricalHandle,kHistoricalMode);
 }

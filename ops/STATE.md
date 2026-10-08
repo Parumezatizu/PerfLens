@@ -12,6 +12,38 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
+Latest checkpoint (2026-10-08 06:28 UTC / October 8 15:28 JST): the user
+approved one stop of the exact legacy logger
+`20261005T150227Z_dwm.exe_b41992e7`. Windows MSVC builds for the gate and
+event19 observer and both PowerShell script parses pass. A scheduled task
+first exited before the Python runner because the original integrity-SID
+extraction returned empty; its status is preserved, the task is unregistered,
+and no experiment results directory was created. The SID extraction was
+corrected to use `whoami /groups` and the scripts rebuilt, but Code Integrity
+events 3033/3077 then confirmed that unsigned `trace_gate.exe` is blocked by
+Enterprise signing policy `{0283ac0f-fff1-49ae-ada1-8a933130cad6}`. No persistent
+policy, signing configuration, ETW session, service, or process was changed. No
+observer or PresentMon cohort ran and no target STOP was issued. The latest
+read-only `xperf -loggers` listing still shows target Logger Id `0x29`,
+EventsLost 820,041,183, 256/256 buffers free, and buffer loss 0; the earlier
+successful direct query reported the approved GUID/handle/mode and zero
+consumers. Continuous session lifetime is not established. Focused safety
+tests passed 25/25; full suite 454 passed/2 skipped; package validation,
+compileall, and diff check passed. Independent review found that the
+counterfactual runner only checked provider names and before/stop snapshot
+stability, so its gate now pins the complete stable configuration and provider
+masks to `baseline-peers.json`, and pins both helper executable SHA-256 values.
+Correction: the Windows host's effective execution policy is `Restricted`,
+with all scopes `Undefined`, so the task retains the process-scoped
+`ExecutionPolicy Bypass` needed to start its local script. This does not change
+persistent settings or bypass Code Integrity. Read-only checks found signed
+Microsoft tools can inspect most session details,
+but none exposes the session GUID while offering a GUID-bound stop; no usable
+Enterprise Code Signing certificate or approved local signing path was found.
+The exact-guard experiment remains blocked. Details and the decision needed to
+resume are in
+[`counterfactual execution blocker`](investigations/etw-attribution-20261007/counterfactual/EXECUTION-BLOCK-20261008.md).
+
 Latest cycle checkpoint (2026-10-08 05:42 UTC / October 8 14:42 JST):
 At task intake, fetched `origin`; local `master` matched `origin/master` at
 `a5563d5`, and the worktree was clean. All 15 open GitHub Issues
@@ -47,10 +79,12 @@ snapshots do not uniquely attribute loss or exonerate vendor/provider traffic.
 No ETW session or service was modified. Evidence and limits:
 [`peer-snapshot-20261008.md`](investigations/etw-attribution-20261007/peer-snapshot-20261008.md).
 
-The prepared single-session counterfactual against the legacy DWM-named
-logger remains unrun. It discards the existing trace's unflushed state and
-cannot restore the same session; query-to-stop races remain. Explicit user
-approval is pending before that intervention.
+The prepared single-session counterfactual against the legacy DWM-named logger
+remains unrun. User approval is present, but Enterprise Code Integrity blocks
+the unsigned helper needed to verify the approved GUID/handle before STOP. The
+target's unflushed state would be discarded and cannot be restored; query-to-
+stop races remain. No policy relaxation or signing exception will be attempted
+within this investigation.
 
 Latest governance sync (2026-10-08 05:20 UTC / October 8 14:20 JST):
 Fetched `origin/master` and fast-forwarded local `master` from0d80fe1 to

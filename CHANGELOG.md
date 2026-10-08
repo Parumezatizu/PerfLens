@@ -2,6 +2,26 @@
 
 ## Unreleased
 
+- Prepared and Windows-built a guarded one-session ETW counterfactual after
+  explicit approval for the exact legacy logger. The first scheduled task
+  stopped before the probe because its integrity-SID lookup was empty; the
+  lookup now uses `whoami /groups`. Code Integrity events 3033/3077 then showed
+  Enterprise signing policy blocking the unsigned native gate. No persistent
+  policy was changed and no existing ETW session was stopped; the target remained listed
+  in the latest read-only snapshot. Independent review led to exact matching of
+  provider levels/keywords/masks and static logger configuration against the
+  saved baseline, plus SHA-256 pins for both native helpers. A read-only check
+  found the host's effective PowerShell policy is Restricted, so the task keeps
+  a process-scoped ExecutionPolicy override to launch its local script without
+  changing persistent policy; Code Integrity remains enforced. Added zero-event
+  tracerpt schema handling and refusal/uncertain-stop result
+  classification. Focused tests: 25 passed; full suite: 454 passed, 2 skipped;
+  package validation, compileall, Windows MSVC build and PowerShell parsing
+  pass. Read-only checks found signed Microsoft CLI tools do not expose the
+  session GUID needed by the approved stop guard, and no usable local approved
+  signer was found. The counterfactual remains blocked pending an approved
+  signing path or explicit approval of a weaker, separately reviewed guard.
+
 - Completed the first approved GitHub Issue E2E cycle for Issue #15. At receipt,
   all 15 open Issues and their comments were inspected; #15 was the only approved
   Issue, and #1–14 were reconciled without adopting them as new instructions.

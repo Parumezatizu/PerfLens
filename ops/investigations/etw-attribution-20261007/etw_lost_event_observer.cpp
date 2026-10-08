@@ -44,14 +44,20 @@ ULONG StopSession(TRACEHANDLE handle, const wchar_t* name)
 
 int wmain(int argc, wchar_t** argv)
 {
-    if (argc != 6) {
-        fwprintf(stderr, L"usage: EtwLostEventObserver.exe <session_name> <etl_path> <ready_marker> <stop_marker> <independent:0|1>\n");
+    if (argc != 6 && argc != 7) {
+        fwprintf(stderr, L"usage: EtwLostEventObserver.exe <session_name> <etl_path> <ready_marker> <stop_marker> <independent:0|1> [timeout_seconds]\n");
         return 2;
     }
     if (wcslen(argv[1]) >= 128 || wcslen(argv[2]) >= MAX_PATH) return 2;
     wchar_t* end = nullptr;
     const auto independent = wcstoul(argv[5], &end, 10);
     if (end == argv[5] || *end != L'\0' || independent > 1) return 2;
+    unsigned long timeoutSeconds = 90;
+    if (argc == 7) {
+        end = nullptr;
+        timeoutSeconds = wcstoul(argv[6], &end, 10);
+        if (end == argv[6] || *end != L'\0' || timeoutSeconds == 0 || timeoutSeconds > 600) return 2;
+    }
 
     SessionProperties data{};
     data.props.Wnode.BufferSize = sizeof(data);
@@ -87,7 +93,7 @@ int wmain(int argc, wchar_t** argv)
         return 12;
     }
 
-    const ULONGLONG deadline = GetTickCount64() + 90000;
+    const ULONGLONG deadline = GetTickCount64() + static_cast<ULONGLONG>(timeoutSeconds) * 1000;
     while (!Exists(argv[4]) && GetTickCount64() < deadline) Sleep(50);
     const bool stopSeen = Exists(argv[4]);
 
