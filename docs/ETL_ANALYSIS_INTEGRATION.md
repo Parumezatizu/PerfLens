@@ -1,0 +1,207 @@
+# ETL Analysis Integration
+
+## Purpose and scope
+
+GitHub Issue #16 (`ETL-ANALYSIS-INTEGRATION-001`) connects the existing
+`tools/wpr_etl` analysis to PerfLens Runs. The existing TraceProcessing C#
+extractor remains the only ETL reader, and the current analyzer remains the
+owner of the A–G rules and its standalone report semantics. This work adds a
+versioned product-facing result and history/GUI presentation without changing
+Raw artifacts or the existing PresentMon `analysis.json` contract.
+
+The approved scope is Phase 0 (contract and evidence mapping), Phase 1 (shared
+analysis core and compatibility proof), and Phase 2 (post-stop product,
+history, and GUI integration). Deep collection, TraceProcessing redistribution,
+release packaging, and intervention in any existing ETW session are outside
+this scope.
+
+The active P0 ETW peer-attribution task retains its priority and remains
+independent. This work uses saved fixtures and offline analysis; it does not
+stop, start, or reconfigure ETW sessions.
+
+## Existing paths and boundary
+
+The standalone path is:
+
+```text
+read-only ETL -> TraceProcessing raw JSONL export -> tools/wpr_etl/analyze.py
+              -> timeline.csv, events.csv, cause_summary.csv,
+                 event_windows.csv, report.md
+```
+
+The product capture path already retains the ETL as a Raw Artifact, invokes
+the optional TraceProcessing adapter after stop, normalizes selected records
+through `EtwNormalizer`, and correlates those records with live PresentMon
+candidates when clock alignment permits. This product normalizer intentionally
+retains only selected source-neutral observations; it does not preserve all
+fields used by the standalone cause rules. The product history path currently
+reanalyzes PresentMon CSV through `ReanalysisService` and renders a
+`FrameTimeView`; it does not rebuild the A–G analysis.
+
+The full TraceProcessing JSONL export lives under the legacy session directory
+during capture but is not currently imported as a platform Run Artifact. The
+platform Run does retain the immutable `wpr.etl` Artifact. History integration
+must therefore use an already persisted ETL-analysis derived result when
+available, or re-extract the immutable ETL Artifact through the existing
+TraceProcessing adapter. It must not depend on the old session directory being
+present and must not copy the potentially large intermediate export into Raw
+Storage. Since the storage port exposes a stream rather than a filesystem
+path, the history adapter must materialize the ETL to a private scratch file
+with a streaming copy, verify its recorded size/hash before extraction, check
+free space, and remove the scratch ETL and export directory on success, failure,
+timeout, or cancellation.
+
+Therefore, the integrated analyzer must consume the existing TraceProcessing
+raw export through a narrow adapter. It must not infer missing analyzer inputs
+from the smaller `EtwNormalizedRecord` projection. The integrated result is a
+separate versioned derived result, not an extension of the frame-time analysis
+engine or a replacement for the legacy session JSON.
+
+## Evidence and classification contract
+
+The shared analyzer keeps its existing category values (`A`–`G`, `mixed`, or
+`unknown`) and confidence rules for the standalone CLI. The product wrapper
+also reports evidence quality for each required input as `available`,
+`partial`, or `unavailable`; these quality labels do not replace the analyzer's
+cause category. A product-facing category may be withheld as `unknown` when the
+required evidence contract is not met. All categories remain candidates, not
+proof of root cause. Missing, empty, malformed, incomplete, or out-of-window
+inputs cannot count as negative evidence. In particular, an empty TraceProcessing
+output file means that the category supplied no observations; it does not prove
+that the provider was enabled and quiet.
+
+| Rule | Existing analyzer evidence | Stutter Light boundary | Product behavior when evidence is insufficient |
+| --- | --- | --- | --- |
+| A: one logical CPU occupancy | System CPU bins, target scheduling, ready latency, and checks against I/O, hard faults, and DPC/ISR | Light omits CSwitch and ReadyThread; sampled CPU does not reconstruct the missing scheduling/ready timeline. A also depends on absent competing evidence | Preserve positive CPU observations; do not surface A as supported unless required schedule/ready data and the full negative-evidence coverage are established |
+| B: system saturation | System CPU utilization, multiple target threads, ready latency, and idle signal | Light omits ReadyThread and scheduling detail needed for queue/latency evidence | Do not classify B from utilization alone; keep it unknown when queue evidence is absent |
+| C: flush stall | Identified Flush I/O plus game CPU drop or system idle rise in the correlation window | Disk I/O and CPU observations exist, but the profile/export must be shown to retain the I/O operation needed to identify Flush | Do not infer Flush from generic disk activity; classify unknown if operation or context is missing |
+| D: paging / hard fault | Hard-fault/pagefile-read evidence plus CPU, idle, or ready context | Hard Fault observations exist; pagefile-path and ready/context fields are not guaranteed by the Light projection | Report observed hard faults as evidence; do not claim paging cause without the required pagefile/context evidence |
+| E: asset streaming | Multiple target/game-path reads plus CPU drop or system idle rise | Detailed File I/O and path evidence are not part of the guaranteed Light contract; standalone game-path matching is title-specific | Do not expose private paths or apply title-specific matching as a general product rule; classify unknown if path/I/O semantics are unavailable |
+| F: internal wait / other | Negative evidence across CPU, ready, I/O, fault, and DPC/ISR signals | Required signals are incomplete in Light; circular ETL retained coverage is currently unknown | Never use missing Light observations to support F; keep unknown unless the full evidence/coverage contract is met |
+| G: DPC/ISR stall | Long DPC/ISR interval and corresponding CPU/idle change | DPC/ISR and CPU observations are present in Light | Preserve a directly observed interval and its timing as positive evidence; temporal coincidence alone remains a candidate, not causality |
+
+For complete inputs, rules A–G retain the exact existing thresholds and
+confidence logic in Phase 1. Any proposal to change those rules requires a
+separately reviewed task and golden-output update. Product-level evidence gates
+may withhold a standalone category when its required input is empty, incomplete,
+outside known coverage, or based on a target-specific heuristic that does not
+match the Run; the underlying standalone output and quality explanation remain
+available for audit. The integration reports actual input coverage rather than
+assuming that a selected profile guarantees all providers or fields.
+
+## Time, identity, provenance, and quality
+
+- The standalone analyzer's `timestamp_rel_ns` values are relative to the ETL
+  origin. Product `EtwNormalizedRecord.timestamp_utc_ns` values are UTC. The
+  extractor's `start_time_utc` is extraction start, not the ETL time origin;
+  subtracting it from a relative timestamp is invalid. Keep these domains
+  distinct unless an event's relative/UTC pair or another independently
+  verified trace-origin mapping is available. Since some exported event types
+  (including CPU bins and schedules) have only relative time, emit no
+  PresentMon cross-source link for them without that verified origin.
+  `ClockAlignment` alone maps QPC to UTC and does not establish the ETL origin.
+- Empty category files and extractor metadata parse-failure counters are
+  surfaced as input quality, not as proof of zero event activity. The existing
+  CLI retains its established category and report output for compatibility,
+  including its current empty-file behavior. The shared result exposes strict
+  input quality separately, and the product-facing wrapper withholds
+  classifications that depend on empty/incomplete evidence. Specifically, A
+  and F require negative evidence and remain unknown under incomplete category
+  data or unknown retained coverage. The UI shows that the standalone category
+  was withheld and why instead of presenting it as a supported product
+  classification.
+- E uses title-specific game-path tokens in the standalone analyzer. Unless a
+  future separately reviewed target profile validates those tokens for the Run,
+  the product must withhold E as unknown and omit raw path values.
+- PresentMon candidate IDs and ETL analyzer candidate IDs are separate,
+  namespaced identities. A cross-source link is optional and is emitted only
+  when a valid time mapping and the applicable capture bounds are available.
+- The derived result records its schema/analyzer version, source ETL Artifact
+  ID and SHA-256, TraceProcessing export/schema version, WPR profile, input
+  categories and missing/empty/incomplete status, timestamp basis, coverage and
+  loss quality, extractor parse-failure counters from its metadata when
+  present, and the analyzer's confidence and limitations.
+- Existing circular Memory ETL coverage remains `unknown`. First/last exported
+  event timestamps and session start/stop do not establish a continuous
+  retained interval. No absent event or rule may be reported as counterevidence
+  under unknown coverage, nonzero/unknown loss, or incomplete normalization.
+- An empty file created by TraceProcessing is not a complete zero-event
+  observation. Product input quality marks it empty/unavailable for inference;
+  it cannot establish a provider was enabled and quiet. The product gate must
+  also account for the analyzer's `A` and `F` rules relying on negative
+  evidence, and withhold those categories when retained coverage is unknown.
+- The standalone analyzer's game-path matching is Wuthering Waves-specific.
+  The product must not apply its `E` label to other targets based only on that
+  heuristic, and must not expose raw paths in GUI/export output.
+- Raw ETL and TraceProcessing exports remain byte-for-byte available. Reanalysis
+  writes only a deterministic, versioned derived artifact. It does not replace
+  `capture.csv`, ETL, raw JSONL, `analysis.json`, or manifest history.
+- GUI and export presentation excludes raw file paths and unbounded ETW row
+  payloads. Evidence is summarized with category, time, process scope where
+  available, source Artifact reference, and bounded explanation.
+
+## Phase gates
+
+### Phase 0 — design contract
+
+Completed by this document and ADR-041: map the independent analyzer, product
+ETW and Run models, rule inputs, missing evidence, time domains, quality, and
+compatibility boundary. The active P0 is preserved.
+
+### Phase 1 — reusable analysis core
+
+Separate analyzer computation from CLI/file output at the narrowest workable
+seam inside the distributable `src/perflens` package; repository-only `tools`
+modules are not included by the current package discovery rule. Keep
+`tools/wpr_etl/analyze.py` as the compatible CLI entry point delegating to that
+shared core, and do not duplicate the rules in a second product implementation.
+Preserve all existing CLI output semantics: flags, filenames, CSV
+columns/order/values, Markdown interpretation, edge trimming, CPU-bin-context
+behavior, category values, and empty-file behavior. The CLI and product adapter
+must call the same computation core. Keep strict input-quality provenance
+separate from legacy category values; only the product wrapper applies the
+additional evidence gate and withholds unsupported A/F classifications as
+unknown. Add tests proving that empty files do not count as product evidence and
+that the product gate withholds negative classifications under unknown
+coverage. The current tests build an in-memory synthetic raw export but do not
+pin golden output files; add compact checked-in expected output or stable
+output hashes for all five artifacts. Test Raw input hashes before/after,
+determinism, missing/empty/malformed categories, and both analysis options.
+Measure runtime and peak memory on a bounded fixture; do not casually replay
+the ignored 175 MiB export from the 10.97 GB 2026-10-02 ETL because the current
+analyzer materializes large collections in memory. After the bounded fixture
+establishes a safe resource ceiling, perform one read-only old-export replay
+and compare its five outputs for semantic equivalence and determinism if that
+ceiling permits it. If the export or prior outputs are unavailable, or the
+measured requirement exceeds the safe ceiling, mark this acceptance gate
+unverified and record why; do not make an uncontrolled large replay.
+
+### Phase 2 — product, history, and GUI
+
+Add an optional post-stop ETL-analysis service that consumes the existing
+TraceProcessing export and yields the versioned result described above. Persist
+that result as a separate derived Artifact. In history, first reuse that
+Artifact; when absent, re-extract from the immutable ETL Artifact into a
+bounded temporary directory after validating the materialized ETL against the
+manifest's size/hash, then persist the rebuilt result if successful. A missing
+old session directory is expected and must not block this path. If the Run has
+no ETL Artifact or no local extractor, return an explicit unavailable state;
+extraction failure, insufficient scratch space, timeout, malformed Raw data,
+and cancellation are also explicit and never replace the previous result. On
+cancellation or Run-selection change, terminate only the exact TraceProcessing
+extractor process started by that history request, wait for that process handle
+to exit, and then remove that request's private scratch files. Do not kill by
+process name, stop unrelated processes, or alter ETW sessions. Make the current
+capture result and historical
+Run view available through their existing background-worker paths; show
+classification, evidence, missing data,
+clock/coverage quality, withheld classifications, and limitations. Keep
+PresentMon-only Runs and older Runs usable. Persist only the separate derived
+Artifact; do not change existing public CSV, `analysis.json`, comparison, or AI
+schemas.
+
+Acceptance requires Linux unit/fixture coverage and Windows integration against
+the existing extractor when a suitable local built extractor and fixture are
+available. This does not authorize redistributing the extractor or changing
+ETW session configuration. If Windows execution is unavailable, report the
+integration gate as unverified rather than claiming completion.

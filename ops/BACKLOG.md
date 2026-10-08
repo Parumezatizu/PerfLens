@@ -119,6 +119,18 @@ starting point when no human decision is required.
 
 ## P1
 
+- `ETL-ANALYSIS-INTEGRATION-001` **IN PROGRESS** (GitHub #16, approved) —
+  Phase 0 is complete and independently reviewed: it maps the standalone A–G
+  analyzer to current TraceProcessing, source-neutral ETW, Run, history, and GUI
+  boundaries. Phase 1 will extract a shared computation seam without changing
+  CLI outputs or Raw data; Phase 2 will add a separate versioned result to the
+  post-stop/history/GUI paths. Phase 1 is next.
+  This is independent work alongside the active P0 ETW peer-attribution task;
+  it does not replace or defer P0. Current Light coverage cannot support all
+  A–G rules, and missing/empty evidence or unknown circular-trace coverage
+  remains unknown rather than counterevidence. Phase 3, redistribution, release,
+  and existing ETW session intervention are excluded. Design contract:
+  [`ETL analysis integration`](../docs/ETL_ANALYSIS_INTEGRATION.md).
 - `ETL-RETENTION-001` **OPEN** — Determine what retained-time extent can be
   reported from the circular Memory ETL without presenting event min/max or
   session bounds as proof of continuous provider coverage. TraceProcessing
@@ -171,6 +183,7 @@ under the earlier user-authorized P0 objective; no new Issue interrupted it.
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |
+| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phase 0 reviewed, Phase 1 next, run independently without interrupting P0 |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.

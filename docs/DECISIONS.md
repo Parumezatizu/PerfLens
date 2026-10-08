@@ -611,3 +611,34 @@ The binary is not checked in or included by default until the exact Microsoft
 TraceProcessing package terms, notices, and user conditions have been reviewed
 for the intended distribution. Raw ETL retention and PresentMon-only results
 remain available when the extractor is absent.
+
+## ADR-041: Standalone ETL classifications integrate as a separate derived result
+
+**Status: accepted for Issue #16 Phase 0–2 implementation.**
+
+Reuse the current `tools/wpr_etl` analyzer and TraceProcessing export as the
+single source of A–G classification semantics. Phase 1 may separate its
+computation from CLI output, but the CLI's five files, flags, columns, and
+classification results remain compatible. Product integration consumes the
+existing rich TraceProcessing export; it must not reconstruct missing rule
+inputs from `EtwNormalizedRecord` or mix ETW metrics into the frame-time
+`AnalysisReport`.
+
+The ETL analyzer result is persisted and presented separately as a deterministic,
+versioned derived artifact with source ETL Artifact ID/hash, input availability,
+time basis, clock/coverage/loss quality, confidence, evidence references, and
+limitations. The existing Raw artifacts, v0 `analysis.json`, and public CSV
+contracts remain unchanged. PresentMon and ETL candidate identities remain
+distinct, with a cross-source link only when clock mapping and applicable time
+bounds are validated. Missing or empty input is unavailable evidence;
+correlation does not establish causality, and unknown coverage cannot support a
+negative classification. Preserve the standalone CLI's existing output
+semantics for all inputs; product-only evidence gates may withhold unsupported
+classifications as `unknown`. Stutter Light therefore cannot claim A–G results
+whose required scheduling, ready, path, operation, or complete-coverage
+evidence is absent.
+
+Phase 3 Deep collection, TraceProcessing redistribution/release, and changes to
+existing ETW sessions require separate authorization and are not included.
+Detailed field mapping and acceptance gates are in
+[`ETL_ANALYSIS_INTEGRATION.md`](ETL_ANALYSIS_INTEGRATION.md).

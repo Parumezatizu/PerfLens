@@ -10,6 +10,25 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-08 09:35 UTC / October 8 18:35 JST): GitHub Issue
+#16 (`ETL-ANALYSIS-INTEGRATION-001`) is OPEN with `approved` and `P1` labels.
+It authorizes Phases 0–2 and explicitly excludes Deep collection,
+redistribution/release, and existing ETW session intervention. The active P0
+peer-attribution investigation remains the priority and is unchanged; its
+approved one-session experiment is still blocked before STOP by Enterprise
+Code Integrity. Issue #16 is being advanced only through independent offline
+analysis work. Phase 0 has mapped the existing standalone analyzer's A–G
+inputs and CLI outputs to the current TraceProcessing, ETW, Run, history, and
+GUI boundaries. A new product result must remain separate from Raw and legacy
+`analysis.json`; Light's missing scheduling/ready/path/operation evidence and
+unknown circular retention cannot support negative classifications. Independent
+Luna review approved Phase 0; `git diff --check` and relative Markdown-link
+checks passed. The plan also records a resource-bounded old-export equivalence
+gate before Phase 1 can be accepted. No ETW session, provider, service, or
+system policy was touched. Design is recorded in
+[`ETL_ANALYSIS_INTEGRATION.md`](../docs/ETL_ANALYSIS_INTEGRATION.md); Phase 1
+shared-core work is next.
+
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
 Latest checkpoint (2026-10-08 06:28 UTC / October 8 15:28 JST): the user

@@ -148,6 +148,15 @@ persistence service only after the existing completed manifest, status, CSV,
 and AI prompt are durable; a platform-store failure becomes a warning while
 the v0 result remains available.
 
+The approved Issue #16 contract for bringing the standalone A–G ETL candidate
+analysis into product history is recorded in
+[`ETL_ANALYSIS_INTEGRATION.md`](ETL_ANALYSIS_INTEGRATION.md). It reuses the
+existing TraceProcessing export and analyzer, preserves the standalone CLI and
+the legacy `analysis.json` contract, and stores any product result as a
+separate versioned derived artifact. Stutter Light cannot supply every input
+needed by the standalone rules; missing evidence and circular-trace coverage
+remain explicit and cannot support negative classification.
+
 ## Target boundaries
 
 The target is a set of contracts. The initial implementation may keep them in

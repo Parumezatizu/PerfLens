@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Started approved GitHub Issue #16 alongside the active P0 ETW investigation.
+  Phase 0 records the evidence/quality and time mapping for the standalone A–G
+  ETL analyzer, current TraceProcessing and product history/GUI paths, and the
+  compatibility boundary. Light-profile evidence gaps remain unknown rather
+  than negative evidence; no Raw or legacy `analysis.json` contract changes.
+  Independent Luna review approved Phase 0. `git diff --check` and relative
+  Markdown-link checks pass. Phase 1 must preserve all standalone CLI outputs,
+  then run bounded compatibility and old-export equivalence checks before
+  Phase 2 integration.
+
 - Prepared and Windows-built a guarded one-session ETW counterfactual after
   explicit approval for the exact legacy logger. The first scheduled task
   stopped before the probe because its integrity-SID lookup was empty; the
