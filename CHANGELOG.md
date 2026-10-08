@@ -2,16 +2,17 @@
 
 ## Unreleased
 
-- Started the first approved GitHub Issue E2E cycle for Issue #15: authenticated
-  as `Parumezatizu`, inspected all 15 open Issues and their comments, found only
-  #15 approved, and reconciled #1–14 without adopting them as new instructions.
-  The existing P0 ETW task remains active. Recorded a fresh read-only Windows
-  peer snapshot: the legacy DWM-named logger remains a strong lead but not a
-  proven unique cause; no ETW session or service was changed. `AGENTS.md`
-  explicitly limits polling to active Codex CLI cycles. Current auth and the
-  pre-work clean tree were confirmed; credential invalidation and artificial
-  Git-conflict injection were not performed. The Issue result, commit reference,
-  comment, and Close remain to be recorded at cycle finish.
+- Completed the first approved GitHub Issue E2E cycle for Issue #15. At receipt,
+  all 15 open Issues and their comments were inspected; #15 was the only approved
+  Issue, and #1–14 were reconciled without adopting them as new instructions.
+  The existing P0 ETW task remains active. A read-only Windows peer snapshot
+  keeps the legacy DWM-named logger as a strong lead, not a proven unique cause;
+  no ETW session or service was changed. `AGENTS.md` explicitly limits polling
+  to active Codex CLI cycles. Current auth and the pre-work clean tree were
+  confirmed; credential invalidation and artificial Git-conflict injection
+  were not performed. Documentation commit `bb9dd08` was normally pushed,
+  reported on [Issue #15](https://github.com/Parumezatizu/PerfLens/issues/15),
+  and the Issue was closed after verifying the result comment.
 
 - Applied the approved GitHub Issue workflow from `175f33a` by fast-forwarding
   only the inspected `AGENTS.md` commit. At that earlier check, the authenticated

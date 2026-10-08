@@ -87,7 +87,9 @@ starting point when no human decision is required.
   creator/consumer attribution and investigate ETW delivery without changing
   peer state. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
   identification requires such an intervention, stop at a concrete experiment
-  design for user review.
+  design for user review. Next **READY** step: continue read-only correlation
+  of provider enable/configuration and saved live/ETL event sequences to narrow
+  the event source of loss; leave all existing sessions untouched.
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
   Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The
@@ -123,14 +125,6 @@ starting point when no human decision is required.
   user could forge a `recording` record, while WPR exposes no independent owner
   PID. Strict foreign-session protection therefore needs an OS-protected
   ownership authority or a policy that leaves unverifiable recovery manual.
-- `GITHUB-ISSUE-WORKFLOW-E2E-001` (GitHub #15) **IN PROGRESS / APPROVED** —
-  Exercise the approved-Issue intake through local implementation, verification,
-  normal Push, result comment, and Close. Preserve the existing P0 task; do not
-  treat other open, unapproved Issues as implementation authority. Confirm the
-  stopped-CLI boundary from `AGENTS.md`; this cycle verified current auth and a
-  clean pre-work tree but did not invalidate credentials or manufacture a Git
-  conflict. Document this limitation in the Issue result.
-
 ## P2
 
 - `SRC-001` — Add HWiNFO import normalizer after format and redistribution
@@ -162,12 +156,21 @@ under the earlier user-authorized P0 objective; no new Issue interrupted it.
 | #12 | P1, unapproved | `REAL-E2E`; real-game acceptance reference only, not yet approved |
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
-| #15 | P1, approved | `GITHUB-ISSUE-WORKFLOW-E2E-001`, active for this cycle |
+| #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.
 
 ## Completed
+
+- `GITHUB-ISSUE-WORKFLOW-E2E-001` (GitHub #15) — Verified the approved-Issue
+  intake, backlog mapping, local documentation work, review, normal Push, result
+  comment, and Close. At intake, #15 was the only approved Issue among 15 open
+  Issues; no unapproved Issue was implemented and the active P0 ETW task was
+  preserved. The active-CLI-only polling rule was confirmed. Current auth and
+  the clean pre-work tree were checked; credential invalidation and artificial
+  Git-conflict injection were not performed. Commit `bb9dd08`; Issue result:
+  https://github.com/Parumezatizu/PerfLens/issues/15#issuecomment-6053185408.
 
 - `GITHUB-ISSUE-WORKFLOW-001` — Applied `AGENTS.md` update from `175f33a`
   using an inspected fast-forward; confirmed GitHub authentication and zero open

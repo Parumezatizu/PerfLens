@@ -12,15 +12,20 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest cycle checkpoint (2026-10-08 05:40 UTC / October 8 14:40 JST):
-Fetched `origin`; local `master` remains equal to `origin/master` at `a5563d5`
-and the worktree was clean before this checkpoint. All 15 open GitHub Issues
-were listed and viewed with comments. Only Issue #15 has the `approved` label;
-it is the current P1 Issue-workflow E2E task; its review timestamp is
+Latest cycle checkpoint (2026-10-08 05:42 UTC / October 8 14:42 JST):
+At task intake, fetched `origin`; local `master` matched `origin/master` at
+`a5563d5`, and the worktree was clean. All 15 open GitHub Issues
+were listed and viewed with comments. Only Issue #15 had the `approved` label;
+it was the P1 Issue-workflow E2E task for that cycle; its review timestamp is
 2026-10-08 05:35:23 UTC. The existing P0 ETW investigation
 was not interrupted, and no other Issue was adopted as an implementation
-instruction. The first approved cycle is being recorded before reporting and
-closing #15.
+instruction. Issue #15's result and commit `bb9dd08` were reported at
+2026-10-08 05:41:09 UTC in
+[`its result comment`](https://github.com/Parumezatizu/PerfLens/issues/15#issuecomment-6053185408),
+and GitHub confirmed the Issue closed at 05:41:17 UTC. The documentation
+commit was pushed normally. At the next-cycle check, GitHub auth remained active
+and 14 Issues remained open; none had `approved`. The existing authorized P0
+ETW investigation remains the active task.
 The active-CLI-only boundary is explicit in `AGENTS.md`: it does not start a
 stopped Codex process or monitor Issues continuously. The current authenticated
 session and clean pre-work tree were verified; credentials were not invalidated
