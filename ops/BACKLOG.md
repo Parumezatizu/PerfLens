@@ -125,7 +125,11 @@ starting point when no human decision is required.
   goldens preserve all five outputs on a real Light export. Phase 2 adds bounded
   export snapshot analysis, a separate post-stop derived Artifact, historical
   reuse or hash-verified private-scratch re-extraction, and current/history GUI
-  summaries. Focused Linux tests pass; a saved 16 MiB Windows ETL completed
+  summaries. The #17 input-quality fix also makes semantically rejected DPC
+  intervals visible to product quality; negative-evidence A/F are withheld,
+  while a surviving observed G remains with an incomplete-input limitation.
+  Product result schema v2 prevents stale v1 artifacts from being treated as
+  current. Focused Linux tests pass; a saved 16 MiB Windows ETL completed
   extraction, product persistence, and history reuse with the existing local
   extractor. The Windows fixture is not real-game acceptance. The old analyzer
   failed on the 175 MiB export under 6 GiB and 8 GiB address-space caps while
@@ -162,7 +166,16 @@ starting point when no human decision is required.
   prior format already superseded in the committed analyzer. One invalid DPC
   fragment was ignored as reported. Independent review found and the code/test
   now fixes a negative-relative-timestamp grouping mismatch; the Raw-level
-  regression compares all five outputs byte-for-byte. Other retained
+  regression compares all five outputs byte-for-byte. The two independent
+  review findings in comment `6062573872` were reproduced and fixed: invalid
+  DPC intervals now mark structured input quality incomplete without changing
+  legacy CLI hashes/classifications, and default pytest discovery now collects
+  both test directories. A product fixture verifies A/F withholding, valid
+  observed G retention with `input_quality_incomplete`, and v1-artifact
+  invalidation without deleting history. Current Linux counts: root suite 537
+  passed / 2 skipped; ETL suite 34 passed; combined default gate 571 passed / 2
+  skipped (573 collected). Package consistency, compileall, and diff check pass.
+  Independent review found no blocker or major issue. Other retained
   event/timeline/result collections still scale with input or output size, and
   SQLite page limits are not an OS disk quota. Existing product limits remain
   unchanged. See
@@ -223,8 +236,8 @@ Issue interrupted it.
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |
-| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phases 0–2 remain implemented, Windows saved-ETL integration passed, Phase 3 remains outside scope |
-| #17 | P1, approved and open | `ETL-SCALE-001`; implementation commit `918c46587b80683fc0887994a0e48341ef4e4ac6` pushed; final bounded 175 MiB Raw replay completed at 419,532 KiB peak RSS; four CSVs match the saved outputs and the saved report uses an older format; negative-relative-time parity is regression-tested; arbitrary-input memory remains unbounded; [result comment](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6061962635); keep capture-time CPU work in #12 separate |
+| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phases 0–2 remain implemented; DPC semantic-partial quality gate is strengthened with #17 commit `bb03837907a5f4e5e4a2192071f1feedacbd007f`; Windows saved-ETL integration passed; Phase 3 remains outside scope |
+| #17 | P1, approved and open | `ETL-SCALE-001`; implementation commit `918c46587b80683fc0887994a0e48341ef4e4ac6` pushed; final bounded 175 MiB Raw replay completed at 419,532 KiB peak RSS; four CSVs match saved outputs and saved report uses an older format; arbitrary-input memory remains unbounded; review findings #6062573872 reproduced and fixed in `bb03837907a5f4e5e4a2192071f1feedacbd007f`; pytest discovery and result record are being finalized; [prior result comment](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6061962635); keep capture-time CPU work in #12 separate |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.

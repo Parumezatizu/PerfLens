@@ -18,7 +18,7 @@ dev = ["pytest>=8,<9"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers"
-testpaths = ["tests"]
+testpaths = ["tests", "tools/wpr_etl/tests"]
 pythonpath = ["src"]
 
 [tool.setuptools.packages.find]

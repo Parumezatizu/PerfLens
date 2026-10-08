@@ -20,11 +20,19 @@ behavior that was not tested.
 From the repository root:
 
 ```bash
+# Report each regression suite's pass/skip counts separately.
+.venv/bin/python -m pytest -q tests
+.venv/bin/python -m pytest -q tools/wpr_etl/tests
+# The default full-suite command collects both directories above.
 .venv/bin/python -m pytest -q
 .venv/bin/python packaging/validate_windows_package.py
 .venv/bin/python -m compileall -q src
 git diff --check
 ```
+
+The `testpaths` setting in `pyproject.toml` includes both `tests/` and
+`tools/wpr_etl/tests/`. Keep the default full-suite command in routine quality
+gates so ETL analyzer and CLI regressions cannot be silently omitted.
 
 On Windows, also run the documented PyInstaller/Inno Setup build when the
 change touches packaging. A Linux pass never counts as a Windows smoke test.

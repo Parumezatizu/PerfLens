@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-10-08
+Updated: 2026-10-09
 
 ## Current objective
 
@@ -9,6 +9,39 @@ collection with post-stop, clock-verified ETW correlation, while retaining
 PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
+
+Latest checkpoint (2026-10-08 15:31 UTC / October 9 00:31 JST): Started from
+clean `master` at `f402cfe`, fetched `origin`, and reviewed `AGENTS.md`, the
+design/quality/state/backlog documents, and the current comments on approved
+Issues #12, #16, and #17. The active P0 ETW peer-attribution investigation was
+left unchanged. The independent review comment on #17 reproduced both
+requested findings: a semantically invalid DPC fragment left DPC input marked
+complete, and default pytest discovery omitted `tools/wpr_etl/tests/`.
+
+The DPC fix carries the rejected-fragment count out of timeline construction
+and marks `dpc_isr.jsonl.gz` incomplete only after legacy classification, so
+the standalone CLI categories and five output files stay byte-identical. A
+mixed valid/invalid fixture now proves structured incomplete quality, unchanged
+Raw hashes and CLI golden hashes, product A/F withheld as
+`negative_evidence_incomplete`, and a G candidate backed by a surviving valid
+DPC observation retained with `input_quality_incomplete`. Product derived
+artifacts advanced to schema/producer v2 so pre-fix v1 results cannot be
+reused; a valid v1 payload remains in the manifest while history analysis
+recomputes and appends a v2 result. The shared `AnalysisResult` schema/version
+and the CLI contract remain unchanged.
+
+Pytest `testpaths` now includes both `tests/` and `tools/wpr_etl/tests/`.
+Collection reports 573 tests. Individual Linux runs pass: root suite 537
+passed, 2 skipped; ETL suite 34 passed. The default combined run passes 571,
+with 2 skipped. Windows package consistency, `compileall`, and
+`git diff --check` also pass. Independent Luna review found no blocker or major
+issue after cache invalidation; the active P0 remains the next priority. No
+game/WPR capture or ETW/session, DWM/RSX, service, or security-policy change was
+performed. Issue #17 remains open for its independent large-export and
+resource-bound acceptance gates; #16 remains open for its remaining phase and
+acceptance gates. The implementation and regression tests are committed as
+`bb03837907a5f4e5e4a2192071f1feedacbd007f`; pytest discovery and record
+updates are being committed separately before the normal push and issue report.
 
 Latest checkpoint (2026-10-08 14:22 UTC / October 8 23:22 JST): At intake,
 `master` was at `e7770ac` with a clean worktree and matched `origin/master`.

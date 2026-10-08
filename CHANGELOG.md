@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Reproduced and fixed the two independent review findings on Issue #17. The
+  shared ETL analyzer now records semantically rejected DPC/ISR fragments as
+  incomplete input quality after legacy candidate classification, preserving
+  the standalone CLI's five output hashes and categories. Product analysis
+  withholds A/F when negative DPC evidence is incomplete, retains G only with
+  surviving DPC evidence and system CPU context, and displays the global
+  `input_quality_incomplete` limitation. Product ETL artifacts moved to schema
+  and producer v2 so old derived results are not reused; old artifacts remain
+  in the manifest and are replaced by a new analysis when reprocessed. Pytest
+  defaults now collect `tests/` and `tools/wpr_etl/tests/`. Linux validation:
+  root suite 537 passed / 2 skipped, ETL suite 34 passed, combined suite 571
+  passed / 2 skipped (573 collected); Windows package consistency,
+  `compileall`, and diff checks pass. Independent Luna review found no blocker
+  or major issue. Code and regression tests are committed as
+  `bb03837907a5f4e5e4a2192071f1feedacbd007f`; Issues #16 and #17 remain open;
+  no game/WPR capture or ETW session intervention was performed.
+
 - Continued approved Issue #17 after the separate #12 capture-overhead
   preparation. The CLI/product analyzer now uses private SQLite scratch for
   ready, schedule, and DPC/ISR event rows and streams DPC hitch seeds during
