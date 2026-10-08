@@ -2,6 +2,37 @@
 
 ## Unreleased
 
+- Prepared the approved Phase A scope of GitHub Issue #12. Added a read-only
+  Windows PDH sampler and an offline aggregator for measurement-off,
+  PresentMon-only, and PresentMon+WPR runs. The audit distinguishes
+  `wpr.exe` process time from provider/kernel/System/DPC/ISR CPU, and capture
+  time from stop/flush and TraceProcessing. It reports per-logical-CPU
+  saturation, paired core-equivalent thresholds, memory/Commit, session loss,
+  and frame metrics only when their source and timing semantics are reviewed.
+  Windows accepted the PowerShell syntax, repeated C# type registration, and
+  PDH baseline/collection. A no-game/no-WPR 30-second one-second-plan sampler
+  smoke produced 30 samples at 0.981313–1.014328-second intervals, covering
+  30.011481 seconds; the offline aggregator accepted the JSON. The observer
+  used 0.3125 CPU seconds over the window. This does not measure game or WPR
+  overhead. No game+WPR run or live ETW query/change was performed;
+  real-game CPU/frame-time/loss acceptance remains unmeasured and requires
+  separate approval. The full suite passes (536 passed, 2 skipped), package
+  consistency, `compileall`, and diff checks pass.
+
+- Advanced approved GitHub Issue #17 with compact ready-event retention on the
+  CLI/product path while retaining the legacy `Candidate.correlated_ready`
+  details in the compatibility API. Added a reusable bounded synthetic
+  profiler and tests that reject inputs above the existing 25,000-row and
+  64-MiB expanded-data product limits. On a 30,000-ready-row synthetic case,
+  compact peak RSS was 38,588,416 bytes versus 59,691,008 bytes through the
+  compatibility API; all five outputs had identical hashes. The analyzer still
+  retains row-proportional state. A capped 175-MiB saved Raw export run ended
+  on its CPU-time limit at 56.329 seconds (peak RSS 853,056 KiB) without
+  complete outputs, so large-export feasibility and equivalence remain
+  unverified. Focused profiling/resource-boundary tests and the full suite pass
+  (536 passed, 2 skipped); package consistency, `compileall`, and diff checks
+  pass. See `docs/ETL_ANALYSIS_SCALING.md`; Issue #17 remains open.
+
 - Advanced approved GitHub Issue #16 through Phase 2 alongside the active P0
   ETW investigation. The product now analyzes a bounded private snapshot of the
   TraceProcessing export, persists ETL classifications as a separate derived

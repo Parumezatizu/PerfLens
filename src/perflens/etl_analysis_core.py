@@ -235,6 +235,11 @@ class Candidate:
         return "light"
 
 
+# timestamp, thread id, estimated latency, and the compatibility payload when
+# the caller asks for the legacy Candidate.correlated_ready details.
+ReadyObservation = tuple[int, int, int, Mapping[str, Any] | None]
+
+
 ANALYSIS_RESULT_SCHEMA_VERSION = 1
 ANALYSIS_VERSION = "wpr-etl-analysis/1"
 _ANALYSIS_EVIDENCE_CODES = frozenset({
@@ -319,7 +324,9 @@ class _ComputedAnalysis:
     io_rows: list[dict[str, Any]]
     faults: list[dict[str, Any]]
     dpc_rows: list[dict[str, Any]]
-    ready: list[dict[str, Any]]
+    ready: list[ReadyObservation]
+    ready_event_count: int
+    ready_long_wait_count: int
     logical_count: int
     bin_width: int
     export_stats: dict[str, int]
@@ -603,7 +610,13 @@ def _build_timeline(
     target_ids: set[int],
     target_name: str,
     status: InputStatus,
-) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], list[dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]], int, dict[str, int], int | None, int | None]:
+    *,
+    retain_ready_details: bool,
+) -> tuple[
+    list[dict[str, Any]], list[ReadyObservation], int, int,
+    list[dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]],
+    int, dict[str, int], int | None, int | None,
+]:
     source_bins = list(_read_jsonl(raw_dir / "system_cpu_bins.jsonl.gz", status))
     normalized: dict[int, dict[str, Any]] = {}
     bin_width = _integer(metadata.get("timeline_bin_width_ns")) or 5 * NS_PER_MS
@@ -662,7 +675,6 @@ def _build_timeline(
         }
 
     starts = sorted(normalized)
-    thread_intervals: list[dict[str, Any]] = []
     schedules_by_thread: dict[int, list[int]] = defaultdict(list)
     observed_processors: set[int] = set()
     for row in _read_jsonl(raw_dir / "cpu_scheduling.jsonl.gz", status):
@@ -677,16 +689,8 @@ def _build_timeline(
         thread_id = _integer(row.get("thread_id"))
         if start is None or stop is None or stop <= start or thread_id is None:
             continue
-        schedule = {
-            "start_rel_ns": start,
-            "stop_rel_ns": stop,
-            "thread_id": thread_id,
-            "thread_name": _text(row.get("thread_name")),
-            "process_name": _text(row.get("process_name")) or target_name,
-            "end_state": _text(row.get("end_state")),
-            "wait_reason": _text(row.get("wait_reason")),
-        }
-        thread_intervals.append(schedule)
+        thread_name = _text(row.get("thread_name"))
+        end_state = _text(row.get("end_state"))
         schedules_by_thread[thread_id].append(start)
         index = max(0, bisect.bisect_right(starts, start) - 1)
         while index < len(starts):
@@ -699,14 +703,14 @@ def _build_timeline(
             if overlap_ns > 0:
                 values = target_bin["_thread_ns"]
                 values[thread_id] = values.get(thread_id, 0) + overlap_ns
-                target_bin.setdefault("_thread_names", {})[thread_id] = schedule["thread_name"]
+                target_bin.setdefault("_thread_names", {})[thread_id] = thread_name
             index += 1
         if row.get("switch_out_matches_previous", True):
             switch_index = max(0, bisect.bisect_right(starts, stop) - 1) if starts else -1
             if switch_index >= 0 and starts[switch_index] <= stop < normalized[starts[switch_index]]["_stop"]:
                 switch_bin = normalized[starts[switch_index]]
                 switch_bin["_switch_count"] += 1
-                state = schedule["end_state"].lower()
+                state = end_state.lower()
                 if "wait" in state:
                     switch_bin["_switch_waiting_count"] += 1
                 elif "ready" in state:
@@ -744,7 +748,9 @@ def _build_timeline(
         status.warn(f"Logical processor count was inferred as {logical_count}; metadata did not provide it.")
     logical_count = max(logical_count, 1)
 
-    ready: list[dict[str, Any]] = []
+    ready: list[ReadyObservation] = []
+    ready_event_count = 0
+    ready_long_wait_count = 0
     for row in _read_jsonl(raw_dir / "ready_threads.jsonl.gz", status):
         timestamp = _integer(row.get("timestamp_rel_ns"))
         observe_time(timestamp)
@@ -753,19 +759,26 @@ def _build_timeline(
         thread_id = _integer(row.get("thread_id"))
         if timestamp is None or thread_id is None:
             continue
+        ready_event_count += 1
         times = schedules_by_thread.get(thread_id, [])
         at = bisect.bisect_left(times, timestamp)
         next_run = times[at] if at < len(times) else None
         latency = next_run - timestamp if next_run is not None and next_run >= timestamp else None
-        ready_row = dict(row)
-        ready_row["_latency_ns"] = latency
-        ready.append(ready_row)
+        if latency is not None:
+            ready_detail = None
+            if retain_ready_details:
+                ready_detail = dict(row)
+                ready_detail["_latency_ns"] = latency
+            ready.append((timestamp, thread_id, latency, ready_detail))
+            if latency >= 5 * NS_PER_MS:
+                ready_long_wait_count += 1
         index = max(0, bisect.bisect_right(starts, timestamp) - 1)
         if starts and starts[index] <= timestamp < normalized[starts[index]]["_stop"]:
             target_bin = normalized[starts[index]]
             target_bin["_ready_count"] += 1
             if latency is not None:
                 target_bin["_ready_max_ns"] = max(target_bin["_ready_max_ns"] or 0, latency)
+    ready.sort(key=lambda observation: observation[0])
 
     io_rows: list[dict[str, Any]] = []
     for row in _read_jsonl(raw_dir / "disk_io.jsonl.gz", status):
@@ -942,7 +955,11 @@ def _build_timeline(
             thread_stats["with_new_thread_stack"] += 1
     sample_stats["threads_count"] = thread_stats["count"]
     sample_stats["threads_with_new_thread_stack"] = thread_stats["with_new_thread_stack"]
-    return timeline, thread_intervals, ready, io_rows, logical_count, faults, dpc_rows, bin_width, sample_stats, observed_start_ns, observed_stop_ns
+    return (
+        timeline, ready, ready_event_count, ready_long_wait_count, io_rows,
+        logical_count, faults, dpc_rows, bin_width, sample_stats,
+        observed_start_ns, observed_stop_ns,
+    )
 
 
 def _fmt(value: float | int | None, places: int = 6) -> str:
@@ -959,10 +976,9 @@ def _nullable_ms(ns: int | None) -> float | None:
     return round(ns / NS_PER_MS, 6) if ns is not None else None
 
 
-def _feature_seeds(
+def _feature_seeds_from_observations(
     timeline: Sequence[Mapping[str, Any]],
-    intervals: Sequence[Mapping[str, Any]],
-    ready: Sequence[Mapping[str, Any]],
+    ready: Sequence[ReadyObservation],
     io_rows: Sequence[Mapping[str, Any]],
     faults: Sequence[Mapping[str, Any]],
     dpc_rows: Sequence[Mapping[str, Any]],
@@ -1041,27 +1057,29 @@ def _feature_seeds(
                                       detail="thread used at least 90% of one logical CPU in consecutive 5 ms bins"))
                 first = previous = index
 
-    ready_by_thread: dict[int, list[Mapping[str, Any]]] = defaultdict(list)
-    for row in ready:
-        latency = _integer(row.get("_latency_ns"))
-        timestamp = _integer(row.get("timestamp_rel_ns"))
-        thread_id = _integer(row.get("thread_id"))
-        if latency is None or timestamp is None or thread_id is None:
+    ready_group_state: dict[int, tuple[int, int, int, int]] = {}
+    ready_groups: dict[int, list[tuple[int, int, int]]] = defaultdict(list)
+    for timestamp, thread_id, latency, _detail in ready:
+        if latency < 5 * NS_PER_MS:
             continue
-        ready_by_thread[thread_id].append(row)
-    for thread_id, rows in sorted(ready_by_thread.items()):
-        rows.sort(key=lambda item: int(item["timestamp_rel_ns"]))
-        selected = [row for row in rows if (_integer(row.get("_latency_ns")) or 0) >= 5 * NS_PER_MS]
-        if not selected:
-            continue
-        group: list[Mapping[str, Any]] = []
-        for row in selected:
-            if group and int(row["timestamp_rel_ns"]) - int(group[-1]["timestamp_rel_ns"]) > 25 * NS_PER_MS:
-                _add_ready_seed(seeds, thread_id, group)
-                group = []
-            group.append(row)
-        if group:
-            _add_ready_seed(seeds, thread_id, group)
+        group = ready_group_state.get(thread_id)
+        if group is not None and timestamp - group[1] > 25 * NS_PER_MS:
+            ready_groups[thread_id].append((group[0], group[2], group[3]))
+            group = None
+        if group is None:
+            ready_group_state[thread_id] = (timestamp, timestamp, timestamp + latency, 1)
+        else:
+            ready_group_state[thread_id] = (
+                group[0], timestamp, max(group[2], timestamp + latency), group[3] + 1,
+            )
+    for thread_id, group in ready_group_state.items():
+        ready_groups[thread_id].append((group[0], group[2], group[3]))
+    for thread_id in sorted(ready_groups):
+        for start, stop, count in ready_groups[thread_id]:
+            seeds.append(Seed(
+                "ready_latency", start, stop, thread_id=thread_id,
+                detail=f"{count} ready wait(s) of at least 5 ms; wait is approximated to next schedule-in",
+            ))
 
     for row in io_rows:
         duration = int(row.get("_io_ns", 0))
@@ -1092,6 +1110,31 @@ def _feature_seeds(
             seeds.append(Seed("dpc_isr", int(row["_start"]), max(int(row["_stop"]), int(row["_start"]) + duration),
                               detail=f"{row.get('_kind', 'DPC/ISR')} duration {duration / NS_PER_MS:.3f} ms"))
     return seeds
+
+
+def _feature_seeds(
+    timeline: Sequence[Mapping[str, Any]],
+    intervals: Sequence[Mapping[str, Any]],
+    ready: Sequence[Mapping[str, Any]],
+    io_rows: Sequence[Mapping[str, Any]],
+    faults: Sequence[Mapping[str, Any]],
+    dpc_rows: Sequence[Mapping[str, Any]],
+    bin_width: int,
+) -> list[Seed]:
+    """Preserve the legacy helper signature exported by tools/wpr_etl/analyze.py."""
+    del intervals  # Kept for callers of the previous helper contract.
+    observations: list[ReadyObservation] = []
+    for row in ready:
+        timestamp = _integer(row.get("timestamp_rel_ns"))
+        thread_id = _integer(row.get("thread_id"))
+        latency = _integer(row.get("_latency_ns"))
+        if timestamp is None or thread_id is None or latency is None:
+            continue
+        observations.append((timestamp, thread_id, latency, row))
+    observations.sort(key=lambda observation: observation[0])
+    return _feature_seeds_from_observations(
+        timeline, observations, io_rows, faults, dpc_rows, bin_width,
+    )
 
 
 def _add_ready_seed(seeds: list[Seed], thread_id: int, rows: Sequence[Mapping[str, Any]]) -> None:
@@ -1144,9 +1187,12 @@ def _correlate(
     io_rows: Sequence[Mapping[str, Any]],
     faults: Sequence[Mapping[str, Any]],
     dpc_rows: Sequence[Mapping[str, Any]],
-    ready: Sequence[Mapping[str, Any]],
+    ready: Sequence[ReadyObservation],
     availability: Mapping[str, bool],
     all_seeds: Sequence[Seed],
+    *,
+    ready_is_sorted: bool = False,
+    retain_ready_details: bool = True,
 ) -> None:
     times = [int(row["timestamp_rel_ns"]) for row in timeline]
     io_sorted = sorted(io_rows, key=lambda row: int(row["_start"]))
@@ -1165,8 +1211,7 @@ def _correlate(
     for row in dpc_sorted:
         max_stop = max(max_stop, int(row["_stop"]))
         dpc_prefix_max_stop.append(max_stop)
-    ready_sorted = sorted(ready, key=lambda row: int(row.get("timestamp_rel_ns") or 0))
-    ready_times = [int(row.get("timestamp_rel_ns") or 0) for row in ready_sorted]
+    ready_sorted = ready if ready_is_sorted else sorted(ready, key=lambda row: row[0])
     game_cpu_drop_intervals: list[tuple[int, int]] = []
     cpu_idle_spike_intervals: list[tuple[int, int]] = []
     for seed in all_seeds:
@@ -1224,15 +1269,20 @@ def _correlate(
         dpc_right = bisect.bisect_right(dpc_starts, win_stop)
         dpc_left = bisect.bisect_left(dpc_prefix_max_stop, win_start, 0, dpc_right)
         candidate.correlated_dpc = [row for row in dpc_sorted[dpc_left:dpc_right] if int(row["_stop"]) >= win_start]
-        ready_left = bisect.bisect_left(ready_times, win_start)
-        ready_right = bisect.bisect_right(ready_times, win_stop)
-        candidate.correlated_ready = [
-            row for row in ready_sorted[ready_left:ready_right]
-            if _integer(row.get("_latency_ns")) is not None
-        ]
-        latencies = [_integer(row.get("_latency_ns")) for row in candidate.correlated_ready]
-        latencies = [int(value) for value in latencies if value is not None]
-        candidate.max_ready_ms = max((value / NS_PER_MS for value in latencies), default=None)
+        ready_left = bisect.bisect_left(ready_sorted, win_start, key=lambda row: row[0])
+        ready_right = bisect.bisect_right(ready_sorted, win_stop, key=lambda row: row[0])
+        if retain_ready_details:
+            candidate.correlated_ready = [
+                detail
+                for index in range(ready_left, ready_right)
+                if (detail := ready_sorted[index][3]) is not None
+            ]
+        else:
+            candidate.correlated_ready = []
+        candidate.max_ready_ms = max(
+            (ready_sorted[index][2] / NS_PER_MS for index in range(ready_left, ready_right)),
+            default=None,
+        )
         candidate.max_io_ms = max((int(row.get("_io_ns", 0)) / NS_PER_MS for row in candidate.correlated_io), default=None)
         candidate.max_service_ms = max((int(row.get("_service_ns", 0)) / NS_PER_MS for row in candidate.correlated_io), default=None)
         candidate.hard_fault_count = len(candidate.correlated_faults)
@@ -1543,7 +1593,8 @@ def _write_report(
     io_rows: Sequence[Mapping[str, Any]],
     faults: Sequence[Mapping[str, Any]],
     dpc_rows: Sequence[Mapping[str, Any]],
-    ready: Sequence[Mapping[str, Any]],
+    ready_event_count: int,
+    ready_long_wait_count: int,
     export_stats: Mapping[str, int],
     cpu_bins_start_ns: int,
     cpu_bins_stop_ns: int,
@@ -1693,7 +1744,7 @@ def _write_report(
         "",
         "## Observed ETW data",
         "",
-        f"- 5 ms system CPU bins: {raw_counts.get('system_cpu_bins.jsonl.gz', 0):,}; target scheduling intervals: {raw_counts.get('cpu_scheduling.jsonl.gz', 0):,}; target ready events: {len(ready):,}; target sampled CPU samples: {export_stats.get('count', 0):,} (sample weight {export_stats.get('weight_ns', 0) / NS_PER_MS:.3f} ms; stack text present on {export_stats.get('with_stack', 0):,}); target threads: {export_stats.get('threads_count', 0):,} (new-thread stack present on {export_stats.get('threads_with_new_thread_stack', 0):,}).",
+        f"- 5 ms system CPU bins: {raw_counts.get('system_cpu_bins.jsonl.gz', 0):,}; target scheduling intervals: {raw_counts.get('cpu_scheduling.jsonl.gz', 0):,}; target ready events: {ready_event_count:,}; target sampled CPU samples: {export_stats.get('count', 0):,} (sample weight {export_stats.get('weight_ns', 0) / NS_PER_MS:.3f} ms; stack text present on {export_stats.get('with_stack', 0):,}); target threads: {export_stats.get('threads_count', 0):,} (new-thread stack present on {export_stats.get('threads_with_new_thread_stack', 0):,}).",
         f"- Correlated storage rows: {len(io_rows):,}; target hard faults: {len(faults):,}; DPC/ISR intervals: {len(dpc_rows):,}; memory utilization snapshots: {raw_counts.get('memory_utilization.jsonl.gz', 0):,}.",
         f"- Storage IO time over 20/50/100 ms: {sum(int(row.get('_io_ns', 0)) > 20 * NS_PER_MS for row in io_rows):,} / {sum(int(row.get('_io_ns', 0)) > 50 * NS_PER_MS for row in io_rows):,} / {sum(int(row.get('_io_ns', 0)) > 100 * NS_PER_MS for row in io_rows):,}; disk service over 20/50/100 ms: {sum(int(row.get('_service_ns', 0)) > 20 * NS_PER_MS for row in io_rows):,} / {sum(int(row.get('_service_ns', 0)) > 50 * NS_PER_MS for row in io_rows):,} / {sum(int(row.get('_service_ns', 0)) > 100 * NS_PER_MS for row in io_rows):,}; flushes with either measure over 20 ms: {sum(row.get('_kind') == 'Flush' and max(int(row.get('_io_ns', 0)), int(row.get('_service_ns', 0))) > 20 * NS_PER_MS for row in io_rows):,}.",
         f"- Game asset file reads/writes (`.pak`/`.ucas`/`.utoc`): {len(game_asset_rows):,}; IO time over 50/100 ms: {sum(int(row.get('_io_ns', 0)) > 50 * NS_PER_MS for row in game_asset_rows):,} / {sum(int(row.get('_io_ns', 0)) > 100 * NS_PER_MS for row in game_asset_rows):,}; service time over 50/100 ms: {sum(int(row.get('_service_ns', 0)) > 50 * NS_PER_MS for row in game_asset_rows):,} / {sum(int(row.get('_service_ns', 0)) > 100 * NS_PER_MS for row in game_asset_rows):,}; max IO/service: {_max_ms([int(row.get('_io_ns', 0)) for row in game_asset_rows])} / {_max_ms([int(row.get('_service_ns', 0)) for row in game_asset_rows])} ms.",
@@ -1701,7 +1752,7 @@ def _write_report(
         f"- Long Flushes (>20 ms IO or service): {len(flush_spikes):,}; largest IO/service: {_max_ms([int(max_flush.get('_io_ns', 0))])} / {_max_ms([int(max_flush.get('_service_ns', 0))])} ms (file path/size are not supplied for these Flush records)." if max_flush else "- Long Flushes (>20 ms IO or service): 0.",
         f"- Hard-fault bytes read: {sum(int(row.get('_bytes', 0)) for row in faults):,}; pagefile hard faults: {sum(_is_pagefile(_text(row.get('path')) + ' ' + _text(row.get('file_name'))) for row in faults):,}; max hard-fault IO latency: {_max_ms([int(row.get('_io_ns', 0)) for row in faults])} ms.",
         f"- Largest target-process hard-fault burst within a rolling 500 ms: {max_fault_window_count:,} faults / {max_fault_window_bytes:,} bytes across {max_fault_window_span_ns / NS_PER_MS:.3f} ms; of {len(pagefile_faults):,} target pagefile hard faults, the slowest IO was {_max_ms([int(row.get('_io_ns', 0)) for row in pagefile_faults])} ms.",
-        f"- Max DPC/ISR duration: {_max_ms([int(row.get('_duration_ns', 0)) for row in dpc_rows])} ms{dpc_tail}{amd_gpu_dpc_tail}; intervals >=0.5/2/5 ms: {sum(int(row.get('_duration_ns', 0)) >= 500_000 for row in dpc_rows):,} / {sum(int(row.get('_duration_ns', 0)) >= 2 * NS_PER_MS for row in dpc_rows):,} / {sum(int(row.get('_duration_ns', 0)) >= 5 * NS_PER_MS for row in dpc_rows):,}; ready-to-next-schedule-in estimated waits >=5 ms: {sum((_integer(row.get('_latency_ns')) or 0) >= 5 * NS_PER_MS for row in ready):,}.",
+        f"- Max DPC/ISR duration: {_max_ms([int(row.get('_duration_ns', 0)) for row in dpc_rows])} ms{dpc_tail}{amd_gpu_dpc_tail}; intervals >=0.5/2/5 ms: {sum(int(row.get('_duration_ns', 0)) >= 500_000 for row in dpc_rows):,} / {sum(int(row.get('_duration_ns', 0)) >= 2 * NS_PER_MS for row in dpc_rows):,} / {sum(int(row.get('_duration_ns', 0)) >= 5 * NS_PER_MS for row in dpc_rows):,}; ready-to-next-schedule-in estimated waits >=5 ms: {ready_long_wait_count:,}.",
         f"- During the trace, approximate available memory ranged {min(available_gib):.2f}–{max(available_gib):.2f} GiB and commit ranged {min(commit_gib):.2f}–{max(commit_gib):.2f} GiB." if available_gib and commit_gib else "- Memory ranges were unavailable in the normalized timeline.",
         "- Memory values in `timeline.csv` are the last observed snapshot carried forward. `available_approx_bytes` is Free + Zero + Standby; it is an approximation, and snapshots do not expose every Windows memory list on every trace.",
         "- Memory compression state/counters are not available in this raw export schema. Call stacks are retained in the raw sample/scheduling/thread exports, but this report does not resolve symbols.",
@@ -1758,6 +1809,7 @@ def _compute_analysis(
     *,
     exclude_edge_seconds: float = 0.0,
     require_cpu_bin_context: bool = False,
+    retain_ready_details: bool = True,
 ) -> _ComputedAnalysis:
     raw_dir = Path(raw_dir).expanduser().resolve()
     status = InputStatus()
@@ -1775,8 +1827,9 @@ def _compute_analysis(
         }
     (
         timeline,
-        schedules,
         ready,
+        ready_event_count,
+        ready_long_wait_count,
         io_rows,
         logical_count,
         faults,
@@ -1786,7 +1839,8 @@ def _compute_analysis(
         observed_start_ns,
         observed_stop_ns,
     ) = _build_timeline(
-        raw_dir, metadata, target_ids, target_name, status
+        raw_dir, metadata, target_ids, target_name, status,
+        retain_ready_details=retain_ready_details,
     )
     if observed_start_ns is None:
         observed_start_ns = min((int(row["timestamp_rel_ns"]) for row in timeline), default=0)
@@ -1823,7 +1877,9 @@ def _compute_analysis(
             raise ValueError("analysis constraints leave no positive analysis window")
         if trim_ns:
             raise ValueError("edge trimming leaves no positive analysis window")
-    seeds = _feature_seeds(timeline, schedules, ready, io_rows, faults, dpc_rows, bin_width)
+    seeds = _feature_seeds_from_observations(
+        timeline, ready, io_rows, faults, dpc_rows, bin_width,
+    )
     candidates = _cluster_seeds(seeds)
     source_names = (
         "system_cpu_bins.jsonl.gz", "cpu_scheduling.jsonl.gz", "ready_threads.jsonl.gz",
@@ -1834,7 +1890,10 @@ def _compute_analysis(
         name: (raw_dir / name).is_file() and name not in status.incomplete_files
         for name in source_names
     }
-    _correlate(candidates, timeline, io_rows, faults, dpc_rows, ready, availability, seeds)
+    _correlate(
+        candidates, timeline, io_rows, faults, dpc_rows, ready, availability, seeds,
+        ready_is_sorted=True, retain_ready_details=retain_ready_details,
+    )
     candidates = [
         candidate for candidate in candidates
         if candidate.start_ns >= analysis_start_ns and candidate.stop_ns <= analysis_stop_ns
@@ -1880,6 +1939,8 @@ def _compute_analysis(
         faults=faults,
         dpc_rows=dpc_rows,
         ready=ready,
+        ready_event_count=ready_event_count,
+        ready_long_wait_count=ready_long_wait_count,
         logical_count=logical_count,
         bin_width=bin_width,
         export_stats=export_stats,
@@ -1908,6 +1969,7 @@ def analyze_raw_export(
         raw_dir,
         exclude_edge_seconds=exclude_edge_seconds,
         require_cpu_bin_context=require_cpu_bin_context,
+        retain_ready_details=False,
     ).result
 
 
@@ -1935,7 +1997,8 @@ def _write_analysis_outputs(computed: _ComputedAnalysis, output_dir: Path) -> No
         computed.io_rows,
         computed.faults,
         computed.dpc_rows,
-        computed.ready,
+        computed.ready_event_count,
+        computed.ready_long_wait_count,
         computed.export_stats,
         computed.cpu_bins_start_ns,
         computed.cpu_bins_stop_ns,
@@ -1950,14 +2013,14 @@ def _write_analysis_outputs(computed: _ComputedAnalysis, output_dir: Path) -> No
     )
 
 
-def analyze(
+def _analyze_to_files(
     raw_dir: Path,
     output_dir: Path,
     *,
     exclude_edge_seconds: float = 0.0,
     require_cpu_bin_context: bool = False,
+    retain_ready_details: bool,
 ) -> tuple[list[Candidate], InputStatus]:
-    """Compatibility API that computes results and writes the legacy outputs."""
     raw_dir = raw_dir.expanduser().resolve()
     output_dir = output_dir.expanduser().resolve()
     if output_dir == raw_dir or raw_dir in output_dir.parents:
@@ -1968,9 +2031,27 @@ def analyze(
         raw_dir,
         exclude_edge_seconds=exclude_edge_seconds,
         require_cpu_bin_context=require_cpu_bin_context,
+        retain_ready_details=retain_ready_details,
     )
     _write_analysis_outputs(computed, output_dir)
     return computed.candidates, computed.input_status
+
+
+def analyze(
+    raw_dir: Path,
+    output_dir: Path,
+    *,
+    exclude_edge_seconds: float = 0.0,
+    require_cpu_bin_context: bool = False,
+) -> tuple[list[Candidate], InputStatus]:
+    """Compatibility API that computes results and writes the legacy outputs."""
+    return _analyze_to_files(
+        raw_dir,
+        output_dir,
+        exclude_edge_seconds=exclude_edge_seconds,
+        require_cpu_bin_context=require_cpu_bin_context,
+        retain_ready_details=True,
+    )
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -1981,11 +2062,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--require-cpu-bin-context", action="store_true", help="require >=80% system CPU-bin coverage throughout the full ±250 ms candidate correlation window")
     args = parser.parse_args(argv)
     try:
-        candidates, status = analyze(
+        candidates, status = _analyze_to_files(
             args.raw_dir,
             args.output_dir,
             exclude_edge_seconds=args.exclude_edge_seconds,
             require_cpu_bin_context=args.require_cpu_bin_context,
+            retain_ready_details=False,
         )
     except (OSError, ValueError) as exc:
         print(f"analyze.py: {exc}", file=sys.stderr)

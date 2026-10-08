@@ -10,6 +10,40 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-08 13:07 UTC / October 8 22:07 JST): GitHub Issue #12
+and #17 are approved and open. #16 remains open but currently has no `approved`
+label; its already-authorized Phases 0–2 work is retained, with no new #16 scope
+started in this checkpoint. #12 Phase A is prepared and validated
+as an observer only: its read-only PDH sampler and offline aggregator support
+OFF / PresentMon-only / PresentMon+WPR comparisons, and the Windows no-game,
+no-WPR 30-second smoke produced 30 samples at 0.981313–1.014328-second
+intervals with 30.011481 seconds of coverage. The sampler itself used 0.3125
+CPU seconds (about 0.0104 logical-CPU equivalents) over the window. This is
+not a gameplay or capture-overhead result. The tool separates `wpr.exe` CPU
+from provider/kernel/System/DPC/ISR work, and capture from stop/flush and
+TraceProcessing. No live ETW session was queried or changed; real-game+WPR
+Phase B still requires separate explicit approval.
+
+For #17, the compact CLI path now avoids retaining per-ready-event detail
+mappings while preserving the legacy `Candidate.correlated_ready` API through
+the compatibility route. A reproducible 30,000-ready-row synthetic profile
+completed under a 1 GiB address-space cap and 20-second CPU soft limit. Compact
+peak RSS was 38,588,416 bytes versus 59,691,008 bytes through the compatibility
+API; all five output hashes matched. The product wrapper's 25,000-row and
+64-MiB expanded-data limits remain unchanged; new tests confirm explicit
+`resource_rejected` outcomes above those limits. The 175-MiB saved Raw export
+still does not complete: the capped run ended on its 55-second CPU soft limit
+at 56.329 seconds with peak RSS 853,056 KiB and no complete output set. This
+does not establish large-export success, bounded memory, or large-export
+equivalence. The remaining architecture and evidence are recorded in
+[`ETL analysis scaling`](../docs/ETL_ANALYSIS_SCALING.md). The active P0 ETW
+investigation was not interrupted. Validation passed: 536 tests passed, 2
+skipped; Windows package consistency, `compileall`, and `git diff --check`
+passed. Independent review identified and the benchmark now rejects a temporary
+directory root inside a read-only Raw export; candidate counting is timed
+identically in both benchmark modes. The work is ready for final review and
+normal commit/push.
+
 Latest checkpoint (2026-10-08 10:26 UTC / October 8 19:26 JST): GitHub Issue
 #16 (`ETL-ANALYSIS-INTEGRATION-001`) is OPEN with `approved` and `P1` labels.
 It authorizes Phases 0–2 and explicitly excludes Deep collection,

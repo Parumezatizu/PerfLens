@@ -562,6 +562,48 @@ def test_resource_scan_accepts_exact_limits_and_rejects_each_limit_before_analyz
         assert case_calls == []
 
 
+def test_default_row_limit_rejects_over_25000_rows_before_analyzer(tmp_path: Path):
+    store, run, source = _run_store(tmp_path)
+    raw = _raw_export(tmp_path / "raw")
+    with gzip.open(raw / "ready_threads.jsonl.gz", "wt", encoding="utf-8") as stream:
+        for index in range(25_000):
+            stream.write(json.dumps({"timestamp_rel_ns": index, "thread_id": 7}) + "\n")
+    calls: list[str] = []
+
+    outcome = _service(store, limits=EtlAnalysisLimits(), calls=calls).analyze_export(
+        run.run_id, source, raw
+    )
+
+    assert outcome.status == "resource_rejected"
+    assert outcome.reason_code == "row_limit"
+    assert calls == []
+
+
+def test_default_total_decompressed_limit_rejects_over_64_mib_before_analyzer(tmp_path: Path):
+    store, run, source = _run_store(tmp_path)
+    raw = _raw_export(tmp_path / "raw")
+    line = b"x" * 200_000 + b"\n"
+    # Each file is ~21.4 MiB, each line is below 256 KiB, and the combined
+    # input is just over 64 MiB while staying below the 25,000-row limit.
+    for filename in (
+        "system_cpu_bins.jsonl.gz",
+        "cpu_scheduling.jsonl.gz",
+        "ready_threads.jsonl.gz",
+    ):
+        with gzip.open(raw / filename, "wb") as stream:
+            for _ in range(112):
+                stream.write(line)
+    calls: list[str] = []
+
+    outcome = _service(store, limits=EtlAnalysisLimits(), calls=calls).analyze_export(
+        run.run_id, source, raw
+    )
+
+    assert outcome.status == "resource_rejected"
+    assert outcome.reason_code == "decompressed_total_limit"
+    assert calls == []
+
+
 def test_gzip_corruption_and_symlinks_are_rejected_before_analyzer(tmp_path: Path):
     store, run, source = _run_store(tmp_path)
     raw = _raw_export(tmp_path / "raw")

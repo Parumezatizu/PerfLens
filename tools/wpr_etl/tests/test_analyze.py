@@ -249,6 +249,68 @@ def test_legacy_outputs_match_pre_refactor_baseline_hashes(tmp_path: Path) -> No
             assert actual_sha256 == expected_sha256, f"{profile}/{filename} changed"
 
 
+def test_ready_rows_keep_legacy_candidate_details_and_report_counts(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    output_dir = tmp_path / "analysis"
+    _fixture(raw_dir)
+    with gzip.open(raw_dir / "ready_threads.jsonl.gz", "wt", encoding="utf-8") as stream:
+        for row in (
+            {"timestamp_rel_ns": 800 * NS_MS, "process_id": 42, "process_name": TARGET,
+             "thread_id": 77, "thread_name": "ZeroWait"},
+            {"timestamp_rel_ns": 800 * NS_MS, "process_id": 42, "process_name": TARGET,
+             "thread_id": 89, "thread_name": "EqualTimestamp"},
+            {"timestamp_rel_ns": 800 * NS_MS, "process_id": 42, "process_name": TARGET,
+             "thread_id": 123, "thread_name": "NoScheduleInCandidate"},
+            {"timestamp_rel_ns": 900 * NS_MS, "process_id": 42, "process_name": TARGET,
+             "thread_id": 88, "thread_name": "ExactFiveMs"},
+            {"timestamp_rel_ns": 1200 * NS_MS, "process_id": 42, "process_name": TARGET,
+             "thread_id": 123, "thread_name": "NoScheduleIn"},
+            {"process_id": 42, "process_name": TARGET, "thread_id": 123},
+            {"timestamp_rel_ns": 1200 * NS_MS, "process_id": 42, "process_name": TARGET},
+            {"timestamp_rel_ns": 850 * NS_MS, "process_id": 4, "process_name": "System",
+             "thread_id": 77, "thread_name": "NonTarget"},
+        ):
+            stream.write(json.dumps(row) + "\n")
+    with gzip.open(raw_dir / "cpu_scheduling.jsonl.gz", "at", encoding="utf-8") as stream:
+        for row in (
+            {"start_rel_ns": 800 * NS_MS, "stop_rel_ns": 805 * NS_MS,
+             "process_id": 42, "process_name": TARGET, "thread_id": 77},
+            {"start_rel_ns": 805 * NS_MS, "stop_rel_ns": 810 * NS_MS,
+             "process_id": 42, "process_name": TARGET, "thread_id": 89},
+            {"start_rel_ns": 905 * NS_MS, "stop_rel_ns": 910 * NS_MS,
+             "process_id": 42, "process_name": TARGET, "thread_id": 88},
+        ):
+            stream.write(json.dumps(row) + "\n")
+
+    candidates, status = analyze(raw_dir, output_dir)
+    ready_candidate = next(candidate for candidate in candidates if candidate.correlated_ready)
+    ready_details = {
+        (row["thread_id"], row["_latency_ns"]): row
+        for row in ready_candidate.correlated_ready
+    }
+
+    assert not status.warnings
+    assert (77, 0) in ready_details
+    assert (89, 5 * NS_MS) in ready_details
+    assert (88, 5 * NS_MS) in ready_details
+    assert not any(row["thread_id"] == 123 for row in ready_candidate.correlated_ready)
+    equal_timestamp_threads = [
+        row["thread_id"] for row in ready_candidate.correlated_ready
+        if row.get("timestamp_rel_ns") == 800 * NS_MS
+    ]
+    assert equal_timestamp_threads == [77, 89]
+    assert ready_details[(77, 0)]["thread_name"] == "ZeroWait"
+    assert ready_candidate.max_ready_ms == pytest.approx(5.0)
+    report = (output_dir / "report.md").read_text(encoding="utf-8")
+    assert "target ready events: 5" in report
+    assert "estimated waits >=5 ms: 2" in report
+
+    cli_output = tmp_path / "cli-analysis"
+    assert main(["--raw-dir", str(raw_dir), "--output-dir", str(cli_output)]) == 0
+    for filename in ("timeline.csv", "events.csv", "event_windows.csv", "cause_summary.csv", "report.md"):
+        assert (cli_output / filename).read_bytes() == (output_dir / filename).read_bytes()
+
+
 def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -> None:
     raw_dir = tmp_path / "raw"
     _fixture(raw_dir)
@@ -676,7 +738,7 @@ def test_cpu_bin_context_ends_at_last_bin_meeting_coverage_threshold(tmp_path: P
     assert all(int(row["stop_rel_ns"]) + 250 * NS_MS <= 9_995 * NS_MS for row in rows)
 
 
-def test_trace_start_with_short_history_does_not_create_cpu_drop_seed() -> None:
+def test_trace_start_short_history_and_legacy_feature_seed_helper_signature() -> None:
     timeline = []
     for index in range(40):
         start = index * BIN_NS
@@ -689,6 +751,15 @@ def test_trace_start_with_short_history_does_not_create_cpu_drop_seed() -> None:
             "_thread_ns": {},
         })
 
-    seeds = _feature_seeds(timeline, [], [], [], [], [], BIN_NS)
+    ready = [
+        {"timestamp_rel_ns": 1 * NS_MS, "thread_id": 77, "_latency_ns": 5 * NS_MS},
+        {"timestamp_rel_ns": 20 * NS_MS, "thread_id": 77, "_latency_ns": 6 * NS_MS},
+    ]
+    seeds = _feature_seeds(timeline, [], ready, [], [], [], BIN_NS)
 
     assert not any(seed.kind == "game_cpu_drop" for seed in seeds)
+    ready_seed = next(seed for seed in seeds if seed.kind == "ready_latency")
+    assert (ready_seed.thread_id, ready_seed.start_ns, ready_seed.stop_ns) == (
+        77, 1 * NS_MS, 26 * NS_MS,
+    )
+    assert "2 ready wait(s)" in ready_seed.detail
