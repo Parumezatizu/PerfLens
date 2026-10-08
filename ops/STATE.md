@@ -10,6 +10,58 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-08 14:22 UTC / October 8 23:22 JST): At intake,
+`master` was at `e7770ac` with a clean worktree and matched `origin/master`.
+All 16 open GitHub Issues were listed. #12, #16, and #17 are approved and
+open. The existing P0 ETW peer-attribution task remains in progress and was not
+interrupted. #16 Phases 0–2 remain complete; no Phase 3 scope was started.
+
+For #12, Phase A's read-only WPR/ETW CPU audit, Microsoft-source review,
+three-condition benchmark preparation, and Windows no-game/no-WPR sampler
+smoke remain complete. No real-game+WPR test was run; game-time CPU,
+per-logical-CPU saturation, frame-time regression, and capture loss remain
+unmeasured and require the separate approval already specified by the Issue.
+No existing ETW/DWM/RSX or vendor session was queried or changed in this cycle.
+
+For #17, the compact CLI/product path now places ready, schedule, and DPC/ISR
+observations in bounded private SQLite scratch and streams DPC hitch seeds
+during clustering. The legacy detail-bearing `analyze()` route remains intact;
+existing product row/byte limits and all output APIs remain unchanged. A dense
+synthetic case with 30,000 DPC rows and 90 candidates reduced peak RSS by
+49.87 MiB (42,049,536 vs 94,339,072 bytes), while all five output hashes
+matched; compact analysis used about 0.136 seconds more CPU in that case.
+The final reviewed code also completed a bounded replay of the 175 MiB Raw
+export from the 10.97 GiB ETL: 431 candidates, 115.76 seconds wall,
+115.68 seconds process CPU, and 419,532 KiB peak RSS, under a 1.5 GiB address
+space cap, 480/520-second CPU limits, 720-second wall limit, and low
+process/I/O priority. Four CSVs matched the old saved outputs. The old
+`report.md` predates report fields already present in the analyzer at the
+start of this change; all five files were generated, but byte-for-byte parity
+against that older report is not claimed. The current report warns that one
+invalid DPC fragment was ignored and that the trace lacks paired PresentMon
+frame data. All Raw and pre-existing output hashes match their pre-run
+manifest.
+
+Independent review found a compact/legacy clustering difference for accepted
+negative relative timestamps. The compact gap boundary now preserves the old
+`-1` sentinel while candidate output bounds use actual seed intervals. A Raw
+regression compares all five outputs byte-for-byte. The reviewer also found a
+test whose DPC input order accidentally matched sort order; the test now puts
+the longer DPC seed first and places an I/O seed between effective stops. A
+second read-only review confirmed both fixes, exercised the five-output order
+comparison, and found no blocker, major, or minor issue. The full Linux suite
+passes 536 tests with 2 skipped; Windows package consistency, `compileall`,
+and `git diff --check` pass. These are offline analysis results and do not
+measure game-time WPR/ETW collection overhead. Full evidence is in
+[`ETL analysis scaling`](../docs/ETL_ANALYSIS_SCALING.md).
+The reviewed code/spec/test change was committed and pushed as
+`918c46587b80683fc0887994a0e48341ef4e4ac6`; local `master` and
+`origin/master` match. Results and remaining limits are recorded in
+[Issue #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6061962635).
+Issue #17 remains open because arbitrary-input memory bounds and full historical
+report parity are not established. No game+WPR measurement was run and no
+existing ETW session was queried or changed.
+
 Latest checkpoint (2026-10-08 13:10 UTC / October 8 22:10 JST): Changes are
 committed and pushed as `7b19051708aa19d3d603950d9746bbdc7ac62499`; result
 comments were posted to [Issue #12](https://github.com/Parumezatizu/PerfLens/issues/12#issuecomment-6060596662)

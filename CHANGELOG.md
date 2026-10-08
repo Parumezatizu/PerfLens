@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- Continued approved Issue #17 after the separate #12 capture-overhead
+  preparation. The CLI/product analyzer now uses private SQLite scratch for
+  ready, schedule, and DPC/ISR event rows and streams DPC hitch seeds during
+  clustering; the legacy detail-bearing `analyze()` API and existing product
+  input limits remain intact. A dense 30,000-row DPC synthetic case reduced
+  peak RSS by 49.87 MiB with identical hashes for all five outputs. The final
+  reviewed code completed the bounded 175 MiB saved-Raw replay with 431
+  candidates in 115.76 seconds wall, 115.68 seconds process CPU, and 419,532
+  KiB peak RSS. Four CSVs matched the old saved outputs; the saved Markdown
+  report uses an earlier format already superseded before this change. The
+  report records one rejected invalid DPC fragment and states that paired
+  PresentMon frame timing is unavailable. Independent review found and the
+  implementation fixed a negative-relative-time clustering mismatch and
+  strengthened DPC sort-order coverage; the Raw-level regression compares all
+  five outputs byte-for-byte. Full suite: 536 passed, 2 skipped; package
+  consistency, `compileall`, and diff checks pass. This offline work does not
+  measure game-time WPR/ETW overhead; no real-game+WPR run or ETW session
+  intervention was performed. Committed and pushed as
+  `918c46587b80683fc0887994a0e48341ef4e4ac6`; results are recorded in
+  [Issue #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6061962635).
+  Issues #12, #16, and #17 remain approved and open; P0 work was not
+  interrupted.
+
 - Prepared the approved Phase A scope of GitHub Issue #12. Added a read-only
   Windows PDH sampler and an offline aggregator for measurement-off,
   PresentMon-only, and PresentMon+WPR runs. The audit distinguishes

@@ -120,18 +120,20 @@ starting point when no human decision is required.
 ## P1
 
 - `ETL-ANALYSIS-INTEGRATION-001` **IN PROGRESS — Phases 0–2 implemented**
-  (GitHub #16, currently open without `approved`; retain previously authorized
-  work and do not add new Issue scope) — Phase 0 is complete and reviewed.
+  (GitHub #16, approved and open; retain the existing Phase 0–2 scope) — Phase 0 is complete and reviewed.
   Phase 1's packaged shared core, safe result DTO, quality reporting, and CLI
   goldens preserve all five outputs on a real Light export. Phase 2 adds bounded
   export snapshot analysis, a separate post-stop derived Artifact, historical
   reuse or hash-verified private-scratch re-extraction, and current/history GUI
   summaries. Focused Linux tests pass; a saved 16 MiB Windows ETL completed
   extraction, product persistence, and history reuse with the existing local
-  extractor. The Windows fixture is not real-game acceptance. The old 175 MiB
-  export from a 10.97 GB ETL failed under 6 GiB and 8 GiB address-space caps
-  while loading `ready_threads`; large-export equivalence remains unverified,
-  with no uncapped replay. Missing evidence and unknown circular coverage remain
+  extractor. The Windows fixture is not real-game acceptance. The old analyzer
+  failed on the 175 MiB export under 6 GiB and 8 GiB address-space caps while
+  loading `ready_threads`. The later #17 compact-path replay completed under
+  bounded resources at 419,532 KiB peak RSS; four CSVs match the historical
+  outputs, while the saved Markdown report uses an older format. Five-artifact
+  parity against that report and arbitrary-input memory bounds remain
+  unverified; no uncapped replay was made. Missing evidence and unknown circular coverage remain
   unknown, not negative evidence. Work was independent of the active P0; no
   existing ETW session was changed. Phase 3 Deep collection, redistribution,
   release, and existing ETW intervention are outside authorization. Design and
@@ -147,17 +149,23 @@ starting point when no human decision is required.
   regression, and capture loss remain unmeasured. Phase B needs separate
   explicit approval.
 - `ETL-SCALE-001` **IN PROGRESS** (GitHub #17, approved; keep Issue open) —
-  Compact the CLI/product ready-event retention while preserving legacy
-  `Candidate.correlated_ready` details and all five CLI outputs. A deterministic
-  30,000-ready-row profile completed under 1 GiB address-space / 20-second CPU
-  soft limits, with 38,588,416-byte compact peak RSS versus 59,691,008 bytes via
-  the compatibility API and identical output hashes. New default-limit tests
-  confirm explicit rejection above 25,000 rows and 64 MiB expanded data. The
-  compact analyzer still retains one tuple per valid ready observation and
-  other row-sized collections, so arbitrary-input memory is still O(rows).
-  The 175 MiB saved export ended at the 55-second CPU soft limit (56.329 seconds
-  wall, 853,056 KiB peak RSS) without complete outputs; equivalence and full
-  export feasibility remain unverified. See
+  The compact CLI/product route now stores ready, schedule, and DPC rows in
+  private bounded SQLite scratch, streams DPC hitch seeds during clustering,
+  and preserves the legacy detail-bearing `analyze()` API and CLI outputs.
+  A dense synthetic case with 30,000 DPC rows / 90 candidates reduced peak RSS
+  by 49.87 MiB (42,049,536 vs 94,339,072 bytes), with identical hashes for all
+  five outputs and about 0.136 seconds more CPU time. The final reviewed-code
+  replay of the 175 MiB saved Raw export completed with 431 candidates in
+  115.76 seconds wall / 115.68 seconds CPU, with 419,532 KiB peak RSS under
+  1.5 GiB address-space, 480/520-second CPU, and 720-second wall caps at low
+  priority. All four CSVs matched the saved outputs; its `report.md` is from a
+  prior format already superseded in the committed analyzer. One invalid DPC
+  fragment was ignored as reported. Independent review found and the code/test
+  now fixes a negative-relative-timestamp grouping mismatch; the Raw-level
+  regression compares all five outputs byte-for-byte. Other retained
+  event/timeline/result collections still scale with input or output size, and
+  SQLite page limits are not an OS disk quota. Existing product limits remain
+  unchanged. See
   [`ETL analysis scaling`](../docs/ETL_ANALYSIS_SCALING.md). Capture-time
   overhead under #12 remains a separate metric and gate.
 - `ETL-RETENTION-001` **OPEN** — Determine what retained-time extent can be
@@ -188,13 +196,13 @@ starting point when no human decision is required.
 - `AUTO-001` — Add repeatable capture presets, safe exports, and local rules.
 - `REMOTE-001` — Design optional Windows Collector to Linux service upload.
 
-## GitHub Issue reconciliation (checked 2026-10-08 13:07 UTC)
+## GitHub Issue reconciliation (checked 2026-10-08 14:19 UTC)
 
 All 16 open Issues were listed; #12, #16, and #17 were read with their
-comments. #12 and #17 carry the `approved` label; #16 is open without it at
-this check. Previously authorized #16 Phases 0–2 work is retained, while no
-new #16 Issue scope is adopted here. The other Issues remain audit or backlog
-references and do not authorize implementation. Issue #1/#2 work already in
+comments. All three carry the `approved` label at this check. Existing #16
+Phases 0–2 remain; no Phase 3 scope or other new #16 work was adopted. Other
+Issues remain audit or backlog references and do not authorize implementation.
+Issue #1/#2 work already in
 progress continues only under the earlier user-authorized P0 objective; no new
 Issue interrupted it.
 
@@ -215,8 +223,8 @@ Issue interrupted it.
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |
-| #16 | P1, open, currently unapproved | `ETL-ANALYSIS-INTEGRATION-001`; previously authorized Phases 0–2 remain implemented, Windows saved-ETL integration passed, large-export equivalence and real-game acceptance remain unverified; no additional Issue scope adopted |
-| #17 | P1, approved and open | `ETL-SCALE-001`; 30k synthetic compact-path profile and default resource-rejection tests added; arbitrary-export memory scaling and 175 MiB output equivalence remain unverified; keep capture-time CPU work in #12 separate |
+| #16 | P1, approved and open | `ETL-ANALYSIS-INTEGRATION-001`; Phases 0–2 remain implemented, Windows saved-ETL integration passed, Phase 3 remains outside scope |
+| #17 | P1, approved and open | `ETL-SCALE-001`; implementation commit `918c46587b80683fc0887994a0e48341ef4e4ac6` pushed; final bounded 175 MiB Raw replay completed at 419,532 KiB peak RSS; four CSVs match the saved outputs and the saved report uses an older format; negative-relative-time parity is regression-tested; arbitrary-input memory remains unbounded; [result comment](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6061962635); keep capture-time CPU work in #12 separate |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.
