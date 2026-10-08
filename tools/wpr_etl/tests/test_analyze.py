@@ -7,6 +7,8 @@ import json
 import sqlite3
 import sys
 from dataclasses import FrozenInstanceError, fields
+from datetime import datetime, timezone
+from io import BytesIO
 from pathlib import Path
 from random import Random
 from types import SimpleNamespace
@@ -18,6 +20,9 @@ sys.path.insert(0, str(ROOT))
 
 from perflens.etl_analysis_core import analyze_raw_export as shared_analyze_raw_export  # noqa: E402
 from perflens import etl_analysis_core as etl_core  # noqa: E402
+from perflens.artifact_store import FilesystemArtifactStore  # noqa: E402
+from perflens.domain import Artifact, Run  # noqa: E402
+from perflens.etl_analysis import EtlAnalysisService  # noqa: E402
 from tools.wpr_etl.analyze import (  # noqa: E402
     AnalysisCandidate,
     Candidate,
@@ -1063,6 +1068,128 @@ def test_invalid_dpc_fragment_is_ignored_while_valid_aggregate_fragments_are_kep
     assert "Exported ETW event timestamps span `0.000000–13.601000 s`" in report
     assert "DPC/ISR intervals: 1;" in report
     assert int(timeline[1600]["dpc_isr_count"]) == 1
+
+
+def test_semantically_invalid_dpc_marks_input_incomplete_without_changing_cli_outputs(
+    tmp_path: Path,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    output_dir = tmp_path / "analysis"
+    _fixture(raw_dir)
+    _write_gzip_jsonl(raw_dir / "dpc_isr.jsonl.gz", [
+        {
+            "start_rel_ns": 700 * NS_MS,
+            "stop_rel_ns": 704 * NS_MS,
+            "duration_ns": 4 * NS_MS,
+            "processor": 0,
+            "kind": "DPC",
+            "module": "dxgkrnl.sys",
+        },
+        {
+            "start_rel_ns": 4_000 * NS_MS,
+            "stop_rel_ns": 3_990 * NS_MS,
+            "duration_ns": 10 * NS_MS,
+            "processor": 0,
+            "kind": "DPC",
+            "module": "amdkmdag.sys",
+        },
+    ])
+    before = _raw_hashes(raw_dir)
+
+    result = shared_analyze_raw_export(raw_dir)
+    candidates, status = analyze(raw_dir, output_dir)
+
+    assert "dpc_isr.jsonl.gz" in result.quality.incomplete_files
+    assert "dpc_isr.jsonl.gz" in status.incomplete_files
+    assert any("Ignored 1 DPC/ISR interval fragment" in warning for warning in status.warnings)
+    assert {candidate.category for candidate in candidates} >= {"A", "F", "G"}
+    expected_sha256 = {
+        "cause_summary.csv": "8f9a29c659441bc332949587798674c603bd5d4484cb567613ecb3f0d675a65c",
+        "event_windows.csv": "0721cd4787fdeef8e8dd10705e3dce8bd412ea3cccade7b5fbdaba1713f93e85",
+        "events.csv": "f4330f9bacc096d935ee45191b817956ed82d2959f421a1267835856cdbd8d4a",
+        "report.md": "bf2feb184838b5ea0a94498bd8dbefa14ac7a92c7ee211f2aaae106c6b53f816",
+        "timeline.csv": "ac455b257e14a051db359275f767ba557f5fdbfad5b535062a299bf9b4c57902",
+    }
+    assert {
+        filename: hashlib.sha256((output_dir / filename).read_bytes()).hexdigest()
+        for filename in expected_sha256
+    } == expected_sha256
+    assert _raw_hashes(raw_dir) == before
+
+
+def test_product_withholds_negative_dpc_evidence_but_keeps_observed_g_with_limitation(
+    tmp_path: Path,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    _write_gzip_jsonl(raw_dir / "dpc_isr.jsonl.gz", [
+        {
+            "start_rel_ns": 700 * NS_MS,
+            "stop_rel_ns": 704 * NS_MS,
+            "duration_ns": 4 * NS_MS,
+            "processor": 0,
+            "kind": "DPC",
+            "module": "dxgkrnl.sys",
+        },
+        {
+            "start_rel_ns": 4_000 * NS_MS,
+            "stop_rel_ns": 3_990 * NS_MS,
+            "duration_ns": 10 * NS_MS,
+            "processor": 0,
+            "kind": "DPC",
+            "module": "amdkmdag.sys",
+        },
+    ])
+    metadata_path = raw_dir / "metadata.json"
+    metadata = json.loads(metadata_path.read_text(encoding="utf-8"))
+    metadata["counters"] = {
+        "contextSwitchParseFailures": 0,
+        "readyThreadParseFailures": 0,
+    }
+    metadata_path.write_text(json.dumps(metadata), encoding="utf-8")
+    before = _raw_hashes(raw_dir)
+
+    store = FilesystemArtifactStore(tmp_path / "store")
+    run = Run(
+        "run:semantic-dpc-quality",
+        state="collected",
+        started_at=datetime(2026, 10, 9, tzinfo=timezone.utc),
+    )
+    store.register_run(run)
+    source = Artifact(
+        artifact_id="artifact:semantic-dpc-source",
+        run_id=run.run_id,
+        role="raw_capture",
+        source="wpr",
+        uri="artifacts/" + hashlib.sha256(b"artifact:semantic-dpc-source").hexdigest() + ".bin",
+        content_type="application/x-etl",
+        producer="WprMemoryCollector",
+        schema_version="1",
+    )
+    source = store.put(source, BytesIO(b"immutable-etl-source"))
+
+    outcome = EtlAnalysisService(store).analyze_export(
+        run.run_id,
+        source,
+        raw_dir,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+
+    assert outcome.status == "analyzed"
+    quality = {item.filename: item.status for item in outcome.input_quality}
+    assert quality["dpc_isr.jsonl.gz"] == "incomplete"
+    assert "input_quality_incomplete" in outcome.limitation_codes
+    by_analyzer_category = {item.analyzer_category: item for item in outcome.candidates}
+    for category in ("A", "F"):
+        candidate = by_analyzer_category[category]
+        assert candidate.category == "unknown"
+        assert any(item.reason_code == "negative_evidence_incomplete" for item in candidate.withheld)
+    positive_g = by_analyzer_category["G"]
+    assert positive_g.category == "G"
+    assert "dpc_isr" in positive_g.evidence_codes
+    assert positive_g.withheld == ()
+    assert _raw_hashes(raw_dir) == before
 
 
 def test_cpu_bin_context_ends_at_last_bin_meeting_coverage_threshold(tmp_path: Path) -> None:

@@ -13,6 +13,7 @@ from perflens.artifact_store import FilesystemArtifactStore
 from perflens.domain import Artifact, Run
 from perflens.etl_analysis import (
     ETL_ANALYSIS_FORMAT,
+    ETL_ANALYSIS_SCHEMA_VERSION,
     EtlAnalysisLimits,
     EtlAnalysisService,
 )
@@ -210,6 +211,77 @@ def test_persists_separate_deterministic_artifact_and_reuses_exact_export(tmp_pa
     with store.open(prior_analysis) as stream:
         assert stream.read() == prior_analysis_bytes
     assert service.load_existing(run.run_id) == second
+
+
+def test_previous_product_schema_is_not_reused_and_reanalysis_preserves_history(tmp_path: Path):
+    store, run, source = _run_store(tmp_path)
+    raw = _raw_export(tmp_path / "raw")
+    initial = _service(store, _result()).analyze_export(
+        run.run_id,
+        source,
+        raw,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+    assert initial.status == "analyzed"
+    assert initial.artifact is not None
+    with store.open(initial.artifact) as stream:
+        old_payload = json.loads(stream.read().decode("ascii"))
+
+    old_run = Run(
+        "run:etl-analysis-old-schema",
+        state="collected",
+        started_at=datetime(2026, 10, 9, tzinfo=timezone.utc),
+    )
+    store.register_run(old_run)
+    old_source = Artifact(
+        artifact_id="artifact:etl-source-old-schema",
+        run_id=old_run.run_id,
+        role="raw_capture",
+        source="wpr",
+        uri="artifacts/" + hashlib.sha256(b"artifact:etl-source-old-schema").hexdigest() + ".bin",
+        content_type="application/x-etl",
+        producer="WprMemoryCollector",
+        schema_version="1",
+    )
+    old_source = store.put(old_source, _bytesio(b"immutable-etl-source"))
+    old_payload["schema_version"] = "1"
+    old_payload["producer"] = "perflens-etl-analysis-v1"
+    old_payload["run_id"] = old_run.run_id
+    old_payload["source_etl"] = {
+        "artifact_id": old_source.artifact_id,
+        "sha256": old_source.sha256,
+    }
+    previous = Artifact(
+        artifact_id="artifact:old-etl-analysis-schema",
+        run_id=old_run.run_id,
+        role="analysis",
+        source=ETL_ANALYSIS_FORMAT,
+        uri="artifacts/" + hashlib.sha256(b"artifact:old-etl-analysis-schema").hexdigest() + ".bin",
+        content_type="application/json",
+        producer="perflens-etl-analysis-v1",
+        schema_version="1",
+    )
+    previous = store.put(previous, _bytesio(json.dumps(old_payload).encode("ascii")))
+    calls: list[str] = []
+    service = _service(store, _result("G", ("dpc_isr", "cpu_idle_spike")), calls=calls)
+    assert service.load_existing(old_run.run_id) is None
+
+    outcome = service.analyze_export(
+        old_run.run_id,
+        old_source,
+        raw,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    )
+
+    assert outcome.status == "analyzed"
+    assert outcome.artifact is not None
+    assert outcome.manifest is not None
+    assert outcome.artifact.schema_version == ETL_ANALYSIS_SCHEMA_VERSION == "2"
+    assert outcome.artifact.artifact_id != previous.artifact_id
+    assert previous.artifact_id in outcome.manifest.run.artifact_ids
+    assert calls == ["called"]
 
 
 def test_source_identity_must_match_registered_raw_etl(tmp_path: Path):

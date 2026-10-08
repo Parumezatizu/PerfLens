@@ -32,8 +32,8 @@ from .etl_analysis_core import (
 
 
 ETL_ANALYSIS_FORMAT = "perflens.etl-analysis"
-ETL_ANALYSIS_SCHEMA_VERSION = "1"
-ETL_ANALYSIS_PRODUCER = "perflens-etl-analysis-v1"
+ETL_ANALYSIS_SCHEMA_VERSION = "2"
+ETL_ANALYSIS_PRODUCER = "perflens-etl-analysis-v2"
 
 _COVERAGE_STATUSES = frozenset({"complete", "partial", "unknown"})
 _LOSS_STATUSES = frozenset({"verified_zero", "loss_detected", "unknown"})
@@ -667,7 +667,11 @@ def _gate_component(
     if category == "G":
         if "dpc_isr" not in evidence or not has_context:
             return "category_evidence_missing"
-        if not available(("dpc_isr.jsonl.gz", "system_cpu_bins.jsonl.gz")):
+        dpc_status = quality["dpc_isr.jsonl.gz"].status
+        if (
+            dpc_status not in {"available", "incomplete"}
+            or not available(("system_cpu_bins.jsonl.gz",))
+        ):
             return "required_input_incomplete"
         return None
     return "category_unknown"

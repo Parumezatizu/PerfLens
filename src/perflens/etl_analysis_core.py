@@ -988,7 +988,7 @@ def _build_timeline(
 ) -> tuple[
     list[dict[str, Any]], list[ReadyObservation] | _ReadyObservationStore, int, int,
     list[dict[str, Any]], int, list[dict[str, Any]], list[dict[str, Any]] | _ReadyObservationStore,
-    int, dict[str, int], int | None, int | None,
+    int, dict[str, int], int | None, int | None, int,
 ]:
     source_bins = list(_read_jsonl(raw_dir / "system_cpu_bins.jsonl.gz", status))
     normalized: dict[int, dict[str, Any]] = {}
@@ -1365,7 +1365,7 @@ def _build_timeline(
     return (
         timeline, ready_observations, ready_event_count, ready_long_wait_count, io_rows,
         logical_count, faults, dpc_observations, bin_width, sample_stats,
-        observed_start_ns, observed_stop_ns,
+        observed_start_ns, observed_stop_ns, invalid_dpc_intervals,
     )
 
 
@@ -2387,6 +2387,7 @@ def _compute_analysis_impl(
         export_stats,
         observed_start_ns,
         observed_stop_ns,
+        invalid_dpc_intervals,
     ) = _build_timeline(
         raw_dir, metadata, target_ids, target_name, status,
         retain_ready_details=retain_ready_details,
@@ -2455,6 +2456,10 @@ def _compute_analysis_impl(
         candidates, timeline, io_rows, faults, dpc_observations, ready_observations, availability, seeds,
         ready_is_sorted=True, retain_ready_details=retain_ready_details,
     )
+    # Keep legacy candidate classification stable, but expose semantically
+    # rejected DPC/ISR fragments as incomplete structured input quality.
+    if invalid_dpc_intervals:
+        status.incomplete_files.add("dpc_isr.jsonl.gz")
     candidates = [
         candidate for candidate in candidates
         if candidate.start_ns >= analysis_start_ns and candidate.stop_ns <= analysis_stop_ns
