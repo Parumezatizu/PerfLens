@@ -34,6 +34,8 @@ from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .comparison import ComparisonInput, DeterministicComparisonEngine
 from .collector import CaptureError, PresentMonCliCollector
+from .etl_analysis import EtlAnalysisOutcome, skipped_outcome
+from .etl_analysis_history import EtlHistoryAnalysisService
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .reanalysis import ReanalysisResult, ReanalysisService
 from .session import (
@@ -75,6 +77,123 @@ _COLORS = {
     "blue": "#82b7ff",
 }
 _FONT = "Segoe UI"
+
+_ETL_EVIDENCE_LABELS = {
+    "cpu_idle_spike": "システムCPU idle増加",
+    "disk_io": "ディスクI/O",
+    "dpc_isr": "DPC/ISR",
+    "flush_io": "Flush I/O",
+    "game_cpu_drop": "対象プロセスのCPU低下",
+    "hard_fault_burst": "ハードフォルト集中",
+    "pagefile_fault": "ページファイルのフォルト",
+    "pagefile_read": "ページファイルの読み込み",
+    "ready_latency": "スレッドReady遅延",
+    "thread_one_lcpu": "1論理CPU相当の占有",
+}
+_ETL_LIMITATION_LABELS = {
+    "candidate_only": "候補であり、原因の確定ではありません",
+    "etl_relative_time": "時刻はETL開始基準で、PresentMonとの時刻対応は未確立です",
+    "coverage_unverified": "循環ETLの保持範囲を検証できません",
+    "loss_unverified": "イベント損失が未検証です",
+    "loss_detected": "ETLにイベント損失が記録されています",
+    "input_quality_incomplete": "入力データに欠落・空・不完全なファイルがあります",
+}
+_ETL_REASON_LABELS = {
+    "history_cancelled": "履歴選択が変わったため中止しました",
+    "history_run_ineligible": "完了済みRunではありません",
+    "source_etl_unavailable": "Runに利用可能なETL Artifactがありません",
+    "source_etl_ambiguous": "Runに複数のETL Artifactがあり選択できません",
+    "source_etl_metadata_missing": "ETLのサイズまたはハッシュ情報がありません",
+    "etl_size_limit": "ETLが製品解析のサイズ上限を超えています",
+    "extractor_unavailable": "TraceProcessing抽出器を利用できません",
+    "extractor_platform_unavailable": "ETL再抽出はWindowsでのみ利用できます",
+    "target_identity_unavailable": "Runの対象プロセス名を確認できません",
+    "scratch_directory_unavailable": "一時作業領域を利用できません",
+    "scratch_space_insufficient": "一時作業領域の空き容量が不足しています",
+    "source_etl_integrity_mismatch": "ETL Artifactの整合性を確認できません",
+    "extractor_resource_limit": "安全なメモリ余裕がないため抽出を見送りました",
+    "extractor_output_limit": "抽出データが製品解析のサイズ上限を超えています",
+    "extractor_timeout": "ETL抽出が時間上限に達しました",
+    "extractor_failed": "ETLを再抽出できませんでした",
+    "history_io_failed": "履歴ETL解析の読み書きに失敗しました",
+    "loss_detected": "ETLにイベント損失が記録されています",
+    "run_manifest_unavailable": "Run情報を読み込めません",
+    "analysis_failed": "ETL分類を作成できませんでした",
+    "raw_read_error": "TraceProcessingの出力を読み込めません",
+    "analysis_persist_failed": "ETL分類を保存できません",
+}
+
+
+def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
+    """Format only bounded, validated ETL-analysis codes for the GUI."""
+
+    if outcome is None:
+        return ""
+    status_label = {
+        "analyzed": "解析済み",
+        "reused": "保存済み結果を再利用",
+        "skipped": "解析をスキップ",
+        "unavailable": "利用不可",
+        "resource_rejected": "資源上限により見送り",
+        "failed": "解析失敗",
+    }.get(outcome.status, "利用不可")
+    if outcome.status not in {"analyzed", "reused"}:
+        reason = _ETL_REASON_LABELS.get(outcome.reason_code or "", "理由の詳細はありません")
+        return f"ETL詳細解析: {status_label}。{reason}。"
+
+    limitations = [
+        _ETL_LIMITATION_LABELS[code]
+        for code in outcome.limitation_codes
+        if code in _ETL_LIMITATION_LABELS
+    ]
+    coverage = "未検証" if "coverage_unverified" in outcome.limitation_codes else "完全"
+    if "loss_detected" in outcome.limitation_codes:
+        loss = "損失あり"
+    elif "loss_unverified" in outcome.limitation_codes:
+        loss = "未検証"
+    else:
+        loss = "検証済みゼロ"
+    lines = [f"ETL詳細解析: {status_label} · coverage {coverage} · loss {loss}"]
+    if outcome.source_etl_artifact_id:
+        lines.append(f"入力ETL Artifact: {outcome.source_etl_artifact_id}")
+    if outcome.candidates:
+        for candidate in outcome.candidates[:5]:
+            try:
+                start = candidate.start_rel_ns / 1_000_000_000
+                stop = candidate.stop_rel_ns / 1_000_000_000
+                interval = f"{start:.3f}–{stop:.3f} s"
+            except (OverflowError, TypeError, ValueError):
+                interval = "時刻不明"
+            line = (
+                f"• {candidate.category} (analyzer {candidate.analyzer_category}), "
+                f"{interval}, 確信度 {candidate.confidence}"
+            )
+            evidence = [
+                _ETL_EVIDENCE_LABELS[code]
+                for code in candidate.evidence_codes
+                if code in _ETL_EVIDENCE_LABELS
+            ][:4]
+            if evidence:
+                line += "\n  根拠: " + "、".join(evidence)
+            if candidate.withheld:
+                withheld = ", ".join(
+                    f"{item.category} ({_ETL_REASON_LABELS.get(item.reason_code, '条件不足')})"
+                    for item in candidate.withheld[:4]
+                )
+                line += "\n  未提示の分類: " + withheld
+            lines.append(line)
+    else:
+        lines.append("候補はありません。")
+
+    incomplete = [
+        item.filename for item in outcome.input_quality
+        if item.status != "available"
+    ]
+    if incomplete:
+        lines.append("入力の欠落・空・不完全: " + ", ".join(incomplete[:4]))
+    if limitations:
+        lines.append("制約: " + "。".join(limitations[:5]) + "。")
+    return "\n".join(lines)
 
 
 def run_gui(session_root: str | Path | None = None) -> int:
@@ -407,6 +526,8 @@ class PerfLensApp:
         self._history_loading_run_id: str | None = None
         self._history_loading_run_ids: tuple[str, ...] | None = None
         self._history_reanalysis: ReanalysisResult | None = None
+        self._history_etl_analysis: EtlAnalysisOutcome | None = None
+        self._history_etl_cancel_event: threading.Event | None = None
         self._history_catalog: SQLiteCatalog | None = None
         self._history_catalog_ready = False
         self._history_selected_run_id: str | None = None
@@ -1259,16 +1380,20 @@ class PerfLensApp:
                     self._cancel_preparing_capture()
             elif event == "succeeded" and isinstance(value, SessionResult):
                 self._finish_succeeded(value)
-            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) in {3, 4}:
+            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) in {3, 4, 5}:
                 run_id, token, view = value[:3]
-                reanalysis = value[3] if len(value) == 4 else None
+                reanalysis = value[3] if len(value) >= 4 else None
+                etl_analysis = value[4] if len(value) == 5 else None
                 if (
                     isinstance(run_id, str)
                     and isinstance(token, int)
                     and isinstance(view, FrameTimeView)
                     and (reanalysis is None or isinstance(reanalysis, ReanalysisResult))
+                    and (etl_analysis is None or isinstance(etl_analysis, EtlAnalysisOutcome))
                 ):
-                    self._finish_history_succeeded(run_id, token, view, reanalysis)
+                    if token == self._history_request_token:
+                        self._history_etl_cancel_event = None
+                    self._finish_history_succeeded(run_id, token, view, reanalysis, etl_analysis)
                 else:
                     self._finish_history_failed(
                         run_id if isinstance(run_id, str) else "",
@@ -1337,6 +1462,9 @@ class PerfLensApp:
                 )
             if result.etw_correlation.limitations:
                 detail += "\n制約: " + "; ".join(result.etw_correlation.limitations[:2])
+        etl_detail = _etl_analysis_summary(result.etl_analysis)
+        if etl_detail:
+            detail += "\n\n" + etl_detail
         self._set_text(self._result_detail, detail)
         self._result_diagnosis.configure(text=result.diagnostic.title)
         self._result_summary.configure(text=result.diagnostic.summary)
@@ -1745,6 +1873,7 @@ class PerfLensApp:
         self._comparison_save_button = None
         self._comparison_view = None
         self._comparison_detail_base_text = ""
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         if self._history_compare_button is not None:
             self._history_compare_button.configure(
@@ -1762,6 +1891,12 @@ class PerfLensApp:
                 window.destroy()
             except self._tk.TclError:
                 pass
+
+    def _cancel_history_etl_request(self) -> None:
+        event = getattr(self, "_history_etl_cancel_event", None)
+        if event is not None:
+            event.set()
+        self._history_etl_cancel_event = None
 
     def _close_history_browser(self) -> None:
         window = self._history_window
@@ -1784,8 +1919,10 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
+        self._history_etl_analysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         if window is not None:
             try:
@@ -1800,8 +1937,10 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
+        self._history_etl_analysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         if self._comparison_window is not None:
             self._close_comparison_window()
@@ -1887,8 +2026,10 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
+        self._history_etl_analysis = None
         self._history_selected_run_id = None
         self._history_selected_run_ids = ()
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         if self._comparison_window is not None:
             self._close_comparison_window()
@@ -1999,8 +2140,10 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
+        self._history_etl_analysis = None
         self._history_selected_run_ids = tuple(item.run_id for item in selected)
         self._history_selected_run_id = selected[0].run_id if len(selected) == 1 else None
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         if self._comparison_window is not None:
             self._close_comparison_window()
@@ -2064,8 +2207,10 @@ class PerfLensApp:
         item = self._history_items.get(selection[0]) if len(selection) == 1 else None
         if item is None or not item.has_raw_capture:
             return
+        self._cancel_history_etl_request()
         self._history_request_token += 1
         self._history_reanalysis = None
+        self._history_etl_analysis = None
         if self._history_export_button is not None:
             self._history_export_button.configure(state="disabled")
         if self._history_ai_prompt_button is not None:
@@ -2073,6 +2218,8 @@ class PerfLensApp:
         if self._history_ai_prompt_save_button is not None:
             self._history_ai_prompt_save_button.configure(state="disabled")
         request_token = self._history_request_token
+        cancellation_event = threading.Event()
+        self._history_etl_cancel_event = cancellation_event
         self._history_loading_run_id = item.run_id
         self._history_loading_run_ids = (item.run_id,)
         if self._history_compare_button is not None:
@@ -2081,7 +2228,7 @@ class PerfLensApp:
             self._history_open_button.configure(state="disabled")
         self._history_status.configure(text=f"{item.application_name} を再解析しています…")
         self._history_detail.configure(
-            text="Raw Runをworkerで再解析しています。CSVの読み込みはUIスレッドで行いません。"
+            text="Raw Runと保存済みETLをworkerで再解析しています。抽出器の処理は履歴選択変更で中止します。"
         )
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
             self._draw_frame_time_canvas(
@@ -2091,7 +2238,7 @@ class PerfLensApp:
             )
         worker = threading.Thread(
             target=self._load_history_run,
-            args=(item.run_id, request_token),
+            args=(item.run_id, request_token, cancellation_event),
             name="PerfLensHistoryAnalysis",
             daemon=True,
         )
@@ -2112,6 +2259,8 @@ class PerfLensApp:
         self._history_selected_run_id = None
         self._history_loading_run_id = None
         self._history_loading_run_ids = run_ids
+        self._cancel_history_etl_request()
+        self._history_etl_analysis = None
         self._open_comparison_window(*run_ids)
         self._history_request_token += 1
         request_token = self._history_request_token
@@ -2143,17 +2292,29 @@ class PerfLensApp:
         )
         return ordered[0].run_id, ordered[1].run_id
 
-    def _load_history_run(self, run_id: str, request_token: int) -> None:
+    def _load_history_run(
+        self,
+        run_id: str,
+        request_token: int,
+        cancellation_event: threading.Event | None = None,
+    ) -> None:
         try:
             from .visualization import build_frame_time_view
 
             store = FilesystemArtifactStore(default_platform_root())
             result = ReanalysisService(store).analyze(run_id)
             view = build_frame_time_view(result.manifest, result.dataset, result.report)
+            try:
+                etl_analysis = EtlHistoryAnalysisService(store).analyze(
+                    run_id,
+                    cancellation_event=cancellation_event,
+                )
+            except Exception:
+                etl_analysis = skipped_outcome("failed", "analysis_failed", run_id=run_id)
         except Exception as exc:
             self._worker_events.put(("history_failed", (run_id, request_token, exc)))
         else:
-            self._worker_events.put(("history_succeeded", (run_id, request_token, view, result)))
+            self._worker_events.put(("history_succeeded", (run_id, request_token, view, result, etl_analysis)))
 
     def _load_history_comparison(self, run_ids: tuple[str, str], request_token: int) -> None:
         try:
@@ -2183,6 +2344,7 @@ class PerfLensApp:
         request_token: int,
         view: FrameTimeView,
         reanalysis: ReanalysisResult | None = None,
+        etl_analysis: EtlAnalysisOutcome | None = None,
     ) -> None:
         if (
             self._history_loading_run_id != run_id
@@ -2193,6 +2355,7 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = reanalysis
+        self._history_etl_analysis = etl_analysis
         if self._history_window is None or self._history_tree is None:
             return
         item = self._history_items.get(run_id)
@@ -2221,14 +2384,16 @@ class PerfLensApp:
                 else "disabled"
             )
         self._history_status.configure(text=f"{item.application_name} の再解析が完了しました")
-        self._history_detail.configure(
-            text=(
-                f"Run ID: {run_id}  ·  {view.total_samples:,} samples  ·  "
-                f"p95 {view.frame_time_p95_ms:.1f} ms"
-                if view.frame_time_p95_ms is not None
-                else f"Run ID: {run_id}  ·  {view.total_samples:,} samples"
-            )
+        detail = (
+            f"Run ID: {run_id}  ·  {view.total_samples:,} samples  ·  "
+            f"p95 {view.frame_time_p95_ms:.1f} ms"
+            if view.frame_time_p95_ms is not None
+            else f"Run ID: {run_id}  ·  {view.total_samples:,} samples"
         )
+        etl_detail = _etl_analysis_summary(etl_analysis)
+        if etl_detail:
+            detail += "\n\n" + etl_detail
+        self._history_detail.configure(text=detail)
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
             self._draw_frame_time_canvas(
                 self._history_frame_time_canvas,
@@ -2343,6 +2508,9 @@ class PerfLensApp:
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
+        self._history_etl_analysis = None
+        if request_token == self._history_request_token:
+            self._history_etl_cancel_event = None
         if self._history_window is None:
             return
         if self._history_open_button is not None:

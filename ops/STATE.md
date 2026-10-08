@@ -10,29 +10,39 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-Latest checkpoint (2026-10-08 09:50 UTC / October 8 18:50 JST): GitHub Issue
+Latest checkpoint (2026-10-08 10:26 UTC / October 8 19:26 JST): GitHub Issue
 #16 (`ETL-ANALYSIS-INTEGRATION-001`) is OPEN with `approved` and `P1` labels.
 It authorizes Phases 0–2 and explicitly excludes Deep collection,
 redistribution/release, and existing ETW session intervention. The active P0
 peer-attribution investigation remains the priority and is unchanged; its
 approved one-session experiment is still blocked before STOP by Enterprise
-Code Integrity. Issue #16 is being advanced only through independent offline
-analysis work. Phase 0 has mapped the existing standalone analyzer's A–G
-inputs and CLI outputs to the current TraceProcessing, ETW, Run, history, and
-GUI boundaries. A new product result must remain separate from Raw and legacy
-`analysis.json`; Light's missing scheduling/ready/path/operation evidence and
-unknown circular retention cannot support negative classifications. Phase 1
-now has a shared packaged analysis core, immutable product DTOs that do not
-expose raw rows or paths, legacy CLI golden-output coverage, and input-quality
-tests. Independent Luna review approved the seam. All five outputs on one real
-Light export match the pre-refactor CLI. The old 175 MiB export from a 10.97 GB
-ETL failed under both 6 GiB and 8 GiB address-space caps while loading
-`ready_threads`; its equivalence gate remains unverified and no uncapped replay
-was made. Phase 2 will enforce product resource preflight before integration.
-The active P0 remains unchanged; no ETW session, provider, service, or system
-policy was touched. Design and measured constraints are recorded in
-[`ETL_ANALYSIS_INTEGRATION.md`](../docs/ETL_ANALYSIS_INTEGRATION.md); Phase 2
-post-stop/history/GUI integration is next.
+Code Integrity. Issue #16 Phase 0–2 implementation and Windows offline
+integration are complete and independently reviewed. Phase 0
+maps the standalone analyzer's A–G inputs and CLI outputs to TraceProcessing,
+ETW, Run, history, and GUI boundaries. Phase 1 provides a packaged shared core,
+immutable product DTOs, quality gates, and CLI compatibility goldens; all five
+outputs on a real Light export match the pre-refactor CLI. Phase 2 adds bounded
+Raw-export snapshot analysis, a post-stop separate derived Artifact, history
+reuse or hash-verified private-scratch re-extraction, and worker-backed GUI
+summaries for current and historical Runs. The GUI shows candidate evidence,
+withheld rules, coverage/loss quality, limitations, and the source ETL Artifact
+reference. Optional ETL failures now produce fixed outcomes without suppressing
+the existing frame-time result. History uses WPR loss data only when the quality
+record's ETL SHA-256 matches the selected ETL; malformed counter types remain
+unknown. Independent review found no blocker or major issue after this fix.
+The full Linux suite passes 515 tests with 2 skipped; package consistency
+validation, `compileall`, and `git diff --check` pass. Windows
+validation used a saved 16 MiB ETL and the existing local extractor: extraction
+completed, the product history service persisted a result, then reused that
+result without invoking the extractor. The fixture was a Python process, so it
+produced no game-cause candidate and is not real-game acceptance. The old
+175 MiB export from a 10.97 GB ETL still failed under 6 GiB and 8 GiB
+address-space caps while loading `ready_threads`; large-export equivalence
+remains unverified and no uncapped replay was made. The active P0 remains
+unchanged; no ETW session, provider, service, or system policy was touched.
+Phase 3 Deep collection, redistribution/release, and existing ETW session
+intervention remain outside authorization. Design and evidence are recorded in
+[`ETL_ANALYSIS_INTEGRATION.md`](../docs/ETL_ANALYSIS_INTEGRATION.md).
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 

@@ -2,14 +2,21 @@ from __future__ import annotations
 
 import gzip
 import hashlib
+import io
 import json
+import subprocess
+import threading
 from pathlib import Path
 
+import pytest
+
 from perflens.clock_sync import ClockAnchor, fit_qpc_utc_alignment
+from perflens import etw_correlation
 from perflens.etw_correlation import (
     EtwNormalizationQuality,
     EtwNormalizedRecord,
     EtwNormalizer,
+    TraceProcessingAdapter,
     correlate_stutter_candidates,
     iter_normalized_records,
 )
@@ -276,3 +283,409 @@ def test_partial_normalization_prevents_absence_evidence() -> None:
     assert event.status == "normalization_partial"
     assert event.counter_evidence == ()
     assert any("normalization is partial" in item for item in event.unavailable_data)
+
+
+def _extract_inputs(tmp_path: Path) -> tuple[Path, Path, Path]:
+    executable = tmp_path / "WprEtlExtractor.exe"
+    executable.write_bytes(b"configured extractor")
+    trace = tmp_path / "capture.etl"
+    trace.write_bytes(b"etl-data")
+    destination = tmp_path / "raw"
+    return executable, trace, destination
+
+
+class _FakeProcess:
+    def __init__(
+        self,
+        returncode: int | None = 0,
+        *,
+        stdout: bytes = b"",
+        stderr: bytes = b"",
+        on_poll=None,
+        terminate_exits: bool = True,
+    ) -> None:
+        self.returncode = returncode
+        self.stdout = io.BytesIO(stdout)
+        self.stderr = io.BytesIO(stderr)
+        self.on_poll = on_poll
+        self.terminate_exits = terminate_exits
+        self.terminate_calls = 0
+        self.kill_calls = 0
+        self.wait_calls: list[float | None] = []
+
+    def poll(self):
+        if self.on_poll is not None:
+            self.on_poll(self)
+        return self.returncode
+
+    def terminate(self):
+        self.terminate_calls += 1
+        if self.terminate_exits:
+            self.returncode = -15
+
+    def kill(self):
+        self.kill_calls += 1
+        self.returncode = -9
+
+    def wait(self, timeout=None):
+        self.wait_calls.append(timeout)
+        if timeout is not None and self.returncode is None:
+            raise subprocess.TimeoutExpired("fake extractor", timeout)
+        if self.returncode is None:
+            raise AssertionError("wait without a timeout must only happen after kill")
+        return self.returncode
+
+
+def _enable_windows(monkeypatch, *, headroom=(8 * 1024**3, 30 * 1024**3)) -> None:
+    monkeypatch.setattr(etw_correlation.sys, "platform", "win32")
+    monkeypatch.setattr(etw_correlation, "_read_windows_resource_headroom", lambda: headroom)
+
+
+def test_extractor_uses_configured_executable_safe_argv_and_runtime_guard_args(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    captured: dict[str, object] = {}
+    process = _FakeProcess()
+
+    def fake_popen(argv, **kwargs):
+        captured["argv"] = argv
+        captured["kwargs"] = kwargs
+        return process
+
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    result = TraceProcessingAdapter(executable).extract(
+        trace,
+        destination,
+        target_executable="Game.exe",
+    )
+
+    assert result.status == "extracted"
+    assert captured["argv"] == [
+        str(executable), str(trace), str(destination), "--target-exe", "Game.exe",
+        "--max-private-memory-gb", "22", "--min-available-ram-gb", "2",
+        "--min-available-commit-gb", "4",
+    ]
+    assert captured["kwargs"] == {
+        "shell": False,
+        "stdout": subprocess.PIPE,
+        "stderr": subprocess.PIPE,
+        "close_fds": True,
+    }
+    assert result.returncode == 0
+
+
+@pytest.mark.parametrize(
+    ("case", "headroom", "expected_status"),
+    [
+        ("platform", (8 * 1024**3, 30 * 1024**3), "platform_unavailable"),
+        ("missing_extractor", (8 * 1024**3, 30 * 1024**3), "extractor_unavailable"),
+        ("unknown_headroom", None, "skipped_resource_limit"),
+        ("low_ram", (5 * 1024**3, 30 * 1024**3), "skipped_resource_limit"),
+        ("low_commit", (8 * 1024**3, 23 * 1024**3), "skipped_resource_limit"),
+    ],
+)
+def test_extractor_preflight_failures_do_not_launch(
+    tmp_path: Path, monkeypatch, case: str, headroom, expected_status: str
+) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    if case == "platform":
+        monkeypatch.setattr(etw_correlation.sys, "platform", "linux")
+    else:
+        _enable_windows(monkeypatch, headroom=headroom)
+    adapter_executable = executable
+    if case == "missing_extractor":
+        adapter_executable = tmp_path / "missing.exe"
+    launched: list[object] = []
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    result = TraceProcessingAdapter(adapter_executable).extract(
+        trace,
+        destination,
+        target_executable="Game.exe",
+    )
+
+    assert result.status == expected_status
+    assert launched == []
+    assert not destination.exists()
+
+
+def test_extractor_rejects_etl_symlink_and_oversize_without_launch(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    launched: list[object] = []
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    linked_trace = tmp_path / "linked.etl"
+    linked_trace.symlink_to(trace)
+    linked = TraceProcessingAdapter(executable).extract(
+        linked_trace, destination, target_executable="Game.exe"
+    )
+    oversized = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe", max_etl_bytes=2
+    )
+
+    assert linked.status == "etl_unavailable"
+    assert oversized.status == "etl_too_large"
+    assert launched == []
+    assert not destination.exists()
+
+
+def test_extractor_fails_closed_if_resource_headroom_cannot_be_read(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch, headroom=None)
+    launched: list[object] = []
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "skipped_resource_limit"
+    assert launched == []
+
+
+def test_extractor_does_not_launch_when_already_cancelled(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    launched: list[object] = []
+    cancellation = threading.Event()
+    cancellation.set()
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe", cancellation_event=cancellation
+    )
+
+    assert result.status == "cancelled"
+    assert launched == []
+    assert not destination.exists()
+
+
+def test_extractor_monitor_stops_exact_child_when_output_cap_is_exceeded(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    process = _FakeProcess(returncode=None)
+    calls: list[object] = []
+
+    def fake_popen(_argv, **_kwargs):
+        calls.append(process)
+        return process
+
+    def write_large_output(_process):
+        output = destination / "partial.jsonl.gz"
+        if not output.exists():
+            output.write_bytes(b"x" * 128)
+
+    process.on_poll = write_large_output
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(etw_correlation, "_EXTRACTOR_POLL_SECONDS", 0.001)
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe", max_output_bytes=64
+    )
+
+    assert result.status == "output_limit_exceeded"
+    assert calls == [process]
+    assert process.terminate_calls == 1
+    assert process.wait_calls == [etw_correlation._PROCESS_TERMINATE_GRACE_SECONDS]
+    assert process.kill_calls == 0
+    assert list(destination.iterdir()) == []
+
+
+@pytest.mark.parametrize("failure", ["cancel", "timeout", "kill_fallback"])
+def test_extractor_cancellation_and_timeout_reap_child_and_clean_private_files(
+    tmp_path: Path, monkeypatch, failure: str
+) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    outside = tmp_path / "keep.txt"
+    outside.write_text("untouched", encoding="utf-8")
+    process = _FakeProcess(
+        returncode=None,
+        terminate_exits=failure != "kill_fallback",
+    )
+    cancellation = threading.Event()
+    if failure == "timeout":
+        cancellation = None
+
+    def fake_popen(*_args, **_kwargs):
+        (destination / "partial.jsonl.gz").write_bytes(b"partial")
+        if failure == "cancel":
+            cancellation.set()
+        return process
+
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(etw_correlation, "_EXTRACTOR_POLL_SECONDS", 0.001)
+
+    timeout_seconds = 0.01
+    if failure == "timeout":
+        monkeypatch.setattr(etw_correlation, "_MAX_EXTRACTOR_TIMEOUT_SECONDS", 0.01)
+        timeout_seconds = 10.0
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace,
+        destination,
+        target_executable="Game.exe",
+        timeout_seconds=timeout_seconds,
+        cancellation_event=cancellation,
+    )
+
+    assert result.status == ("cancelled" if failure == "cancel" else "timeout")
+    assert process.terminate_calls == 1
+    assert process.wait_calls[0] == etw_correlation._PROCESS_TERMINATE_GRACE_SECONDS
+    assert process.kill_calls == (1 if failure == "kill_fallback" else 0)
+    if failure == "kill_fallback":
+        assert process.wait_calls[-1] is None
+    assert list(destination.iterdir()) == []
+    assert outside.read_text(encoding="utf-8") == "untouched"
+
+
+@pytest.mark.parametrize("returncode", [42, 43])
+def test_extractor_maps_runtime_resource_guard_codes_and_cleans_partial_files(
+    tmp_path: Path, monkeypatch, returncode: int
+) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    process = _FakeProcess(returncode=returncode, stderr=b"bounded guard diagnostic")
+
+    def fake_popen(_argv, **_kwargs):
+        (destination / "partial.jsonl.gz").write_bytes(b"partial")
+        return process
+
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "skipped_resource_limit"
+    assert result.returncode == returncode
+    assert result.stderr == "bounded guard diagnostic"
+    assert process.wait_calls == [None]
+    assert list(destination.iterdir()) == []
+
+
+def test_extractor_bounds_captured_output_and_preserves_basic_call(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    process = _FakeProcess(stdout=b"o" * 200_000, stderr=b"e" * 200_000)
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *_a, **_k: process)
+
+    # The pre-existing basic call remains valid; all new protections have safe defaults.
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "extracted"
+    assert len(result.stdout.encode("utf-8")) <= etw_correlation._MAX_EXTRACTOR_OUTPUT_BYTES
+    assert len(result.stderr.encode("utf-8")) <= etw_correlation._MAX_EXTRACTOR_OUTPUT_BYTES
+
+
+def test_extractor_failure_cleans_only_private_output_and_bounds_diagnostic(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    outside = tmp_path / "keep.txt"
+    outside.write_text("untouched", encoding="utf-8")
+    process = _FakeProcess(returncode=1, stderr=b"x" * 200_000)
+
+    def fake_popen(_argv, **_kwargs):
+        (destination / "partial.jsonl.gz").write_bytes(b"partial")
+        return process
+
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "extract_failed"
+    assert result.returncode == 1
+    assert len(result.stderr.encode("utf-8")) <= etw_correlation._MAX_EXTRACTOR_OUTPUT_BYTES
+    assert list(destination.iterdir()) == []
+    assert outside.read_text(encoding="utf-8") == "untouched"
+
+
+def test_extractor_reaps_child_if_second_output_drainer_cannot_start(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    outside = tmp_path / "keep.txt"
+    outside.write_text("untouched", encoding="utf-8")
+    process = _FakeProcess(returncode=None)
+    started_streams: list[object] = []
+
+    class JoinSpy:
+        joined = False
+
+        def join(self, timeout=None):
+            self.joined = True
+
+    drainer = JoinSpy()
+
+    def fake_popen(_argv, **_kwargs):
+        (destination / "partial.jsonl.gz").write_bytes(b"partial")
+        return process
+
+    def start_drainer(stream, _buffer):
+        started_streams.append(stream)
+        if len(started_streams) == 2:
+            raise RuntimeError("simulated thread startup failure")
+        return drainer
+
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", fake_popen)
+    monkeypatch.setattr(etw_correlation, "_start_pipe_drainer", start_drainer)
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "extractor_monitor_failed"
+    assert result.returncode == -15
+    assert process.terminate_calls == 1
+    assert process.wait_calls == [etw_correlation._PROCESS_TERMINATE_GRACE_SECONDS]
+    assert drainer.joined
+    assert len(started_streams) == 2
+    assert list(destination.iterdir()) == []
+    assert outside.read_text(encoding="utf-8") == "untouched"
+
+
+def test_extractor_rejects_symlink_in_output_without_touching_its_target(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    outside = tmp_path / "outside.txt"
+    outside.write_text("keep", encoding="utf-8")
+    process = _FakeProcess(returncode=None)
+
+    def add_symlink(_process):
+        link = destination / "escape.txt"
+        if not link.exists() and not link.is_symlink():
+            link.symlink_to(outside)
+
+    process.on_poll = add_symlink
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *_a, **_k: process)
+    monkeypatch.setattr(etw_correlation, "_EXTRACTOR_POLL_SECONDS", 0.001)
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "output_path_unsafe"
+    assert process.terminate_calls == 1
+    assert list(destination.iterdir()) == []
+    assert outside.read_text(encoding="utf-8") == "keep"
+
+
+def test_extractor_rejects_preexisting_output_symlink_without_launch(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    _enable_windows(monkeypatch)
+    outside = tmp_path / "outside"
+    outside.mkdir()
+    (outside / "keep.txt").write_text("keep", encoding="utf-8")
+    destination.symlink_to(outside, target_is_directory=True)
+    launched: list[object] = []
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace, destination, target_executable="Game.exe"
+    )
+
+    assert result.status == "output_path_unsafe"
+    assert launched == []
+    assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"

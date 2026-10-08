@@ -241,8 +241,11 @@ _ANALYSIS_EVIDENCE_CODES = frozenset({
     "cpu_idle_spike",
     "disk_io",
     "dpc_isr",
+    "flush_io",
     "game_cpu_drop",
     "hard_fault_burst",
+    "pagefile_fault",
+    "pagefile_read",
     "ready_latency",
     "thread_one_lcpu",
 })
@@ -479,15 +482,37 @@ def _input_quality(status: InputStatus) -> AnalysisInputQuality:
 
 
 def _to_analysis_candidate(candidate: Candidate) -> AnalysisCandidate:
+    evidence_codes = {
+        seed.kind for seed in candidate.seeds if seed.kind in _ANALYSIS_EVIDENCE_CODES
+    }
+    if candidate.correlated_game_cpu_drop:
+        evidence_codes.add("game_cpu_drop")
+    if candidate.correlated_cpu_idle_rise:
+        evidence_codes.add("cpu_idle_spike")
+    if any(
+        row.get("_kind") == "Flush"
+        and max(int(row.get("_io_ns", 0)), int(row.get("_service_ns", 0))) > 20 * NS_PER_MS
+        for row in candidate.correlated_io
+    ):
+        evidence_codes.add("flush_io")
+    if any(
+        _is_pagefile(_text(row.get("path")) + " " + _text(row.get("file_name")))
+        for row in candidate.correlated_faults
+    ):
+        evidence_codes.add("pagefile_fault")
+    if any(
+        row.get("_kind") == "Read"
+        and _is_pagefile(_text(row.get("path")) + " " + _text(row.get("file_name")))
+        for row in candidate.correlated_io
+    ):
+        evidence_codes.add("pagefile_read")
     return AnalysisCandidate(
         candidate_id=candidate.event_id,
         start_rel_ns=candidate.start_ns,
         stop_rel_ns=candidate.stop_ns,
         category=candidate.category,
         confidence=candidate.confidence,
-        evidence_codes=tuple(sorted({
-            seed.kind for seed in candidate.seeds if seed.kind in _ANALYSIS_EVIDENCE_CODES
-        })),
+        evidence_codes=tuple(sorted(evidence_codes)),
     )
 
 
@@ -532,6 +557,27 @@ def _io_kind(value: Any) -> str:
 
 def _overlap(a_start: int, a_stop: int, b_start: int, b_stop: int) -> bool:
     return a_start <= b_stop and b_start <= a_stop
+
+
+class _IntervalOverlapIndex:
+    """Answer closed-interval overlap queries using starts and prefix max stops."""
+
+    __slots__ = ("starts", "prefix_max_stops")
+
+    def __init__(self, intervals: Iterable[tuple[int, int]]) -> None:
+        ordered = sorted(intervals)
+        self.starts: list[int] = []
+        self.prefix_max_stops: list[int] = []
+        max_stop: int | None = None
+        for start, stop in ordered:
+            self.starts.append(start)
+            max_stop = stop if max_stop is None else max(max_stop, stop)
+            self.prefix_max_stops.append(max_stop)
+
+    def overlaps(self, start_ns: int, stop_ns: int) -> bool:
+        """Return whether any indexed interval intersects [start_ns, stop_ns]."""
+        index = bisect.bisect_right(self.starts, stop_ns) - 1
+        return index >= 0 and self.prefix_max_stops[index] >= start_ns
 
 
 def _intervals(flags: Sequence[bool], starts: Sequence[int], stops: Sequence[int], *, max_gap_bins: int = 0) -> list[tuple[int, int]]:
@@ -1121,17 +1167,20 @@ def _correlate(
         dpc_prefix_max_stop.append(max_stop)
     ready_sorted = sorted(ready, key=lambda row: int(row.get("timestamp_rel_ns") or 0))
     ready_times = [int(row.get("timestamp_rel_ns") or 0) for row in ready_sorted]
+    game_cpu_drop_intervals: list[tuple[int, int]] = []
+    cpu_idle_spike_intervals: list[tuple[int, int]] = []
+    for seed in all_seeds:
+        if seed.kind == "game_cpu_drop":
+            game_cpu_drop_intervals.append((seed.start_ns, seed.stop_ns))
+        elif seed.kind == "cpu_idle_spike":
+            cpu_idle_spike_intervals.append((seed.start_ns, seed.stop_ns))
+    game_cpu_drop_index = _IntervalOverlapIndex(game_cpu_drop_intervals)
+    cpu_idle_spike_index = _IntervalOverlapIndex(cpu_idle_spike_intervals)
     for candidate in candidates:
         win_start = candidate.start_ns - CORRELATION_NS
         win_stop = candidate.stop_ns + CORRELATION_NS
-        candidate.correlated_game_cpu_drop = any(
-            seed.kind == "game_cpu_drop" and _overlap(seed.start_ns, seed.stop_ns, win_start, win_stop)
-            for seed in all_seeds
-        )
-        candidate.correlated_cpu_idle_rise = any(
-            seed.kind == "cpu_idle_spike" and _overlap(seed.start_ns, seed.stop_ns, win_start, win_stop)
-            for seed in all_seeds
-        )
+        candidate.correlated_game_cpu_drop = game_cpu_drop_index.overlaps(win_start, win_stop)
+        candidate.correlated_cpu_idle_rise = cpu_idle_spike_index.overlaps(win_start, win_stop)
         if candidate.correlated_game_cpu_drop and not any(seed.kind == "game_cpu_drop" for seed in candidate.seeds):
             candidate.evidence.append("A game CPU reduction candidate occurred within the +/-250 ms correlation window.")
         if candidate.correlated_cpu_idle_rise and not any(seed.kind == "cpu_idle_spike" for seed in candidate.seeds):

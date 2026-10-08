@@ -2,17 +2,26 @@
 
 ## Unreleased
 
-- Advanced approved GitHub Issue #16 alongside the active P0 ETW investigation.
-  Phase 1 adds a packaged shared ETL analysis core and immutable product DTOs
-  that expose no raw ETW rows or paths. Golden tests preserve all five CLI
-  outputs and cover missing, empty, malformed, and corrupt input. Independent
-  Luna review approved the seam, and all five outputs on a real Light export
-  match the pre-refactor CLI. The old 175 MiB export from a 10.97 GB ETL failed
-  under 6 GiB and 8 GiB address-space caps during `ready_threads` loading, so
-  large-export equivalence remains unverified; no uncapped replay was made.
-  Phase 2 will add product resource preflight and post-stop/history/GUI
-  integration. Light-profile evidence gaps remain unknown rather than negative;
-  no Raw or legacy `analysis.json` contract changes.
+- Advanced approved GitHub Issue #16 through Phase 2 alongside the active P0
+  ETW investigation. The product now analyzes a bounded private snapshot of the
+  TraceProcessing export, persists ETL classifications as a separate derived
+  Artifact, reuses or safely rebuilds them in history, and shows bounded
+  candidate/evidence/quality summaries for current and historical Runs. The
+  existing extractor is guarded by ETL/output/resource/time limits, exact
+  process cleanup, and private scratch cleanup. Optional ETL failure does not
+  suppress the established frame-time result; confirmed loss is distinguished
+  from unknown loss, history binds WPR quality to the selected ETL SHA-256, and
+  the UI references the source ETL Artifact. Linux tests cover the product and
+  adapter paths; the full suite passes 515 tests with 2 skipped. On Windows, a
+  saved 16 MiB ETL completed
+  extraction and product persistence, and history reused the result without
+  starting the extractor. That Python-process fixture yielded no game-cause
+  candidate and is not real-game acceptance. The old 175 MiB export from a
+  10.97 GB ETL still failed under 6 GiB and 8 GiB address-space caps during
+  `ready_threads` loading; large-export equivalence remains unverified, with no
+  uncapped replay. Raw/CSV/legacy `analysis.json` contracts remain unchanged.
+  Deep collection, redistribution/release, and existing ETW intervention
+  remain outside authorization.
 
 - Prepared and Windows-built a guarded one-session ETW counterfactual after
   explicit approval for the exact legacy logger. The first scheduled task

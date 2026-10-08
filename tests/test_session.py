@@ -144,6 +144,8 @@ def test_etw_loss_status_requires_both_measured_zero_counters(tmp_path: Path) ->
     assert SessionOrchestrator._etw_loss_status(
         replace(quality, lost_buffers=None, lost_buffers_status="unknown")
     ) == "unknown"
+    assert SessionOrchestrator._etw_loss_status(replace(quality, events_lost=False)) == "unknown"
+    assert SessionOrchestrator._etw_loss_status(replace(quality, events_lost=0.0)) == "unknown"
 
 
 class FakeTraceProcessingAdapter:
@@ -306,6 +308,35 @@ def test_session_integrates_wpr_etl_and_post_capture_etw_correlation(tmp_path: P
     assert wpr_artifact.role == "raw_capture"
     assert wpr_artifact.size_bytes == len(b"test ETL raw bytes")
     assert wpr_artifact.sha256 == hashlib.sha256(b"test ETL raw bytes").hexdigest()
+
+
+def test_etl_analysis_failure_does_not_block_existing_frame_time_result(tmp_path: Path) -> None:
+    class FailingEtlAnalysisService:
+        def __init__(self, _store) -> None:
+            pass
+
+        def analyze_export(self, *_args, **_kwargs):
+            raise RuntimeError("simulated optional ETL analysis failure")
+
+    platform_store = FilesystemArtifactStore(tmp_path / "platform")
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions",
+        FakeProvider(),
+        LiveFakeCollector(),
+        platform_store=platform_store,
+        capture_preset=CapturePreset("stutter_light", "Stutter Light", diagnostics_mode="stutter_light"),
+        wpr_collector=FakeWprCollector(),  # type: ignore[arg-type]
+        etw_adapter=FakeTraceProcessingAdapter(),  # type: ignore[arg-type]
+        etl_analysis_service=FailingEtlAnalysisService(platform_store),  # type: ignore[arg-type]
+    )
+
+    result = orchestrator.stop(orchestrator.start(identity()))
+
+    assert result.etl_analysis is not None
+    assert result.etl_analysis.status == "failed"
+    assert result.etl_analysis.reason_code == "analysis_failed"
+    assert result.frame_time_view is not None
+    assert result.platform_reanalysis is not None
 
 
 def test_stopping_status_write_failure_still_stops_owned_collectors(

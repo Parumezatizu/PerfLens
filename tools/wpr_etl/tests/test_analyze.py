@@ -7,6 +7,7 @@ import json
 import sys
 from dataclasses import FrozenInstanceError, fields
 from pathlib import Path
+from random import Random
 
 import pytest
 
@@ -14,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[3]
 sys.path.insert(0, str(ROOT))
 
 from perflens.etl_analysis_core import analyze_raw_export as shared_analyze_raw_export  # noqa: E402
+from perflens import etl_analysis_core as etl_core  # noqa: E402
 from tools.wpr_etl.analyze import (  # noqa: E402
     AnalysisCandidate,
     Candidate,
@@ -268,8 +270,9 @@ def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -
         "candidate_id", "start_rel_ns", "stop_rel_ns", "category", "confidence", "evidence_codes"
     )
     assert all(code in {
-        "cpu_idle_spike", "disk_io", "dpc_isr", "game_cpu_drop",
-        "hard_fault_burst", "ready_latency", "thread_one_lcpu",
+        "cpu_idle_spike", "disk_io", "dpc_isr", "flush_io", "game_cpu_drop",
+        "hard_fault_burst", "pagefile_fault", "pagefile_read", "ready_latency",
+        "thread_one_lcpu",
     } for code in dto.evidence_codes)
     assert not hasattr(dto, "seeds")
     assert not hasattr(dto, "correlated_io")
@@ -279,6 +282,9 @@ def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -
     assert result.quality.files_seen
     assert result.quality.empty_files == ()
     assert result.quality.missing_files == ()
+    all_evidence_codes = {code for candidate in result.candidates for code in candidate.evidence_codes}
+    assert {"flush_io", "pagefile_fault", "pagefile_read"}.issubset(all_evidence_codes)
+    assert {"game_cpu_drop", "cpu_idle_spike"}.issubset(all_evidence_codes)
     assert not unused_output.exists()
     assert _raw_hashes(raw_dir) == before
 
@@ -288,6 +294,35 @@ def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -
     for filename, expected_sha256 in _LEGACY_OUTPUT_SHA256["default"].items():
         actual_sha256 = hashlib.sha256((cli_output / filename).read_bytes()).hexdigest()
         assert actual_sha256 == expected_sha256, f"CLI {filename} changed"
+
+
+def test_safe_evidence_codes_use_existing_flush_threshold_without_raw_paths() -> None:
+    candidate = etl_core.Candidate("E000001", 0, NS_MS, [])
+    candidate.correlated_game_cpu_drop = True
+    candidate.correlated_cpu_idle_rise = True
+    candidate.correlated_io = [
+        {
+            "_kind": "Flush", "_io_ns": 20 * NS_MS, "_service_ns": 0,
+            "path": r"C:\private\save\trace-target.pak",
+        },
+        {
+            "_kind": "Read", "_io_ns": NS_MS, "_service_ns": NS_MS,
+            "path": r"C:\private\pagefile.sys", "file_name": "pagefile.sys",
+        },
+    ]
+    candidate.correlated_faults = [
+        {"path": r"C:\private\pagefile.sys", "file_name": "pagefile.sys"}
+    ]
+
+    at_threshold = etl_core._to_analysis_candidate(candidate)
+    assert set(at_threshold.evidence_codes) == {
+        "game_cpu_drop", "cpu_idle_spike", "pagefile_fault", "pagefile_read"
+    }
+    assert "C:\\private" not in repr(at_threshold)
+
+    candidate.correlated_io[0]["_service_ns"] = 20 * NS_MS + 1
+    above_threshold = etl_core._to_analysis_candidate(candidate)
+    assert "flush_io" in above_threshold.evidence_codes
 
 
 def test_cli_help_retains_legacy_description(capsys: pytest.CaptureFixture[str]) -> None:
@@ -348,6 +383,89 @@ def test_output_free_quality_reports_malformed_json_rows(tmp_path: Path) -> None
     assert ("cpu_samples.jsonl.gz", 1) in result.quality.malformed_rows
     assert "cpu_samples.jsonl.gz" in result.quality.incomplete_files
     assert any("skipped 1 malformed row(s)" in warning for warning in result.quality.warnings)
+
+
+def test_correlated_feature_interval_index_matches_linear_reference_randomized() -> None:
+    rng = Random(441)
+    kinds = ("game_cpu_drop", "cpu_idle_spike", "dpc_isr")
+    all_seeds = []
+    for _ in range(1_000):
+        start = rng.randrange(-5 * 1_000_000_000, 5 * 1_000_000_000)
+        stop = start + rng.randrange(0, 500 * NS_MS)
+        all_seeds.append(etl_core.Seed(rng.choice(kinds), start, stop))
+
+    candidates = []
+    for index in range(250):
+        start = rng.randrange(-5 * 1_000_000_000, 5 * 1_000_000_000)
+        stop = start + rng.randrange(0, 500 * NS_MS)
+        candidates.append(etl_core.Candidate(f"R{index:06d}", start, stop, []))
+
+    # Closed intervals that touch either expanded-window endpoint still overlap.
+    boundary_start = 10_000_000_000
+    boundary_stop = 11_000_000_000
+    boundary_window_start = boundary_start - etl_core.CORRELATION_NS
+    boundary_window_stop = boundary_stop + etl_core.CORRELATION_NS
+    all_seeds.extend((
+        etl_core.Seed("game_cpu_drop", boundary_window_start - 10, boundary_window_start),
+        etl_core.Seed("cpu_idle_spike", boundary_window_stop, boundary_window_stop + 10),
+        etl_core.Seed("dpc_isr", 30_000_000_000 - etl_core.CORRELATION_NS,
+                      30_000_000_000 + etl_core.CORRELATION_NS),
+    ))
+    candidates.append(etl_core.Candidate("boundary", boundary_start, boundary_stop, []))
+    candidates.append(etl_core.Candidate("decoy-kind", 30_000_000_000, 30_000_000_000, []))
+
+    availability = {
+        name: True for name in (
+            "ready_threads.jsonl.gz", "disk_io.jsonl.gz",
+            "hard_faults.jsonl.gz", "dpc_isr.jsonl.gz",
+            "system_cpu_bins.jsonl.gz", "cpu_scheduling.jsonl.gz",
+            "cpu_samples.jsonl.gz", "memory_utilization.jsonl.gz", "threads.jsonl.gz",
+        )
+    }
+    etl_core._correlate(candidates, [], [], [], [], [], availability, all_seeds)
+
+    for candidate in candidates:
+        window_start = candidate.start_ns - etl_core.CORRELATION_NS
+        window_stop = candidate.stop_ns + etl_core.CORRELATION_NS
+        expected_game_drop = any(
+            seed.kind == "game_cpu_drop"
+            and etl_core._overlap(seed.start_ns, seed.stop_ns, window_start, window_stop)
+            for seed in all_seeds
+        )
+        expected_idle_rise = any(
+            seed.kind == "cpu_idle_spike"
+            and etl_core._overlap(seed.start_ns, seed.stop_ns, window_start, window_stop)
+            for seed in all_seeds
+        )
+        assert candidate.correlated_game_cpu_drop is expected_game_drop
+        assert candidate.correlated_cpu_idle_rise is expected_idle_rise
+    assert candidates[-2].correlated_game_cpu_drop
+    assert candidates[-2].correlated_cpu_idle_rise
+    assert not candidates[-1].correlated_game_cpu_drop
+    assert not candidates[-1].correlated_cpu_idle_rise
+
+
+def test_correlate_scales_to_50k_dpc_candidates() -> None:
+    count = 50_000
+    all_seeds = []
+    candidates = []
+    for index in range(count):
+        start = index * 1_000_000_000
+        seed = etl_core.Seed("dpc_isr", start, start + NS_MS)
+        all_seeds.append(seed)
+        candidates.append(etl_core.Candidate(f"E{index:06d}", start, start + NS_MS, [seed]))
+
+    availability = {
+        name: True for name in (
+            "ready_threads.jsonl.gz", "disk_io.jsonl.gz",
+            "hard_faults.jsonl.gz", "dpc_isr.jsonl.gz",
+        )
+    }
+    etl_core._correlate(candidates, [], [], [], [], [], availability, all_seeds)
+
+    assert len(candidates) == count
+    assert not any(candidate.correlated_game_cpu_drop for candidate in candidates)
+    assert not any(candidate.correlated_cpu_idle_rise for candidate in candidates)
 
 
 def test_synthetic_etw_export_produces_correlated_stutter_candidates(tmp_path: Path) -> None:

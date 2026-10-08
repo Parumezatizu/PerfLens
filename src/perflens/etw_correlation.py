@@ -8,14 +8,18 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import os
+import stat
 import subprocess
 import sys
+import threading
+import time
 import uuid
 from bisect import bisect_left
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
-from typing import Any, Iterable, Iterator, Mapping
+from typing import Any, BinaryIO, Iterable, Iterator, Mapping
 
 from .clock_sync import ClockAlignment, ClockSyncError, parse_utc_timestamp_ns
 from .stutter_detector import StutterCandidate
@@ -29,6 +33,13 @@ _SOURCE_FILES: dict[str, tuple[str, ...]] = {
     "memory": ("memory_utilization.jsonl.gz",),
 }
 _MAX_ROW_BYTES = 1024 * 1024
+_GIB = 1024 * 1024 * 1024
+_MIB = 1024 * 1024
+_MAX_EXTRACTOR_TIMEOUT_SECONDS = 30 * 60
+_EXTRACTOR_POLL_SECONDS = 0.05
+_PROCESS_TERMINATE_GRACE_SECONDS = 2.0
+_MAX_EXTRACTOR_OUTPUT_BYTES = 64 * 1024
+_RESOURCE_GUARD_EXIT_CODES = frozenset({42, 43})
 _TRACE_COVERAGE_STATUSES = frozenset({"complete", "partial", "unknown"})
 _TRACE_LOSS_STATUSES = frozenset({"verified_zero", "loss_detected", "unknown"})
 
@@ -118,44 +129,482 @@ class TraceProcessingAdapter:
         *,
         target_executable: str,
         timeout_seconds: float = 1800.0,
+        cancellation_event: threading.Event | None = None,
+        max_private_memory_gb: float = 22.0,
+        min_available_ram_gb: float = 2.0,
+        min_available_commit_gb: float = 4.0,
+        start_available_ram_gb: float = 6.0,
+        start_available_commit_gb: float = 24.0,
+        max_etl_bytes: int = _GIB,
+        max_output_bytes: int = 32 * _MIB,
     ) -> EtwExtractionResult:
+        started = time.monotonic()
         if sys.platform != "win32":
             return EtwExtractionResult("platform_unavailable", None, None, None)
         if not self.executable_path.is_file():
             return EtwExtractionResult("extractor_unavailable", None, None, None)
-        trace = Path(etl_path).expanduser().resolve()
-        destination = Path(output_directory).expanduser().resolve()
-        if not trace.is_file() or trace.is_symlink():
-            return EtwExtractionResult("etl_unavailable", None, None, None)
-        if destination.exists() and (destination.is_symlink() or not destination.is_dir() or any(destination.iterdir())):
-            return EtwExtractionResult("output_not_empty", None, None, None)
-        destination.mkdir(parents=True, exist_ok=True)
-        import time
-
-        started = time.monotonic()
+        if cancellation_event is not None and cancellation_event.is_set():
+            return EtwExtractionResult("cancelled", None, None, None)
+        trace = Path(etl_path).expanduser().absolute()
+        destination = Path(output_directory).expanduser().absolute()
         try:
-            completed = subprocess.run(
-                [str(self.executable_path), str(trace), str(destination), "--target-exe", target_executable],
+            trace_stat = trace.lstat()
+        except OSError:
+            return EtwExtractionResult("etl_unavailable", None, None, None)
+        if not stat.S_ISREG(trace_stat.st_mode) or _path_is_linklike(trace):
+            return EtwExtractionResult("etl_unavailable", None, None, None)
+        if not _positive_int(max_etl_bytes) or not _positive_int(max_output_bytes):
+            return EtwExtractionResult("invalid_limits", None, None, None)
+        if trace_stat.st_size > max_etl_bytes:
+            return EtwExtractionResult("etl_too_large", None, None, None)
+        if not _valid_extractor_options(
+            timeout_seconds,
+            max_private_memory_gb,
+            min_available_ram_gb,
+            min_available_commit_gb,
+            start_available_ram_gb,
+            start_available_commit_gb,
+        ):
+            return EtwExtractionResult("invalid_limits", None, None, None)
+
+        if _path_is_linklike(destination):
+            return EtwExtractionResult("output_path_unsafe", None, None, None)
+        if destination.exists():
+            if not destination.is_dir():
+                return EtwExtractionResult("output_unavailable", None, None, None)
+            try:
+                if any(destination.iterdir()):
+                    return EtwExtractionResult("output_not_empty", None, None, None)
+            except OSError:
+                return EtwExtractionResult("output_unavailable", None, None, None)
+        try:
+            headroom = _read_windows_resource_headroom()
+        except Exception:
+            return EtwExtractionResult("skipped_resource_limit", None, None, None)
+        if headroom is None:
+            return EtwExtractionResult("skipped_resource_limit", None, None, None)
+        available_ram, available_commit = headroom
+        if (
+            available_ram < _gb_to_bytes(start_available_ram_gb)
+            or available_commit < _gb_to_bytes(start_available_commit_gb)
+        ):
+            return EtwExtractionResult("skipped_resource_limit", None, None, None)
+
+        try:
+            destination.mkdir(parents=True, exist_ok=True)
+        except OSError:
+            return EtwExtractionResult("output_unavailable", None, None, None)
+        if _path_is_linklike(destination) or not destination.is_dir():
+            return EtwExtractionResult("output_path_unsafe", None, None, None)
+        try:
+            if any(destination.iterdir()):
+                return EtwExtractionResult("output_not_empty", None, None, None)
+        except OSError:
+            return EtwExtractionResult("output_path_unsafe", None, None, None)
+        destination_identity = _directory_identity(destination)
+        if destination_identity is None:
+            return EtwExtractionResult("output_path_unsafe", None, None, None)
+
+        try:
+            current_trace_stat = trace.lstat()
+        except OSError:
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult("etl_unavailable", str(destination), None, _elapsed_ms(started))
+        if (
+            not stat.S_ISREG(current_trace_stat.st_mode)
+            or _path_is_linklike(trace)
+            or current_trace_stat.st_size > max_etl_bytes
+            or current_trace_stat.st_size != trace_stat.st_size
+            or current_trace_stat.st_mtime_ns != trace_stat.st_mtime_ns
+            or (current_trace_stat.st_dev, current_trace_stat.st_ino) != (trace_stat.st_dev, trace_stat.st_ino)
+        ):
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult("etl_changed", str(destination), None, _elapsed_ms(started))
+        if cancellation_event is not None and cancellation_event.is_set():
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult("cancelled", str(destination), None, _elapsed_ms(started))
+
+        effective_timeout = min(float(timeout_seconds), _MAX_EXTRACTOR_TIMEOUT_SECONDS)
+        argv = [
+            str(self.executable_path),
+            str(trace),
+            str(destination),
+            "--target-exe",
+            target_executable,
+            "--max-private-memory-gb",
+            _format_gb(max_private_memory_gb),
+            "--min-available-ram-gb",
+            _format_gb(min_available_ram_gb),
+            "--min-available-commit-gb",
+            _format_gb(min_available_commit_gb),
+        ]
+        try:
+            process = subprocess.Popen(
+                argv,
                 shell=False,
-                capture_output=True,
-                text=True,
-                timeout=timeout_seconds,
-                check=False,
+                stdout=subprocess.PIPE,
+                stderr=subprocess.PIPE,
+                close_fds=True,
             )
-        except subprocess.TimeoutExpired:
-            return EtwExtractionResult("timeout", str(destination), None, (time.monotonic() - started) * 1000)
-        except (OSError, subprocess.SubprocessError) as exc:
-            return EtwExtractionResult(type(exc).__name__.casefold(), str(destination), None, (time.monotonic() - started) * 1000)
-        elapsed = (time.monotonic() - started) * 1000
-        status = "extracted" if completed.returncode == 0 else "extract_failed"
+        except (OSError, subprocess.SubprocessError):
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult("extractor_start_failed", str(destination), None, _elapsed_ms(started))
+
+        stdout_buffer = bytearray()
+        stderr_buffer = bytearray()
+        drainers: list[threading.Thread] = []
+        try:
+            drainers.append(_start_pipe_drainer(process.stdout, stdout_buffer))
+            drainers.append(_start_pipe_drainer(process.stderr, stderr_buffer))
+        except Exception:
+            _terminate_exact_process(process)
+            returncode = _process_returncode(process)
+            _join_drainers(tuple(drainers))
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult(
+                "extractor_monitor_failed",
+                str(destination),
+                returncode,
+                _elapsed_ms(started),
+                _decode_bounded(stdout_buffer),
+                _decode_bounded(stderr_buffer),
+            )
+        failure_status: str | None = None
+        returncode: int | None = None
+        deadline = time.monotonic() + effective_timeout
+        while True:
+            if cancellation_event is not None and cancellation_event.is_set():
+                failure_status = "cancelled"
+                break
+            try:
+                total_bytes, output_safe = _directory_usage(destination, destination_identity)
+            except OSError:
+                total_bytes, output_safe = 0, False
+            if not output_safe:
+                failure_status = "output_path_unsafe"
+                break
+            if total_bytes > max_output_bytes:
+                failure_status = "output_limit_exceeded"
+                break
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                failure_status = "timeout"
+                break
+            try:
+                returncode = process.poll()
+            except (OSError, subprocess.SubprocessError):
+                failure_status = "extractor_monitor_failed"
+                break
+            if returncode is not None:
+                break
+            if cancellation_event is not None:
+                cancellation_event.wait(min(_EXTRACTOR_POLL_SECONDS, remaining))
+            else:
+                time.sleep(min(_EXTRACTOR_POLL_SECONDS, remaining))
+
+        if failure_status is not None:
+            _terminate_exact_process(process)
+            returncode = _process_returncode(process)
+            _join_drainers(drainers)
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult(
+                failure_status,
+                str(destination),
+                returncode,
+                _elapsed_ms(started),
+                _decode_bounded(stdout_buffer),
+                _decode_bounded(stderr_buffer),
+            )
+
+        try:
+            returncode = process.wait()
+        except (OSError, subprocess.SubprocessError):
+            _terminate_exact_process(process)
+            _join_drainers(drainers)
+            _clean_private_directory(destination, destination_identity)
+            return EtwExtractionResult(
+                "extractor_monitor_failed", str(destination), _process_returncode(process),
+                _elapsed_ms(started), _decode_bounded(stdout_buffer), _decode_bounded(stderr_buffer),
+            )
+        _join_drainers(drainers)
+        if returncode in _RESOURCE_GUARD_EXIT_CODES:
+            _clean_private_directory(destination, destination_identity)
+            status = "skipped_resource_limit"
+        elif returncode != 0:
+            _clean_private_directory(destination, destination_identity)
+            status = "extract_failed"
+        else:
+            try:
+                total_bytes, output_safe = _directory_usage(destination, destination_identity)
+            except OSError:
+                total_bytes, output_safe = 0, False
+            if not output_safe:
+                _clean_private_directory(destination, destination_identity)
+                status = "output_path_unsafe"
+            elif total_bytes > max_output_bytes:
+                _clean_private_directory(destination, destination_identity)
+                status = "output_limit_exceeded"
+            else:
+                status = "extracted"
         return EtwExtractionResult(
             status,
             str(destination),
-            completed.returncode,
-            elapsed,
-            _bounded(completed.stdout),
-            _bounded(completed.stderr),
+            returncode,
+            _elapsed_ms(started),
+            _decode_bounded(stdout_buffer),
+            _decode_bounded(stderr_buffer),
         )
+
+
+def _read_windows_resource_headroom() -> tuple[int, int] | None:
+    """Return available physical RAM and pagefile/commit headroom in bytes."""
+
+    if sys.platform != "win32":
+        return None
+    try:
+        import ctypes
+
+        class MemoryStatusEx(ctypes.Structure):
+            _fields_ = [
+                ("dwLength", ctypes.c_ulong),
+                ("dwMemoryLoad", ctypes.c_ulong),
+                ("ullTotalPhys", ctypes.c_ulonglong),
+                ("ullAvailPhys", ctypes.c_ulonglong),
+                ("ullTotalPageFile", ctypes.c_ulonglong),
+                ("ullAvailPageFile", ctypes.c_ulonglong),
+                ("ullTotalVirtual", ctypes.c_ulonglong),
+                ("ullAvailVirtual", ctypes.c_ulonglong),
+                ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+            ]
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        global_memory_status = kernel32.GlobalMemoryStatusEx
+        global_memory_status.argtypes = [ctypes.POINTER(MemoryStatusEx)]
+        global_memory_status.restype = ctypes.c_int
+        status = MemoryStatusEx()
+        status.dwLength = ctypes.sizeof(MemoryStatusEx)
+        if not global_memory_status(ctypes.byref(status)):
+            return None
+        return int(status.ullAvailPhys), int(status.ullAvailPageFile)
+    except Exception:
+        # Missing APIs, ctypes errors, and unexpected structure failures must
+        # all fail closed before launching the large ETL consumer.
+        return None
+
+
+def _valid_extractor_options(
+    timeout_seconds: float,
+    max_private_memory_gb: float,
+    min_available_ram_gb: float,
+    min_available_commit_gb: float,
+    start_available_ram_gb: float,
+    start_available_commit_gb: float,
+) -> bool:
+    values = (
+        timeout_seconds,
+        max_private_memory_gb,
+        min_available_ram_gb,
+        min_available_commit_gb,
+        start_available_ram_gb,
+        start_available_commit_gb,
+    )
+    try:
+        if any(not isinstance(value, (int, float)) or isinstance(value, bool) for value in values):
+            return False
+        if any(not math.isfinite(value) for value in values):
+            return False
+        return (
+            timeout_seconds > 0
+            and max_private_memory_gb >= 1
+            and min_available_ram_gb >= 1
+            and min_available_commit_gb >= 1
+            and start_available_ram_gb >= 0
+            and start_available_commit_gb >= 0
+        )
+    except (TypeError, OverflowError):
+        return False
+
+
+def _positive_int(value: object) -> bool:
+    return isinstance(value, int) and not isinstance(value, bool) and value > 0
+
+
+def _gb_to_bytes(value: float) -> int:
+    return int(float(value) * _GIB)
+
+
+def _format_gb(value: float) -> str:
+    return format(float(value), ".15g")
+
+
+def _path_is_linklike(path: Path) -> bool:
+    try:
+        info = path.lstat()
+    except OSError:
+        return False
+    attributes = getattr(info, "st_file_attributes", 0)
+    reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+    return stat.S_ISLNK(info.st_mode) or bool(attributes & reparse)
+
+
+def _directory_identity(path: Path) -> tuple[int, int] | None:
+    try:
+        info = path.lstat()
+    except OSError:
+        return None
+    if not stat.S_ISDIR(info.st_mode) or _path_is_linklike(path):
+        return None
+    return int(info.st_dev), int(info.st_ino)
+
+
+def _directory_usage(path: Path, expected_identity: tuple[int, int] | None = None) -> tuple[int, bool]:
+    """Measure regular files below a private output dir without following links."""
+
+    identity = _directory_identity(path)
+    if identity is None or (expected_identity is not None and identity != expected_identity):
+        return 0, False
+    total = 0
+    pending = [path]
+    while pending:
+        current = pending.pop()
+        try:
+            entries = list(os.scandir(current))
+        except OSError:
+            return total, False
+        for entry in entries:
+            try:
+                info = entry.stat(follow_symlinks=False)
+            except OSError:
+                return total, False
+            attributes = getattr(info, "st_file_attributes", 0)
+            reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+            if stat.S_ISLNK(info.st_mode) or attributes & reparse:
+                return total, False
+            if stat.S_ISDIR(info.st_mode):
+                pending.append(Path(entry.path))
+            elif stat.S_ISREG(info.st_mode):
+                total += int(info.st_size)
+            else:
+                return total, False
+    if _directory_identity(path) != identity:
+        return total, False
+    return total, True
+
+
+def _clean_private_directory(path: Path, expected_identity: tuple[int, int] | None = None) -> None:
+    """Remove only entries below the original output directory, never links."""
+
+    identity = _directory_identity(path)
+    if identity is None or (expected_identity is not None and identity != expected_identity):
+        return
+
+    def remove_entry(entry_path: Path) -> None:
+        try:
+            info = entry_path.lstat()
+        except FileNotFoundError:
+            return
+        except OSError:
+            return
+        attributes = getattr(info, "st_file_attributes", 0)
+        reparse = getattr(stat, "FILE_ATTRIBUTE_REPARSE_POINT", 0x400)
+        is_reparse = bool(attributes & reparse)
+        if is_reparse:
+            try:
+                if stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode):
+                    entry_path.rmdir()
+                else:
+                    entry_path.unlink()
+            except OSError:
+                return
+        elif stat.S_ISDIR(info.st_mode) and not stat.S_ISLNK(info.st_mode):
+            try:
+                for child in entry_path.iterdir():
+                    remove_entry(child)
+                entry_path.rmdir()
+            except OSError:
+                return
+        else:
+            try:
+                entry_path.unlink()
+            except OSError:
+                return
+
+    try:
+        for child in path.iterdir():
+            remove_entry(child)
+    except OSError:
+        return
+    if _directory_identity(path) != identity:
+        return
+
+
+def _start_pipe_drainer(pipe: BinaryIO | None, buffer: bytearray) -> threading.Thread:
+    def drain() -> None:
+        if pipe is None:
+            return
+        try:
+            while True:
+                chunk = pipe.read(8192)
+                if not chunk:
+                    return
+                remaining = _MAX_EXTRACTOR_OUTPUT_BYTES - len(buffer)
+                if remaining > 0:
+                    buffer.extend(chunk[:remaining])
+        except (OSError, ValueError):
+            return
+
+    thread = threading.Thread(target=drain, name="perflens-etl-output-drain", daemon=True)
+    thread.start()
+    return thread
+
+
+def _join_drainers(threads: tuple[threading.Thread, ...]) -> None:
+    for thread in threads:
+        thread.join(timeout=1.0)
+
+
+def _decode_bounded(value: bytearray) -> str:
+    return bytes(value).decode("utf-8", errors="replace")[:_MAX_EXTRACTOR_OUTPUT_BYTES]
+
+
+def _terminate_exact_process(process: subprocess.Popen[bytes]) -> None:
+    """Stop and reap only the exact child object returned by Popen."""
+
+    try:
+        if process.poll() is not None:
+            return
+    except (OSError, subprocess.SubprocessError):
+        pass
+    try:
+        process.terminate()
+    except (OSError, ProcessLookupError, subprocess.SubprocessError):
+        pass
+    try:
+        process.wait(timeout=_PROCESS_TERMINATE_GRACE_SECONDS)
+        return
+    except subprocess.TimeoutExpired:
+        pass
+    except (OSError, ProcessLookupError, subprocess.SubprocessError):
+        return
+    try:
+        process.kill()
+    except (OSError, ProcessLookupError, subprocess.SubprocessError):
+        pass
+    try:
+        process.wait()
+    except (OSError, ProcessLookupError, subprocess.SubprocessError):
+        pass
+
+
+def _process_returncode(process: subprocess.Popen[bytes]) -> int | None:
+    try:
+        return process.poll()
+    except (OSError, subprocess.SubprocessError):
+        return getattr(process, "returncode", None)
+
+
+def _elapsed_ms(started: float) -> float:
+    return (time.monotonic() - started) * 1000
 
 
 class EtwNormalizer:
@@ -560,10 +1009,6 @@ def _prefix_max_stops(values: list[tuple[int, int, int | None, int | None, int |
 
 def _unavailable(available: frozenset[str]) -> tuple[str, ...]:
     return tuple(f"{category} data was not present in the ETW export." for category in _SOURCE_FILES if category not in available)
-
-
-def _bounded(value: object) -> str:
-    return value[:4096] if isinstance(value, str) else ""
 
 
 __all__ = [

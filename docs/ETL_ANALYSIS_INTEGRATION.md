@@ -222,3 +222,44 @@ the existing extractor when a suitable local built extractor and fixture are
 available. This does not authorize redistributing the extractor or changing
 ETW session configuration. If Windows execution is unavailable, report the
 integration gate as unverified rather than claiming completion.
+
+Phase 2 implementation is complete for the approved product/history/GUI scope.
+The product wrapper scans fixed TraceProcessing files into a bounded private
+snapshot and analyzes those same bytes, records extractor parse-failure
+counters as input quality, and rejects unsupported analyzer schemas. ETL size,
+output bytes, memory/commit headroom, and runtime are bounded before and during
+extraction. History first reuses a valid derived Artifact; otherwise it
+materializes the registered Raw ETL into private scratch, verifies the recorded
+size and SHA-256, runs only the configured extractor process, and cleans its
+request-local scratch on every exit path. Cancellation and selection changes
+wait for that exact child process before cleanup. Post-stop and history views
+show fixed Japanese summaries with candidate evidence, withheld categories,
+input quality, clock/coverage/loss limitations, and the source ETL Artifact ID.
+ETL failure produces an explicit outcome and does not prevent the established
+frame-time result. Detected loss is distinct from unknown loss. Raw artifacts,
+CSV, `analysis.json`, comparison, and AI contracts remain unchanged.
+History applies WPR loss counters only when the WPR quality record's ETL
+SHA-256 matches the selected immutable ETL Artifact. Missing/mismatched hashes
+and non-integer counter values leave loss quality unknown, so unrelated quality
+metadata cannot support a negative classification.
+
+Verification used the existing local Windows TraceProcessing extractor
+(SHA-256 `00173f6f67f3ccbe963a5734084e74cb966523bb0a8caafb958464f7aa283da6f`)
+against a saved 16,777,216-byte ETL. Extraction completed successfully and
+reported 209 CPU samples, 20 disk-I/O rows, 5 hard faults, 12,165 DPC/ISR rows,
+and 16 process rows, with zero context-switch/ready-thread parse failures.
+The product history service then persisted a separate derived result and a
+second pass reused its Artifact without invoking the extractor. This fixture
+recorded Python as its target, so it produced no game-cause candidate. Its
+synthetic WPR quality record had no matching ETL hash, and loss correctly
+remained unknown. This does not establish real-game accuracy or demonstrate a
+rendered interactive GUI.
+Linux focused integration and CLI regression suites, the full project quality
+gates, and independent review are recorded with the Issue #16 checkpoint.
+
+The earlier 175 MiB export equivalence gate remains unverified: the standalone
+analyzer exhausted memory under the two recorded capped attempts, and no
+uncapped replay was made. Phase 3 Deep collection, extractor redistribution or
+release, and intervention in existing ETW sessions remain excluded. The active
+P0 ETW investigation was not interrupted and no ETW session/provider/service
+was changed during this work.

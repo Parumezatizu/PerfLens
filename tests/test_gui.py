@@ -25,6 +25,46 @@ def test_stop_hotkey_is_not_registered_off_windows(monkeypatch) -> None:
     hotkey.stop()
 
 
+def test_etl_summary_shows_confirmed_loss_and_source_artifact_reference() -> None:
+    outcome = SimpleNamespace(
+        status="analyzed",
+        reason_code=None,
+        source_etl_artifact_id="artifact:wpr:source-1",
+        candidates=(),
+        input_quality=(),
+        limitation_codes=("candidate_only", "loss_detected"),
+    )
+
+    summary = gui._etl_analysis_summary(outcome)
+
+    assert "loss 損失あり" in summary
+    assert "artifact:wpr:source-1" in summary
+
+
+def test_etl_summary_handles_unrepresentably_large_event_times() -> None:
+    candidate = SimpleNamespace(
+        start_rel_ns=10**1000,
+        stop_rel_ns=10**1000,
+        category="unknown",
+        analyzer_category="unknown",
+        confidence="low",
+        evidence_codes=(),
+        withheld=(),
+    )
+    outcome = SimpleNamespace(
+        status="analyzed",
+        reason_code=None,
+        source_etl_artifact_id=None,
+        candidates=(candidate,),
+        input_quality=(),
+        limitation_codes=("candidate_only",),
+    )
+
+    summary = gui._etl_analysis_summary(outcome)
+
+    assert "時刻不明" in summary
+
+
 def test_save_summary_json_uses_raw_free_export_and_protects_local_roots(monkeypatch, tmp_path: Path) -> None:
     selected = tmp_path / "summary.json"
     calls: dict[str, object] = {}
@@ -468,8 +508,11 @@ def test_history_run_reanalysis_enables_export_only_after_success() -> None:
     assert ai_save_button.calls[-1] == {"state": "normal"}
 
 
-def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> None:
+def test_history_worker_event_accepts_legacy_and_etl_payloads(monkeypatch) -> None:
     class _FakeReanalysis:
+        pass
+
+    class _FakeEtlOutcome:
         pass
 
     class _Root:
@@ -482,6 +525,16 @@ def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> No
             "history_succeeded",
             ("run:new", 2, FrameTimeView("run:new", (), 0, False, None, None, None), _FakeReanalysis()),
         ),
+        (
+            "history_succeeded",
+            (
+                "run:etl",
+                3,
+                FrameTimeView("run:etl", (), 0, False, None, None, None),
+                _FakeReanalysis(),
+                _FakeEtlOutcome(),
+            ),
+        ),
     ]
     calls = []
     app = SimpleNamespace(
@@ -489,6 +542,8 @@ def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> No
         root=_Root(),
         _tk=SimpleNamespace(TclError=RuntimeError),
         _worker_poll_after_id=None,
+        _history_request_token=3,
+        _history_etl_cancel_event=None,
         _poll_worker_events=lambda: None,
         _finish_history_succeeded=lambda *args: calls.append(args),
         _finish_history_failed=lambda *args: calls.append(("failed", *args)),
@@ -496,14 +551,18 @@ def test_history_worker_event_accepts_legacy_and_new_payloads(monkeypatch) -> No
     for event in events:
         app._worker_events.put(event)
     monkeypatch.setattr(gui, "ReanalysisResult", _FakeReanalysis)
+    monkeypatch.setattr(gui, "EtlAnalysisOutcome", _FakeEtlOutcome)
 
     gui.PerfLensApp._poll_worker_events(app)
 
-    assert len(calls) == 2
+    assert len(calls) == 3
     assert calls[0][0:3] == ("run:old", 1, events[0][1][2])
     assert calls[0][3] is None
     assert calls[1][0:3] == ("run:new", 2, events[1][1][2])
     assert isinstance(calls[1][3], _FakeReanalysis)
+    assert calls[2][0:3] == ("run:etl", 3, events[2][1][2])
+    assert isinstance(calls[2][3], _FakeReanalysis)
+    assert isinstance(calls[2][4], _FakeEtlOutcome)
 
 
 class _FakeCanvas:
@@ -598,7 +657,9 @@ def test_history_selection_formats_only_manifest_metadata() -> None:
         _history_loading_run_id=None,
         _history_loading_run_ids=None,
         _comparison_window=None,
+        _history_etl_cancel_event=None,
     )
+    app._cancel_history_etl_request = lambda: gui.PerfLensApp._cancel_history_etl_request(app)
 
     gui.PerfLensApp._on_history_selected(app)
 

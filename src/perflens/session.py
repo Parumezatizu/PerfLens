@@ -27,6 +27,8 @@ from .clock_sync import ClockAlignment, fit_qpc_utc_alignment
 from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .derived_artifacts import DerivedArtifactService
+from .etl_analysis import EtlAnalysisOutcome, EtlAnalysisService, skipped_outcome
+from .etl_analysis_history import trace_processing_version
 from .legacy_import import LegacySessionImporter
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessIdentity, ProcessProvider
@@ -143,6 +145,7 @@ class SessionResult:
     etw_correlation: CorrelationReport | None = None
     etw_normalization_quality: EtwNormalizationQuality | None = None
     etw_extraction_result: EtwExtractionResult | None = None
+    etl_analysis: EtlAnalysisOutcome | None = None
 
 
 class SessionStore:
@@ -266,6 +269,7 @@ class SessionOrchestrator:
         wpr_collector: WprMemoryCollector | None = None,
         etw_adapter: TraceProcessingAdapter | None = None,
         etw_normalizer: EtwNormalizer | None = None,
+        etl_analysis_service: EtlAnalysisService | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -282,6 +286,7 @@ class SessionOrchestrator:
         self.wpr_collector = wpr_collector or WprMemoryCollector(recovery_root=self.store.root_directory)
         self.etw_adapter = etw_adapter or TraceProcessingAdapter()
         self.etw_normalizer = etw_normalizer or EtwNormalizer()
+        self.etl_analysis_service = etl_analysis_service
         self._active: SessionHandle | None = None
 
     @property
@@ -599,6 +604,7 @@ class SessionOrchestrator:
             platform_manifest: RunManifest | None = None
             frame_time_view: FrameTimeView | None = None
             platform_reanalysis: ReanalysisResult | None = None
+            etl_analysis: EtlAnalysisOutcome | None = None
             if self.platform_store is not None:
                 try:
                     imported = LegacySessionImporter(self.platform_store).import_session(
@@ -607,6 +613,66 @@ class SessionOrchestrator:
                     persisted = DerivedArtifactService(self.platform_store).persist(imported.run.run_id)
                     platform_manifest = persisted.manifest
                     platform_reanalysis = persisted.reanalysis
+                    wpr_artifacts = tuple(
+                        item for item in persisted.manifest.artifacts
+                        if item.role == "raw_capture"
+                        and item.source == "wpr"
+                        and item.content_type == "application/x-etl"
+                    )
+                    source_etl = wpr_artifacts[0] if len(wpr_artifacts) == 1 else None
+                    extraction = handle.etw_extraction_result
+                    if source_etl is None:
+                        etl_analysis = skipped_outcome(
+                            "unavailable", "source_etl_unavailable", run_id=imported.run.run_id
+                        )
+                    elif extraction is None or extraction.status != "extracted":
+                        extraction_status = extraction.status if extraction is not None else "extractor_unavailable"
+                        extraction_reason = {
+                            "platform_unavailable": "extractor_platform_unavailable",
+                            "extractor_unavailable": "extractor_unavailable",
+                            "etl_too_large": "etl_size_limit",
+                            "skipped_resource_limit": "extractor_resource_limit",
+                            "output_limit_exceeded": "extractor_output_limit",
+                            "timeout": "extractor_timeout",
+                        }.get(extraction_status, "extractor_failed")
+                        extraction_outcome_status = (
+                            "unavailable" if extraction_status in {
+                                "platform_unavailable", "extractor_unavailable"
+                            } else "resource_rejected" if extraction_status in {
+                                "etl_too_large", "skipped_resource_limit", "output_limit_exceeded"
+                            } else "failed"
+                        )
+                        etl_analysis = skipped_outcome(
+                            extraction_outcome_status,
+                            extraction_reason,
+                            source_etl.artifact_id,
+                            source_etl.sha256,
+                            run_id=imported.run.run_id,
+                        )
+                    else:
+                        try:
+                            service = self.etl_analysis_service or EtlAnalysisService(self.platform_store)
+                            etl_analysis = service.analyze_export(
+                                imported.run.run_id,
+                                source_etl,
+                                handle.paths.etw_raw_directory,
+                                trace_processing_version=trace_processing_version(handle.paths.etw_raw_directory),
+                                wpr_profile=handle.wpr_quality.profile if handle.wpr_quality else None,
+                                # Memory-mode WPR is circular; event endpoints do not
+                                # establish a continuous retained interval.
+                                trace_coverage_status="unknown",
+                                trace_loss_status=self._etw_loss_status(handle.wpr_quality),
+                            )
+                        except Exception:
+                            etl_analysis = skipped_outcome(
+                                "failed",
+                                "analysis_failed",
+                                source_etl.artifact_id,
+                                source_etl.sha256,
+                                run_id=imported.run.run_id,
+                            )
+                        if etl_analysis.manifest is not None:
+                            platform_manifest = etl_analysis.manifest
                     if persisted.reanalysis is not None:
                         try:
                             frame_time_view = build_frame_time_view(
@@ -636,6 +702,7 @@ class SessionOrchestrator:
                 handle.etw_correlation,
                 handle.etw_normalization_quality,
                 handle.etw_extraction_result,
+                etl_analysis,
             )
         except Exception as exc:
             handle.state = "failed"
@@ -899,13 +966,17 @@ class SessionOrchestrator:
 
         if quality is None:
             return "unknown"
-        if (quality.events_lost is not None and quality.events_lost > 0) or (
-            quality.lost_buffers is not None and quality.lost_buffers > 0
+        if (
+            type(quality.events_lost) is int and quality.events_lost > 0
+        ) or (
+            type(quality.lost_buffers) is int and quality.lost_buffers > 0
         ):
             return "loss_detected"
         if (
-            quality.events_lost == 0
+            type(quality.events_lost) is int
+            and quality.events_lost == 0
             and quality.events_lost_status == "measured_by_xperf_tracestats"
+            and type(quality.lost_buffers) is int
             and quality.lost_buffers == 0
             and quality.lost_buffers_status == "measured_by_xperf_tracestats"
         ):
