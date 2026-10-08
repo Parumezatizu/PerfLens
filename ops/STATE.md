@@ -10,7 +10,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-Latest checkpoint (2026-10-08 15:31 UTC / October 9 00:31 JST): Started from
+Latest checkpoint (2026-10-08 15:33 UTC / October 9 00:33 JST): Started from
 clean `master` at `f402cfe`, fetched `origin`, and reviewed `AGENTS.md`, the
 design/quality/state/backlog documents, and the current comments on approved
 Issues #12, #16, and #17. The active P0 ETW peer-attribution investigation was
@@ -40,8 +40,10 @@ game/WPR capture or ETW/session, DWM/RSX, service, or security-policy change was
 performed. Issue #17 remains open for its independent large-export and
 resource-bound acceptance gates; #16 remains open for its remaining phase and
 acceptance gates. The implementation and regression tests are committed as
-`bb03837907a5f4e5e4a2192071f1feedacbd007f`; pytest discovery and record
-updates are being committed separately before the normal push and issue report.
+`bb03837907a5f4e5e4a2192071f1feedacbd007f`; pytest discovery, gate guidance,
+and result records are committed as `c1205a5`. Both commits were pushed
+normally to `origin/master`. Detailed results are on [Issue #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6063389345),
+with the integration cross-reference on [Issue #16](https://github.com/Parumezatizu/PerfLens/issues/16#issuecomment-6063391763).
 
 Latest checkpoint (2026-10-08 14:22 UTC / October 8 23:22 JST): At intake,
 `master` was at `e7770ac` with a clean worktree and matched `origin/master`.

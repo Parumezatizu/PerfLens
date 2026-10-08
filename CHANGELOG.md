@@ -16,8 +16,11 @@
   passed / 2 skipped (573 collected); Windows package consistency,
   `compileall`, and diff checks pass. Independent Luna review found no blocker
   or major issue. Code and regression tests are committed as
-  `bb03837907a5f4e5e4a2192071f1feedacbd007f`; Issues #16 and #17 remain open;
-  no game/WPR capture or ETW session intervention was performed.
+  `bb03837907a5f4e5e4a2192071f1feedacbd007f`, and pytest discovery/gate updates
+  are in `c1205a5`. Results are recorded on [Issue #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6063389345)
+  and [Issue #16](https://github.com/Parumezatizu/PerfLens/issues/16#issuecomment-6063391763).
+  Both issues remain open; no game/WPR capture or ETW session intervention was
+  performed.
 
 - Continued approved Issue #17 after the separate #12 capture-overhead
   preparation. The CLI/product analyzer now uses private SQLite scratch for
