@@ -127,6 +127,10 @@ hash and add the next task to `READY`.
 
 ## Completed
 
+- `GITHUB-001` — Connected Private `Parumezatizu/PerfLens`, preserved100 commits
+  on master and verified normal Push/local-remote SHA at19431c6. Added reviewed
+  ignore boundaries and `docs/GITHUB_WORKFLOW.md`; no force/history rewrite.
+
 - `ETW-COVERAGE-001` — Prevent unsupported ETW absence claims. Counter-evidence
   requires explicitly complete retained coverage, verified zero event and
   buffer loss, complete normalization, and a correlation window fully inside

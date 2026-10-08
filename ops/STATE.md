@@ -69,8 +69,15 @@ blocker/major/minor. Actual incremental-build provenance and unused future
 rebuild helper are separated. This does not decompose older clean-run timing
 or uniquely prove flush cause. Persistent evidence:
 `artifacts/same-run-latency-20261008/`; Windows same-run-latency-20261008.
-GitHub Private integration is delegated; no Push has happened yet.
-New Sol agents must use reasoning effort medium or lower per latest user request.
+GitHub integration completed: https://github.com/Parumezatizu/PerfLens is Private,
+account Parumezatizu, branch master, origin/master tracking. Normal Push at
+19431c6 preserved all100 commits; local and remote SHA matched. Secrets/runtime
+and large generated files are excluded; scan limits are documented in
+`docs/GITHUB_WORKFLOW.md`. Subsequent reviewed checkpoints may be normally pushed.
+Use Luna/max for routine investigation and implementation. New Sol agents use
+medium or lower, with6.1-sol/medium retained for independent final evaluation.
+A Luna read-only source investigation is preparing the smallest next delivery
+latency comparison; product and existing peer sessions remain unchanged.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Connected the existing master history to Private `Parumezatizu/PerfLens` and
+  verified normal Push. Added reviewed secret/runtime/generated-file ignore
+  boundaries and future commit/Push guidance. Preserved existing files/history.
+
 - Added isolated same-run stage diagnostics and verified the main-owned Windows
   E2E: all11 checks,208 exact CSV/phase joins, zero ring/drop/PM loss and Raw
   byte identity. Preserved source/callback/completion/output long tails and
