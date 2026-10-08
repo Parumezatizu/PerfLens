@@ -10,6 +10,23 @@ Thumbs.db
 .env
 .env.*
 !.env.example
+.secrets
+.secrets.*
+secrets/
+credentials
+credentials.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+*.keystore
+id_rsa
+id_rsa.*
+id_ed25519
+id_ed25519.*
+id_ecdsa
+id_ecdsa.*
 
 # Python
 __pycache__/
@@ -47,6 +64,8 @@ cmake-build-*/
 *.dylib
 *.pdb
 *.ilk
+*.exe
+!src/perflens/components/presentmon/PresentMon.exe
 /tools/wpr_etl/windows/bin/
 /tools/wpr_etl/windows/obj/
 /tools/wpr_etl/windows/publish/
@@ -56,16 +75,25 @@ data/
 captures/
 sessions/
 artifacts/
+logs/
 *.csv
 *.etl
+*.etlx
 *.parquet
 *.db
 *.sqlite
 *.sqlite3
 *.log
+*.dmp
+*.zip
+*.7z
+*.tar
+*.tar.gz
+*.tgz
 
-# Keep small, intentional test fixtures and examples versioned.
-!tests/fixtures/
-!tests/fixtures/**
-!docs/examples/
-!docs/examples/**
+# Keep only these small, intentional CSV fixtures versioned. Broad fixture
+# exceptions would also re-include secrets, logs, and generated captures.
+!tests/fixtures/presentmon.csv
+!tests/fixtures/presentmon_official.csv
+!tests/fixtures/presentmon_v2.csv
+!tests/fixtures/seconds.csv
