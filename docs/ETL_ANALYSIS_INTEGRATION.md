@@ -257,9 +257,16 @@ rendered interactive GUI.
 Linux focused integration and CLI regression suites, the full project quality
 gates, and independent review are recorded with the Issue #16 checkpoint.
 
-The earlier 175 MiB export equivalence gate remains unverified: the standalone
-analyzer exhausted memory under the two recorded capped attempts, and no
-uncapped replay was made. Phase 3 Deep collection, extractor redistribution or
-release, and intervention in existing ETW sessions remain excluded. The active
-P0 ETW investigation was not interrupted and no ETW session/provider/service
-was changed during this work.
+The old analyzer's 175 MiB export gate failed under its two earlier capped
+attempts; no uncapped replay was made. A later #17 compact-analysis replay of
+the same Raw export completed under explicit CPU, address-space, and wall
+limits, with 431 candidates and 419,532 KiB peak RSS. Its four CSV outputs
+matched the saved CSVs. The saved Markdown report uses an older format, so
+five-artifact byte parity against that historical output set remains
+unverified. See [`ETL analysis scaling`](ETL_ANALYSIS_SCALING.md) for the
+current resource measurements, report-format comparison, and remaining
+memory-scaling limits. This offline replay does not establish real-game
+accuracy or live collection overhead. Phase 3 Deep collection, extractor
+redistribution or release, and intervention in existing ETW sessions remain
+excluded. The active P0 ETW investigation was not interrupted and no ETW
+session/provider/service was changed during this work.

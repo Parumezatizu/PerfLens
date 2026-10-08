@@ -10,14 +10,22 @@ from tools.wpr_etl.benchmark_analysis_scale import (
 
 
 def test_synthetic_scale_benchmark_compact_mode_matches_legacy_outputs() -> None:
-    compact = run_benchmark("compact", synthetic_ready_rows=64)
-    legacy = run_benchmark("legacy", synthetic_ready_rows=64)
+    compact = run_benchmark(
+        "compact", synthetic_ready_rows=30_000, synthetic_dpc_rows=30_000,
+        synthetic_dpc_hitch_every=1,
+    )
+    legacy = run_benchmark(
+        "legacy", synthetic_ready_rows=30_000, synthetic_dpc_rows=30_000,
+        synthetic_dpc_hitch_every=1,
+    )
 
     assert compact["candidate_count"] == legacy["candidate_count"]
-    assert compact["candidate_count"] > 0
+    assert compact["candidate_count"] > 1
     assert compact["output_sha256"] == legacy["output_sha256"]
     assert compact["profile"]["_build_timeline"]["calls"] == 1
     assert compact["profile"]["_correlate"]["calls"] == 1
+    assert compact["synthetic_dpc_rows"] == 30_000
+    assert compact["synthetic_dpc_hitch_every"] == 1
     assert "never starts WPR/ETW" in compact["measurement_scope"]["safety"]
 
 

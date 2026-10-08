@@ -4,10 +4,12 @@ import csv
 import hashlib
 import gzip
 import json
+import sqlite3
 import sys
 from dataclasses import FrozenInstanceError, fields
 from pathlib import Path
 from random import Random
+from types import SimpleNamespace
 
 import pytest
 
@@ -349,13 +351,361 @@ def test_output_free_result_and_cli_leave_raw_export_unchanged(tmp_path: Path) -
     assert {"game_cpu_drop", "cpu_idle_spike"}.issubset(all_evidence_codes)
     assert not unused_output.exists()
     assert _raw_hashes(raw_dir) == before
-
     cli_output = tmp_path / "cli-output"
     assert main(["--raw-dir", str(raw_dir), "--output-dir", str(cli_output)]) == 0
     assert _raw_hashes(raw_dir) == before
     for filename, expected_sha256 in _LEGACY_OUTPUT_SHA256["default"].items():
         actual_sha256 = hashlib.sha256((cli_output / filename).read_bytes()).hexdigest()
         assert actual_sha256 == expected_sha256, f"CLI {filename} changed"
+
+
+def test_compact_ready_scratch_is_outside_raw_and_removed_after_sqlite_error(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    scratch = tmp_path / "scratch"
+    _fixture(raw_dir)
+    scratch.mkdir()
+    before = _raw_hashes(raw_dir)
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(scratch))
+
+    closed = []
+    original_close = etl_core._ReadyObservationStore.close
+
+    def fail_finalize(_store):
+        raise sqlite3.OperationalError("injected scratch failure")
+
+    def tracked_close(store):
+        original_close(store)
+        closed.append(True)
+
+    monkeypatch.setattr(etl_core._ReadyObservationStore, "finalize_ready", fail_finalize)
+    monkeypatch.setattr(etl_core._ReadyObservationStore, "close", tracked_close)
+    with pytest.raises(OSError, match="ready-observation scratch analysis failed"):
+        shared_analyze_raw_export(raw_dir)
+
+    assert closed == [True]
+    assert list(scratch.iterdir()) == []
+    assert _raw_hashes(raw_dir) == before
+
+
+def test_compact_ready_scratch_cleans_up_on_cancellation(tmp_path: Path, monkeypatch) -> None:
+    raw_dir = tmp_path / "raw"
+    scratch = tmp_path / "scratch"
+    _fixture(raw_dir)
+    scratch.mkdir()
+    before = _raw_hashes(raw_dir)
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(scratch))
+
+    def cancel_add(_store, _timestamp_ns, _thread_id, _latency_ns=None):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(etl_core._ReadyObservationStore, "add_ready", cancel_add)
+    with pytest.raises(KeyboardInterrupt):
+        shared_analyze_raw_export(raw_dir)
+
+    assert list(scratch.iterdir()) == []
+    assert _raw_hashes(raw_dir) == before
+
+
+def test_compact_ready_scratch_refuses_raw_root_and_insufficient_disk(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    before = _raw_hashes(raw_dir)
+
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(raw_dir))
+    with pytest.raises(ValueError, match="outside the read-only Raw export"):
+        shared_analyze_raw_export(raw_dir)
+    assert _raw_hashes(raw_dir) == before
+
+    scratch = tmp_path / "scratch"
+    scratch.mkdir()
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(scratch))
+    monkeypatch.setattr(etl_core.shutil, "disk_usage", lambda _path: SimpleNamespace(free=0))
+    with pytest.raises(OSError, match="free scratch space"):
+        shared_analyze_raw_export(raw_dir)
+    assert list(scratch.iterdir()) == []
+    assert _raw_hashes(raw_dir) == before
+
+
+def test_compact_ready_scratch_rejects_values_outside_sqlite_integer_range(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    scratch = tmp_path / "scratch"
+    _fixture(raw_dir)
+    scratch.mkdir()
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(scratch))
+
+    with pytest.raises(ValueError, match="signed 64-bit integer range"):
+        with etl_core._temporary_ready_observation_store(raw_dir) as store:
+            store.add_ready(2**63, 1, 0)
+    assert list(scratch.iterdir()) == []
+
+
+def test_ready_store_uses_inclusive_bounds_and_keeps_zero_latency(tmp_path: Path) -> None:
+    store = etl_core._ReadyObservationStore(tmp_path / "ready.sqlite3", 128 * 1024 * 1024)
+    try:
+        store.add_schedule_start(100, 7)
+        store.add_schedule_start(300, 7)
+        store.add_schedule_start(5_000_000, 8)
+        store.finalize_schedules()
+        store.add_ready(100, 7)
+        store.add_ready(200, 7)
+        store.add_ready(0, 8)
+        store.add_ready(301, 7)
+
+        assert store.finalize_ready() == 1
+        assert store.max_latency_between(100, 200) == 100
+        assert store.max_latency_between(100, 100) == 0
+        assert store.max_latency_between(201, 299) is None
+        assert store.max_latency_between(301, 400) is None
+        assert store.max_latency_between(200, 100) is None
+        assert [(row[0], row[2]) for row in store.iter_by_thread()] == [
+            (100, 0), (200, 100), (0, 5_000_000),
+        ]
+    finally:
+        store.close()
+
+
+def test_compact_dpc_store_preserves_inclusive_overlap_and_summary_details(tmp_path: Path) -> None:
+    store = etl_core._ReadyObservationStore(tmp_path / "dpc.sqlite3", 128 * 1024 * 1024)
+    try:
+        store.add_dpc(0, 99, 99, "DPC", "expired.sys")
+        store.add_dpc(100, 200, 100, "ISR", "z.sys")
+        store.add_dpc(200, 300, 2 * NS_MS, "DPC", "a.sys")
+        store.add_dpc(300, 400, 5 * NS_MS, "DPC", "z.sys")
+        store.finalize_dpc()
+
+        assert store.dpc_overlap_summary(200, 300) == (3, 5 * NS_MS, ("a.sys", "z.sys"))
+        assert store.dpc_overlap_summary(201, 299) == (1, 2 * NS_MS, ("a.sys",))
+        assert store.dpc_overlap_summary(401, 500) == (0, None, ())
+        assert [row["_duration_ns"] for row in store.iter_dpc_hitches()] == [
+            2 * NS_MS, 5 * NS_MS,
+        ]
+        assert store.dpc_summary() == etl_core._DpcSummary(
+            count=4,
+            max_span_ns=100,
+            max_duration_ns=5 * NS_MS,
+            longest_kind="DPC",
+            longest_module="z.sys",
+            amd_max_duration_ns=None,
+            count_over_500us=2,
+            count_over_2ms=2,
+            count_over_5ms=1,
+        )
+    finally:
+        store.close()
+
+
+def test_compact_dpc_overlap_clamps_windows_to_sqlite_integer_range(tmp_path: Path) -> None:
+    maximum = 2**63 - 1
+    minimum = -(2**63)
+    store = etl_core._ReadyObservationStore(tmp_path / "dpc-int64.sqlite3", 128 * 1024 * 1024)
+    try:
+        store.add_dpc(maximum - 2 * NS_MS, maximum, 2 * NS_MS, "DPC", "edge.sys")
+        store.finalize_dpc()
+
+        assert store.dpc_overlap_summary(maximum - 2 * NS_MS, maximum + 1) == (
+            1, 2 * NS_MS, ("edge.sys",),
+        )
+        assert store.dpc_overlap_summary(maximum + 1, maximum + 2) == (0, None, ())
+        assert store.dpc_overlap_summary(minimum - 2, minimum - 1) == (0, None, ())
+    finally:
+        store.close()
+
+
+def test_compact_dpc_overlap_matches_closed_interval_reference_for_many_windows(tmp_path: Path) -> None:
+    random = Random(0xD0C)
+    rows = []
+    for index in range(2_000):
+        start = random.randrange(0, 20_000_000_000)
+        stop = start + random.randrange(1, 500_000_001)
+        duration = random.randrange(1, 500_000_001)
+        rows.append((start, stop, duration, "DPC", f"driver-{index % 7}.sys"))
+    rows.extend([
+        (0, 15_000_000_000, 15_000_000_000, "ISR", "long.sys"),
+        (8_000_000_000, 8_000_000_001, 1, "ISR", "edge.sys"),
+    ])
+    store = etl_core._ReadyObservationStore(tmp_path / "dpc-overlap.sqlite3", 128 * 1024 * 1024)
+    try:
+        for row in rows:
+            store.add_dpc(*row)
+        store.finalize_dpc()
+
+        windows = [(0, 1), (8_000_000_001, 8_000_000_001)]
+        windows.extend(
+            (start, start + random.randrange(0, 750_000_001))
+            for start in (random.randrange(0, 20_000_000_000) for _ in range(128))
+        )
+        for window_start, window_stop in windows:
+            matching = [
+                row for row in rows
+                if row[0] <= window_stop and row[1] >= window_start
+            ]
+            expected = (
+                len(matching),
+                max((row[2] for row in matching), default=None),
+                tuple(sorted({row[4] for row in matching if row[4]})),
+            )
+            assert store.dpc_overlap_summary(window_start, window_stop) == expected
+    finally:
+        store.close()
+
+
+def test_compact_outputs_preserve_dpc_evidence_when_module_is_missing(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    _write_gzip_jsonl(raw_dir / "dpc_isr.jsonl.gz", [
+        {"start_rel_ns": 700 * NS_MS, "stop_rel_ns": 704 * NS_MS,
+         "duration_ns": 4 * NS_MS, "kind": "DPC"},
+    ])
+    legacy_dir = tmp_path / "legacy"
+    compact_dir = tmp_path / "compact"
+
+    candidates, status = analyze(raw_dir, legacy_dir)
+    assert not status.warnings
+    assert any("DPC/ISR module(s): ." in " | ".join(candidate.evidence) for candidate in candidates)
+    assert main(["--raw-dir", str(raw_dir), "--output-dir", str(compact_dir)]) == 0
+    for filename in etl_core.OUTPUT_FILES:
+        assert (compact_dir / filename).read_bytes() == (legacy_dir / filename).read_bytes()
+
+
+def test_compact_dpc_seed_merge_preserves_effective_stop_note_order(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    with gzip.open(raw_dir / "dpc_isr.jsonl.gz", "at", encoding="utf-8") as stream:
+        for row in (
+            {"start_rel_ns": 700 * NS_MS, "stop_rel_ns": 702 * NS_MS,
+             "duration_ns": 30 * NS_MS, "kind": "ISR", "module": "long.sys"},
+            {"start_rel_ns": 700 * NS_MS, "stop_rel_ns": 702 * NS_MS,
+             "duration_ns": 10 * NS_MS, "kind": "DPC", "module": "short.sys"},
+        ):
+            stream.write(json.dumps(row) + "\n")
+    with gzip.open(raw_dir / "disk_io.jsonl.gz", "at", encoding="utf-8") as stream:
+        stream.write(json.dumps({
+            "initialize_rel_ns": 700 * NS_MS,
+            "complete_rel_ns": 720 * NS_MS,
+            "io_time_ns": 25 * NS_MS,
+            "service_time_ns": 25 * NS_MS,
+            "io_type": "Read",
+            "process_id": 42,
+            "process_name": TARGET,
+            "path": r"C:\Games\example.pak",
+        }) + "\n")
+
+    legacy_dir = tmp_path / "legacy"
+    compact_dir = tmp_path / "compact"
+    analyze(raw_dir, legacy_dir)
+    assert main(["--raw-dir", str(raw_dir), "--output-dir", str(compact_dir)]) == 0
+    for filename in etl_core.OUTPUT_FILES:
+        assert (compact_dir / filename).read_bytes() == (legacy_dir / filename).read_bytes()
+
+
+def test_compact_seed_merge_preserves_negative_relative_timestamp_grouping(tmp_path: Path) -> None:
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    with gzip.open(raw_dir / "cpu_scheduling.jsonl.gz", "at", encoding="utf-8") as stream:
+        stream.write(json.dumps({
+            "start_rel_ns": -15 * NS_MS,
+            "stop_rel_ns": -14 * NS_MS,
+            "process_id": 42,
+            "process_name": TARGET,
+            "thread_id": 42,
+            "thread_name": "EarlyThread",
+        }) + "\n")
+    with gzip.open(raw_dir / "ready_threads.jsonl.gz", "at", encoding="utf-8") as stream:
+        stream.write(json.dumps({
+            "timestamp_rel_ns": -20 * NS_MS,
+            "process_id": 42,
+            "process_name": TARGET,
+            "thread_id": 42,
+            "thread_name": "EarlyThread",
+        }) + "\n")
+    with gzip.open(raw_dir / "dpc_isr.jsonl.gz", "at", encoding="utf-8") as stream:
+        stream.write(json.dumps({
+            "start_rel_ns": 20 * NS_MS,
+            "stop_rel_ns": 22 * NS_MS,
+            "duration_ns": 2 * NS_MS,
+            "processor": 0,
+            "kind": "DPC",
+            "module": "driver.sys",
+        }) + "\n")
+
+    legacy_dir = tmp_path / "legacy"
+    compact_dir = tmp_path / "compact"
+    analyze(raw_dir, legacy_dir)
+    assert main(["--raw-dir", str(raw_dir), "--output-dir", str(compact_dir)]) == 0
+    for filename in etl_core.OUTPUT_FILES:
+        assert (compact_dir / filename).read_bytes() == (legacy_dir / filename).read_bytes()
+
+
+def test_ready_store_handles_many_overlapping_candidate_windows(tmp_path: Path) -> None:
+    row_count = 3_000
+    store = etl_core._ReadyObservationStore(tmp_path / "ready.sqlite3", 128 * 1024 * 1024)
+    try:
+        for index in range(row_count):
+            timestamp = index * 1_000_000
+            thread_id = index + 1
+            store.add_schedule_start(timestamp + 2_000_000, thread_id)
+            store.add_ready(timestamp, thread_id)
+        store.finalize_schedules()
+        store.finalize_ready()
+
+        observed = [
+            store.max_latency_between(index * 10_000_000, index * 10_000_000 + 1_000_000_000)
+            for index in range(64)
+        ]
+        assert observed == [2_000_000] * 64
+    finally:
+        store.close()
+
+
+def test_ready_store_closes_connection_if_initialization_fails(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    connection = SimpleNamespace(closed=False)
+
+    def fail_execute(_statement):
+        raise sqlite3.OperationalError("injected initialization failure")
+
+    def close_connection():
+        connection.closed = True
+
+    connection.execute = fail_execute
+    connection.close = close_connection
+    monkeypatch.setattr(etl_core.sqlite3, "connect", lambda _path: connection)
+
+    with pytest.raises(sqlite3.OperationalError, match="injected initialization failure"):
+        etl_core._ReadyObservationStore(tmp_path / "ready.sqlite3", 128 * 1024 * 1024)
+    assert connection.closed
+
+
+def test_compact_ready_scratch_cleans_up_when_sqlite_page_limit_is_reached(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    raw_dir = tmp_path / "raw"
+    scratch = tmp_path / "scratch"
+    _fixture(raw_dir)
+    scratch.mkdir()
+    before = _raw_hashes(raw_dir)
+    monkeypatch.setattr(etl_core.tempfile, "tempdir", str(scratch))
+    monkeypatch.setattr(etl_core, "_READY_SCRATCH_MIN_BYTES", 32 * 1024)
+    monkeypatch.setattr(etl_core, "_READY_SCRATCH_MAX_BYTES", 32 * 1024)
+    monkeypatch.setattr(etl_core, "_READY_SCRATCH_FACTOR", 0)
+
+    with pytest.raises(OSError, match="ready-observation scratch analysis failed"):
+        shared_analyze_raw_export(raw_dir)
+
+    assert list(scratch.iterdir()) == []
+    assert _raw_hashes(raw_dir) == before
 
 
 def test_safe_evidence_codes_use_existing_flush_threshold_without_raw_paths() -> None:

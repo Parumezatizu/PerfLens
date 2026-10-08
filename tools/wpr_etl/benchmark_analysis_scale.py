@@ -8,6 +8,7 @@ Examples::
 
     python tools/wpr_etl/benchmark_analysis_scale.py --synthetic-ready-rows 30000 --mode compact
     python tools/wpr_etl/benchmark_analysis_scale.py --synthetic-ready-rows 30000 --mode legacy
+    python tools/wpr_etl/benchmark_analysis_scale.py --synthetic-ready-rows 30000 --synthetic-dpc-rows 30000 --synthetic-dpc-hitch-every 1 --mode compact
     python tools/wpr_etl/benchmark_analysis_scale.py --raw-dir path/to/raw_export --mode compact
 """
 
@@ -78,10 +79,20 @@ def _write_gzip_jsonl(path: Path, rows: Any) -> None:
                 compressed.write(b"\n")
 
 
-def build_synthetic_raw_export(path: Path, ready_rows: int) -> None:
-    """Write one valid, deterministic export with a high-correlation ready burst."""
+def build_synthetic_raw_export(
+    path: Path,
+    ready_rows: int,
+    *,
+    dpc_rows: int = 0,
+    dpc_hitch_every: int = 50,
+) -> None:
+    """Write a deterministic export with configurable ready and DPC row counts."""
     if isinstance(ready_rows, bool) or not isinstance(ready_rows, int) or not 1 <= ready_rows <= 1_000_000:
         raise ValueError("ready_rows must be an integer in the range 1..1000000")
+    if isinstance(dpc_rows, bool) or not isinstance(dpc_rows, int) or not 0 <= dpc_rows <= 1_000_000:
+        raise ValueError("dpc_rows must be an integer in the range 0..1000000")
+    if isinstance(dpc_hitch_every, bool) or not isinstance(dpc_hitch_every, int) or dpc_hitch_every < 1:
+        raise ValueError("dpc_hitch_every must be a positive integer")
     path.mkdir(parents=True)
     metadata = {
         "schema_version": 1,
@@ -133,6 +144,20 @@ def build_synthetic_raw_export(path: Path, ready_rows: int) -> None:
         "thread_name": "SyntheticReadyBurst",
     }
     _write_gzip_jsonl(path / "ready_threads.jsonl.gz", (ready_row for _ in range(ready_rows)))
+    if dpc_rows:
+        def dpc_observations():
+            for index in range(dpc_rows):
+                start = 100 * _NS_PER_MS + (index % 90) * (100 * _NS_PER_MS)
+                duration = 2_500_000 if index % dpc_hitch_every == 0 else 250_000
+                yield {
+                    "start_rel_ns": start,
+                    "stop_rel_ns": start + duration,
+                    "duration_ns": duration,
+                    "kind": "DPC",
+                    "module": f"synthetic-driver-{index % 4}.sys",
+                }
+
+        _write_gzip_jsonl(path / "dpc_isr.jsonl.gz", dpc_observations())
     for filename in _GZIP_INPUTS:
         file = path / filename
         if not file.exists():
@@ -192,11 +217,15 @@ def run_benchmark(
     *,
     raw_directory: Path | None = None,
     synthetic_ready_rows: int | None = None,
+    synthetic_dpc_rows: int = 0,
+    synthetic_dpc_hitch_every: int = 50,
 ) -> dict[str, Any]:
     if mode not in {"compact", "legacy"}:
         raise ValueError("mode must be 'compact' or 'legacy'")
     if (raw_directory is None) == (synthetic_ready_rows is None):
         raise ValueError("provide exactly one of raw_directory or synthetic_ready_rows")
+    if raw_directory is not None and synthetic_dpc_rows:
+        raise ValueError("synthetic_dpc_rows can only be used with a generated synthetic export")
     raw = None
     temporary_parent = None
     if raw_directory is not None:
@@ -214,7 +243,12 @@ def run_benchmark(
         root = Path(temporary)
         if synthetic_ready_rows is not None:
             raw = root / "raw"
-            build_synthetic_raw_export(raw, synthetic_ready_rows)
+            build_synthetic_raw_export(
+                raw,
+                synthetic_ready_rows,
+                dpc_rows=synthetic_dpc_rows,
+                dpc_hitch_every=synthetic_dpc_hitch_every,
+            )
         output = root / "analysis"
 
         profiler = cProfile.Profile()
@@ -241,6 +275,10 @@ def run_benchmark(
             "mode": mode,
             "input_kind": "synthetic" if synthetic_ready_rows is not None else "saved_raw_export",
             "synthetic_ready_rows": synthetic_ready_rows,
+            "synthetic_dpc_rows": synthetic_dpc_rows if synthetic_ready_rows is not None else None,
+            "synthetic_dpc_hitch_every": (
+                synthetic_dpc_hitch_every if synthetic_ready_rows is not None else None
+            ),
             "candidate_count": candidate_count,
             "warning_count": warning_count,
             "wall_seconds": round(wall_seconds, 6),
@@ -267,6 +305,8 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     inputs.add_argument("--raw-dir", type=Path, help="existing TraceProcessing Raw export (read only)")
     inputs.add_argument("--synthetic-ready-rows", type=int, help="generate a synthetic export with 1..1000000 ready rows")
     parser.add_argument("--mode", choices=("compact", "legacy"), required=True)
+    parser.add_argument("--synthetic-dpc-rows", type=int, default=0, help="add 0..1000000 synthetic DPC rows; requires --synthetic-ready-rows")
+    parser.add_argument("--synthetic-dpc-hitch-every", type=int, default=50, help="make every Nth synthetic DPC row >=2 ms so the compact seed path is stressed")
     parser.add_argument("--json-output", type=Path, help="new JSON file; existing files are never overwritten")
     return parser.parse_args(argv)
 
@@ -283,6 +323,8 @@ def main(argv: list[str] | None = None) -> int:
             args.mode,
             raw_directory=args.raw_dir,
             synthetic_ready_rows=args.synthetic_ready_rows,
+            synthetic_dpc_rows=args.synthetic_dpc_rows,
+            synthetic_dpc_hitch_every=args.synthetic_dpc_hitch_every,
         )
         payload = json.dumps(result, indent=2, sort_keys=True) + "\n"
         if args.json_output is None:
