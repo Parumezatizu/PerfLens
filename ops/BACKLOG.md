@@ -193,7 +193,11 @@ starting point when no human decision is required.
   quality rows and G with missing/empty DPC. Final Linux counts: root suite
   543 passed / 2 skipped; ETL suite 34 passed; combined default gate 577 passed
   / 2 skipped (579 collected). Package consistency, compileall, and diff check
-  pass. Independent Luna review found no blocker, major, or minor issue. Other retained
+  pass. Independent Luna review found no blocker, major, or minor issue. The
+  confidence update was committed and pushed as
+  `d761f0f68110df9fcb0c4a286de0c1a315c06d35`; see [Issue #17 results](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6070329937)
+  and [Issue #16 cross-reference](https://github.com/Parumezatizu/PerfLens/issues/16#issuecomment-6070332656).
+  Other retained
   event/timeline/result collections still scale with input or output size, and
   SQLite page limits are not an OS disk quota. Existing product limits remain
   unchanged. See

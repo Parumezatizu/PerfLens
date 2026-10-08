@@ -18,7 +18,11 @@
   passed / 2 skipped, ETL/CLI suite 34 passed, combined suite 577 passed / 2
   skipped (579 collected); package consistency, `compileall`, and diff checks
   pass. Independent Luna review found no blocker, major, or minor issue.
-  Changes are ready for normal commit/push; Issues #16 and #17 remain open.
+  Committed and pushed normally as
+  `d761f0f68110df9fcb0c4a286de0c1a315c06d35`. Results are on [Issue
+  #17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6070329937)
+  and [Issue #16](https://github.com/Parumezatizu/PerfLens/issues/16#issuecomment-6070332656).
+  Both Issues remain open.
 
 - Reproduced and fixed the two independent review findings on Issue #17. The
   shared ETL analyzer now records semantically rejected DPC/ISR fragments as

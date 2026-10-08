@@ -34,10 +34,15 @@ Final Linux gates pass: root suite 543 passed / 2 skipped, ETL/CLI suite 34
 passed, and default combined suite 577 passed / 2 skipped (579 collected).
 Windows package consistency, `compileall`, and `git diff --check` pass. CLI
 five-output golden hashes and Raw fixture hashes remain unchanged. Independent
-Luna review found no blocker, major, or minor issue. Implementation is ready
-for normal commit/push and Issue reporting. No real-game/WPR test, ETW/session,
-DWM/RSX/vendor, service, or security-policy change was performed; the active
-P0 remains untouched. Issues #16 and #17 remain open.
+Luna review found no blocker, major, or minor issue. The changes were committed
+and normally pushed to `origin/master` as
+`d761f0f68110df9fcb0c4a286de0c1a315c06d35`. Results are recorded in [Issue
+#17](https://github.com/Parumezatizu/PerfLens/issues/17#issuecomment-6070329937)
+and cross-referenced on [Issue
+#16](https://github.com/Parumezatizu/PerfLens/issues/16#issuecomment-6070332656).
+No real-game/WPR test, ETW/session, DWM/RSX/vendor, service, or security-policy
+change was performed; the active P0 remains untouched. Issues #16 and #17
+remain open.
 
 Latest checkpoint (2026-10-08 15:33 UTC / October 9 00:33 JST): Started from
 clean `master` at `f402cfe`, fetched `origin`, and reviewed `AGENTS.md`, the
