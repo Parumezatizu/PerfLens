@@ -31,7 +31,10 @@ starting point when no human decision is required.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative
   cases. Runtime/complete dependency/OS/packaged GUI acceptance remain open.
-  Same-run phase instrumentation is underway in a diagnostic clone.
+  Same-run diagnostic main repeat passes11 checks/208 strict rows/zero loss;
+  hitch1,809.272ms includes266.9872ms CPU span and1,510.9257ms callback-before
+  delivery. Other processing/output tails persist; unique flush cause remains
+  unproven. Independent6.1-sol/medium review has no blocker/major/minor.
   Historical cleanup, fingerprint recovery
   and parent-crash watchdog need separate contracts. Binary adoption still
   needs OS-floor and package gates; delay attribution must distinguish

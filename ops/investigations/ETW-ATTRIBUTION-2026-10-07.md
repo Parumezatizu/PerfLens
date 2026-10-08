@@ -474,3 +474,48 @@ remain open. Product component/pins/installer are unchanged. No existing peer
 was stopped. Same-run delivery latency instrumentation is being prepared in
 a separate diagnostic clone; its results require independent review and main
 E2E before being promoted here.
+
+## Same-run phase instrumentation and main repeat (October 7 23:03 UTC)
+
+Persistent inputs/results: `artifacts/same-run-latency-20261008/`. The final
+reviewed inputs are in `diagnostic-inputs-reviewed/`; the earlier copy is
+historical. Windows base: `C:\PerfLens-E2E\investigation\same-run-latency-20261008`.
+The diagnostic executable881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc
+is separate from the clean candidate92a5… and is not a product component.
+Compact reports: [same-run-latency](etw-attribution-20261007/same-run-latency/).
+
+The final revision adds sidecar-only CPUStartQPC, swapchain, row ordinal and
+actual metrics FrameTime. Release explicitly enables diagnostics and independent
+mode; one stdout reader and original CSV/Raw bytes are preserved. Bounded RAM
+records are written only after shutdown. Main reran the interactive/highest
+headless product path, passing all11 checks at23:03:19 UTC. The new run yielded
+208 rows, all strict joins and all phases unique; no unmatched/duplicates.
+PM ring15,823 records/overwrite0, PM events/buffers/overflow0, Python drops0.
+Raw equality was independently re-established from the downloaded actual CSV,
+not inferred from counters. Normal child exit0/forced=false; successful xperf
+query recognized40 loggers and found the unique owned logger absent.
+
+Main hitch row119, FrameTime267.2708ms, CPUStart→detector return1,809.272ms:
+CPUStart→PresentStart266.9872ms; PresentStart→callback1,510.9257ms;
+callback→completed0.0184ms; completed→dequeue31.1587ms; dequeue→CSV entry
+0.0507ms; CSV entry→exit0.0244ms; exit→readline0.0619ms; readline→observe
+0.0174ms; observe→detector0.0069ms; detector execution0.0207ms.
+The hitch residual is mainly before callback. Across all rows, callback→complete
+max1,008.132ms and dequeue→CSV max980.5196ms remain; do not generalize the
+hitch to every frame. This does not identify FlushTimer as the unique cause,
+measure pure pipe ingress, or retrospectively decompose the older clean1.08s.
+
+Agent final ON/OFF runs passed11 checks with207/208 rows. They compare recording
+enabled/disabled on the same instrumented binary, not against an uninstrumented
+clean Release; one sequential pair does not establish total instrumentation
+overhead. Their raw evidence is also retained in ignored artifacts.
+
+A provenance review distinguished initial zipae9a… from subsequent final zip
+4754…: actual v2 was source replacements plus full1,043-file hash validation
+and incremental MSBuild under `source/`. Final zip and future helper were not
+used to produce that measured executable. The future helper's outputs now stay
+in its own directory and refuse prior destinations; original record/log bytes
+remain unchanged. Independent6.1-sol/medium review reaggregated main report
+from actual Raw with full JSON equality and found no blocker/major/minor.
+Main reran all5 diagnostic tests successfully. Product/peers remain unchanged;
+existing-peer counterfactual intervention still awaits explicit approval.

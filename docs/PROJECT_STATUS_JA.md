@@ -26,7 +26,13 @@ ETWセッションが他の通常セッションへ欠落を波及させる仕�
 整合性検証を終えました。ただし再配布条件などの確認は残っています。
 永続保存先は `artifacts/presentmon-package-stage-20261008/`、Windows側は
 `C:\PerfLens-E2E\investigation\presentmon-package-stage-20261008` です。
-同じ試験内で受信から検出までの時刻を追う診断も進めています。
+同じ試験内で受信から検出までの時刻を追う診断も、私の実機再試験と
+独立レビューを終えました。208行すべてを結び付け、イベント損失は0でした。
+今回の引っ掛かりでは、約267msのフレーム処理に加え、PresentMon受信前に
+約1.51秒の待ちがありました。別の行には処理・出力側の長い待ちもあります。
+以前の約1秒の試験とは別の測定で、待ちの原因をFlushTimerだけには断定していません。
+元データと診断入力は `artifacts/same-run-latency-20261008/`、Windows側は
+`C:\PerfLens-E2E\investigation\same-run-latency-20261008` に保存しています。
 
 ETWの独立セッション設定を加えたReleaseビルドでは、当初の2回ともCSV出力が
 復活しました。隔離したPerfLensの実機試験も11項目すべて通過し、206行と

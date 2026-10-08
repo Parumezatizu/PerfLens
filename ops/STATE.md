@@ -12,7 +12,7 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
-Latest checkpoint (2026-10-07 22:58 UTC / October 8 07:58 JST): direct event19 and
+Latest checkpoint (2026-10-07 23:03 UTC / October 8 08:03 JST): direct event19 and
 isolated controls confirm DXGI42/43 failures and cross-session propagation
 before PresentMon's callback. Supported PDH counters report zero current
 realtime consumers in the DWM-named logger. Its exact name matches a saved
@@ -60,7 +60,17 @@ and Windows deployed self-test pass6 negative cases; exact candidate SHA is
 unchanged. Runtime redistribution/complete dependency/OS/product gates remain.
 Persistent local stage: `artifacts/presentmon-package-stage-20261008/`; Windows:
 `C:\PerfLens-E2E\investigation\presentmon-package-stage-20261008`.
-Same-run phase latency instrumentation is underway in a separate clone.
+Same-run phase instrumentation now passed main-owned11-check E2E with208
+strict rows, zero ring/drop/PM loss and Raw byte identity. Main hitch total
+1,809.272ms includes266.9872ms CPUStart→Present and1,510.9257ms
+Present→callback; all-row processing/output tails remain. Independent
+6.1-sol/medium reaggregation matches the full report and review has no
+blocker/major/minor. Actual incremental-build provenance and unused future
+rebuild helper are separated. This does not decompose older clean-run timing
+or uniquely prove flush cause. Persistent evidence:
+`artifacts/same-run-latency-20261008/`; Windows same-run-latency-20261008.
+GitHub Private integration is delegated; no Push has happened yet.
+New Sol agents must use reasoning effort medium or lower per latest user request.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

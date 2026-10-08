@@ -1,0 +1,166 @@
+{
+  "frequency": 10000000,
+  "pm_metadata": {
+    "records_total": 15823,
+    "records_written": 15823,
+    "records_overwritten": 0,
+    "qpc_frequency": 10000000,
+    "events_lost_total": 0,
+    "buffers_lost_total": 0,
+    "overflowed_presents_total": 0
+  },
+  "python_counts": {
+    "total_lines": 210,
+    "line_drops": 0,
+    "event_drops": 0,
+    "retained_bytes": 37584
+  },
+  "raw_byte_equality": true,
+  "raw_sha256": "16c84be4925449f233701df8d2c1fc7d7d48aa062672eecdc6cef111a58a4123",
+  "csv_rows": 208,
+  "strict_matched": 208,
+  "unmatched": [],
+  "duplicates": [],
+  "hitches": [
+    {
+      "csv_row": 119,
+      "line_ordinal": 120,
+      "process_id": 6588,
+      "thread_id": 20080,
+      "swapchain": 1770267491696,
+      "frame_time_ms": 267.2708,
+      "candidate_sequence": 1,
+      "point_counts": {
+        "callback": 1,
+        "complete7": 1,
+        "dequeue10": 1
+      },
+      "ticks": {
+        "cpu_start": 5581864285800,
+        "present_start": 5581866955672,
+        "callback": 5581882064929,
+        "complete7": 5581882065113,
+        "dequeue10": 5581882376700,
+        "csv_entry": 5581882377207,
+        "csv_exit": 5581882377451,
+        "readline": 5581882378070,
+        "observe_entry": 5581882378244,
+        "detector_entry": 5581882378313,
+        "detector_return": 5581882378520
+      },
+      "latency_ms": {
+        "cpu_start_to_present_start": 266.9872,
+        "present_start_to_callback": 1510.9257,
+        "callback_to_complete7": 0.0184,
+        "complete7_to_dequeue10": 31.1587,
+        "dequeue10_to_csv_entry": 0.0507,
+        "csv_entry_to_csv_exit": 0.0244,
+        "csv_entry_to_readline": 0.0863,
+        "csv_exit_to_readline": 0.0619,
+        "readline_to_observe_entry": 0.0174,
+        "observe_entry_to_detector_entry": 0.0069,
+        "detector_entry_to_detector_return": 0.0207,
+        "cpu_start_to_detector_return": 1809.272
+      }
+    }
+  ],
+  "summary": {
+    "cpu_start_to_present_start": {
+      "count": 208,
+      "median": 16.3312,
+      "p95": 17.7366,
+      "max": 266.9872,
+      "min": 14.9188
+    },
+    "present_start_to_callback": {
+      "count": 208,
+      "median": 1244.47125,
+      "p95": 1885.6584,
+      "max": 1968.91,
+      "min": 27.1989
+    },
+    "callback_to_complete7": {
+      "count": 208,
+      "median": 0.0093,
+      "p95": 0.017,
+      "max": 1008.132,
+      "min": 0.0082
+    },
+    "complete7_to_dequeue10": {
+      "count": 208,
+      "median": 30.5899,
+      "p95": 58.9168,
+      "max": 59.0587,
+      "min": 29.7283
+    },
+    "dequeue10_to_csv_entry": {
+      "count": 208,
+      "median": 0.62365,
+      "p95": 1.9154,
+      "max": 980.5196,
+      "min": 0.0506
+    },
+    "csv_entry_to_csv_exit": {
+      "count": 208,
+      "median": 0.0172,
+      "p95": 0.0324,
+      "max": 0.1205,
+      "min": 0.0088
+    },
+    "csv_entry_to_readline": {
+      "count": 208,
+      "median": 0.4239,
+      "p95": 0.6933,
+      "max": 0.7771,
+      "min": 0.0564
+    },
+    "csv_exit_to_readline": {
+      "count": 208,
+      "median": 0.40945,
+      "p95": 0.6745,
+      "max": 0.7484,
+      "min": 0.0234
+    },
+    "readline_to_observe_entry": {
+      "count": 208,
+      "median": 0.0086,
+      "p95": 0.019,
+      "max": 0.0322,
+      "min": 0.0052
+    },
+    "observe_entry_to_detector_entry": {
+      "count": 208,
+      "median": 0.00375,
+      "p95": 0.0081,
+      "max": 0.0352,
+      "min": 0.0023
+    },
+    "detector_entry_to_detector_return": {
+      "count": 208,
+      "median": 0.005,
+      "p95": 0.01,
+      "max": 0.0313,
+      "min": 0.0027
+    },
+    "cpu_start_to_detector_return": {
+      "count": 208,
+      "median": 1319.09725,
+      "p95": 1966.288,
+      "max": 2048.7908,
+      "min": 75.7923
+    }
+  },
+  "limitations": [
+    "CPUStartQPC and PresentStartTime differ; negative values retained.",
+    "Source to callback contains ETW and consumer scheduling; no unique FlushTimer attribution.",
+    "CSV entry/exit bracket formatting+flush; readline is Python buffered return, not OS pipe ingress.",
+    "Missing or duplicate phase records are null, never inferred.",
+    "Older clean run latency cannot be decomposed using this new run."
+  ],
+  "binary_sha256": "881bd5f9e08943f2926caf9dd63f5623a78ffdafc2ebfcb563d17708b54dc3bc",
+  "main_windows_run": "C:\\PerfLens-E2E\\investigation\\same-run-latency-20261008\\run-on-491f13506f5f4989afff8d6eecf50cd6",
+  "e2e_checks_passed": 11,
+  "review_model": "gpt-6.1-sol/medium",
+  "review_result": "no blocker/major/minor after build-provenance clarification and future-helper output isolation",
+  "note": "Compact derived investigation report; raw CSV/ETL/TSV stay in ignored artifacts and Windows run folders."
+}

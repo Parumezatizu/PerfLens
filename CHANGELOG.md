@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Added isolated same-run stage diagnostics and verified the main-owned Windows
+  E2E: all11 checks,208 exact CSV/phase joins, zero ring/drop/PM loss and Raw
+  byte identity. Preserved source/callback/completion/output long tails and
+  separated actual incremental-build provenance from unused future helpers.
+  Independent6.1-sol/medium review and5 diagnostic tests pass. Product binary
+  and existing peers remain unchanged; unique flush cause is not claimed.
+
 - Saved a reviewed candidate package stage with exact build/header provenance,
   preserved notices, extra dependency notices and a partial SPDX2.3 inventory.
   Hardened candidate SBOM coverage validation; main Linux schema and Windows
