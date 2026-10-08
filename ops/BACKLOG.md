@@ -16,7 +16,9 @@ starting point when no human decision is required.
   also preserves diagnostics. Independent review found no blocker, major, or
   minor issue. Full suite: 429 passed, 2 skipped; package validation,
   compileall, and diff check passed.
-- `ETW-PEER-ATTRIBUTION-001` **IN PROGRESS** — Direct event19 and isolated
+- `ETW-PEER-ATTRIBUTION-001` **IN PROGRESS** (GitHub #2, unapproved Issue;
+  this work continues under the earlier user-authorized P0 objective) — Direct
+  event19 and isolated
   controls confirm DXGI42/43 failures and cross-session propagation. Supported
   counters report zero consumers in the DWM-named logger; its name exactly
   matches a prior PerfLens trial manifest. Historic exit and unique causal
@@ -86,7 +88,8 @@ starting point when no human decision is required.
   peer state. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
   identification requires such an intervention, stop at a concrete experiment
   design for user review.
-- `SRC-002` **IN PROGRESS** — Review the exact upstream session-mode change
+- `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
+  Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The
   reverse-order A/B confirms the IndependentSession result, and an isolated
   PerfLens clone passed live CSV, candidate, WPR extraction, and partial
@@ -94,8 +97,9 @@ starting point when no human decision is required.
   source-level mode difference and actual logger flags. The official packaged
   binary remains unchanged. Redistribution and package verification remain;
   the exact competing ETW session/provider is unknown.
-- `PKG-001` **BLOCKED** — Build and smoke-test the Windows installer on a clean
-  machine, then verify signature, DLL dependencies, notices, and SBOM.
+- `PKG-001` **BLOCKED** (GitHub #4, unapproved) — Build and smoke-test the
+  Windows installer on a clean machine, then verify signature, DLL dependencies,
+  notices, and SBOM.
 
 ## P1
 
@@ -119,6 +123,13 @@ starting point when no human decision is required.
   user could forge a `recording` record, while WPR exposes no independent owner
   PID. Strict foreign-session protection therefore needs an OS-protected
   ownership authority or a policy that leaves unverifiable recovery manual.
+- `GITHUB-ISSUE-WORKFLOW-E2E-001` (GitHub #15) **IN PROGRESS / APPROVED** —
+  Exercise the approved-Issue intake through local implementation, verification,
+  normal Push, result comment, and Close. Preserve the existing P0 task; do not
+  treat other open, unapproved Issues as implementation authority. Confirm the
+  stopped-CLI boundary from `AGENTS.md`; this cycle verified current auth and a
+  clean pre-work tree but did not invalidate credentials or manufacture a Git
+  conflict. Document this limitation in the Issue result.
 
 ## P2
 
@@ -127,6 +138,31 @@ starting point when no human decision is required.
 - `SRC-003` — Add Linux collector/fixture path.
 - `AUTO-001` — Add repeatable capture presets, safe exports, and local rules.
 - `REMOTE-001` — Design optional Windows Collector to Linux service upload.
+
+## GitHub Issue reconciliation (checked 2026-10-08)
+
+All 15 open Issues were read with their comments. Only #15 had the `approved`
+label. The unapproved Issues below remain audit/backlog references and do not
+authorize implementation. Issue #1/#2 work already in progress continues only
+under the earlier user-authorized P0 objective; no new Issue interrupted it.
+
+| Issue | Label | Backlog relation / handling |
+| ---: | --- | --- |
+| #1 | P0, unapproved | `SRC-002`; existing objective, no new Issue authority |
+| #2 | P0, unapproved | `ETW-PEER-ATTRIBUTION-001`; existing objective, no new Issue authority |
+| #3 | P0, unapproved | FLUSH and callback-delay evidence is recorded under the active ETW P0; real-game overhead and remaining acceptance are open |
+| #4 | P0, unapproved | `PKG-001`, blocked on Windows package/release gates |
+| #5 | P1, unapproved | `TIME-001` |
+| #6 | P1, unapproved | `QUALITY-001` |
+| #7 | P1, unapproved | `STORE-CONCURRENCY-001` |
+| #8 | P1, unapproved | `ETL-RETENTION-001` |
+| #9 | P1, unapproved | `B-004`, partial/blocked |
+| #10 | P1, unapproved | `SESSION-AI-FAIL`; audit reference only, not yet approved |
+| #11 | P1, unapproved | `HISTORY-LIMIT`; audit reference only, not yet approved |
+| #12 | P1, unapproved | `REAL-E2E`; real-game acceptance reference only, not yet approved |
+| #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
+| #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
+| #15 | P1, approved | `GITHUB-ISSUE-WORKFLOW-E2E-001`, active for this cycle |
 
 When a task is completed, move it to the completed section with the commit
 hash and add the next task to `READY`.

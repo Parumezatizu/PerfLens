@@ -12,6 +12,41 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 人向けの日本語による現状説明は[プロジェクトの現状と仕様](../docs/PROJECT_STATUS_JA.md)を参照してください。優先順位と作業状態の正本は引き続きこのファイルです。
 
+Latest cycle checkpoint (2026-10-08 05:40 UTC / October 8 14:40 JST):
+Fetched `origin`; local `master` remains equal to `origin/master` at `a5563d5`
+and the worktree was clean before this checkpoint. All 15 open GitHub Issues
+were listed and viewed with comments. Only Issue #15 has the `approved` label;
+it is the current P1 Issue-workflow E2E task; its review timestamp is
+2026-10-08 05:35:23 UTC. The existing P0 ETW investigation
+was not interrupted, and no other Issue was adopted as an implementation
+instruction. The first approved cycle is being recorded before reporting and
+closing #15.
+The active-CLI-only boundary is explicit in `AGENTS.md`: it does not start a
+stopped Codex process or monitor Issues continuously. The current authenticated
+session and clean pre-work tree were verified; credentials were not invalidated
+and an artificial Git conflict was not created. Unapproved and blocked Issues
+were recorded but not adopted as implementation instructions.
+
+A read-only Windows snapshot at about 05:32 UTC found the prior PerfLens
+DWM-named logger `20261005T150227Z_dwm.exe_b41992e7` still enumerated as
+LoggerId `0x29`, EventsLost 820,018,972, all 256 buffers free, 337 written, and
+zero realtime consumers in three samples. Its loss count rose 221,958 from the
+03:50 UTC snapshot. `PMService` (`0x1d`) had loss 0 and one consumer. RSX and
+Discord loggers were absent from this one enumeration; AMD graphics services
+were running, but no process named AMD PresentMon was in the filtered process
+list. The Windows `PresentMonSharedService` process was about 14 MiB working
+set. Filtered Event 19 lookup found no matching records in the prior 12 hours.
+Current `sshd` workers were about 10–14 MiB each; that does not explain or
+retrospectively characterize the earlier 21 GiB observation. These aggregate
+snapshots do not uniquely attribute loss or exonerate vendor/provider traffic.
+No ETW session or service was modified. Evidence and limits:
+[`peer-snapshot-20261008.md`](investigations/etw-attribution-20261007/peer-snapshot-20261008.md).
+
+The prepared single-session counterfactual against the legacy DWM-named
+logger remains unrun. It discards the existing trace's unflushed state and
+cannot restore the same session; query-to-stop races remain. Explicit user
+approval is pending before that intervention.
+
 Latest governance sync (2026-10-08 05:20 UTC / October 8 14:20 JST):
 Fetched `origin/master` and fast-forwarded local `master` from0d80fe1 to
 175f33a. The remote commit changed only `AGENTS.md`; there were no preexisting
@@ -99,7 +134,10 @@ all16 persisted checks, exact inputs and Raw hashes match. Compact report:
 Startup4201 and FLUSH234 diagnostic failures are preserved separately.
 Product and existing peer sessions remain unchanged. A resume read-only snapshot
 at03:50UTC reports old DWM name consumer0/loss819,797,014; RSX not enumerated.
-Current xperf LoggerId29 differs from earlier snapshot; never reuse old fingerprint.
+The current xperf LoggerId `0x29` agrees with the 2026-10-07 14:58 and
+2026-10-08 03:50 snapshots, while another older snapshot differed. Logger ID
+reuse means these observations do not prove uninterrupted session lifetime;
+always revalidate the exact session fingerprint before any proposed action.
 The prior investigation history below remains chronological evidence, not
 an assertion that provider/event loss is still wholly unidentified.
 

@@ -2,10 +2,21 @@
 
 ## Unreleased
 
+- Started the first approved GitHub Issue E2E cycle for Issue #15: authenticated
+  as `Parumezatizu`, inspected all 15 open Issues and their comments, found only
+  #15 approved, and reconciled #1–14 without adopting them as new instructions.
+  The existing P0 ETW task remains active. Recorded a fresh read-only Windows
+  peer snapshot: the legacy DWM-named logger remains a strong lead but not a
+  proven unique cause; no ETW session or service was changed. `AGENTS.md`
+  explicitly limits polling to active Codex CLI cycles. Current auth and the
+  pre-work clean tree were confirmed; credential invalidation and artificial
+  Git-conflict injection were not performed. The Issue result, commit reference,
+  comment, and Close remain to be recorded at cycle finish.
+
 - Applied the approved GitHub Issue workflow from `175f33a` by fast-forwarding
-  only the inspected `AGENTS.md` commit. Verified the `Parumezatizu` CLI login;
-  there are no open Issues to schedule or report against. The existing P0 task
-  remains unchanged.
+  only the inspected `AGENTS.md` commit. At that earlier check, the authenticated
+  `Parumezatizu` CLI found zero open Issues; the existing P0 task remained
+  unchanged.
 
 
 - Verified a diagnostic-only own-session periodic ETW FLUSH comparison on Windows

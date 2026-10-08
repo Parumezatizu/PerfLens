@@ -16,15 +16,24 @@ and external verification items:
   rows. Microsoft's ETW documentation describes the flag as isolating a
   session from `EventWrite` failures in other sessions. This strongly
   implicates cross-session ETW interference in this test environment, but does
-  not identify the specific peer logger/provider, and a reverse-order repeat
-  is pending. An isolated PerfLens clone using the independent-session
+  not identify the specific peer logger/provider. The matched A/B was repeated
+  in both run orders with the same outcome; the reverse-order capture contained
+  267 target callbacks per event ID in IndependentSession ETL and none in the
+  standard-mode live callback, while standard-mode ETL contained 269 per ID.
+  Own-session periodic-FLUSH comparison also passed in both orders, with 210
+  strict rows and zero loss per run, and materially shorter callback-delivery
+  medians. This supports ETW buffer delivery as a substantial contributor but
+  does not establish unique FlushTimer causation or explain older processing
+  and output tails. An isolated PerfLens clone using the independent-session
   diagnostic binary passed the product live path (210 live/Raw rows, one
   matched hitch candidate, WPR ETL extraction, and partial CPU/disk
   correlation), but the packaged component is unchanged. Its WPR profile does
   not capture graphics providers, and it is not active-game evidence. Existing
   DWM/RSX sessions, AMD PresentMon, and Intel's service were inspected
-  read-only and left unchanged. See
-  `ops/investigations/WIN-001-2026-10-06.md`.
+  read-only and left unchanged. Package/OS gates and active-game overhead
+  acceptance remain open. See
+  `ops/investigations/WIN-001-2026-10-06.md` and
+  `ops/investigations/etw-attribution-20261007/`.
 
 - `B-002` executable installer, clean-machine install/uninstall, Authenticode,
   DLL dependency, and SBOM checks remain open. Include the optional ETW extractor
