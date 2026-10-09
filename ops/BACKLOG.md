@@ -71,8 +71,10 @@ starting point when no human decision is required.
   summary reconstructed from the completed tool response reports 19 `sshd.exe`
   processes totaling 319.3 MiB working set / 53.8 MiB private bytes. This
   point-in-time result neither explains the earlier 21 GiB report nor attributes
-  ETW loss. The query was not repeated; the summary's evidence limitation is
-  explicit. All 231 entries across 47 local recovery manifests verify.
+  ETW loss. Because the inventory ran over SSH, its `sshd.exe` transport
+  process may be part of that aggregate; individual rows are unavailable to
+  separate it. The query was not repeated; the summary's evidence limitation is
+  explicit. All 232 entries across 47 local recovery manifests verify.
   After local recovery, a read-only Windows metadata query reconfirmed that
   the October 7 observer, Standard, and Independent ETL files remain present
   with their original sizes and modification times. Their contents were not

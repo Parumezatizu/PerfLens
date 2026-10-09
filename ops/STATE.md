@@ -17,13 +17,15 @@ local writer resolved an already-prefixed evidence path. A normalized summary
 was reconstructed only from the completed tool response; the query was not
 repeated. In that point-in-time response, 19 `sshd.exe` processes totaled
 319.328125 MiB working set and 53.765625 MiB private bytes. This snapshot does
-not support 21 GiB for those processes at that time, but it does not explain
-the earlier observation or its measurement basis. It does not attribute the
+not support 21 GiB for that 19-process aggregate at that time. Because the
+query ran over SSH, its `sshd.exe` transport process may be included; missing
+individual rows prevent separating it. The earlier observation and its
+measurement basis remain unexplained. This snapshot does not attribute the
 ETW failure. The most recent ETW records remain the bounded Event ID 19 query
 at 12:40 UTC, the PDH sample at 12:35 UTC, and the full logger inventory at
 12:29 UTC. The failed xperf output serialization remains unretained and was
 not retried. Exact peer attribution is unresolved; the identity-guarded STOP
-remains unperformed. All 231 entries in 47 recovery manifests verify. See
+remains unperformed. All 232 entries in 47 recovery manifests verify. See
 [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09

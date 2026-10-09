@@ -766,8 +766,11 @@ not repeated.
 
 The displayed aggregate for 19 `sshd.exe` processes was 334,839,808 bytes
 working set (319.328125 MiB) and 56,377,344 private bytes (53.765625 MiB).
-Thus the observed processes did not total 21 GiB in this snapshot. This does
-not establish the time, source, or metric behind the earlier 21 GiB report.
+Because the inventory ran over SSH, its aggregate may include the Windows-side
+`sshd.exe` process serving the query. The missing raw rows prevent identifying
+or subtracting the query's SSH process. The 19 matching processes together did
+not total 21 GiB at this snapshot, but this does not establish the time, source,
+or metric behind the earlier 21 GiB report.
 The selected-process response also showed HWiNFO64 PID 40944, PresentMonService
 PID 4772, and RadeonSoftware PID 14272 with their process-memory values in the
 saved summary. No selected WPR, xperf, trace_gate, or PresentMon-x64 process
@@ -777,9 +780,11 @@ policy was changed.
 
 The script, context, status, and reconstructed summary are retained under
 `etw-attribution-20261007/recovery-process-memory-20261009T124842Z-retry/`.
+The SSH-aggregate caveat is recorded additively in
+`ssh-query-aggregate-caveat.md` in that directory.
 The earlier setup failure at 12:48:08 UTC is retained separately and records
 that its remote query never ran. Current verification covers 47 recovery
-manifests and 231 referenced files, all matching their SHA-256 values. Exact
+manifests and 232 referenced files, all matching their SHA-256 values. Exact
 peer attribution remains unresolved; the approved identity-guarded STOP is
 still unperformed.
 

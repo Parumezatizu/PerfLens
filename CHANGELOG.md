@@ -6,9 +6,11 @@
   artifact persistence failed. Its displayed result showed 19 `sshd.exe`
   processes totaling 319.3 MiB working set / 53.8 MiB private bytes at
   12:48:41 UTC. Raw stdout was not saved; the explicitly reconstructed summary
-  is hash-verified and the query was not repeated. This snapshot does not
-  explain the earlier 21 GiB report or identify the ETW failure cause. All 231
-  files referenced by 47 recovery manifests verify.
+  is hash-verified and the query was not repeated. Because it ran over SSH, its
+  server-side `sshd.exe` may be included; missing process rows prevent
+  separating it. This snapshot does not explain the earlier 21 GiB report or
+  identify the ETW failure cause. All 232 files referenced by 47 recovery
+  manifests verify.
 
 - Resumed P0 ETW recovery after the OS restart. A bounded read-only
   `Microsoft-Windows-Kernel-EventTracing/Admin` query returned no matching
