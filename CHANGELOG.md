@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Reconciled a completed read-only Windows process-memory query after local
+  artifact persistence failed. Its displayed result showed 19 `sshd.exe`
+  processes totaling 319.3 MiB working set / 53.8 MiB private bytes at
+  12:48:41 UTC. Raw stdout was not saved; the explicitly reconstructed summary
+  is hash-verified and the query was not repeated. This snapshot does not
+  explain the earlier 21 GiB report or identify the ETW failure cause. All 231
+  files referenced by 47 recovery manifests verify.
+
 - Resumed P0 ETW recovery after the OS restart. A bounded read-only
   `Microsoft-Windows-Kernel-EventTracing/Admin` query returned no matching
   Event ID 19 for 12:23–12:40:17.5955327 UTC; the enabled circular channel had
@@ -90,10 +98,12 @@
   October 7 post-capture PDH sample shows one `PMService` realtime consumer,
   making Intel PresentMon a historically present peer without attributing the
   lost DXGI events to it. The AMD-signed Radeon Software `PresentMon-x64.exe`
-  started on October 9, after the incident. The current Windows `sshd.exe`
-  processes have a combined working set of 220 MiB; the earlier 21 GiB figure's
-  measurement basis and timing are unverified and are not reconstructed by
-  this snapshot. No process or ETW session was changed.
+  started on October 9, after the incident. In the earlier 11:34–11:37 UTC
+  inventory, 13 `sshd.exe` processes had a combined 220.09 MiB working set and
+  36.68 MiB private bytes. A separate 12:48:41.8915980Z snapshot later showed
+  19 processes at 319.33 MiB working set / 53.77 MiB private. Neither
+  point-in-time result explains the earlier 21 GiB figure's unverified timing,
+  source, or metric. No process or ETW session was changed.
 
 - After the local environment restart, rechecked the original October 7
   observer, Standard, and Independent ETL paths on Windows using read-only

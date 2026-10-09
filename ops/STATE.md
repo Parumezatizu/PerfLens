@@ -10,22 +10,20 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-P0 recovery continuation (latest saved read-only query 2026-10-09 12:40 UTC):
-the bounded `Microsoft-Windows-Kernel-EventTracing/Admin` Event ID 19 query
-from 12:23:00 to 12:40:17.5955327 UTC returned no matching record and was not
-truncated. The enabled circular channel retained 278 records, with its oldest
-from August 20. This does not establish that ETW loss did not occur. The
-adjacent 12:35 six-counter PDH sample remains the latest persisted counter
-sample: DWM consumers=0 / session-wide Events Lost=1,144,544,136; HWiNFO64=1 /
-201,344,866; PMService=1 / 0. These counters do not identify a provider/event
-or consumer process. A 12:41:58 UTC read-only recovery check reported WPR
-inactive and selected PresentMon/HWiNFO/AMD/sshd processes running, with no
-selected WPR/xperf/trace-gate/AMD PresentMon process; its raw output was not
-persisted and it collected no memory counters. A subsequent xperf query was
-not retained after a local output-serialization failure, and was not retried.
-The latest retained full logger inventory is still 12:29 UTC. Exact peer
-attribution is unresolved; the identity-guarded STOP remains unperformed. All
-223 entries in 45 recovery manifests verify. See
+P0 recovery continuation (latest saved read-only process-memory query
+2026-10-09 12:48:41.8915980 UTC): a Windows process-memory query completed
+with SSH exit 0 and no remote mutations, but its raw stdout was lost when the
+local writer resolved an already-prefixed evidence path. A normalized summary
+was reconstructed only from the completed tool response; the query was not
+repeated. In that point-in-time response, 19 `sshd.exe` processes totaled
+319.328125 MiB working set and 53.765625 MiB private bytes. This snapshot does
+not support 21 GiB for those processes at that time, but it does not explain
+the earlier observation or its measurement basis. It does not attribute the
+ETW failure. The most recent ETW records remain the bounded Event ID 19 query
+at 12:40 UTC, the PDH sample at 12:35 UTC, and the full logger inventory at
+12:29 UTC. The failed xperf output serialization remains unretained and was
+not retried. Exact peer attribution is unresolved; the identity-guarded STOP
+remains unperformed. All 231 entries in 47 recovery manifests verify. See
 [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
@@ -173,14 +171,15 @@ notices for DWM, RSX, and Standard, not PMService. `PresentMon-x64.exe` PID
 created on October 9 at 11:08:36Z, after the incident. It is not a PerfLens
 process and was left running. The same snapshot lists DWM, RSX, HWiNFO64, and
 PMService loggers; their cumulative event-loss counters remain session-wide
-and do not attribute the October 7 failure. Thirteen current Windows
-`sshd.exe` instances sum to 220.09 MiB working set and 36.68 MiB private
-bytes; this point-in-time inventory does not reconstruct the earlier 21 GiB
-report or its measurement basis. The failed first process-detail attempt is
-retained as inconclusive: PowerShell raised `CommandNotFoundException` for
-inline `if` expressions while constructing target/parent owner records, so
-those values were not captured. The separately named corrected retry has
-valid hashes. No process, ETW session, service, provider, or policy changed.
+and do not attribute the October 7 failure. In that 11:34–11:37 UTC snapshot,
+13 Windows `sshd.exe` instances sum to 220.09 MiB working set and 36.68 MiB
+private bytes; this point-in-time inventory does not reconstruct the earlier
+21 GiB report or its measurement basis. The failed first process-detail
+attempt is retained as inconclusive: PowerShell raised
+`CommandNotFoundException` for inline `if` expressions while constructing
+target/parent owner records, so those values were not captured. The separately
+named corrected retry has valid hashes. No process, ETW session, service,
+provider, or policy changed.
 
 P0 continuation (read-only evidence recovery at 2026-10-09 11:25 UTC / 20:25
 JST): Reconciled the recovered workspace and fetched `origin`; tracked files

@@ -753,3 +753,37 @@ independent review found no remaining blocker, major, or minor issue. Across
 referenced files verify by SHA-256; untracked evidence remains unstaged.
 Exact peer attribution remains unresolved, and the approved identity-guarded
 STOP remains unperformed.
+
+## Read-only process-memory recovery — 2026-10-09 12:48 UTC / 21:48 JST
+
+A Windows read-only process-memory query completed at
+`2026-10-09T12:48:41.8915980Z` with SSH exit code 0 and reported
+`remote_mutations=false`. The local writer failed after that completion because
+it prefixed the evidence-directory path twice. Raw stdout and individual
+process rows were not saved; the retained `summary.json` is explicitly a
+normalized reconstruction from the completed tool response, and the query was
+not repeated.
+
+The displayed aggregate for 19 `sshd.exe` processes was 334,839,808 bytes
+working set (319.328125 MiB) and 56,377,344 private bytes (53.765625 MiB).
+Thus the observed processes did not total 21 GiB in this snapshot. This does
+not establish the time, source, or metric behind the earlier 21 GiB report.
+The selected-process response also showed HWiNFO64 PID 40944, PresentMonService
+PID 4772, and RadeonSoftware PID 14272 with their process-memory values in the
+saved summary. No selected WPR, xperf, trace_gate, or PresentMon-x64 process
+appeared. These are point-in-time process observations and do not attribute
+the ETW event-delivery failure. No process, service, session, provider, or
+policy was changed.
+
+The script, context, status, and reconstructed summary are retained under
+`etw-attribution-20261007/recovery-process-memory-20261009T124842Z-retry/`.
+The earlier setup failure at 12:48:08 UTC is retained separately and records
+that its remote query never ran. Current verification covers 47 recovery
+manifests and 231 referenced files, all matching their SHA-256 values. Exact
+peer attribution remains unresolved; the approved identity-guarded STOP is
+still unperformed.
+
+An independent read-only Luna review checked the binary-unit conversions, the
+aggregate-only scope, the separation from the earlier 220 MiB snapshot, and the
+raw-output limitation. It found no blocker, major, or minor finding; the raw
+per-process response remains unavailable for independent rechecking.

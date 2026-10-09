@@ -66,6 +66,13 @@ starting point when no human decision is required.
   output serialization failed, so it was excluded and not repeated. All 223
   referenced files in 45 recovery manifests verify. Exact peer attribution
   remains unresolved and the approved guarded STOP is still unperformed.
+  A 12:48:41 UTC read-only Windows process-memory query completed, but its raw
+  output was not persisted after a local path-resolution error. The normalized
+  summary reconstructed from the completed tool response reports 19 `sshd.exe`
+  processes totaling 319.3 MiB working set / 53.8 MiB private bytes. This
+  point-in-time result neither explains the earlier 21 GiB report nor attributes
+  ETW loss. The query was not repeated; the summary's evidence limitation is
+  explicit. All 231 entries across 47 local recovery manifests verify.
   After local recovery, a read-only Windows metadata query reconfirmed that
   the October 7 observer, Standard, and Independent ETL files remain present
   with their original sizes and modification times. Their contents were not
@@ -76,9 +83,10 @@ starting point when no human decision is required.
   realtime consumer in the saved October 7 14:30 sample; this establishes
   historical presence, not DXGI loss attribution. The AMD-signed
   `PresentMon-x64.exe` process is under Radeon Software and started October 9,
-  so it postdates the incident. Current `sshd.exe` instances total 220 MiB
-  working set / 36.7 MiB private bytes; this does not reconstruct the earlier
-  21 GiB observation. No existing process, service, or session changed.
+  so it postdates the incident. In the 11:34–11:37 UTC snapshot, 13 `sshd.exe`
+  instances totaled 220.09 MiB working set / 36.68 MiB private bytes; this
+  earlier point-in-time inventory does not reconstruct the earlier 21 GiB
+  observation. No existing process, service, or session changed.
   Post-restart read-only recheck at 11:51 UTC confirmed WPR inactive and the
   DWM-named, RSX, HWiNFO64, and PMService loggers still present. DWM/RSX/HWiNFO
   session-wide loss counters rose by 12,391,364 / 12,386,576 / 11,649,097 over
