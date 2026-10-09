@@ -59,6 +59,11 @@ starting point when no human decision is required.
   UTC and does not establish its October 7 state. No existing session changed.
   The exact unresolved boundary and recovery evidence are recorded in
   [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+  After local recovery, a read-only Windows metadata query reconfirmed that
+  the October 7 observer, Standard, and Independent ETL files remain present
+  with their original sizes and modification times. Their contents were not
+  rehashed or replayed, so this restores access but adds no causal evidence.
+  Hashes for the query record are retained in the local recovery directory.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

@@ -10,6 +10,27 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 continuation (read-only evidence recovery at 2026-10-09 11:25 UTC / 20:25
+JST): Reconciled the recovered workspace and fetched `origin`; tracked files
+are clean and `master` equals `origin/master` at `689974b`. The existing
+recovery directories remain local and untracked. All 106 file entries covered
+by their saved recovery hash manifests match. No WPR, PresentMon CLI,
+`trace_gate`, or ETL-analysis process is running locally; existing Codex and
+Blender MCP SSH processes were left untouched. A read-only Windows `Get-Item`
+query confirms that the October 7 observer, Standard, and Independent ETLs
+still exist with byte sizes matching the attribution report and October 7
+modification times matching the earlier saved Windows inventory. Their
+contents were not read or hashed; this restores availability of the source
+evidence but adds no peer-attribution signal. The
+initial shell-form query returned no output and is retained as inconclusive;
+the separately named encoded-command retry returned the usable metadata. No
+Windows process, ETW session, service, provider, or policy was changed. The
+independent artifact-gap audit found no additional evidence identifying a
+unique peer. The active Goal remains unresolved; the already approved single
+DWM logger STOP remains unperformed because Code Integrity rejected the
+unsigned guard and no approved signed helper has been confirmed in this
+environment.
+
 P0 continuation (ETW controller API safety review at 2026-10-09 11:17 UTC /
 20:17 JST): Read the Microsoft `QueryAllTracesW`, `WNODE_HEADER`, and
 `ControlTraceW` documentation and the staged `trace_gate.cpp`. The API can

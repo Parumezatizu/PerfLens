@@ -264,3 +264,28 @@ checkpoint. The local `master` and `origin/master` both remain at
 the new documentation-only checkpoint. The new Event 19 ordering parse and
 its limitation are recorded in
 [`ETW attribution investigation`](ETW-ATTRIBUTION-2026-10-07.md).
+
+## Source ETL availability recheck — 2026-10-09 11:25 UTC / 20:25 JST
+
+A read-only Windows `Get-Item` query confirmed the three October 7 source ETLs
+still exist at the paths in the saved attribution report. Their sizes remain
+18,612,224 bytes (observer), 10,223,616 bytes (Standard), and 10,092,544 bytes
+(Independent), matching the original inventory; their last-write times remain
+clustered at `2026-10-07T14:16:03Z`. The query did not read or hash ETL content,
+so it confirms availability and metadata only, not source-file integrity or
+new causal evidence. The query script, raw output, context, and hashes are
+preserved in
+`etw-attribution-20261007/recovery-source-etl-inventory-20261009T112541Z-50d4cc/`.
+The preceding uniquely named shell-form attempt returned exit 0 with empty
+stdout and stderr; it is marked inconclusive in its own directory and was not
+used as evidence. An independent Luna audit verified the successful query
+record hashes and confirmed that the metadata does not narrow peer attribution.
+
+At recovery, `git fetch origin` left tracked files clean with local `master`
+and `origin/master` both at `689974b`. Recovery artifacts remain untracked and
+local-only. The broad recovery manifests verify 106/106 file entries. No
+WPR/PresentMon/ETL analysis process was running locally; existing Codex and
+Blender MCP SSH processes were left alone. No Windows process, ETW session,
+provider, service, or security policy changed. The active Goal remains in
+progress; the approved one-logger counterfactual remains unperformed pending
+an Enterprise-approved signed guard.

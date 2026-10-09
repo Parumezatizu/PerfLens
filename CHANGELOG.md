@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- After the local environment restart, rechecked the original October 7
+  observer, Standard, and Independent ETL paths on Windows using read-only
+  file metadata only. All three files remain present and their byte sizes and
+  modification times match the saved original inventory. The ETL contents
+  were not read or hashed, so this preserves the option for bounded follow-up
+  analysis but does not add peer-attribution evidence. The first query attempt
+  produced no output and is marked inconclusive; a separate encoded-command
+  retry is the valid record.
+
 - Confirmed the reproduced PresentMon live zero-row failure mechanism against
   Microsoft's ETW logging-mode documentation and the saved no-consumer control.
   A failed provider write in one enabled non-independent session can suppress
