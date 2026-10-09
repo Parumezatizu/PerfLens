@@ -10,6 +10,29 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Recovery checkpoint (2026-10-09 09:59 UTC / 18:59 JST): The local Linux
+execution environment booted at 09:14:53 UTC. A direct read-only WMI query at
+09:59 UTC confirmed the Windows host's `LastBootUpTime` is
+2026-10-01T12:00:18.335Z (Windows 11 build 26200); the forced restart was local,
+not on the Windows host. Recovery found `master` and `origin/master` both at
+`a59fad73c271dca9219b0a4502f793a774deb01a`; tracked files were clean. No WPR,
+PresentMon, or ETW session was started or changed. Current read-only
+snapshot: WPR is not recording; DWM-named consumer count 0 / Events Lost
+1,091,503,032; HWiNFO64 consumer count 1 / Events Lost 151,290,117; PMService
+consumer count 1 / Events Lost 0. Over 620.691 seconds DWM and HWiNFO aggregate
+loss rose by 211,768 and 211,696 respectively. Both currently enable the same
+DXGI keyword/level; this is a correlation, not provider/event attribution. The
+currently observed HWiNFO64 process (PID 40944, Session 3) has a saved
+timezone-unspecified `CreationDate` of October 9 09:26:10, after the October 7
+capture; an earlier HWiNFO instance could have existed, so historical presence
+remains unknown.
+The bounded Event ID 4688 query at 09:53 UTC returned `query_error` rather than
+an empty HWiNFO-filtered result. `auditpol` reported Process Creation as
+`No Auditing` at 09:54 UTC; this current setting does not prove the October 7
+setting or HWiNFO's historical presence.
+P0 stays in progress; the specific peer remains unresolved. Detailed evidence
+and hashes: [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
 Latest checkpoint (2026-10-09): Implemented the approved Issue #12 Phase B
 data-quality validator from clean `master` at `033b1d6`; no existing P0 or ETW
 session was changed. It binds condition C to the exact Run Manifest,

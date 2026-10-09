@@ -43,6 +43,17 @@ starting point when no human decision is required.
   local script; no persistent policy is changed and Code Integrity still
   blocks the unsigned native helper. Evidence:
   [counterfactual execution blocker](investigations/etw-attribution-20261007/counterfactual/EXECUTION-BLOCK-20261008.md).
+  Recovery on October 9 confirmed only the local Linux execution environment
+  rebooted; direct Windows WMI still reports a last boot of October 1. A
+  read-only snapshot found matching DXGI masks and near-equal session-wide loss
+  counter growth in the DWM-named and HWiNFO64 loggers, but cannot attribute
+  provider events or causality. The currently observed HWiNFO64 PID 40944 has
+  an October 9 `CreationDate` (timezone not recorded), after the failing
+  capture; an earlier instance remains possible. The historical Event ID 4688
+  query returned `query_error`; current Process Creation auditing was `No Auditing` at 09:54
+  UTC and does not establish its October 7 state. No existing session changed.
+  The exact unresolved boundary and recovery evidence are recorded in
+  [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative
@@ -101,9 +112,19 @@ starting point when no human decision is required.
   creator/consumer attribution and investigate ETW delivery without changing
   peer state. Do not stop or reconfigure existing DWM/RSX/vendor sessions; if
   identification requires such an intervention, stop at a concrete experiment
-  design for user review. Next **READY** step: continue read-only correlation
-  of provider enable/configuration and saved live/ETL event sequences to narrow
-  the event source of loss; leave all existing sessions untouched.
+  design for user review. Recovery on 2026-10-09 found current DWM and HWiNFO
+  logger-wide loss counters rising by nearly identical amounts; both currently
+  enable the same DXGI mask, but the counters do not identify the event or peer.
+  The currently observed HWiNFO64 process started October 9 according to its
+  timezone-unspecified process timestamp; this current instance cannot explain
+  the October 7 capture, while an earlier instance remains unknown.
+  The bounded October 7 Event ID 4688 query returned `query_error`; `auditpol`
+  reported Process Creation as `No Auditing` at 09:54 UTC, which does not prove
+  the October 7 audit setting or HWiNFO's presence. The exact peer remains
+  unknown; details are in
+  [ETW recovery checkpoint](investigations/ETW-RECOVERY-2026-10-09.md). Next
+  **READY** step: continue read-only correlation of provider enable/configuration
+  and saved live/ETL event sequences; leave all existing sessions untouched.
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
   Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The

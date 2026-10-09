@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Recovered the active P0 ETW peer-attribution investigation after a local
+  execution-environment restart. A read-only Windows WMI query confirmed the
+  workstation last booted on October 1; WPR was not recording, and no existing
+  ETW/vendor session or service was changed. A
+  read-only snapshot found matching current DXGI masks and near-equal aggregate
+  loss-counter growth in the DWM-named and HWiNFO64 loggers. This does not
+  identify the provider/event or causal peer. The October 7 Event ID 4688 query
+  returned `query_error`; the current audit policy was `No Auditing` at
+  09:54 UTC and does not establish the historical setting. HWiNFO's process
+  state during the failing capture remains unknown: the current process
+  instance began on October 9, after the capture, and an earlier instance is
+  still possible. P0 remains open.
+  Evidence is recorded in `ops/investigations/ETW-RECOVERY-2026-10-09.md`.
+
 - Added a bounded, read-only validator for Issue #12 Phase B results. It binds
   PresentMon/WPR quality records, Run and Artifact IDs, profile/CSV/ETL hashes,
   WPR lifecycle and measured loss state, and QPC-to-UTC capture windows.
