@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- Continued read-only P0 ETW recovery. A five-session PDH query failed with
+  `0xC0000BC6` and emitted mismatched header/row field counts, so its values
+  are unassigned and retained as inconclusive. A separate validated six-counter
+  read at 12:16:27 UTC reports DWM-named consumers=0 / Events Lost
+  1,143,258,324, HWiNFO64=1 / 200,170,190, and PMService=1 / 0. The counters
+  are session-wide and do not identify the process owning a consumer or the
+  lost provider/event. All 173 files in 37 available recovery manifests verify.
+  Independent Luna review found no blocker, major, or minor issue.
+  No process, service, ETW session, provider, or policy changed; the approved
+  identity-guarded STOP remains unperformed.
+
 - Resumed P0 ETW peer attribution after local OS recovery. A fresh read-only
   Windows query found WPR inactive and no wpr.exe, xperf.exe, trace_gate.exe,
   or PresentMon-x64.exe process; the Intel PresentMon service, HWiNFO64, and

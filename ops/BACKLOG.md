@@ -101,6 +101,15 @@ starting point when no human decision is required.
   includes the two-process chain created for that query. All 159 entries in 35
   available recovery manifests verify; raw recovery snapshots remain local.
   The approved guarded STOP is still unissued and P0 remains unresolved.
+  A 12:15 five-session PDH attempt returned `0xC0000BC6`; its header has six
+  fields but its data row has ten values, so it is preserved as invalid and
+  none of the values is attributed. A separate 12:16:27 targeted six-counter
+  read succeeded: DWM-named consumers=0/loss=1,143,258,324, HWiNFO64=1/
+  200,170,190, and PMService=1/0. These session-wide counters identify no
+  provider/event or consumer process. All 173 files in 37 recovery manifests
+  verify; no Windows state changed. The identity-guarded STOP remains
+  unperformed pending an approved signed helper. Independent Luna review
+  rechecked raw output and manifests; no blocker, major, or minor issue found.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

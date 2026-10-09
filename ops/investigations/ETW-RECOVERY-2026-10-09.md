@@ -523,3 +523,61 @@ no WPR/ETW session was started or changed, and no Windows security or service
 setting was changed. The independent review of the earlier checkpoint found
 no blocker or major issue and one minor correction about the first failed
 command's unspecified output stream; that wording is corrected above.
+
+## Recovery verification — 2026-10-09 12:16 UTC / 21:16 JST
+
+At this recovery turn's intake, `master` and `origin/master` both pointed to
+`279a2cd2f8901962342d43d1bccb9d812bb1fcb7`, and the tracked tree was clean.
+The 43 untracked recovery evidence directories were preserved and not staged.
+No local WPR/xperf/PresentMon/trace-gate or ETL-analysis task was running;
+pre-existing Codex and SSH connections were left untouched. Previously active
+review agents had completed. The `live_snapshot_review` agent was reused for
+this checkpoint and has now completed its independent review.
+
+After the 12:09 checkpoint, I made one broad read-only PDH attempt for
+consumer/loss counters in five existing sessions, then one targeted retry
+using the exact six counter paths that succeeded in the saved 10:47 query.
+The broad attempt ran from `12:15:45.839Z` to `12:15:47.157Z` and exited with
+`typeperf_exit=-1073738810` (`0xC0000BC6`, invalid data). Its emitted header
+has six counter columns while its sample row has ten values. Because the
+header and row cardinalities disagree, no value from that attempt is assigned
+to a logger; it is preserved as invalid/inconclusive, not treated as zero or
+partial proof. The exact six-path retry ran from `12:16:25.742Z` to
+`12:16:27.028Z`, returned `typeperf_exit=0`, and sampled at
+`12:16:27.025Z`:
+
+| Logger | Realtime consumers | Session-wide Events Lost |
+| --- | ---: | ---: |
+| DWM-named `20261005T150227Z_dwm.exe_b41992e7` | 0 | 1,143,258,324 |
+| HWiNFO64 | 1 | 200,170,190 |
+| PMService | 1 | 0 |
+
+These counters are session-wide. They neither identify which process owns a
+consumer nor attribute losses to DXGI or event 42/43. They do not identify the
+October 7 initiating peer. The earlier successful 10:47 sample is not used to
+infer a precise rate because it is not a synchronized paired read. The broad
+query and targeted retry have separate raw output, scripts, status, context,
+and SHA-256 manifests under
+`etw-attribution-20261007/recovery-pdh-counters-20261009T121546Z/` and
+`etw-attribution-20261007/recovery-pdh-validated-counters-20261009T121625Z/`.
+
+The recovery process inventory remains the read-only Windows snapshot from
+`12:09:09.613Z`: WPR was not recording, and it found no `wpr.exe`, `xperf.exe`,
+`trace_gate.exe`, or AMD `PresentMon-x64.exe`. This is the latest saved Windows
+process snapshot, not a live claim for later instants. The local process check
+for this recovery turn likewise found no WPR/xperf/PresentMon/trace-gate or
+ETL-analysis task; pre-existing Codex and SSH connections were left running.
+All 37 available recovery manifests now cover 173 files and verify by
+SHA-256. The previously identified older partial attempts remain separate and
+unmanifested. No evidence directory was overwritten or staged. No Windows
+process, service, provider, ETW session, or policy was changed; no ETL was
+replayed. The user-approved identity-guarded one-logger STOP remains
+unperformed because the unsigned helper was rejected by Enterprise Code
+Integrity and no approved signed execution path is confirmed. Exact peer
+attribution remains unresolved.
+
+Independent Luna review rechecked the two raw PDH outputs, all 37 manifests,
+process-snapshot recency, and the no-intervention boundary. It found no
+blocker, major, or minor issue. The invalid wide-query values remain
+unassigned; the six-counter sample and stated attribution limits match the
+saved evidence.

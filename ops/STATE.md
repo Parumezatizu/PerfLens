@@ -10,6 +10,26 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 recovery continuation (read-only, latest successful PDH sample at
+2026-10-09 12:16:27 UTC): the targeted six-counter query succeeded and reports
+DWM-named realtime consumers=0 / session-wide Events Lost=1,143,258,324,
+HWiNFO64=1 / 200,170,190, and PMService=1 / 0. A preceding five-session
+query is invalid: `typeperf` returned `0xC0000BC6`, and the emitted header has
+6 fields while the sample row has 10 values, so none of its values are
+attributed. The 12:09 Windows process snapshot is still the latest saved
+Windows process inventory; it found WPR inactive and no wpr/xperf/trace_gate/
+PresentMon-x64 process. The current local process scan found no WPR/xperf/
+PresentMon/trace-gate or ETL-analysis task; existing Codex and SSH connections
+were left untouched. All 173 entries across 37 recovery manifests verify.
+These session-wide counters do not identify a process owner, provider/event,
+or the October 7 initiating peer. No Windows process, service, session,
+provider, or policy changed. The approved identity-guarded STOP remains
+unperformed because the unsigned helper is blocked by Enterprise Code
+Integrity and no approved signed route is confirmed. See
+[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+Independent Luna review of the raw output and documentation found no blocker,
+major, or minor issue.
+
 P0 recovery verification (read-only, 2026-10-09 12:09 UTC): local Linux
 execution environment restarted, while the Windows host still reports its
 October 1 boot. A fresh Windows query reports WPR not recording, Intel
