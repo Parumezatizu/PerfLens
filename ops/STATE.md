@@ -121,6 +121,25 @@ approved Enterprise-signed helper or another separately reviewed, authorized
 identity-safe peer attribution method. Details and source hashes are in
 [`ETW attribution investigation`](investigations/ETW-ATTRIBUTION-2026-10-07.md).
 
+P0 continuation (offline saved-control ordering check at 2026-10-09 11:10 UTC /
+20:10 JST): Verified the extracted Event 19 CSV and context checksums, then
+parsed the 282 existing rows without replaying ETL. Small precedes
+HealthyStandard in all 141 adjacent System-Time pairs (no ties; differences
+44–1,195 nominal 100-ns ticks, median 74). The saved source also starts Small
+first, so this ordering is confounded with session start order and does not
+independently support peer attribution. A hash-verified derived report remains
+in the local recovery evidence directory; raw evidence is not committed. The
+post-resume 11:03 UTC Windows snapshot again found WPR inactive, the DWM-named,
+HWiNFO, and PMService loggers, and no RSXTraceSession; DWM/HWiNFO cumulative
+session-wide losses were 1,095,498,995 / 154,766,408, with PMService at 0.
+Buffers were free and buffer-loss counters zero, which does not identify the
+source of historical or current event-loss accounting. No ETW/DWM/RSX/vendor
+session or process was changed. P0 remains unresolved. See
+[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+Independent Luna review reproduced the counts and ordering and caught one
+residual “ordering calibration” phrase; it was corrected to state that the
+sequence is confounded by start order. No blocker or major finding remains.
+
 Latest checkpoint (2026-10-09): Implemented the approved Issue #12 Phase B
 data-quality validator from clean `master` at `033b1d6`; no existing P0 or ETW
 session was changed. It binds condition C to the exact Run Manifest,

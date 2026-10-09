@@ -237,3 +237,30 @@ about stdout versus stderr has been made. No product source or tests changed.
 P0 remains unresolved; further progress must use saved evidence, source
 inspection, or other read-only checks until a safe and specifically authorized
 experiment can distinguish the peers.
+
+## Post-resume runtime check — 2026-10-09 11:03 UTC / 20:03 JST
+
+After the local OS restart, a second read-only Windows snapshot ran from
+11:03:52.348Z to 11:03:53.607Z and was retrieved at 11:04:19Z. WPR reported
+not recording. The process query again found `PresentMonService.exe` PID 4772
+and `HWiNFO64.EXE` PID 40944, with `PresentMonSharedService` running as PID
+4772; it found no WPR, xperf, PresentMon CLI, or `trace_gate` process. The
+logger list contained the DWM-named logger, HWiNFO64, and PMService, with no
+RSXTraceSession. DWM and HWiNFO each had all 256 buffers free, zero log/realtime
+buffer-loss counters, and cumulative session-wide Events Lost of 1,095,498,995
+and 154,766,408. PMService had 256/256 buffers free and Events Lost 0. These
+are current session-wide counters and do not attribute losses to a provider,
+event, or initiating peer. The snapshot did not stop or change any process,
+service, logger, provider, or policy. Exact script, result, context, and hashes
+are preserved in
+`etw-attribution-20261007/recovery-postresume-retry-20261009T1105Z-Jdkb8j/`;
+all five entries in its hash manifest verify.
+
+The local process inventory likewise contains no WPR, xperf, PresentMon CLI,
+`trace_gate`, or ETL-analysis process. Codex and Blender MCP SSH processes are
+pre-existing and were left untouched. No subagent remained active at this
+checkpoint. The local `master` and `origin/master` both remain at
+`9325c61466c30d2af25a97e23f2a7d5c7216e5c3`; tracked files were clean before
+the new documentation-only checkpoint. The new Event 19 ordering parse and
+its limitation are recorded in
+[`ETW attribution investigation`](ETW-ATTRIBUTION-2026-10-07.md).

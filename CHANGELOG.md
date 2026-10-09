@@ -14,8 +14,20 @@
   in the October 7 host capture. DWM/RSX/Standard all report losses and the
   timestamp order is System Time; unique peer attribution remains blocked
   until an approved signed identity-guard helper is available. Existing ETW
-  sessions and policies were not changed. Independent Luna review found no
-  unsupported causal claims.
+  sessions and policies were not changed. A hash-verified offline parse of
+  the saved control's 282 Event 19 rows found Small first in all 141 adjacent
+  pairs, but Small was also started first, so the order is confounded and does
+  not independently identify a failing peer. Independent Luna review
+  reproduced the counts and found a residual “ordering calibration” phrase;
+  that wording has been corrected. No blocker or major finding remains.
+
+- After local OS recovery, a read-only Windows snapshot confirmed WPR was not
+  recording and found no WPR/xperf/PresentMon CLI/trace_gate process. The
+  DWM-named, HWiNFO, and PMService loggers remained present; RSXTraceSession
+  was absent. Their cumulative session-wide Events Lost values were
+  1,095,498,995 / 154,766,408 / 0 with buffers free and no buffer-loss count.
+  This does not identify the source of the loss. All snapshot hashes verify,
+  and no process, service, ETW session, provider, or policy was changed.
 
 - Revalidated the active P0 investigation after the reported OS restart. The
   local execution environment restarted; the Windows host remained available

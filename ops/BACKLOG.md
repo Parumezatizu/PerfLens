@@ -162,7 +162,11 @@ starting point when no human decision is required.
   `STATUS_NO_MEMORY`, but it does not attribute a failure stage or peer, and
   it is not proof of global RAM exhaustion. No synchronized host-memory
   counters cover the capture. The DWM-earliest notice uses System Time and is
-  not unique causal evidence. Exact-peer attribution remains **BLOCKED**:
+  not unique causal evidence. A later offline parse of the saved no-consumer
+  control finds `Small` before `HealthyStandard` in all 141 System-Time pairs,
+  but the source also starts `Small` first; this ordering is confounded and
+  does not identify the initiating sink. Exact-peer attribution remains
+  **BLOCKED**:
   Enterprise Code Integrity rejected the unsigned guarded helper before
   STOP. Do not substitute a name-only stop or bypass signing policy. Next
   **READY** step: obtain an approved Enterprise-signed helper for the already

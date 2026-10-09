@@ -232,13 +232,14 @@ then RSX, then Standard:
 | 42 | median −12.6 µs (range −84.2 to −10.8 µs) | median +0.5 µs (range +0.3 to +1.3 µs) | median +0.7 µs (range +0.5 to +1.7 µs) |
 | 43 | median −1.3 µs (range −51.9 to −1.0 µs) | median +0.2 µs (range +0.2 to +0.5 µs) | median +0.5 µs (range +0.4 to +1.1 µs) |
 
-The existing same-status nonconsumer control provides an ordering calibration
+The existing same-status nonconsumer control provides an ordering observation
 for its own System-Time capture: in all 141 `0xC0000017` pairs, the known
 failing `Small` session's Event19 preceded the healthy Standard session's
 notice. The recorded gaps had a 7.4 µs median and 64.7 µs 95th percentile.
-This supports the observed notice pattern, but does not remove the System-Time
-resolution limit or prove that the first reporting session uniquely caused
-the later losses.
+The saved control starts `Small` before Standard, so this event order is
+confounded with session start order. It neither independently identifies the
+first failing sink nor calibrates the October 7 host sequence; the System-Time
+resolution limit also prevents treating these small offsets as causal proof.
 
 Therefore the DWM-named logger is the strongest **earliest-notice lead** in
 the saved target sequence, not a proven unique causal peer. DWM, RSX, and the
@@ -692,3 +693,28 @@ independent Luna review confirmed the causal boundary and remaining
 peer-attribution blocker. It also caught and corrected the requested-versus-
 actual buffer count and clarified the affected non-independent sessions; no
 code or raw evidence was changed.
+
+### Event 19 ordering check for the saved no-consumer control (2026-10-09)
+
+A read-only extraction of the existing control's Event 19 rows was parsed
+offline after verifying its SHA-256 (`a08b24f6a10e7b6269241df0fb095a5198483f55d4af14fb425422d6ee194bbf`).
+All 282 rows were Event 19 / provider EventID 901 / status `0xC0000017`:
+141 each for `Small` and `HealthyStandard`. Sorting the raw System-Time clock
+field and pairing adjacent rows gives `Small` first in 141/141 pairs, with no
+timestamp ties; the recorded differences range from 44 to 1,195 nominal
+100-ns clock ticks (median 74). The saved control source
+`etw_no_consumer_control.cpp` has SHA-256
+`f1969a3db98878c494b14258bc3ebcfb109b6a9edb71d8ffb056f5e255f3fd68`. The full
+derived summary is retained locally as
+`ops/investigations/etw-attribution-20261007/recovery-control-order-20261009T102000Z-2841aa/event19-901-order-analysis.json`
+(SHA-256 `d3de4fdb8aaff57e52251c1e062166241f3661558fe6c522ba8f0b63b036a499`);
+its adjacent checksum manifest verifies.
+
+This order is confounded: the saved control source starts sessions in the same
+order (`Small`, `HealthyStandard`, `HealthyIndependent`). The timestamps use
+System Time, whose sub-millisecond precision is not established here. Thus
+the 141/141 sequence does not independently identify the first failing sink,
+and cannot calibrate the DWM→RSX→Standard sequence from the October 7 host
+trace. No reversed-start-order control is present. This offline check changed
+no source CSV, ETL, session, process, service, or policy; the exact existing
+peer remains unresolved.
