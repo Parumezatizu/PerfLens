@@ -59,6 +59,13 @@ starting point when no human decision is required.
   UTC and does not establish its October 7 state. No existing session changed.
   The exact unresolved boundary and recovery evidence are recorded in
   [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+  The 12:40 bounded Event ID 19 query returned no match for 12:23–12:40 UTC;
+  this is not evidence that ETW loss stopped. A 12:41:58 read-only process/WPR
+  check found WPR inactive; its output was not archived, and the latest
+  retained complete xperf inventory remains 12:29. A later xperf query's local
+  output serialization failed, so it was excluded and not repeated. All 223
+  referenced files in 45 recovery manifests verify. Exact peer attribution
+  remains unresolved and the approved guarded STOP is still unperformed.
   After local recovery, a read-only Windows metadata query reconfirmed that
   the October 7 observer, Standard, and Independent ETL files remain present
   with their original sizes and modification times. Their contents were not

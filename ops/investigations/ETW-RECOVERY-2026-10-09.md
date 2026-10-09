@@ -710,3 +710,46 @@ modified; the query used temporary SSH/PowerShell/typeperf processes. Its raw
 output, script, context, exit status, and SHA-256 manifest remain local and
 untracked. This sample adds no causal attribution. Exact peer attribution is
 still unresolved; the guarded single-logger STOP remains unperformed.
+
+## Bounded Event ID 19 query — 2026-10-09 12:40 UTC / 21:40 JST
+
+A read-only query of `Microsoft-Windows-Kernel-EventTracing/Admin` searched
+for Event ID 19 from `12:23:00.000Z` through `12:40:17.5955327Z`. The saved
+query returned zero matching records and was not truncated. The channel was
+enabled, circular, contained 278 records, and retained a record as old as
+`2026-08-20T15:12:37.4328643Z`; channel enumeration succeeded. The Japanese
+`Get-WinEvent` message means that no event matched the selection and is not a
+query failure. The query script, JSON result, summary, status, context, and
+hash manifest are preserved in
+`etw-attribution-20261007/recovery-event19-readonly-20261009T124017Z/`.
+
+This supports only the bounded statement that no matching retained Event ID
+19 record was returned for that interval. It does not show that ETW loss did
+not occur, that no event was emitted elsewhere, or that Event 19 is absent
+outside the interval. The DWM/HWiNFO counters reported in the adjacent 12:29
+and 12:35 checkpoints are session-wide cumulative values; the query does not
+attribute them to providers or event IDs. No ETW control operation was issued.
+
+During the recovery audit, a separate read-only Windows process/WPR query at
+`12:41:58Z` reported WPR not recording and no `wpr.exe`, `xperf.exe`,
+`trace_gate.exe`, or `PresentMon-x64.exe` among the selected processes. It
+reported `PresentMonSharedService`, `HWiNFO64.EXE`, `RadeonSoftware.exe`,
+AMD Crash Defender, AMD External Events Utility, and OpenSSH `sshd` as running.
+No memory data was collected. The command output was not persisted as a raw
+artifact, so treat this as a session recovery check rather than a durable
+inventory; the latest retained full xperf inventory remains the 12:29 UTC
+snapshot.
+
+A later read-only `xperf -loggers` attempt returned to the local wrapper, but
+the wrapper failed with `ReferenceError: TextEncoder is not defined` before
+persisting stdout or exit codes. No logger values from that attempt are used,
+and it was not repeated. Its script and failure note are preserved separately
+in `etw-attribution-20261007/recovery-resume-live-inventory-20261009T124241Z/`.
+No session-control command was issued. The initial independent review found
+no defect in the query or its bounded interpretation; its only minor finding
+was the missing documentation synchronization, now corrected. Follow-up
+independent review found no remaining blocker, major, or minor issue. Across
+45 recovery manifests, 223
+referenced files verify by SHA-256; untracked evidence remains unstaged.
+Exact peer attribution remains unresolved, and the approved identity-guarded
+STOP remains unperformed.

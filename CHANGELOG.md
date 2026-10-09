@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Resumed P0 ETW recovery after the OS restart. A bounded read-only
+  `Microsoft-Windows-Kernel-EventTracing/Admin` query returned no matching
+  Event ID 19 for 12:23–12:40:17.5955327 UTC; the enabled circular channel had
+  278 retained records. This does not imply that ETW loss stopped. A
+  12:41:58Z read-only process/WPR check reported WPR inactive and the selected
+  PresentMon, HWiNFO, AMD, and OpenSSH processes/services running; its raw
+  output was not archived. A later read-only xperf query could not be saved
+  because the local wrapper failed during output serialization, so those
+  values were excluded and the query was not repeated. All 223 files
+  referenced by 45 recovery manifests verify. Exact peer attribution remains
+  unresolved; no ETW session was modified.
+
 - Continued read-only ETW peer investigation. A 12:23 complete logger
   inventory found 41 sessions vs 42 at 12:06: RSXTraceSession and
   discord_game_perf were absent, WindowsUpdate_trace_log was new, and the

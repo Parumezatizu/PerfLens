@@ -10,15 +10,22 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-P0 recovery continuation (latest targeted PDH sample 2026-10-09 12:35 UTC):
-the read-only six-counter query succeeded. DWM consumers=0 / session-wide
-Events Lost=1,144,544,136; HWiNFO64=1 / session-wide Events Lost=201,344,866;
-PMService=1 / session-wide Events Lost=0. Consumer counts match the successful
-12:16 sample; they do not identify the consumer process. Cumulative loss values
-rose, but cannot identify provider/event or
-yield an exact inter-snapshot rate. The identity-guarded STOP remains
-unperformed and exact peer attribution unresolved. All 213 entries in 43
-recovery manifests verify. See
+P0 recovery continuation (latest saved read-only query 2026-10-09 12:40 UTC):
+the bounded `Microsoft-Windows-Kernel-EventTracing/Admin` Event ID 19 query
+from 12:23:00 to 12:40:17.5955327 UTC returned no matching record and was not
+truncated. The enabled circular channel retained 278 records, with its oldest
+from August 20. This does not establish that ETW loss did not occur. The
+adjacent 12:35 six-counter PDH sample remains the latest persisted counter
+sample: DWM consumers=0 / session-wide Events Lost=1,144,544,136; HWiNFO64=1 /
+201,344,866; PMService=1 / 0. These counters do not identify a provider/event
+or consumer process. A 12:41:58 UTC read-only recovery check reported WPR
+inactive and selected PresentMon/HWiNFO/AMD/sshd processes running, with no
+selected WPR/xperf/trace-gate/AMD PresentMon process; its raw output was not
+persisted and it collected no memory counters. A subsequent xperf query was
+not retained after a local output-serialization failure, and was not retried.
+The latest retained full logger inventory is still 12:29 UTC. Exact peer
+attribution is unresolved; the identity-guarded STOP remains unperformed. All
+223 entries in 45 recovery manifests verify. See
 [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
