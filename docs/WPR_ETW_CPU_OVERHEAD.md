@@ -47,7 +47,11 @@ Memory logging, and the `CpuConfig`, `ProcessThread`, `SampledProfile`,
 does not enable CSwitch, ReadyThread, or stack walking. The XML does not set a
 sampling interval. A read-only snapshot of the Windows host reported the
 effective profile interval as 10,000 × 100 ns (1 ms) at that time; this is a
-host snapshot, not a durable setting or a guarantee for later runs.
+host snapshot, not a durable setting or a guarantee for later runs. The XML
+enables `SampledProfile` but does not set that interval, so it must be checked
+again in the approved run's preflight (`wpr -profint`) and recorded. A 1 ms
+timer interval is not a promise of exactly 1,000 events per CPU per second;
+event volume depends on the effective profile configuration and CPU activity.
 
 The host snapshot reported an AMD Ryzen 5 5500X3D with 6 physical cores and 12
 logical processors. On this 6-core/12-thread system, one fully busy logical
@@ -58,21 +62,19 @@ core throughput. Microsoft documents that process CPU can exceed 100% because
 it sums threads across processors and that `_Total` averages the processors in
 [its performance counter collection guide](https://learn.microsoft.com/en-us/windows/win32/perfctrs/collecting-performance-data).
 
-Microsoft says 256–1024 KiB buffers can reduce CPU overhead only in rare,
-extremely high-throughput diagnostic traces, while 256 KiB and larger buffers
-should be reserved for diagnostic testing rather than production tracing. Its
-guidance also says most traces should use 64 KiB or less and that circular
-buffer count, rather than buffer size, controls reserved session memory
-([EVENT_TRACE_PROPERTIES buffer guidance](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/ns-evntrace-event_trace_properties)).
-WPR separately recommends 64 KiB or 128 KiB as a minimum for write efficiency
-and loss prevention
-([WPR buffer size](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/sessions)).
-These context-dependent recommendations are not a direct verdict for this
-profile. The current 256 KiB × 128 setting cannot be declared efficient from
-its size alone; lowering buffer size may reduce reserved memory while changing
-turnover and loss. Provider/sample rates, buffer count, loss, and CPU must be
-evaluated together using the actual event stream. The profile remains
-unchanged during this audit.
+Microsoft's `EVENT_TRACE_PROPERTIES` guidance says most sessions should use
+64 KiB or less; 256 KiB or larger buffers are for diagnostic investigations
+or testing, and very large buffers reduce CPU overhead only in rare,
+extremely high-throughput diagnostic traces. It also describes circular-memory
+reservation as the product of buffer size and minimum buffer count, with the
+requested count subject to ETW adjustment; both values therefore matter. These
+context-dependent recommendations are not a direct verdict for this profile.
+The configured 256 KiB × 128 (32 MiB) cannot be declared efficient from its
+size alone; changing either value changes memory/retention and may change loss.
+Provider/sample rates, actual allocation, retained duration, loss, and CPU must
+be evaluated together against the actual event stream. The profile remains
+unchanged during this audit. See Microsoft's
+[`EVENT_TRACE_PROPERTIES` buffer guidance](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/ns-evntrace-event_trace_properties).
 
 ## Existing saved evidence
 
@@ -152,6 +154,158 @@ existing `CsvReader` and `AnalysisPipeline` calculate p99 and 1% Low for each
 supplied CSV. The aggregator reports the metrics per run but requires a human
 review of the source semantics before comparing them.
 
+The offline aggregator also reports p99.9 frame time using the product's
+linear-interpolation percentile method, plus CPU Busy, GPU Busy, and GPU Wait
+averages when those columns exist in the source CSV. It preserves the source
+column names and units; a missing metric remains null. It emits paired
+PresentMon-only → PresentMon+WPR frame-metric differences only when the two
+files have matching frame-time column, unit, semantics, and timestamp
+reference. These differences are descriptive: the tool does not crop CSV rows
+to the one-minute PDH window, so matching metadata does not establish matching
+measurement windows or prove a WPR effect. OFF-to-PresentMon frame comparison
+stays unavailable unless a game-native source has verified matching semantics.
+Each CPU/GPU Busy or GPU Wait difference is separately emitted only if that
+metric's source column and unit match between files; frame-time comparability
+does not imply telemetry-column comparability.
+
+## Phase B run card (prepared; not authorized to execute)
+
+No game title, route/scene, renderer/API, anti-cheat mode, or game-native
+benchmark was supplied. Those values remain required inputs; this run card
+does not select or launch a game. The current P0 peer-attribution experiment
+also remains blocked before its target logger can be safely stopped: Windows
+Enterprise Code Integrity blocked the unsigned guard helper, so no observer,
+PresentMon cohort, or counterfactual stop ran. Because the P0 cause/safety
+question is unresolved, Phase B is deferred even if the run details are later
+filled in. Resolve that blocker and review any remaining peer/session risk
+before requesting Phase B approval.
+
+Once those prerequisites are met, the proposed run is:
+
+| Block | Condition order | Capture windows |
+| --- | --- | --- |
+| 1 | OFF → PresentMon-only → PresentMon+WPR | 60 seconds each |
+| 2 | PresentMon-only → PresentMon+WPR → OFF | 60 seconds each |
+| 3 | PresentMon+WPR → OFF → PresentMon-only | 60 seconds each |
+
+This gives three matched repetitions of each condition, rotates each condition
+through each run position, and yields 9 minutes of timed samples. Allow roughly
+30–45 minutes for the practical test block, including same-scene reset,
+condition changes, start/stop/ETL flush, and file checks; this is a planning
+estimate, not a measured game result. Each run uses the same title/version,
+save/replay/route, resolution, refresh/display mode, graphics settings, frame
+cap/VSync, power mode, and background-app policy. Use the same warm-up and
+scene-entry procedure before every timed window. Record run order and any
+deviation. Stop and invalidate the block if the scene, driver/game state, or
+capture setup changes materially.
+
+Condition ownership and outputs:
+
+- **OFF:** PerfLens, PresentMon, and WPR are off. Use a built-in game frame-time
+  benchmark only if its metric meaning is verified against PresentMon frame
+  time semantics; otherwise OFF frame metrics are `not available`.
+- **PresentMon-only:** use the normal PerfLens collector and its Raw CSV, with
+  the sampler watching the game, PerfLens, PresentMon, and itself.
+- **PresentMon+WPR:** use the same PresentMon setup and the existing
+  `StutterLight` Memory profile unchanged. Only the PerfLens-created WPR
+  instance may be stopped. The sampler watches the same persistent PIDs and
+  records system/per-logical-processor counters. Do not query or touch other
+  ETW loggers. The aggregator does not enforce WPR quality or profile identity;
+  check the saved run metadata against this rule before including a C run.
+  Count this as a valid C run only when saved `wpr_quality` says
+  `started=true`, `stopped=true`, status is `stopped` or
+  `stopped_after_retry`, `start_confirmed=true`, and the saved profile SHA-256
+  matches this checked-in profile. Preserve the ETL SHA-256 and loss status.
+  If these checks fail, classify the run as incomplete; do not relabel it as a
+  successful PresentMon+WPR condition.
+- Record ETW loss from the stopped owned ETL's saved WPR trace statistics and
+  PresentMon's saved quality/log output. The current PDH sampler deliberately
+  does not query ETW. Include `EventsLost`, `LogBuffersLost`, and
+  `RealTimeBuffersLost` when available, each as a session-level counter; do not
+  claim provider/event attribution from logger totals. The aggregator accepts
+  loss before/after values in its run document. Record a before value only from
+  an actual start snapshot; if only a stopped-session total is available, keep
+  the before/delta unavailable and mark the result partial instead of assuming
+  a zero baseline.
+- Capture start, stop request, WPR stop/flush completion, and offline
+  TraceProcessing/export as separate timestamps. The one-second observer can
+  sample the game and long-lived tool processes but can miss short-lived
+  `wpr.exe` start/stop processes. Report that process CPU as unavailable unless
+  its wrapper has an exact process-time measurement; do not estimate it from
+  whole-system deltas. The current prepared tools do not collect exact
+  WPR-controller or TraceProcessing process CPU seconds. Record their wall
+  intervals separately and label CPU seconds unavailable until a tested
+  process-accounting wrapper is prepared. `WprCaptureQuality` has WPR start
+  and stop elapsed times/QPC anchors; the current product does not persist an
+  independent TraceProcessing elapsed/CPU interval, so record it in the run
+  sheet and label its process CPU unavailable. Stop/flush and TraceProcessing
+  CPU remain outside the 60-second gameplay interval.
+- The profile uses circular Memory logging. A zero-loss total does not prove
+  that the oldest retained ETL event reaches the beginning of the 60-second
+  scene window. The product currently reports retained ETL coverage as unknown;
+  record the requested run window and the exported event time span, but keep
+  coverage `unknown` unless a verified oldest-retained boundary is available.
+  Never use an absent event as counter-evidence when coverage is unknown.
+
+Preflight must record the actual Windows build, processor/SMT topology, RAM,
+CPU/GPU/driver, game and PresentMon versions, effective WPR profile interval,
+profile hash, selected PIDs plus process creation times, current background
+load, baseline available/committed memory, and the existing P0/session safety
+review. The observer polls PDH around once per second, reports per-processor
+busy/privileged/DPC/interrupt time, system processor queue/context switches,
+available RAM, commit/limit, pools, and sampled process CPU/working set/private
+bytes. The Windows smoke measured only the observer at idle: 0.3125 CPU seconds
+over about 30 seconds (0.0104 logical-CPU equivalent). Its actual overhead
+under a game load is unmeasured and must be included in results. One-second
+sampling cannot see sub-second peaks; p99.9 is a tail metric and is exploratory
+with only three runs.
+
+Proposed stop/review gates for user review before any later run. The sampler
+buffers the whole one-minute window and writes only at the end, so counter
+thresholds are post-run hold/review gates, not live automatic aborts. During a
+run, the operator can immediately press PerfLens Stop for visible severe
+stutter, a crash, loss of focus/control, thermal/power warning, or an OS
+resource warning; let the application stop only its own WPR instance and
+preserve any partial status. Do not issue an unscoped WPR stop. If the capture
+or sampler stops before the planned window ends, mark that run invalid and
+exclude its sampler JSON and frame CSV from aggregation: the sampler persists
+only on normal completion, and any later samples would cover a different
+condition after the capture stopped. Mark its three-condition block incomplete
+and do not treat the remaining files as a complete pair.
+
+- After each owned WPR stop, if any event/buffer-loss counter increased, mark
+  that run incomplete and hold before starting another WPR run. The observer
+  deliberately cannot read these counters live.
+- Treat a PresentMon+WPR paired system increase of **1.0 logical-CPU
+  equivalent or more** as a major failure/investigation trigger. Treat any
+  single logical processor at **≥99% for 10 consecutive one-second samples**
+  as a hold/review trigger before the next run; isolated peaks are recorded but
+  do not alone prove sustained saturation. On 6C/12T, 1.0 logical CPU is about
+  8.33 aggregate percentage points, but does not mean one physical core's full
+  throughput.
+- Before launch, set a host-specific memory reserve from actual RAM and commit
+  limits. Stop manually if Windows reports memory pressure or paging becomes
+  visible. After the saved sample window, hold before another run if the agreed
+  available-memory/commit reserve was crossed. A generic fixed MiB threshold
+  is not defensible until host capacity is recorded.
+- For frame metrics, do not set a pass/fail percentage from existing idle or
+  synthetic measurements. Compare the three paired C−B deltas against the
+  measured B-condition run-to-run spread. A same-direction regression across
+  all three pairs that exceeds that spread is a fail/investigation trigger;
+  otherwise report the spread and leave the result inconclusive. Review p99.9
+  separately as exploratory; if p99.9 changes would drive a decision, extend to
+  at least five paired blocks. No automatic aggregator pass/fail is claimed.
+- If loss appears, CSV rows are zero/partial, sampling coverage differs by
+  more than one second, the frame source/scene differs, or tool startup/flush
+  overlaps the declared sample window, invalidate the affected comparison and
+  report it as incomplete. Do not alter providers/buffers to force a pass.
+
+Approval cannot yet be requested as an executable run: first resolve the
+active P0 blocker, then fill in game title/version, repeatable scene or
+built-in benchmark, API/display mode, anti-cheat constraints, and the agreed
+memory reserve. Re-present those concrete conditions and the then-current
+session safety check before asking for explicit real-game/WPR authorization.
+
 ## Metrics and interpretation
 
 For each run, report:
@@ -174,7 +328,10 @@ For each run, report:
   `(delta user CPU seconds + delta kernel CPU seconds) / observed wall seconds`.
   A 1-second polling sampler can miss short-lived `wpr.exe` start/stop
   processes; obtain those exact CPU times from their owning wrapper or report
-  them unavailable. Never infer that WPR's process CPU is total ETW cost.
+  them unavailable. The process-level WPR-controller and TraceProcessing CPU
+  acceptance items therefore remain unmeasured with the current tools; report
+  the result as a system-wide overhead comparison only until exact process
+  accounting is available. Never infer that WPR's process CPU is total ETW cost.
 - System Available Bytes, Committed Bytes / Commit Limit, nonpaged and paged
   pool, and selected processes' working set/private bytes. ETW's configured
   buffer allocation and actual `EventsLost` / buffer-loss counters are separate
@@ -282,6 +439,7 @@ Official references:
 - [ETW overview](https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing)
 - [WPR overview](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/introduction-to-wpr)
 - [WPR recording profiles](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/authoring-recording-profiles)
+- [WPR command line (`-profint`)](https://learn.microsoft.com/en-us/windows-hardware/test/wpt/wpr-command-line-options)
 - [EVENT_TRACE_PROPERTIES and loss counters](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/ns-evntrace-event_trace_properties)
 - [About performance counters](https://learn.microsoft.com/en-us/windows/win32/perfctrs/about-performance-counters)
 - [Collecting performance counter data](https://learn.microsoft.com/en-us/windows/win32/perfctrs/collecting-performance-data)

@@ -59,6 +59,19 @@ def _nearest_rank(values: Iterable[float], quantile: float) -> float | None:
     return ordered[index]
 
 
+def _linear_percentile(ordered_values: list[float], quantile: float) -> float:
+    """Match the product analysis pipeline's (n - 1) * q interpolation."""
+    if not ordered_values:
+        raise ValueError("percentile needs at least one value")
+    position = (len(ordered_values) - 1) * quantile
+    lower = math.floor(position)
+    upper = math.ceil(position)
+    if lower == upper:
+        return ordered_values[lower]
+    fraction = position - lower
+    return ordered_values[lower] + (ordered_values[upper] - ordered_values[lower]) * fraction
+
+
 def _weighted_mean(values: list[float], weights: list[float]) -> float:
     total_weight = sum(weights)
     if not values or len(values) != len(weights) or total_weight <= 0:
@@ -488,12 +501,43 @@ def summarize_frame_csv(path: Path) -> dict[str, Any]:
         raise ValueError("frame-time CSV could not be analyzed") from exc
     summary = result.summary
     timestamp_values = [sample.time_seconds for sample in capture.samples]
+    ordered_frame_times = sorted(sample.frame_time_ms for sample in capture.samples)
+    cpu_busy_sources = [
+        source for source in (capture.columns.cpu_busy_ms, capture.columns.cpu_busy_percent)
+        if source is not None
+    ]
+    gpu_busy_sources = [
+        source for source in (capture.columns.gpu_busy_ms, capture.columns.gpu_busy_percent)
+        if source is not None
+    ]
+    metric_sources = {
+        "frame_time": {
+            "column": capture.columns.frame_time,
+            "unit": capture.columns.frame_time_unit,
+            "semantics": capture.columns.frame_time_semantics,
+            "timestamp_reference": capture.columns.time_reference,
+        },
+        "cpu_busy_average_ms": {"column": capture.columns.cpu_busy_ms, "unit": "milliseconds"},
+        "cpu_busy_average_percent": {"column": capture.columns.cpu_busy_percent, "unit": "percent"},
+        "gpu_busy_average_ms": {"column": capture.columns.gpu_busy_ms, "unit": "milliseconds"},
+        "gpu_busy_average_percent": {"column": capture.columns.gpu_busy_percent, "unit": "percent"},
+        "gpu_wait_average_ms": {"column": capture.columns.gpu_wait_ms, "unit": "milliseconds"},
+    }
     return {
         "row_count": summary.frame_count,
         "skipped_row_count": summary.skipped_row_count,
         "average_fps": summary.average_fps,
         "p99_frame_time_ms": summary.frame_time_p99_ms,
+        "p99_9_frame_time_ms": _linear_percentile(ordered_frame_times, 0.999),
         "one_percent_low_fps": summary.one_percent_low_fps,
+        "cpu_busy_average_ms": summary.cpu_busy_average_ms,
+        "cpu_busy_average_percent": summary.cpu_busy_average_percent,
+        "cpu_busy_source_columns": cpu_busy_sources,
+        "gpu_busy_average_ms": summary.gpu_busy_average_ms,
+        "gpu_busy_average_percent": summary.gpu_busy_average_percent,
+        "gpu_busy_source_columns": gpu_busy_sources,
+        "gpu_wait_average_ms": summary.gpu_wait_average_ms,
+        "metric_sources": metric_sources,
         "frame_time_source": capture.columns.frame_time,
         "frame_time_source_unit": capture.columns.frame_time_unit,
         "frame_time_semantics": capture.columns.frame_time_semantics,
@@ -501,8 +545,76 @@ def summarize_frame_csv(path: Path) -> dict[str, Any]:
         "frame_capture_elapsed_seconds": {"min": min(timestamp_values), "max": max(timestamp_values)},
         "frame_metric_scope": "all accepted rows in the input CSV",
         "sampling_window_alignment": "not_verified",
+        "percentile_method": result.metadata["percentile_method"],
         "aggregation_scope": result.metadata["aggregation_scope"],
         "analysis_version": 1,
+    }
+
+
+def _frame_sources_match(left: dict[str, Any], right: dict[str, Any]) -> bool:
+    required = (
+        "frame_time_source", "frame_time_source_unit", "frame_time_semantics", "timestamp_reference"
+    )
+    return all(left.get(name) is not None and left.get(name) == right.get(name) for name in required)
+
+
+def _metric_sources_match(left: dict[str, Any], right: dict[str, Any], metric_name: str) -> bool:
+    left_source = left.get("metric_sources", {}).get(metric_name)
+    right_source = right.get("metric_sources", {}).get(metric_name)
+    return (
+        isinstance(left_source, dict) and isinstance(right_source, dict) and
+        left_source.get("column") is not None and left_source == right_source
+    )
+
+
+def _paired_frame_delta(
+    pair_id: str, replicate: int, presentmon: dict[str, Any], presentmon_wpr: dict[str, Any]
+) -> dict[str, Any]:
+    left = presentmon["frame_metrics"]
+    right = presentmon_wpr["frame_metrics"]
+    sources_match = (
+        isinstance(left.get("row_count"), int) and left["row_count"] > 0 and
+        isinstance(right.get("row_count"), int) and right["row_count"] > 0 and
+        _frame_sources_match(left, right)
+    )
+    frame_time_metrics = (
+        "average_fps", "one_percent_low_fps", "p99_frame_time_ms", "p99_9_frame_time_ms",
+    )
+    telemetry_metrics = (
+        "cpu_busy_average_ms", "cpu_busy_average_percent", "gpu_busy_average_ms",
+        "gpu_busy_average_percent", "gpu_wait_average_ms",
+    )
+    metric_names = frame_time_metrics + telemetry_metrics
+    deltas = {}
+    metric_source_matches = {}
+    for name in metric_names:
+        first = left.get(name)
+        second = right.get(name)
+        source_matches = (
+            sources_match if name in frame_time_metrics else _metric_sources_match(left, right, name)
+        )
+        metric_source_matches[name] = source_matches
+        deltas[name + "_wpr_minus_presentmon"] = (
+            second - first
+            if source_matches and isinstance(first, (int, float)) and isinstance(second, (int, float))
+            else None
+        )
+    return {
+        "pair_id": pair_id,
+        "replicate": replicate,
+        "condition_pair": ["presentmon_only", "presentmon_wpr"],
+        "frame_sources_match": sources_match,
+        "metric_sources_match": metric_source_matches,
+        "comparability_status": (
+            "matching_metadata_requires_manual_window_review"
+            if sources_match else "missing_or_different_frame_source_metadata"
+        ),
+        "sampling_window_alignment_verified": False,
+        "deltas": deltas,
+        "interpretation": (
+            "Descriptive only. Confirm matching scene, capture window, tool version, and frame semantics manually; "
+            "the aggregator does not crop CSV rows to the PDH sampling window."
+        ),
     }
 
 
@@ -538,6 +650,7 @@ def analyze_runs(
             raise ValueError("each pair_id may contain only one run for each condition")
         by_pair[pair_key][run["condition"]] = run
     pair_deltas = []
+    frame_pair_deltas = []
     for (pair_id, replicate), conditions in sorted(by_pair.items(), key=lambda item: (item[0][0], item[0][1] or 0)):
         if all(condition in conditions for condition in CONDITIONS):
             off = conditions["measurement_off"]["system"]["mean_core_equivalent_busy"]
@@ -565,6 +678,14 @@ def analyze_runs(
                 "wpr_added_core_equivalent_at_or_above_one": (wpr - pm) >= 1.0,
                 "interpretation": "Observed system-wide difference; background load and run-order effects are not causally removed.",
             })
+        if (
+            "presentmon_only" in conditions and "presentmon_wpr" in conditions and
+            conditions["presentmon_only"]["frame_metrics"].get("row_count", 0) > 0 and
+            conditions["presentmon_wpr"]["frame_metrics"].get("row_count", 0) > 0
+        ):
+            frame_pair_deltas.append(_paired_frame_delta(
+                pair_id, replicate, conditions["presentmon_only"], conditions["presentmon_wpr"]
+            ))
     all_conditions = all(condition in by_condition for condition in CONDITIONS)
     all_frame_metrics = bool(runs) and all(run["frame_metrics"].get("row_count", 0) > 0 for run in runs)
     wpr_deltas = [delta["presentmon_wpr_minus_presentmon_core_equivalent"] for delta in pair_deltas]
@@ -590,6 +711,7 @@ def analyze_runs(
             for condition, items in ((name, by_condition.get(name, [])) for name in CONDITIONS)
         },
         "paired_system_core_equivalent_deltas": pair_deltas,
+        "paired_frame_metric_deltas": frame_pair_deltas,
         "acceptance_readiness": {
             "all_three_conditions_present": all_conditions,
             "complete_three_condition_pairs": len(pair_deltas),
@@ -624,6 +746,12 @@ def analyze_runs(
             ) if pair_deltas else None,
             "frame_metrics_present_for_all_runs": all_frame_metrics,
             "frame_metric_comparability": "manual_semantics_and_sampling_window_review_required",
+            "presentmon_wpr_frame_delta_pairs": len(frame_pair_deltas),
+            "all_presentmon_wpr_frame_sources_match": (
+                all(item["frame_sources_match"] for item in frame_pair_deltas)
+                if frame_pair_deltas else False
+            ),
+            "all_presentmon_wpr_frame_windows_verified": False,
             "real_game_measurement_verified": False,
             "pass_fail_decision": "not_made_by_this_aggregator",
         },

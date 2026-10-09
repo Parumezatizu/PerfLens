@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Completed the approved Issue #12 Phase A benchmark preparation. The offline
+  aggregator now reports p99.9 with the product percentile method and includes
+  CPU Busy, GPU Busy, and GPU Wait metrics with source metadata; it emits
+  per-metric paired telemetry deltas only when that metric's source column and
+  unit match. Deltas remain descriptive and window alignment remains
+  unverified. The run card balances three OFF / PresentMon-only /
+  PresentMon+WPR repetitions, specifies stop/review gates, and excludes
+  interrupted runs. Exact WPR-controller and TraceProcessing process CPU,
+  game-time overhead, frame impact, and ETW loss remain unmeasured. Phase B is
+  still gated by the unresolved P0, missing game parameters, and separate
+  explicit approval. Linux validation: root suite 546 passed / 2 skipped,
+  ETL/CLI suite 34 passed, combined suite 580 passed / 2 skipped; Windows
+  package consistency, `compileall`, and `git diff --check` pass. No game,
+  WPR capture, or ETW session operation was performed. Independent Luna review
+  found no preparation blocker or major; WPR success/profile identity remain a
+  manual pre-aggregation check.
+
 - Reproduced and fixed the additional #17 review finding that product evidence
   gates could change a category while leaving the analyzer's confidence
   attached to the result. The DTO now keeps `confidence` as analyzer

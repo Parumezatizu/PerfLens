@@ -160,8 +160,17 @@ starting point when no human decision is required.
   1.014328-second intervals, 30.011481-second coverage, and 0.3125 CPU seconds
   for the sampler process. No new game/WPR capture or live ETW query/change was
   performed. Real-game CPU overhead, per-core saturation, frame-time
-  regression, and capture loss remain unmeasured. Phase B needs separate
-  explicit approval.
+  regression, and capture loss remain unmeasured. The run card now balances
+  three repetitions over the three run positions, records p99.9/CPU Busy/GPU
+  Busy/GPU Wait where available, and rejects interrupted runs. A final review
+  fix requires per-metric source columns and units to match before telemetry
+  deltas are emitted. Independent review found no preparation blocker/major;
+  one minor remains: WPR status/profile SHA are checked manually because the
+  aggregator does not validate them. WPR-controller and TraceProcessing CPU
+  attribution is still unavailable, so the prepared comparison is system-wide
+  only. The active P0 peer-attribution task remains unresolved; game title/scene/API/
+  anti-cheat details are also missing. Phase B remains gated on P0 resolution,
+  concrete run parameters, and separate explicit approval.
 - `ETL-SCALE-001` **IN PROGRESS** (GitHub #17, approved; keep Issue open) —
   The compact CLI/product route now stores ready, schedule, and DPC rows in
   private bounded SQLite scratch, streams DPC hitch seeds during clustering,
@@ -254,7 +263,7 @@ Issue interrupted it.
 | #9 | P1, unapproved | `B-004`, partial/blocked |
 | #10 | P1, unapproved | `SESSION-AI-FAIL`; audit reference only, not yet approved |
 | #11 | P1, unapproved | `HISTORY-LIMIT`; audit reference only, not yet approved |
-| #12 | P1, approved | `REAL-E2E`; Phase A offline audit, Windows sampler smoke, and benchmark preparation complete; real-game plus WPR Phase B requires separate explicit approval |
+| #12 | P1, approved | `REAL-E2E`; Phase A audit, Windows no-workload sampler smoke, benchmark/run-card preparation, and Linux validation complete; P0, game details, exact WPR/TraceProcessing process CPU accounting, and separate explicit approval gate Phase B |
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |

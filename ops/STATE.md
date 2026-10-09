@@ -10,6 +10,36 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-09 00:55 UTC / 09:55 JST): Continued the approved
+Issue #12 Phase A preparation from clean `master` at `47ad6e4`; the active P0
+ETW peer-attribution work was left untouched. The run card now has a balanced
+three-block OFF → PresentMon-only → PresentMon+WPR order (each condition in
+each position), with 60-second windows and a 30–45-minute practical estimate.
+It explicitly gates Phase B on resolving P0 and supplying the game/scene/API/
+anti-cheat details. No game, WPR capture, or live ETW session was started or
+queried.
+
+Independent review found an ambiguous early-stop procedure and telemetry
+delta comparison that did not require each metric's source column to match.
+The run card now excludes every interrupted run's sampler JSON/frame CSV and
+marks its block incomplete; it requires actual event-loss baselines rather
+than assuming zero. The aggregator records p99.9 using the product percentile
+method, adds CPU/GPU Busy and GPU Wait summaries, and emits each paired
+telemetry delta only when that metric's source column and unit match. All
+frame-pair deltas remain descriptive with time-window alignment explicitly
+unverified. WPR-controller and TraceProcessing process CPU remain unmeasured;
+the plan labels the result system-wide until exact process accounting is
+available. Circular ETL coverage remains unknown unless independently proven.
+
+Final Linux quality gates: root suite 546 passed / 2 skipped; ETL/CLI suite 34
+passed; default combined suite 580 passed / 2 skipped. Windows package
+consistency, compileall, and `git diff --check` pass. The independent reviewer
+confirmed the follow-up findings resolved, with no remaining preparation
+blocker or major. One minor operational limit remains: the aggregator does not
+validate saved WPR status/profile identity itself, so the run card requires a
+human metadata check before a C run is counted. Phase B remains unrun and
+requires a later explicit approval after the stated prerequisites.
+
 Latest checkpoint (2026-10-08 22:27 UTC / October 9 07:27 JST): At intake,
 the worktree was clean and local `master` matched fetched `origin/master` at
 `cbb34bb`. Approved Issues #12, #16, and #17 remain open. The current P0 ETW

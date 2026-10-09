@@ -372,11 +372,91 @@ def test_frame_csv_reuses_product_analysis_and_preserves_semantics(tmp_path: Pat
     assert frame_metrics["row_count"] == 4
     assert frame_metrics["one_percent_low_fps"] == pytest.approx(10.0)
     assert frame_metrics["p99_frame_time_ms"] == pytest.approx(97.9)
+    assert frame_metrics["p99_9_frame_time_ms"] == pytest.approx(99.79)
+    assert frame_metrics["percentile_method"] == "linear_interpolation_(n-1)*q"
     assert frame_metrics["frame_time_source_unit"] == "milliseconds"
     assert frame_metrics["frame_time_semantics"] == "present_interval"
     assert frame_metrics["sampling_window_alignment"] == "not_verified"
     assert frame_metrics["frame_capture_elapsed_seconds"] == {"min": 0.0, "max": 0.06}
     assert str(csv_path) not in str(result)
+
+
+def test_frame_metrics_include_cpu_gpu_busy_and_paired_wpr_delta(tmp_path: Path) -> None:
+    frame_csvs = {}
+    documents = []
+    for condition, offset in (("presentmon_only", 0), ("presentmon_wpr", 2)):
+        csv_path = tmp_path / f"{condition}.csv"
+        rows = [10 + offset, 20 + offset, 30 + offset, 100 + offset]
+        csv_path.write_text(
+            "MsBetweenPresents,TimeInSeconds,ProcessID,MsCPUBusy,MsGPUBusy,MsGPUWait\n" +
+            "".join(f"{frame},{index / 100},{7},{frame / 2},{frame / 3},1\n"
+                    for index, frame in enumerate(rows)),
+            encoding="utf-8",
+        )
+        documents.append(_run(condition, 10.0))
+        frame_csvs[("scene-a", 1, condition)] = csv_path
+
+    result = analyze_runs(documents, frame_csvs)
+    pm_frame = next(run for run in result["runs"] if run["condition"] == "presentmon_only")["frame_metrics"]
+    paired = result["paired_frame_metric_deltas"][0]
+
+    assert pm_frame["cpu_busy_average_ms"] == pytest.approx(20.0)
+    assert pm_frame["gpu_busy_average_ms"] == pytest.approx(40 / 3)
+    assert pm_frame["gpu_wait_average_ms"] == pytest.approx(1.0)
+    assert pm_frame["cpu_busy_source_columns"] == ["MsCPUBusy"]
+    assert pm_frame["gpu_busy_source_columns"] == ["MsGPUBusy"]
+    assert paired["frame_sources_match"] is True
+    assert paired["sampling_window_alignment_verified"] is False
+    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] == pytest.approx(2.0)
+    assert paired["deltas"]["p99_9_frame_time_ms_wpr_minus_presentmon"] == pytest.approx(2.0)
+    assert "manual_window_review" in paired["comparability_status"]
+
+
+def test_frame_pair_does_not_publish_deltas_when_semantics_differ(tmp_path: Path) -> None:
+    presentmon_path = tmp_path / "pm.csv"
+    wpr_path = tmp_path / "wpr.csv"
+    presentmon_path.write_text(
+        "MsBetweenPresents,TimeInSeconds\n16,0\n17,0.016\n", encoding="utf-8"
+    )
+    wpr_path.write_text(
+        "MsBetweenAppStart,TimeInSeconds\n16,0\n17,0.016\n", encoding="utf-8"
+    )
+    result = analyze_runs(
+        [_run("presentmon_only", 10.0), _run("presentmon_wpr", 10.0)],
+        {
+            ("scene-a", 1, "presentmon_only"): presentmon_path,
+            ("scene-a", 1, "presentmon_wpr"): wpr_path,
+        },
+    )
+
+    paired = result["paired_frame_metric_deltas"][0]
+    assert paired["frame_sources_match"] is False
+    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] is None
+
+
+def test_frame_pair_requires_matching_source_for_each_telemetry_delta(tmp_path: Path) -> None:
+    presentmon_path = tmp_path / "pm.csv"
+    wpr_path = tmp_path / "wpr.csv"
+    presentmon_path.write_text(
+        "MsBetweenPresents,TimeInSeconds,MsCPUBusy\n16,0,4\n17,0.016,5\n", encoding="utf-8"
+    )
+    wpr_path.write_text(
+        "MsBetweenPresents,TimeInSeconds,CPUBusy\n16,0,6\n17,0.016,7\n", encoding="utf-8"
+    )
+    result = analyze_runs(
+        [_run("presentmon_only", 10.0), _run("presentmon_wpr", 10.0)],
+        {
+            ("scene-a", 1, "presentmon_only"): presentmon_path,
+            ("scene-a", 1, "presentmon_wpr"): wpr_path,
+        },
+    )
+
+    paired = result["paired_frame_metric_deltas"][0]
+    assert paired["frame_sources_match"] is True
+    assert paired["metric_sources_match"]["cpu_busy_average_ms"] is False
+    assert paired["deltas"]["cpu_busy_average_ms_wpr_minus_presentmon"] is None
+    assert paired["metric_sources_match"]["p99_frame_time_ms"] is True
+    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] is not None
 
 
 def test_frame_csv_requires_a_valid_pair_and_replicate() -> None:
