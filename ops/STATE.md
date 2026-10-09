@@ -10,6 +10,28 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 continuation (read-only Windows runtime/vendor inventory at 2026-10-09
+11:34–11:37 UTC): WPR is not recording. The current Windows snapshot shows
+`PresentMonService.exe` at the Intel `PresentMonSharedService` installation,
+PID 4772, still running; its process creation time is 2026-10-01 12:00:26Z,
+before the October 7 failure. The preserved October 7 14:30 PDH sample records
+one realtime consumer for `PMService`, about 15 minutes after the target
+capture. This establishes Intel PresentMon as historically present, not as the
+source of the lost DXGI events; the target Event 19 extraction contains loss
+notices for DWM, RSX, and Standard, not PMService. `PresentMon-x64.exe` PID
+21524 is an AMD-signed image under AMD CNext, parent `RadeonSoftware.exe`,
+created on October 9 at 11:08:36Z, after the incident. It is not a PerfLens
+process and was left running. The same snapshot lists DWM, RSX, HWiNFO64, and
+PMService loggers; their cumulative event-loss counters remain session-wide
+and do not attribute the October 7 failure. Thirteen current Windows
+`sshd.exe` instances sum to 220.09 MiB working set and 36.68 MiB private
+bytes; this point-in-time inventory does not reconstruct the earlier 21 GiB
+report or its measurement basis. The failed first process-detail attempt is
+retained as inconclusive: PowerShell raised `CommandNotFoundException` for
+inline `if` expressions while constructing target/parent owner records, so
+those values were not captured. The separately named corrected retry has
+valid hashes. No process, ETW session, service, provider, or policy changed.
+
 P0 continuation (read-only evidence recovery at 2026-10-09 11:25 UTC / 20:25
 JST): Reconciled the recovered workspace and fetched `origin`; tracked files
 are clean and `master` equals `origin/master` at `689974b`. The existing

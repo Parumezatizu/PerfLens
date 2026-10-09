@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Extended the read-only post-restart Windows inventory: the Intel
+  `PresentMonSharedService` process has run since October 1 and the saved
+  October 7 post-capture PDH sample shows one `PMService` realtime consumer,
+  making Intel PresentMon a historically present peer without attributing the
+  lost DXGI events to it. The AMD-signed Radeon Software `PresentMon-x64.exe`
+  started on October 9, after the incident. The current Windows `sshd.exe`
+  processes have a combined working set of 220 MiB; the earlier 21 GiB figure's
+  measurement basis and timing are unverified and are not reconstructed by
+  this snapshot. No process or ETW session was changed.
+
 - After the local environment restart, rechecked the original October 7
   observer, Standard, and Independent ETL paths on Windows using read-only
   file metadata only. All three files remain present and their byte sizes and

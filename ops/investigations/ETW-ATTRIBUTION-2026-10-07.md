@@ -63,6 +63,44 @@ historic full backing file, and DXGI failures makes an abandoned PerfLens
 logger the strongest inspected source candidate. Existing DWM-named and RSX
 sessions still remain untouched, so unique causal attribution is not claimed.
 
+### Read-only vendor process inventory after local recovery
+
+A Windows snapshot on October 9 at 11:34–11:37 UTC found the Intel
+`PresentMonSharedService` service and `PresentMonService.exe` PID 4772 still
+running from its process creation at `2026-10-01T12:00:26.595Z`, before the
+October 7 capture. The saved October 7 14:30:12–14 PDH sample records one
+realtime consumer for the `PMService` logger, about fifteen minutes after the
+target trace. This confirms Intel PresentMon was present in the environment
+around the incident, but not that it enabled the DXGI provider or caused the
+Event 19 notices. The retained target Event 19 sequence contains notices for
+the DWM-named, RSX, and healthy Standard sessions; it contains no PMService
+notice. The PMService logger's current loss counters are zero, which says
+nothing about its state at the capture instant.
+
+The same current snapshot found `PresentMon-x64.exe` PID 21524 at the AMD
+CNext installation path, with a valid Advanced Micro Devices Authenticode
+signature and parent `RadeonSoftware.exe`. Its process creation time is
+`2026-10-09T11:08:36.650Z`, after the October 7 incident, so this AMD process
+cannot explain that historical failure. It was left running. Its current
+consumer relationship to any logger was not established. Thirteen current
+Windows `sshd.exe` processes total 220.09 MiB working set and 36.68 MiB
+private bytes; this point-in-time inventory does not reconstruct the earlier
+21 GiB observation or establish its measurement basis.
+WPR reported not recording. Current logger-wide loss counters are retained
+only as a snapshot and do not identify a provider/event source. No process,
+service, provider, ETW session, or policy was changed.
+
+Evidence is local-only under
+`etw-attribution-20261007/recovery-live-runtime-20261009T1134Z-7h3gkvvk/`,
+`etw-attribution-20261007/recovery-presentmon-process-detail-retry-20261009T1138Z-yxjm0i5_/`,
+and
+`etw-attribution-20261007/recovery-vendor-state-20261009T1139Z-9wr_qwaj/`.
+Each successful query manifest verifies. The first process-detail attempt is
+preserved separately as inconclusive because PowerShell raised
+`CommandNotFoundException` for an inline `if` used while constructing the
+target and parent owner records, so those values were not captured. Its
+partial signature result was not used for attribution.
+
 ### Lifecycle gap and a current owned-child reproduction
 
 Current collector normally sends CTRL_BREAK_EVENT to its own process group.

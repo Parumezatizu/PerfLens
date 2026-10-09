@@ -64,6 +64,14 @@ starting point when no human decision is required.
   with their original sizes and modification times. Their contents were not
   rehashed or replayed, so this restores access but adds no causal evidence.
   Hashes for the query record are retained in the local recovery directory.
+  A later read-only inventory found Intel `PresentMonSharedService` PID 4772
+  still running from its October 1 process creation, with one `PMService`
+  realtime consumer in the saved October 7 14:30 sample; this establishes
+  historical presence, not DXGI loss attribution. The AMD-signed
+  `PresentMon-x64.exe` process is under Radeon Software and started October 9,
+  so it postdates the incident. Current `sshd.exe` instances total 220 MiB
+  working set / 36.7 MiB private bytes; this does not reconstruct the earlier
+  21 GiB observation. No existing process, service, or session changed.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

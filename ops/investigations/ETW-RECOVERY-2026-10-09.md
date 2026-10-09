@@ -289,3 +289,40 @@ Blender MCP SSH processes were left alone. No Windows process, ETW session,
 provider, service, or security policy changed. The active Goal remains in
 progress; the approved one-logger counterfactual remains unperformed pending
 an Enterprise-approved signed guard.
+
+## Current Windows runtime and vendor process recheck — 2026-10-09 11:34–11:37 UTC
+
+Read-only `wpr.exe -status` reports **WPR is not recording**. The filtered
+Windows process inventory found `PresentMonService.exe` PID 4772 at
+`C:\Program Files\Intel\PresentMonSharedService\PresentMonService.exe`,
+with `PresentMonSharedService` running and the process creation time
+`2026-10-01T12:00:26.595Z`. The process therefore predates the October 7
+capture and remained live in the October 9 snapshot. The saved October 7
+14:30:12–14 UTC PDH sample records one realtime consumer for `PMService`, but
+that sample is about fifteen minutes after the failure trace and is not proof
+that the service caused DXGI event loss. The target Event 19 sequence records
+DWM-named, RSX, and Standard notices, not PMService.
+
+The current process inventory also found `PresentMon-x64.exe` PID 21524,
+created at `2026-10-09T11:08:36.650Z`, under
+`C:\Program Files\AMD\CNext\CNext\`, parent `RadeonSoftware.exe`. A corrected
+read-only query verified its Authenticode status as valid with Advanced Micro
+Devices as signer. It is a later AMD-side process, not a PerfLens-launched
+process, and it was left running. The current xperf snapshot lists the
+DWM-named, RSX, HWiNFO64, and PMService sessions; logger-wide event-loss values
+do not identify an event source. Thirteen current Windows `sshd.exe`
+instances total 220.09 MiB working set and 36.68 MiB private bytes, not 21
+GiB by these current measures; the earlier figure's measurement basis and
+timing are not established here. No Windows process, service, ETW session,
+provider, or policy changed.
+
+Evidence and SHA-256 manifests are local-only in
+`etw-attribution-20261007/recovery-live-runtime-20261009T1134Z-7h3gkvvk/`,
+`etw-attribution-20261007/recovery-presentmon-process-detail-20261009T1136Z-lpvdw_kg/`,
+`etw-attribution-20261007/recovery-presentmon-process-detail-retry-20261009T1138Z-yxjm0i5_/`,
+and
+`etw-attribution-20261007/recovery-vendor-state-20261009T1139Z-9wr_qwaj/`.
+The first process-detail attempt raised PowerShell `CommandNotFoundException`
+for inline `if` expressions while constructing target/parent owner records
+and is preserved as inconclusive; the corrected retry completed and its
+manifest verifies. No ETL contents were read or replayed during this inventory.
