@@ -7,6 +7,9 @@ param(
     [ValidatePattern('^[A-Za-z0-9._-]{1,80}$')]
     [string]$PairId,
 
+    [ValidatePattern('^(?:|[A-Za-z0-9][A-Za-z0-9._:-]{0,127})$')]
+    [string]$RunId = '',
+
     [Parameter(Mandatory = $true)]
     [ValidateRange(1, 20)]
     [int]$Replicate,
@@ -31,6 +34,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+
+if ($Condition -in @('presentmon_only', 'presentmon_wpr') -and [string]::IsNullOrWhiteSpace($RunId)) {
+    throw 'RunId is required when PresentMon is enabled so saved CSV evidence can be matched to its Run.'
+}
 
 # Fail before the human starts a timed sample window if the output destination
 # cannot be written. The final CreateNew below remains the race-safe guard.
@@ -103,12 +110,22 @@ public sealed class PdhEnglishCounterQuery : IDisposable
     [DllImport("pdh.dll", EntryPoint = "PdhCloseQuery")]
     private static extern uint PdhCloseQuery(IntPtr query);
 
+    [DllImport("kernel32.dll", EntryPoint = "GetSystemTimePreciseAsFileTime")]
+    private static extern void GetSystemTimePreciseAsFileTime(out long fileTime);
+
     private const uint PdhFmtDouble = 0x00000200;
     private IntPtr _query;
     private long _lastCollectTimestamp;
     private readonly Dictionary<string, IntPtr> _counters = new Dictionary<string, IntPtr>();
 
     public long LastCollectTimestamp { get { return _lastCollectTimestamp; } }
+
+    public static long GetPreciseUtcFileTimeTicks()
+    {
+        long value;
+        GetSystemTimePreciseAsFileTime(out value);
+        return value;
+    }
 
     public PdhEnglishCounterQuery(string[] keys, string[] paths)
     {
@@ -265,10 +282,125 @@ foreach ($entry in $memoryCounters) {
 
 $query = [PdhEnglishCounterQuery]::new($counterKeys.ToArray(), $counterPaths.ToArray())
 $samples = [System.Collections.Generic.List[object]]::new()
+$clockAnchors = [System.Collections.Generic.List[object]]::new()
 $wantedPids = @($ProcessId | Where-Object { $_ -gt 0 } | Select-Object -Unique)
 $wantedPids += $PID
 $wantedPids = @($wantedPids | Select-Object -Unique)
 $sampleIntervalSeconds = $SampleIntervalMilliseconds / 1000.0
+$counterFrequency = [double][System.Diagnostics.Stopwatch]::Frequency
+$runIdValue = if ([string]::IsNullOrWhiteSpace($RunId)) { $null } else { $RunId }
+$captureIdValue = [guid]::NewGuid().ToString('N')
+$processBaseline = $null
+$processBaselineElapsed = $null
+$processBaselineTimeUtc = $null
+$baselineCounterTimestamp = $null
+$lastCounterTimestamp = $null
+$windowStartUtc = $null
+$windowStopUtc = $null
+function Add-QpcUtcAnchor {
+    param([string]$Label)
+    $before = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    $utcFileTimeTicks = [PdhEnglishCounterQuery]::GetPreciseUtcFileTimeTicks()
+    $after = [System.Diagnostics.Stopwatch]::GetTimestamp()
+    $midpoint = [long][math]::Floor(($before + $after) / 2.0)
+    $referenceNs = [long](($utcFileTimeTicks - 116444736000000000) * 100)
+    $uncertaintyNs = [long][math]::Ceiling((($after - $before) / $counterFrequency) * 500000000.0) + 100
+    $clockAnchors.Add([ordered]@{
+        source_ticks = $midpoint
+        reference_ns = $referenceNs
+        uncertainty_ns = $uncertaintyNs
+        label = $Label
+    })
+}
+function New-CaptureDocument {
+    param([ValidateSet('complete', 'interrupted')][string]$CaptureStatus)
+
+    $sampleRows = $samples.ToArray()
+    $observedStartUtc = $null
+    $observedStopUtc = $null
+    if ($sampleRows.Count -gt 0) {
+        $observedStartUtc = [DateTimeOffset]::Parse($sampleRows[0].time_utc).ToUniversalTime().ToString('O')
+        $observedStopUtc = [DateTimeOffset]::Parse($sampleRows[$sampleRows.Count - 1].time_utc).ToUniversalTime().ToString('O')
+    }
+    return [ordered]@{
+        schema_version = 2
+        kind = 'perflens.capture_overhead_samples'
+        condition = $Condition
+        pair_id = $PairId
+        capture_id = $captureIdValue
+        run_id = $runIdValue
+        replicate = $Replicate
+        run_order = $RunOrder
+        capture_status = $CaptureStatus
+        sample_count = $sampleRows.Count
+        requested_duration_seconds = $DurationSeconds
+        sample_interval_milliseconds = $SampleIntervalMilliseconds
+        target_sample_interval_seconds = [math]::Round($targetSampleIntervalSeconds, 6)
+        sampler_pid = $PID
+        requested_process_ids = @($wantedPids | ForEach-Object { [int]$_ })
+        measurement_window_start_utc = $windowStartUtc
+        measurement_window_stop_utc = $windowStopUtc
+        clock = [ordered]@{
+            source = 'windows_qpc'
+            qpc_frequency = [long]$counterFrequency
+            measurement_window_start_ticks = $baselineCounterTimestamp
+            measurement_window_stop_ticks = $lastCounterTimestamp
+            anchors = $clockAnchors.ToArray()
+        }
+        observed_start_utc = $observedStartUtc
+        observed_stop_utc = $observedStopUtc
+        process_baseline = [ordered]@{
+            elapsed_seconds = $processBaselineElapsed
+            time_utc = $processBaselineTimeUtc
+            processes = $processBaseline
+        }
+        topology = [ordered]@{
+            physical_core_count = $physicalCount
+            logical_processor_count = $logicalCount
+        }
+        event_loss = [ordered]@{
+            status = 'not_collected_by_sampler'
+            scope = 'ETW sessions are not queried or changed by this tool'
+            sources = @()
+        }
+        samples = $sampleRows
+        limitations = @(
+            'One-second-or-slower samples do not capture sub-second CPU peaks.',
+            'Process observations are limited to the supplied PIDs and this sampler process.',
+            'Short-lived controller processes can exit between samples; measure their CPU separately if needed.',
+            'At most 64 logical processors in one Windows processor group are mapped; larger topologies are rejected.'
+        ) + $(if ($CaptureStatus -eq 'interrupted') { @('The requested sample window did not complete.') } else { @() })
+    }
+}
+function Write-CaptureDocument {
+    param([Parameter(Mandatory = $true)][System.Collections.IDictionary]$Document)
+
+    $json = ConvertTo-Json -InputObject $Document -Depth 8
+    $temporaryPath = Join-Path $outputDirectory ('.capture-overhead-' + [guid]::NewGuid().ToString('N') + '.tmp')
+    $stream = $null
+    try {
+        $stream = [System.IO.File]::Open(
+            $temporaryPath,
+            [System.IO.FileMode]::CreateNew,
+            [System.IO.FileAccess]::Write,
+            [System.IO.FileShare]::None
+        )
+        $writer = [System.IO.StreamWriter]::new($stream, [System.Text.UTF8Encoding]::new($false))
+        try {
+            $writer.WriteLine($json)
+            $writer.Flush()
+        }
+        finally {
+            $writer.Dispose()
+            $stream = $null
+        }
+        [System.IO.File]::Move($temporaryPath, $fullOutput)
+    }
+    finally {
+        if ($stream) { $stream.Dispose() }
+        if ([System.IO.File]::Exists($temporaryPath)) { [System.IO.File]::Delete($temporaryPath) }
+    }
+}
 $sampleCount = [int][math]::Floor($DurationSeconds / $sampleIntervalSeconds)
 $remainingSampleWindowSeconds = $DurationSeconds - ($sampleCount * $sampleIntervalSeconds)
 if ($remainingSampleWindowSeconds -ge 1.0) {
@@ -293,11 +425,11 @@ try {
 
     # Establish a fresh rate-counter baseline at the boundary without formatting
     # counters; the first recorded sample is at least one interval later.
+    Add-QpcUtcAnchor 'pdh_boundary_start'
     $windowStartUtc = [DateTimeOffset]::UtcNow.ToString('O')
     $query.Prime()
     $baselineCounterTimestamp = $query.LastCollectTimestamp
     $lastCounterTimestamp = $baselineCounterTimestamp
-    $counterFrequency = [double][System.Diagnostics.Stopwatch]::Frequency
     $minimumCounterIntervalSeconds = 0.9
     $processBaseline = @(Get-ProcessSnapshot)
     $processBaselineElapsed = ([System.Diagnostics.Stopwatch]::GetTimestamp() - $baselineCounterTimestamp) / $counterFrequency
@@ -313,6 +445,7 @@ try {
         }
         $counterSnapshot = $query.Collect()
         $counterTimestamp = $query.LastCollectTimestamp
+        Add-QpcUtcAnchor "pdh_sample_$sampleIndex"
         $elapsed = ($counterTimestamp - $baselineCounterTimestamp) / $counterFrequency
         $counterIntervalSeconds = ($counterTimestamp - $lastCounterTimestamp) / $counterFrequency
         $lastCounterTimestamp = $counterTimestamp
@@ -346,6 +479,7 @@ try {
         $processSnapshotUtc = [DateTimeOffset]::UtcNow.ToString('O')
         $samples.Add([ordered]@{
             elapsed_seconds = [math]::Round($elapsed, 6)
+            qpc_ticks = [long]$counterTimestamp
             counter_interval_seconds = [math]::Round($counterIntervalSeconds, 6)
             process_snapshot_elapsed_seconds = [math]::Round($processSnapshotElapsed, 6)
             process_snapshot_time_utc = $processSnapshotUtc
@@ -357,56 +491,26 @@ try {
         })
     }
     $windowStopUtc = [DateTimeOffset]::UtcNow.ToString('O')
-    $startedUtc = [DateTimeOffset]::Parse($samples[0].time_utc).ToUniversalTime().ToString('O')
-    $stoppedUtc = [DateTimeOffset]::Parse($samples[$samples.Count - 1].time_utc).ToUniversalTime().ToString('O')
-    $document = [ordered]@{
-        schema_version = 1
-        kind = 'perflens.capture_overhead_samples'
-        condition = $Condition
-        pair_id = $PairId
-        replicate = $Replicate
-        run_order = $RunOrder
-        requested_duration_seconds = $DurationSeconds
-        sample_interval_milliseconds = $SampleIntervalMilliseconds
-        target_sample_interval_seconds = [math]::Round($targetSampleIntervalSeconds, 6)
-        sampler_pid = $PID
-        requested_process_ids = @($wantedPids | ForEach-Object { [int]$_ })
-        measurement_window_start_utc = $windowStartUtc
-        measurement_window_stop_utc = $windowStopUtc
-        observed_start_utc = $startedUtc
-        observed_stop_utc = $stoppedUtc
-        process_baseline = [ordered]@{
-            elapsed_seconds = [math]::Round($processBaselineElapsed, 6)
-            time_utc = $processBaselineTimeUtc
-            processes = $processBaseline
-        }
-        topology = [ordered]@{
-            physical_core_count = $physicalCount
-            logical_processor_count = $logicalCount
-        }
-        event_loss = [ordered]@{
-            status = 'not_collected_by_sampler'
-            scope = 'ETW sessions are not queried or changed by this tool'
-            sources = @()
-        }
-        samples = $samples.ToArray()
-        limitations = @(
-            'One-second-or-slower samples do not capture sub-second CPU peaks.',
-            'Process observations are limited to the supplied PIDs and this sampler process.',
-            'Short-lived controller processes can exit between samples; measure their CPU separately if needed.',
-            'At most 64 logical processors in one Windows processor group are mapped; larger topologies are rejected.'
-        )
-    }
-    $json = ConvertTo-Json -InputObject $document -Depth 8
-    $stream = [System.IO.File]::Open($fullOutput, [System.IO.FileMode]::CreateNew, [System.IO.FileAccess]::Write, [System.IO.FileShare]::None)
-    try {
-        $writer = [System.IO.StreamWriter]::new($stream, [System.Text.UTF8Encoding]::new($false))
-        try { $writer.WriteLine($json); $writer.Flush() } finally { $writer.Dispose() }
-    }
-    finally {
-        if ($stream) { $stream.Dispose() }
-    }
+    Add-QpcUtcAnchor 'pdh_boundary_stop'
+    $document = New-CaptureDocument -CaptureStatus 'complete'
+    Write-CaptureDocument -Document $document
     Write-Host 'capture overhead sample JSON written'
+}
+catch {
+    $captureError = $_
+    if ($samples.Count -ge 2 -and $null -ne $baselineCounterTimestamp -and $null -ne $processBaseline) {
+        try {
+            $windowStopUtc = [DateTimeOffset]::UtcNow.ToString('O')
+            Add-QpcUtcAnchor 'pdh_interrupted'
+            $partialDocument = New-CaptureDocument -CaptureStatus 'interrupted'
+            Write-CaptureDocument -Document $partialDocument
+            Write-Warning 'An interrupted capture record was saved; it must not be used as a complete condition.'
+        }
+        catch {
+            Write-Warning 'The interrupted capture record could not be saved.'
+        }
+    }
+    throw $captureError
 }
 finally {
     $query.Dispose()

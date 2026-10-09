@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- Added a bounded, read-only validator for Issue #12 Phase B results. It binds
+  PresentMon/WPR quality records, Run and Artifact IDs, profile/CSV/ETL hashes,
+  WPR lifecycle and measured loss state, and QPC-to-UTC capture windows.
+  It cross-checks each sample QPC against elapsed/counter time, binds WPR
+  identity and quality to Run status, and records a unique `capture_id` for
+  every sampler invocation, including OFF. Reused capture/Run IDs are rejected;
+  older schema-v2 records without a capture ID remain readable but partial and
+  cannot count toward acceptance. Verified frame CSV data is cropped to the
+  PDH window from the same SHA-256-verified byte snapshot used for analysis;
+  skipped frame rows mark frame metrics partial and block frame comparisons,
+  and reused WPR/ETL identities across C runs invalidate every affected run.
+  Negative loss counters are invalid, and WPR lifecycle errors must agree
+  between the quality Artifact and Run diagnostics. Incomplete or
+  contradictory evidence retains reason-coded partial/unknown/invalid states.
+  ETL hashing is bounded per Run (1 GiB by default, 16 GiB maximum), so total
+  disk I/O scales with the number of submitted WPR runs. Short-lived
+  WPR-controller and TraceProcessing process CPU remain unmeasured. A fresh
+  independent review found no remaining blocker, major, or minor findings.
+  Linux validation: root suite 600 passed / 2 skipped, ETL/CLI suite 34 passed,
+  combined suite 634 passed / 2 skipped;
+  Windows package consistency, `compileall`, `git diff --check`, and current
+  Windows-host PowerShell syntax parsing passed. No real-game, WPR, or ETW
+  capture was run; Phase B remains gated on the active P0 and explicit approval.
+
 - Completed the approved Issue #12 Phase A benchmark preparation. The offline
   aggregator now reports p99.9 with the product percentile method and includes
   CPU Busy, GPU Busy, and GPU Wait metrics with source metadata; it emits

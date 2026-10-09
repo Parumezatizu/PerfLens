@@ -108,6 +108,7 @@ class WprCaptureQuality:
     lost_buffers_status: str = "unknown"
     start_confirmed: bool = True
     buffer_probe_elapsed_ms: float | None = None
+    qpc_frequency: int | None = None
 
 
 Runner = Callable[..., subprocess.CompletedProcess[str]]
@@ -1028,10 +1029,11 @@ class WprMemoryCollector:
             _SYSTEM_BUFFER_SIZE_KB * 1024 * _SYSTEM_BUFFER_COUNT,
             handle.start_elapsed_ms, stop_elapsed_ms,
             str(etl_path) if etl_path else None, etl_size_bytes, etl_sha256,
-            events_lost, events_lost_status, message, duration_ms, clock_anchors,
+            events_lost, events_lost_status, message, duration_ms,
+            tuple(dict.fromkeys((*handle.clock_anchors, *clock_anchors))),
             handle.wpr_version, handle.measured_buffer_memory_bytes,
             handle.buffer_memory_status, lost_buffers, lost_buffers_status,
-            handle.start_confirmed, handle.buffer_probe_elapsed_ms,
+            handle.start_confirmed, handle.buffer_probe_elapsed_ms, handle.qpc_frequency,
         )
 
 

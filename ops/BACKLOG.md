@@ -152,25 +152,38 @@ starting point when no human decision is required.
   existing ETW session was changed. Phase 3 Deep collection, redistribution,
   release, and existing ETW intervention are outside authorization. Design and
   evidence: [`ETL analysis integration`](../docs/ETL_ANALYSIS_INTEGRATION.md).
-- `REAL-E2E` **PHASE A PREPARATION COMPLETE; PHASE B NEEDS APPROVAL**
-  (GitHub #12, approved; keep Issue open) — Read-only ETW/WPR overhead audit,
-  Microsoft-source review, and the OFF / PresentMon-only / PresentMon+WPR
-  benchmark tooling are prepared. A Windows no-workload 30-second smoke
-  validated the read-only PDH sampler and aggregator: 30 samples, 0.981313–
-  1.014328-second intervals, 30.011481-second coverage, and 0.3125 CPU seconds
-  for the sampler process. No new game/WPR capture or live ETW query/change was
-  performed. Real-game CPU overhead, per-core saturation, frame-time
-  regression, and capture loss remain unmeasured. The run card now balances
-  three repetitions over the three run positions, records p99.9/CPU Busy/GPU
-  Busy/GPU Wait where available, and rejects interrupted runs. A final review
-  fix requires per-metric source columns and units to match before telemetry
-  deltas are emitted. Independent review found no preparation blocker/major;
-  one minor remains: WPR status/profile SHA are checked manually because the
-  aggregator does not validate them. WPR-controller and TraceProcessing CPU
-  attribution is still unavailable, so the prepared comparison is system-wide
-  only. The active P0 peer-attribution task remains unresolved; game title/scene/API/
-  anti-cheat details are also missing. Phase B remains gated on P0 resolution,
-  concrete run parameters, and separate explicit approval.
+- `REAL-E2E` **PHASE A PREPARATION AND DATA-QUALITY VALIDATOR COMPLETE; PHASE B GATED**
+  (GitHub #12, approved; keep Issue open) — The read-only ETW/WPR audit, OFF /
+  PresentMon-only / PresentMon+WPR run card, and evidence validator are ready.
+  The validator binds condition C to its Run Manifest, PresentMon status/CSV
+  hash, WPR quality record, ETL Artifact ID/size/SHA-256, checked-in profile
+  hash, successful WPR lifecycle/start confirmation, measured zero event and
+  buffer loss, and a WPR window covering the PDH sample window. QPC timestamps
+  are compared only through measured QPC-to-UTC anchors; the same bounded,
+  SHA-256-verified CSV byte snapshot feeds QPC scanning and frame analysis, and
+  verified frame CSVs are cropped to the PDH window. Any skipped frame row
+  marks frame metrics partial and blocks frame comparisons. Each sample output
+  has a unique `capture_id`,
+  including OFF; duplicate Run/capture IDs are rejected, while older schema-v2
+  records without the ID remain readable but partial and ineligible. Reused
+  WPR instance names, ETL Artifact IDs, or ETL hashes invalidate every C run
+  that shares them. Per-sample QPC/elapsed/interval agreement is validated.
+  Interrupted, partial, unknown, or invalid input cannot make the affected
+  comparison acceptance-eligible. Sampler/status/profile/CSV reads are bounded;
+  ETL hashing defaults to 1 GiB per Run and is capped at 16 GiB per Run, so
+  offline disk I/O grows with the number of submitted WPR runs. Independent
+  follow-up review found no blocker, major, or minor findings. Negative loss
+  counters are invalid; Run diagnostics and WPR quality must agree on lifecycle
+  errors. Linux validation: root suite 600 passed / 2 skipped, ETL/CLI suite 34
+  passed, combined suite 634 passed / 2 skipped. Windows package consistency,
+  `compileall`, and a current Windows-host PowerShell syntax parse passed. The
+  earlier Windows no-workload
+  sampler smoke is not a game-overhead measurement. Exact `wpr.exe` start/stop
+  and TraceProcessing process CPU remain unavailable; no system-wide delta is
+  used as a substitute. No new game/WPR capture or live ETW query/change was
+  performed. Game-time CPU, local saturation, frame regression, memory
+  pressure, and capture loss remain unmeasured. The active P0, game title/scene/
+  API/anti-cheat details, and separate explicit approval still gate Phase B.
 - `ETL-SCALE-001` **IN PROGRESS** (GitHub #17, approved; keep Issue open) —
   The compact CLI/product route now stores ready, schedule, and DPC rows in
   private bounded SQLite scratch, streams DPC hitch seeds during clustering,
@@ -263,7 +276,7 @@ Issue interrupted it.
 | #9 | P1, unapproved | `B-004`, partial/blocked |
 | #10 | P1, unapproved | `SESSION-AI-FAIL`; audit reference only, not yet approved |
 | #11 | P1, unapproved | `HISTORY-LIMIT`; audit reference only, not yet approved |
-| #12 | P1, approved | `REAL-E2E`; Phase A audit, Windows no-workload sampler smoke, benchmark/run-card preparation, and Linux validation complete; P0, game details, exact WPR/TraceProcessing process CPU accounting, and separate explicit approval gate Phase B |
+| #12 | P1, approved | `REAL-E2E`; Phase A audit/run card and bounded fail-closed data-quality validator complete; Linux gates 600/2, 34, combined 634/2; no new game/WPR run; active P0, game details, exact WPR/TraceProcessing process CPU, and separate explicit approval gate Phase B |
 | #13 | P1, unapproved | `TRACE-LICENSE` / B-003; human redistribution review remains required |
 | #14 | P2, unapproved | `PERF-CSV`; audit reference only, not yet approved |
 | #15 | P1, approved at receipt; now closed | `GITHUB-ISSUE-WORKFLOW-E2E-001`, completed as `bb9dd08` |

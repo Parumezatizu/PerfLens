@@ -26,6 +26,7 @@ from perflens.session import (
     SessionOrchestrator,
     _artifact_warnings,
     _diagnostic_warnings,
+    _wpr_quality_json,
 )
 from perflens.status_reader import StatusReader
 from perflens.etw_correlation import EtwExtractionResult
@@ -131,6 +132,24 @@ class FakeWprCollector:
                 ClockAnchor(30_100, 1_800_000_003_010_000_000, 100, "wpr_stop_completed"),
             ),
         )
+
+
+def test_incomplete_wpr_status_record_keeps_clock_frequency_and_start_evidence() -> None:
+    handle = FakeWprCollector().start("session-clock-metadata")
+
+    quality = _wpr_quality_json(None, handle, None)
+
+    assert quality is not None
+    assert quality["qpc_frequency"] == handle.qpc_frequency
+    assert quality["start_confirmed"] is True
+    assert quality["clock_anchors"] == [
+        {
+            "source_ticks": handle.clock_anchors[0].source_ticks,
+            "reference_ns": handle.clock_anchors[0].reference_ns,
+            "uncertainty_ns": handle.clock_anchors[0].uncertainty_ns,
+            "label": handle.clock_anchors[0].label,
+        }
+    ]
 
 
 def test_etw_loss_status_requires_both_measured_zero_counters(tmp_path: Path) -> None:

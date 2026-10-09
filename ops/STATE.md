@@ -10,6 +10,38 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+Latest checkpoint (2026-10-09): Implemented the approved Issue #12 Phase B
+data-quality validator from clean `master` at `033b1d6`; no existing P0 or ETW
+session was changed. It binds condition C to the exact Run Manifest,
+PresentMon status/CSV, WPR quality record, ETL Artifact and SHA-256, checked-in
+profile hash, WPR lifecycle/start confirmation, measured zero event/buffer
+loss, and a WPR window covering the PDH sample window. It cross-checks PDH QPC
+samples against elapsed/counter timing, uses only measured QPC-to-UTC anchors,
+and crops frame rows only after hash and time-window verification. A unique
+`capture_id` is generated for every sampler invocation, including OFF;
+duplicate Run/capture IDs are rejected, and old schema-v2 records without
+capture IDs remain readable but partial. The verified CSV byte snapshot is
+shared between QPC scanning and frame analysis; skipped rows block frame
+comparisons. Repeated WPR instance, ETL Artifact ID, or ETL hash across C runs
+invalidates every duplicate. Independent review found and reproduced bypasses
+for relabelled OFF samples, interrupted captures, partial frame rows, CSV
+replacement after hashing, and reused WPR evidence; regression tests now cover
+each. A fresh independent review found no remaining blocker, major, or minor
+finding. Follow-up hardening makes negative loss counters invalid and rejects
+WPR start/stop errors found only in Run diagnostics when they conflict with
+the WPR quality Artifact.
+
+Linux gates after the final code changes: root suite 600 passed / 2 skipped;
+ETL/CLI suite 34 passed; combined suite 634 passed / 2 skipped. Windows package
+consistency, `compileall`, `git diff --check`, and current Windows-host
+PowerShell parser validation passed. Exact process CPU for short-lived
+`wpr.exe` start/stop and TraceProcessing remains unavailable; no system-wide
+difference is substituted. No game, PresentMon, WPR, or ETW session was
+started. Issue #12 remains open and Phase B remains gated on the active P0,
+concrete game parameters, and separate explicit approval. ETL hash limits are
+per Run rather than cumulative, so offline disk I/O grows with the submitted
+WPR run set; the default is 1 GiB per run, capped at 16 GiB per run.
+
 Latest checkpoint (2026-10-09 00:55 UTC / 09:55 JST): Continued the approved
 Issue #12 Phase A preparation from clean `master` at `47ad6e4`; the active P0
 ETW peer-attribution work was left untouched. The run card now has a balanced

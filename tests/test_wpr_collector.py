@@ -6,7 +6,7 @@ from pathlib import Path
 import time
 
 from perflens.clock_sync import ClockAnchor
-from perflens.wpr_collector import WprMemoryCollector, _parse_trace_stat
+from perflens.wpr_collector import WprCaptureHandle, WprMemoryCollector, _parse_trace_stat
 from perflens.wpr_ownership import (
     ProcessCreationIdentity,
     ProcessProbe,
@@ -154,6 +154,26 @@ def test_xperf_trace_statistics_parse_total_loss_counts() -> None:
 
     assert _parse_trace_stat(stats, "Events") == 0
     assert _parse_trace_stat(stats, "Buffers") == 0
+
+
+def test_wpr_quality_preserves_qpc_frequency_and_both_capture_boundary_anchors(tmp_path: Path) -> None:
+    profile = tmp_path / "StutterLight.wprp"
+    requested = ClockAnchor(10, 1_800_000_000_000_000_000, 100, "wpr_start_requested")
+    started = ClockAnchor(20, 1_800_000_000_000_000_100, 100, "wpr_started")
+    stop_requested = ClockAnchor(120, 1_800_000_000_000_001_100, 100, "wpr_stop_requested")
+    stop_completed = ClockAnchor(130, 1_800_000_000_000_001_200, 100, "wpr_stop_completed")
+    handle = WprCaptureHandle(
+        "PerfLens-test", profile, "a" * 64, True, "started", None,
+        requested.reference_ns, 1.0, 10_000_000, (requested, started),
+    )
+
+    quality = WprMemoryCollector._quality(
+        handle, status="stopped", stopped=True,
+        clock_anchors=(stop_requested, stop_completed),
+    )
+
+    assert quality.qpc_frequency == 10_000_000
+    assert quality.clock_anchors == (requested, started, stop_requested, stop_completed)
 
 
 def test_wpr_quality_uses_optional_xperf_trace_stats(tmp_path: Path, monkeypatch) -> None:

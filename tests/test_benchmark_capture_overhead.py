@@ -268,11 +268,13 @@ def test_complete_pairs_surface_one_core_equivalent_signal_without_calling_it_a_
 
     result = analyze_runs(documents)
 
-    assert result["acceptance_readiness"]["complete_three_condition_pairs"] == 1
-    assert result["acceptance_readiness"]["median_paired_presentmon_minus_off_core_equivalent"] == pytest.approx(0.4)
-    assert result["acceptance_readiness"]["median_paired_presentmon_wpr_minus_presentmon_core_equivalent"] == pytest.approx(0.5)
-    assert result["acceptance_readiness"]["median_paired_presentmon_minus_off_core_equivalent_at_or_above_one"] is False
-    assert result["acceptance_readiness"]["median_paired_presentmon_wpr_minus_presentmon_core_equivalent_at_or_above_one"] is False
+    assert result["acceptance_readiness"]["observed_complete_three_condition_pairs"] == 1
+    assert result["acceptance_readiness"]["complete_three_condition_pairs"] == 0
+    assert result["acceptance_readiness"]["median_paired_presentmon_minus_off_core_equivalent"] is None
+    assert result["acceptance_readiness"]["median_paired_presentmon_wpr_minus_presentmon_core_equivalent"] is None
+    assert result["paired_system_core_equivalent_deltas"][0]["presentmon_minus_off_core_equivalent"] == pytest.approx(0.4)
+    assert result["paired_system_core_equivalent_deltas"][0]["presentmon_wpr_minus_presentmon_core_equivalent"] == pytest.approx(0.5)
+    assert result["paired_system_core_equivalent_deltas"][0]["acceptance_eligible"] is False
     assert result["acceptance_readiness"]["pass_fail_decision"] == "not_made_by_this_aggregator"
     assert result["acceptance_readiness"]["real_game_measurement_verified"] is False
 
@@ -287,9 +289,10 @@ def test_pairing_keeps_replicates_independent() -> None:
 
     result = analyze_runs(documents)
 
-    assert result["acceptance_readiness"]["complete_three_condition_pairs"] == 2
+    assert result["acceptance_readiness"]["observed_complete_three_condition_pairs"] == 2
+    assert result["acceptance_readiness"]["complete_three_condition_pairs"] == 0
     assert {item["replicate"] for item in result["paired_system_core_equivalent_deltas"]} == {1, 2}
-    assert result["acceptance_readiness"]["all_paired_measurement_windows_within_one_second_of_requested_duration"] is True
+    assert result["acceptance_readiness"]["all_paired_measurement_windows_within_one_second_of_requested_duration"] is False
 
 
 def test_incomplete_or_mismatched_windows_are_not_ready() -> None:
@@ -321,10 +324,11 @@ def test_one_large_pair_cpu_delta_is_not_hidden_by_the_median() -> None:
             ))
 
     readiness = analyze_runs(documents)["acceptance_readiness"]
-    assert readiness["median_paired_presentmon_wpr_minus_presentmon_core_equivalent"] == pytest.approx(0.1)
-    assert readiness["max_paired_presentmon_wpr_minus_presentmon_core_equivalent"] == pytest.approx(1.6)
-    assert readiness["any_paired_presentmon_wpr_added_core_equivalent_at_or_above_one"] is True
-    assert readiness["median_paired_presentmon_wpr_minus_presentmon_core_equivalent_at_or_above_one"] is False
+    assert readiness["median_paired_presentmon_wpr_minus_presentmon_core_equivalent"] is None
+    assert readiness["max_paired_presentmon_wpr_minus_presentmon_core_equivalent"] is None
+    assert readiness["any_paired_presentmon_wpr_added_core_equivalent_at_or_above_one"] is None
+    observed = analyze_runs(documents)["paired_system_core_equivalent_deltas"]
+    assert max(item["presentmon_wpr_minus_presentmon_core_equivalent"] for item in observed) == pytest.approx(1.6)
 
 
 def test_rejects_nonmonotonic_sample_times_and_aggregate_total_counter(tmp_path: Path) -> None:
@@ -376,9 +380,24 @@ def test_frame_csv_reuses_product_analysis_and_preserves_semantics(tmp_path: Pat
     assert frame_metrics["percentile_method"] == "linear_interpolation_(n-1)*q"
     assert frame_metrics["frame_time_source_unit"] == "milliseconds"
     assert frame_metrics["frame_time_semantics"] == "present_interval"
-    assert frame_metrics["sampling_window_alignment"] == "not_verified"
+    assert frame_metrics["sampling_window_alignment"] == "unknown"
+    assert frame_metrics["comparison_eligible"] is False
     assert frame_metrics["frame_capture_elapsed_seconds"] == {"min": 0.0, "max": 0.06}
     assert str(csv_path) not in str(result)
+
+
+def test_empty_frame_csv_is_reported_invalid_without_aborting_summary(tmp_path: Path) -> None:
+    csv_path = tmp_path / "empty.csv"
+    csv_path.write_text("MsBetweenPresents,CPUStartQPC,ProcessID\n", encoding="utf-8")
+
+    result = analyze_runs(
+        [_run("presentmon_only", 10.0)],
+        {("scene-a", 1, "presentmon_only"): csv_path},
+    )
+
+    assert result["runs"][0]["frame_metrics"]["status"] == "invalid"
+    assert result["runs"][0]["frame_metrics"]["reason_codes"] == ["frame_csv_analysis_failed"]
+    assert result["runs"][0]["frame_metrics"]["comparison_eligible"] is False
 
 
 def test_frame_metrics_include_cpu_gpu_busy_and_paired_wpr_delta(tmp_path: Path) -> None:
@@ -407,9 +426,11 @@ def test_frame_metrics_include_cpu_gpu_busy_and_paired_wpr_delta(tmp_path: Path)
     assert pm_frame["gpu_busy_source_columns"] == ["MsGPUBusy"]
     assert paired["frame_sources_match"] is True
     assert paired["sampling_window_alignment_verified"] is False
-    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] == pytest.approx(2.0)
-    assert paired["deltas"]["p99_9_frame_time_ms_wpr_minus_presentmon"] == pytest.approx(2.0)
-    assert "manual_window_review" in paired["comparability_status"]
+    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] is None
+    assert paired["deltas"]["p99_9_frame_time_ms_wpr_minus_presentmon"] is None
+    assert paired["deltas"]["cpu_busy_average_ms_wpr_minus_presentmon"] is None
+    assert paired["deltas"]["gpu_busy_average_ms_wpr_minus_presentmon"] is None
+    assert paired["comparability_status"] == "capture_or_artifact_quality_not_valid"
 
 
 def test_frame_pair_does_not_publish_deltas_when_semantics_differ(tmp_path: Path) -> None:
@@ -438,10 +459,10 @@ def test_frame_pair_requires_matching_source_for_each_telemetry_delta(tmp_path: 
     presentmon_path = tmp_path / "pm.csv"
     wpr_path = tmp_path / "wpr.csv"
     presentmon_path.write_text(
-        "MsBetweenPresents,TimeInSeconds,MsCPUBusy\n16,0,4\n17,0.016,5\n", encoding="utf-8"
+        "MsBetweenPresents,TimeInSeconds,MsCPUBusy,MsGPUBusy\n16,0,4,8\n17,0.016,5,9\n", encoding="utf-8"
     )
     wpr_path.write_text(
-        "MsBetweenPresents,TimeInSeconds,CPUBusy\n16,0,6\n17,0.016,7\n", encoding="utf-8"
+        "MsBetweenPresents,TimeInSeconds,CPUBusy,GPUBusy\n16,0,6,10\n17,0.016,7,11\n", encoding="utf-8"
     )
     result = analyze_runs(
         [_run("presentmon_only", 10.0), _run("presentmon_wpr", 10.0)],
@@ -455,8 +476,10 @@ def test_frame_pair_requires_matching_source_for_each_telemetry_delta(tmp_path: 
     assert paired["frame_sources_match"] is True
     assert paired["metric_sources_match"]["cpu_busy_average_ms"] is False
     assert paired["deltas"]["cpu_busy_average_ms_wpr_minus_presentmon"] is None
-    assert paired["metric_sources_match"]["p99_frame_time_ms"] is True
-    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] is not None
+    assert paired["metric_sources_match"]["gpu_busy_average_ms"] is False
+    assert paired["deltas"]["gpu_busy_average_ms_wpr_minus_presentmon"] is None
+    assert paired["metric_sources_match"]["p99_frame_time_ms"] is False
+    assert paired["deltas"]["p99_frame_time_ms_wpr_minus_presentmon"] is None
 
 
 def test_frame_csv_requires_a_valid_pair_and_replicate() -> None:
@@ -482,6 +505,51 @@ def test_one_csv_cannot_be_reused_for_multiple_condition_runs(tmp_path: Path) ->
             ("scene-a", 1, "measurement_off"): csv_path,
             ("scene-a", 1, "presentmon_only"): csv_path,
         })
+
+
+def test_analyzer_rejects_reused_run_id_across_capture_documents() -> None:
+    measurement_off = _run("measurement_off", 10.0)
+    presentmon = _run("presentmon_only", 10.0)
+    measurement_off["run_id"] = "reused-run"
+    presentmon["run_id"] = "reused-run"
+
+    with pytest.raises(ValueError, match="Run ID cannot be reused"):
+        analyze_runs([measurement_off, presentmon])
+
+
+def test_analyzer_caps_input_run_count_before_processing_documents() -> None:
+    from tools.benchmark_capture_overhead import MAX_INPUT_RUNS
+
+    with pytest.raises(ValueError, match="at most .* input runs"):
+        analyze_runs([{}] * (MAX_INPUT_RUNS + 1))
+
+
+def test_analyzer_rejects_reused_capture_id_when_off_capture_is_relabelled() -> None:
+    import copy
+
+    first = _run("measurement_off", 10.0, pair_id="scene-a", replicate=1)
+    first["capture_id"] = "a" * 32
+    second = copy.deepcopy(first)
+    second["pair_id"] = "scene-b"
+    second["replicate"] = 2
+
+    with pytest.raises(ValueError, match="capture ID cannot be reused"):
+        analyze_runs([first, second])
+
+
+def test_legacy_schema_two_without_capture_id_loads_but_is_not_acceptance_ready(tmp_path: Path) -> None:
+    import json
+
+    document = _run("measurement_off", 10.0)
+    document.update({"schema_version": 2, "capture_status": "complete", "sample_count": 3})
+    input_path = tmp_path / "legacy-schema-two.json"
+    input_path.write_text(json.dumps(document), encoding="utf-8")
+
+    loaded = load_run(input_path)
+    result = analyze_runs([loaded])
+
+    assert result["runs"][0]["quality"]["capture_identity"]["status"] == "partial"
+    assert result["acceptance_readiness"]["complete_three_condition_pairs"] == 0
 
 
 def test_incomplete_event_loss_values_are_labeled_partial_or_unavailable() -> None:

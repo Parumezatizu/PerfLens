@@ -160,13 +160,16 @@ averages when those columns exist in the source CSV. It preserves the source
 column names and units; a missing metric remains null. It emits paired
 PresentMon-only → PresentMon+WPR frame-metric differences only when the two
 files have matching frame-time column, unit, semantics, and timestamp
-reference. These differences are descriptive: the tool does not crop CSV rows
-to the one-minute PDH window, so matching metadata does not establish matching
-measurement windows or prove a WPR effect. OFF-to-PresentMon frame comparison
-stays unavailable unless a game-native source has verified matching semantics.
-Each CPU/GPU Busy or GPU Wait difference is separately emitted only if that
-metric's source column and unit match between files; frame-time comparability
-does not imply telemetry-column comparability.
+reference. The analyzer verifies artifact identity and maps both PDH and
+PresentMon QPC timestamps to UTC using their measured clock anchors. It crops
+frame rows to the PDH window only when the CSV covers the whole window within
+the measured clock uncertainty. Missing anchors, partial coverage, or a
+different CSV hash leaves the comparison partial/unknown and prevents an
+acceptance-eligible delta. Matching game scene and route still require human
+review. OFF-to-PresentMon frame comparison stays unavailable unless a
+game-native source has verified matching semantics. Each CPU/GPU Busy or GPU
+Wait difference requires the same source column and unit and the same verified
+window; a metric-source match alone is insufficient.
 
 ## Phase B run card (prepared; not authorized to execute)
 
@@ -209,24 +212,29 @@ Condition ownership and outputs:
 - **PresentMon+WPR:** use the same PresentMon setup and the existing
   `StutterLight` Memory profile unchanged. Only the PerfLens-created WPR
   instance may be stopped. The sampler watches the same persistent PIDs and
-  records system/per-logical-processor counters. Do not query or touch other
-  ETW loggers. The aggregator does not enforce WPR quality or profile identity;
-  check the saved run metadata against this rule before including a C run.
-  Count this as a valid C run only when saved `wpr_quality` says
-  `started=true`, `stopped=true`, status is `stopped` or
-  `stopped_after_retry`, `start_confirmed=true`, and the saved profile SHA-256
-  matches this checked-in profile. Preserve the ETL SHA-256 and loss status.
-  If these checks fail, classify the run as incomplete; do not relabel it as a
-  successful PresentMon+WPR condition.
+  records system/per-logical-processor counters. Pass the exact Run ID from the
+  saved Run Manifest to the sampler. Every sampler invocation creates a unique
+  `capture_id`, including OFF runs that have no PresentMon Run ID; keep each
+  output file with that ID and never reuse a capture across pair/replicate
+  labels. The aggregator rejects duplicate IDs. Older schema-v2 samples without
+  a capture ID remain readable but are partial and cannot count toward
+  acceptance. Do not query or touch other ETW loggers.
+  The offline validator enforces the Run/Artifact association, WPR start and
+  stop state, `start_confirmed`, the checked-in profile SHA-256, ETL Artifact
+  ID/size/SHA-256, and verified zero event and buffer loss. It also requires
+  the owned WPR window to cover the PDH window. Any confirmed failure is
+  `invalid`; missing/unverified evidence remains `partial` or `unknown` and
+  cannot make the C run acceptance-eligible.
 - Record ETW loss from the stopped owned ETL's saved WPR trace statistics and
   PresentMon's saved quality/log output. The current PDH sampler deliberately
-  does not query ETW. Include `EventsLost`, `LogBuffersLost`, and
-  `RealTimeBuffersLost` when available, each as a session-level counter; do not
-  claim provider/event attribution from logger totals. The aggregator accepts
-  loss before/after values in its run document. Record a before value only from
-  an actual start snapshot; if only a stopped-session total is available, keep
-  the before/delta unavailable and mark the result partial instead of assuming
-  a zero baseline.
+  does not query ETW. The WPR quality record stores aggregate lost-event and
+  lost-buffer totals from `xperf -a tracestats` (or the WPR CLI event total).
+  It does not store separate `LogBuffersLost` and `RealTimeBuffersLost`
+  counters or identify the logger/provider/event responsible. The aggregator
+  accepts before/after session counters when they are actually measured.
+  Record a before value only from an actual start snapshot; if only a
+  stopped-session total is available, keep the before/delta unavailable and
+  mark the result partial instead of assuming a zero baseline.
 - Capture start, stop request, WPR stop/flush completion, and offline
   TraceProcessing/export as separate timestamps. The one-second observer can
   sample the game and long-lived tool processes but can miss short-lived
@@ -261,17 +269,19 @@ sampling cannot see sub-second peaks; p99.9 is a tail metric and is exploratory
 with only three runs.
 
 Proposed stop/review gates for user review before any later run. The sampler
-buffers the whole one-minute window and writes only at the end, so counter
-thresholds are post-run hold/review gates, not live automatic aborts. During a
+buffers the whole one-minute window and writes after completion or saves an
+interrupted record, so counter thresholds are post-run hold/review gates, not
+live automatic aborts. During a
 run, the operator can immediately press PerfLens Stop for visible severe
 stutter, a crash, loss of focus/control, thermal/power warning, or an OS
 resource warning; let the application stop only its own WPR instance and
 preserve any partial status. Do not issue an unscoped WPR stop. If the capture
 or sampler stops before the planned window ends, mark that run invalid and
-exclude its sampler JSON and frame CSV from aggregation: the sampler persists
-only on normal completion, and any later samples would cover a different
-condition after the capture stopped. Mark its three-condition block incomplete
-and do not treat the remaining files as a complete pair.
+exclude it from acceptance: after at least two PDH samples the sampler saves
+an explicit `capture_status=interrupted` record, while an earlier failure
+leaves no usable sampler JSON. Any later samples would cover a different
+condition after the capture stopped. Mark its three-condition block
+incomplete and do not treat the remaining files as a complete pair.
 
 - After each owned WPR stop, if any event/buffer-loss counter increased, mark
   that run incomplete and hold before starting another WPR run. The observer
@@ -361,10 +371,12 @@ the required pre-stutter evidence and loss quality.
 `tools/windows_e2e/sample_capture_overhead.ps1` is a read-only observer. It
 uses one persistent PDH query with English counter names, samples the above
 system/per-CPU metrics, samples only explicitly supplied process IDs plus the
-sampler itself, buffers samples in memory, and writes JSON only after the
-window. It checks output-path existence and write access before asking the
-operator to start the timed window, then creates the final file with
-`CreateNew` to reject a concurrent-path race. Process counter polling is
+sampler itself, and buffers samples in memory. On normal completion it writes
+a complete JSON record; on failure after two or more samples it atomically
+writes an interrupted JSON record and exits unsuccessfully. It checks
+output-path existence and write access before asking the operator to start the
+timed window, then atomically moves a unique temporary file into the final
+path to reject partial writes and concurrent-path races. Process counter polling is
 bounded to 16 supplied PIDs; the requested set and per-sample missing
 observations are preserved. It never invokes WPR, starts/stops ETW, queries
 logger state, or changes system settings. PDH collection timestamps are at
@@ -381,11 +393,25 @@ Reported process memory values are maxima among the samples, not instantaneous
 peaks.
 
 `tools/benchmark_capture_overhead.py` validates and summarizes saved sampler
-JSON. It detects a one-logical-CPU-equivalent signal, local high-utilization
-runs, per-condition medians, and paired system CPU deltas. It can analyze
-frame-time CSVs through the existing PerfLens parser. It never starts a capture
-and never makes a pass/fail decision. It reports missing evidence explicitly
-and excludes input file paths from its JSON result.
+JSON. With `--artifact-root`, it validates the selected Run Manifest, status
+and WPR quality Artifacts, Raw CSV and ETL hashes, profile identity, and QPC to
+UTC window coverage. Artifact file sizes are bounded; the default ETL hash cap
+is 1 GiB, with an explicit configurable ceiling of 16 GiB. Files above the
+selected cap are `partial`, never silently trusted. It detects a
+one-logical-CPU-equivalent signal, local high-utilization runs,
+per-condition medians, and paired system CPU deltas. It crops frame-time CSVs
+only when their Raw Artifact hash and UTC-aligned PDH window validate. When
+alignment is unavailable, per-run values remain descriptive and deltas are
+withheld. The QPC scan and frame analysis consume the same bounded,
+SHA-256-verified CSV byte snapshot, so a later change to the supplied path
+cannot change the analyzed rows. Any skipped frame row keeps metrics
+descriptive and blocks paired frame deltas. Repeated WPR instance names, ETL
+Artifact IDs, or ETL hashes across condition-C runs invalidate every run
+sharing that evidence. A skipped row marks frame metrics `partial` while
+preserving the independently measured window-alignment status. The analyzer
+never starts a capture and never makes a pass/fail decision. It reports reason
+codes and quality/comparability separately, and excludes input file paths from
+its JSON result.
 
 Example after a future approved capture (not a command to run now):
 
@@ -393,46 +419,105 @@ Example after a future approved capture (not a command to run now):
 .\tools\windows_e2e\sample_capture_overhead.ps1 `
   -Condition presentmon_wpr -PairId scene-a -Replicate 1 -RunOrder 3 `
   -DurationSeconds 60 -SampleIntervalMilliseconds 1000 `
-  -ProcessId 1234,2345 -OutputFile .\results\scene-a-r1-wpr.json
+  -RunId legacy:SESSION_ID -ProcessId 1234,2345 `
+  -OutputFile .\results\scene-a-r1-wpr.json
 ```
 
-```bash
-.venv/bin/python tools/benchmark_capture_overhead.py \
-  --input run-off.json --input run-presentmon.json --input run-wpr.json \
-  --frame-csv scene-a:1:presentmon_wpr=frames-wpr.csv --output summary.json
+```powershell
+.venv\Scripts\python.exe tools\benchmark_capture_overhead.py `
+  --input run-off.json --input run-presentmon.json --input run-wpr.json `
+  --artifact-root "$env:LOCALAPPDATA\PerfLens\platform" `
+  --frame-csv scene-a:1:presentmon_only=frames-presentmon.csv `
+  --frame-csv scene-a:1:presentmon_wpr=frames-wpr.csv `
+  --output summary.json
 ```
 
 `--frame-csv` keys include the condition because one PresentMon capture cannot
 stand in for the OFF or another condition. A CSV may be mapped to only one run.
-The analyzer reports timestamps and frame-time semantics but uses every
-accepted row in that file; it does not crop to or prove alignment with the
-system sample window. The summary keeps that alignment as unverified and
-requires a human source/window review before comparing p99 or 1% Low.
+The validator verifies the CSV SHA-256 against the selected Run Manifest and
+requires QPC timestamps plus valid sampler and PresentMon QPC-to-UTC anchors.
+It records the PDH window, CSV start/stop offsets, clock uncertainty, total
+rows, and rows inside the PDH window. It returns unknown status/reasons in
+`frame_window_alignment` when the clocks cannot be joined. Relative seconds,
+QPC ticks, and UTC are never compared by numeric similarity. Only fully
+covered, verified windows feed acceptance-eligible frame and CPU/GPU telemetry
+deltas; partial or unknown values remain descriptive.
 
-The sampler outputs session loss as `not_collected_by_sampler`. A future
-approved run must attach saved WPR/PresentMon loss counters without using this
-tool to query or alter live ETW sessions. Keep raw files local and redact
-account names, absolute paths, and sensitive process details before sharing.
+Each sampler document also carries a random per-invocation `capture_id`. The
+aggregator rejects reuse of either a Run ID or capture ID across input runs,
+and a missing or invalid capture ID prevents that run from becoming
+acceptance-eligible. This covers OFF runs, which intentionally have no
+PresentMon Run ID, and prevents one valid OFF sample from being relabelled as
+several independent repetitions.
+
+The sampler outputs session loss as `not_collected_by_sampler`. The validator
+reads zero-loss evidence only from the saved WPR quality Artifact and does not
+query or alter live ETW sessions. Aggregate lost-event and lost-buffer totals
+and their measurement statuses must be present and verified as zero for C to
+be valid. These are not separately attributed `LogBuffersLost` or
+`RealTimeBuffersLost` counters. Provider/event attribution remains unavailable
+from these session totals. Keep raw files local and redact account names,
+absolute paths, and sensitive process details before sharing.
 
 ## Phase status and next gate
 
-Read-only source/profile review, saved-evidence review, and benchmark
-preparation are complete for #12 Phase A. Windows accepted the PowerShell
-syntax, repeated C# type registration, PDH baseline/collection, and a full
-30-second sampler smoke run at a one-second plan: 30 PDH samples had observed
-intervals of 0.981313–1.014328 seconds and covered 30.011481 seconds (0.011481
-seconds overrun). The PowerShell sampler process used 0.3125 CPU seconds over
-about 30 seconds, roughly 0.0104 logical-CPU equivalents for the observer
-itself. The offline aggregator accepted the JSON. This was one no-workload
-observer smoke, with no game, PresentMon, WPR, or ETW query; it does not measure
-capture overhead. Linux validation passed: 535 tests passed, 2 skipped;
-Windows package consistency, `compileall`, and `git diff --check` passed. No
-new real-game or WPR capture has been run, and no live ETW session was queried
-or changed. No game-time CPU, frame-time, memory, or event-loss result is
-claimed.
-Before a real-game plus WPR run, the user must approve the concrete title/scene,
-three conditions, repeat count, sample window, tool observers, and stop
-criteria. The present defaults do not authorize that run.
+Phase A audit and run-card preparation remain complete. The measurement
+aggregator now also validates saved evidence before it can mark a pair eligible
+for acceptance. For condition C it checks the selected Run and status
+Artifacts, PresentMon return/termination state, CSV Artifact identity and
+SHA-256, WPR start/stop and `start_confirmed`, the checked-in profile name and
+SHA-256, ETL size/SHA-256 against its Run Artifact, and measured zero event and
+buffer loss. It requires the owned WPR window to cover the full PDH window.
+Missing evidence is `partial` or `unknown`; explicit contradictions are
+`invalid`. Only fully verified runs feed acceptance-eligible comparisons. An
+otherwise valid time window does not override capture interruption or skipped
+CSV rows; those runs may retain descriptive metrics but cannot supply frame
+deltas. Condition-C evidence is unique across the submitted run set: duplicate
+WPR session identity, ETL Artifact ID, or ETL content hash makes every affected
+C run invalid.
+
+The sampler verifies every sample's QPC tick against its monotonic elapsed
+time and counter interval, and requires the sample sequence to end at the
+recorded measurement-window endpoint. The sampler and PresentMon clocks are
+joined only from multiple measured QPC-to-UTC anchors with recorded
+uncertainty. The validator records the UTC window, CSV offsets, clock
+uncertainty, row counts, and QPC crop. Frame metrics use rows inside the PDH
+window only when that mapping and the Raw CSV hash validate. Different time
+bases are never joined by comparing nearby numeric values. This verifies the
+data collection window; matching the game scene and route still requires
+operator review.
+
+The PDH sampler identifies observed processes by PID and process creation time,
+so it can calculate CPU time for supplied processes that remain alive across
+samples. It cannot reliably measure the short-lived `wpr.exe` start/stop
+processes or the later TraceProcessing process. No system-wide CPU delta is
+used to estimate those process times, and the WPR process CPU result remains
+unavailable until an exact process-time wrapper is designed and tested.
+
+The validator is offline and read-only. It bounds each sampler JSON to 64 MiB,
+all sampler JSON inputs together to 256 MiB and 60 runs, status/profile/CSV
+files to 4/4/64 MiB, and ETL hashing to 1 GiB per Run by default (16 GiB
+maximum per Run). The ETL cap is not cumulative across the maximum 60 submitted
+runs, so total disk I/O scales with the number and size of WPR captures; pass
+only the intended experiment set. It rejects malformed, changing, ambiguous,
+or mismatched evidence files and does not replay ETL data. Negative loss
+counters are invalid, and lifecycle errors must match between the WPR quality
+Artifact and Run diagnostics. WPR quality must bind to the same `PerfLens-...`
+instance and matching lifecycle/profile/ETL/loss/clock fields in the Run
+status diagnostics; absent binding evidence is partial and a mismatch is
+invalid. Linux quality gates passed: `pytest -q tests` 600 passed / 2 skipped,
+`pytest -q tools/wpr_etl/tests` 34 passed, and default `pytest -q` 634 passed /
+2 skipped. Windows package consistency and `compileall` passed, as did a
+PowerShell parser check of the current sampler source on the Windows host. No
+game, PresentMon, WPR, or ETW session was started for this quality-validation
+work. The earlier no-workload
+30-second sampler smoke remains the only sampler runtime observation and does
+not measure game-time capture overhead. Game-time CPU, frame impact, memory
+pressure, and event loss remain unmeasured.
+
+The active P0 and missing game title/scene/API/anti-cheat details still block
+Phase B. A separate concrete approval is required before any real-game plus
+WPR run; this run card and validator do not authorize one.
 
 Official references:
 

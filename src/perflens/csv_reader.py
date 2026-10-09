@@ -139,9 +139,11 @@ class CsvReader:
         *,
         expected_process_id: int | None = None,
         qpc_frequency: int | None = None,
+        qpc_range_ticks: tuple[int, int] | None = None,
     ) -> CaptureData:
         self._validate_expected_process_id(expected_process_id)
         self._validate_qpc_frequency(qpc_frequency)
+        self._validate_qpc_range(qpc_range_ticks, qpc_frequency)
         try:
             source_path = Path(path).expanduser().resolve()
         except (OSError, RuntimeError, ValueError) as exc:
@@ -153,6 +155,7 @@ class CsvReader:
                     source_path=source_path,
                     expected_process_id=expected_process_id,
                     qpc_frequency=qpc_frequency,
+                    qpc_range_ticks=qpc_range_ticks,
                 )
         except (OSError, UnicodeError, csv.Error) as exc:
             raise CsvReadError(f"CSVを読み取れません: {source_path}: {exc}") from exc
@@ -164,6 +167,7 @@ class CsvReader:
         source_path: str | Path = "<stream>",
         expected_process_id: int | None = None,
         qpc_frequency: int | None = None,
+        qpc_range_ticks: tuple[int, int] | None = None,
     ) -> CaptureData:
         """Read one UTF-8-SIG CSV from a binary stream.
 
@@ -174,6 +178,7 @@ class CsvReader:
 
         self._validate_expected_process_id(expected_process_id)
         self._validate_qpc_frequency(qpc_frequency)
+        self._validate_qpc_range(qpc_range_ticks, qpc_frequency)
         try:
             display_path = Path(source_path)
         except (TypeError, ValueError) as exc:
@@ -181,7 +186,9 @@ class CsvReader:
         try:
             with io.TextIOWrapper(stream, encoding="utf-8-sig", newline="") as text_stream:
                 reader = csv.DictReader(text_stream, strict=True)
-                return self._read_rows(display_path, reader, expected_process_id, qpc_frequency)
+                return self._read_rows(
+                    display_path, reader, expected_process_id, qpc_frequency, qpc_range_ticks
+                )
         except CsvReadError:
             raise
         except (OSError, UnicodeError, csv.Error, TypeError, ValueError) as exc:
@@ -203,12 +210,29 @@ class CsvReader:
         ):
             raise ValueError("qpc_frequencyは正の整数またはNoneである必要があります")
 
+    @staticmethod
+    def _validate_qpc_range(
+        qpc_range_ticks: tuple[int, int] | None, qpc_frequency: int | None
+    ) -> None:
+        if qpc_range_ticks is None:
+            return
+        if (
+            not isinstance(qpc_range_ticks, tuple)
+            or len(qpc_range_ticks) != 2
+            or any(isinstance(value, bool) or not isinstance(value, int) or value < 0 for value in qpc_range_ticks)
+            or qpc_range_ticks[0] >= qpc_range_ticks[1]
+        ):
+            raise ValueError("qpc_range_ticksは増加するQPC整数範囲である必要があります")
+        if qpc_frequency is None:
+            raise ValueError("QPC範囲の読み込みにはqpc_frequencyが必要です")
+
     def _read_rows(
         self,
         source_path: Path,
         reader: csv.DictReader,
         expected_process_id: int | None,
         qpc_frequency: int | None,
+        qpc_range_ticks: tuple[int, int] | None,
     ) -> CaptureData:
         fieldnames = reader.fieldnames
         if not fieldnames or not any(name.strip() for name in fieldnames):
@@ -228,6 +252,8 @@ class CsvReader:
         unit = _frame_time_unit(frame_column, self._ambiguous_frame_time_unit)
         time_column = _find_column(fieldnames, _ALIASES["time_seconds"])
         qpc_column = _find_column(fieldnames, ("CPUStartQPC",))
+        if qpc_range_ticks is not None and qpc_column is None:
+            raise CsvReadError("QPC範囲で切り出すにはCPUStartQPC列が必要です")
         uses_raw_qpc = time_column is None and qpc_frequency is not None and qpc_column is not None
         if uses_raw_qpc:
             time_column = qpc_column
@@ -338,6 +364,13 @@ class CsvReader:
                         f"CSVの{row_number}行目のProcessIDが計測対象PID"
                         f" {expected_process_id}と一致しません"
                     )
+            if qpc_range_ticks is not None:
+                raw_qpc = row.get(qpc_column) if qpc_column is not None else None
+                if not isinstance(raw_qpc, str) or re.fullmatch(r"[0-9]+", raw_qpc.strip()) is None:
+                    raise CsvReadError(f"CSVの{row_number}行目のCPUStartQPCが無効です")
+                qpc_value = int(raw_qpc.strip())
+                if not qpc_range_ticks[0] <= qpc_value <= qpc_range_ticks[1]:
+                    continue
             reason = _frame_reason(row.get(frame_column))
             if reason:
                 skipped += 1

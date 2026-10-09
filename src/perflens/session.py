@@ -1179,6 +1179,7 @@ def _wpr_quality_json(
             "lost_buffers": None,
             "lost_buffers_status": "unknown",
             "wpr_version": handle.wpr_version,
+            "qpc_frequency": handle.qpc_frequency,
             "start_elapsed_ms": handle.start_elapsed_ms,
             "stop_elapsed_ms": None,
             "etl_path": None,
@@ -1189,6 +1190,7 @@ def _wpr_quality_json(
             "message": handle.message,
             "capture_duration_ms": None,
             "clock_anchors": [asdict(anchor) for anchor in handle.clock_anchors],
+            "start_confirmed": handle.start_confirmed,
         }
     elif start_error:
         result = {"status": "start_failed", "started": False, "stopped": False, "message": start_error}

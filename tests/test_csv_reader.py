@@ -259,6 +259,32 @@ def test_raw_qpc_timestamps_use_the_explicit_frequency_when_available(tmp_path: 
     assert capture.quality.timestamp_imputed_count == 0
 
 
+def test_qpc_window_filters_rows_using_raw_cpu_start_qpc(tmp_path: Path) -> None:
+    path = tmp_path / "qpc-window.csv"
+    path.write_text(
+        "MsBetweenPresents,TimeInSeconds,CPUStartQPC,ProcessID\n"
+        "100,0.0,1000,7\n"
+        "10,0.1,1100,7\n"
+        "20,0.2,1200,7\n"
+        "200,0.3,1300,7\n",
+        encoding="utf-8",
+    )
+
+    capture = CsvReader().read(path, qpc_frequency=1000, qpc_range_ticks=(1100, 1200))
+
+    assert [sample.frame_time_ms for sample in capture.samples] == [10.0, 20.0]
+    assert capture.columns.time_reference == "capture_relative"
+
+
+def test_qpc_window_requires_qpc_column_and_valid_bounds(tmp_path: Path) -> None:
+    path = tmp_path / "relative-time.csv"
+    path.write_text("MsBetweenPresents,TimeInSeconds\n16,0\n", encoding="utf-8")
+    with pytest.raises(CsvReadError, match="CPUStartQPC"):
+        CsvReader().read(path, qpc_frequency=1000, qpc_range_ticks=(1, 2))
+    with pytest.raises(ValueError, match="QPC"):
+        CsvReader().read(path, qpc_frequency=1000, qpc_range_ticks=(2, 2))
+
+
 @pytest.mark.parametrize("timestamp_column", ["CPUStartTime", "CPUStartTimeInMs"])
 def test_true_v2_frame_schema_and_generic_frame_semantics(tmp_path: Path, timestamp_column: str) -> None:
     path = tmp_path / "v2.csv"
