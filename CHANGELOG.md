@@ -2,6 +2,28 @@
 
 ## Unreleased
 
+- Resumed P0 ETW peer attribution after local OS recovery. A fresh read-only
+  Windows query found WPR inactive and no wpr.exe, xperf.exe, trace_gate.exe,
+  or PresentMon-x64.exe process; the Intel PresentMon service, HWiNFO64, and
+  13 sshd processes (including the query's own two-process SSH chain) remain
+  present. A full logger inventory comparison shows the
+  same 42 logger identities and selected configuration fields at 11:51 and
+  12:06 UTC. DWM/RSX/HWiNFO64 share a broad DXGI level mask and rising
+  session-wide loss counters, while a narrower independent Discord DXGI
+  logger has no loss. This remains correlation only; the October 7 initiating
+  peer is unproven and the approved single-logger STOP remains unissued.
+  All 159 files covered by 35 available recovery manifests verify; no ETW
+  session or Windows process was changed.
+
+- Continued the ETW P0 recovery with a read-only Windows snapshot at 12:00 UTC.
+  WPR remains inactive; DWM-named, RSX, HWiNFO64, and PMService logger-wide
+  loss counters continue to rise without buffer-loss counts. The deltas remain
+  aggregate, and their approximately 561-second rate window is based on
+  wrapper timestamps rather than exact xperf read times. They do not identify
+  the October 7 provider/event or initiating peer. Preserved a failed UTF-8
+  output-decoding attempt separately from a successful byte-preserving retry;
+  no Windows process or session changed.
+
 - Reconciled the active ETW P0 after the local OS restart. `master` still
   matches `origin/master`, all 136 entries in 31 recovery manifests verify,
   and no P0 collector or analysis process resumed. A read-only Windows query

@@ -390,3 +390,136 @@ plus the two successful legacy sidecar checksums. No files were changed by the
 reviewer. The follow-up found no remaining blocker, major, or minor factual
 issue; its note to round the per-second values for the bounded interval was
 applied.
+
+## Recovery continuation — 2026-10-09 12:00 UTC / 21:00 JST
+
+After the forced local restart, the working tree and active investigation were
+rechecked before resuming. `git fetch origin` succeeded and `master` still
+matches `origin/master` at `73f91e9208165f84786c10c966f504c62725f571`. Tracked
+files are clean. Existing local recovery snapshots remain untracked and were
+preserved. The local process inventory contains existing Codex and SSH
+processes; no WPR, xperf, PresentMon CLI, `trace_gate`, or ETL-analysis worker
+was running. At intake, the previously active subagents had all completed.
+One independent read-only reviewer was started for this new snapshot and has
+no permission to query or change Windows.
+
+The first new Windows snapshot attempt created a unique local evidence
+directory, ran the read-only query, then failed while decoding SSH command
+output as UTF-8 (`UnicodeDecodeError` at byte 0x83). The failed attempt did
+not record which output stream raised the error and did not preserve the
+returned output; it is not evidence of an empty result. The attempt note and
+script were preserved and checksummed. A separately named byte-preserving retry
+completed successfully with SSH exit 0. Its query ran from
+`2026-10-09T12:00:45.923Z` to `12:00:47.420Z`; raw stdout/stderr bytes, a
+CP932-decoded view, script, context, and hashes are retained locally under
+`etw-attribution-20261007/recovery-live-check-retry-20261009T120046Z/`. The
+failed attempt is in
+`etw-attribution-20261007/recovery-live-check-20261009T120025Z/`.
+
+The successful retry reports WPR is not recording and Windows
+`LastBootUpTime=2026-10-01T12:00:18.335Z`. The filtered process query found
+`PresentMonService.exe` PID 4772 (Session 0), AMD Radeon's `PresentMon-x64.exe`
+PID 21524 (Session 3), and 13 `sshd.exe` processes. The corresponding
+`PresentMonSharedService` and `sshd` services were running. This particular
+process-name filter did not include HWiNFO, so it makes no assertion about the
+current HWiNFO process; its ETW logger was present in the selected logger
+inventory. No process, service, provider, ETW session, or policy was changed.
+
+The retry's xperf output listed the DWM-named logger (`0x29`),
+`RSXTraceSession` (`0x2e`), `HWiNFO64` (`0x28`), and `PMService` (`0x1d`).
+The preceding logger query printed `capture_utc=11:51:25.117889Z` immediately
+before invoking xperf. The retry wrapper ran from `12:00:45.923Z` through
+`12:00:47.420Z`, and invoked xperf within that window; the exact counter-read
+instants inside either xperf call were not separately recorded. The saved
+timestamps therefore describe an approximately 561-second observation
+window, not a precise elapsed interval.
+
+| Logger | Events Lost before → after | Delta | Approx. rate from wrapper timestamps | Buffer loss before → after | Free buffers before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DWM-named | 1,130,693,485 → 1,137,555,485 | 6,862,000 | 12,203–12,236/s | 0 → 0 | 256/256 → 256/256 |
+| RSXTraceSession | 34,523,168 → 41,382,465 | 6,859,297 | 12,199–12,231/s | 0 → 0 | 14/26 → 14/26 |
+| HWiNFO64 | 188,262,718 → 194,714,321 | 6,451,603 | 11,474–11,504/s | 0 → 0 | 254/256 → 250/256 |
+| PMService | 0 → 0 | 0 | 0/s | 0 → 0 | 256/256 → 256/256 |
+
+The displayed rates are estimates based on the recorded wrapper timestamps,
+not exact counter-read instants or strict rate bounds. The retry retained six
+selected logger blocks (the four above plus NT Kernel Logger and
+Eventlog-Security), not a complete inventory of the 42 loggers in the earlier
+full output. These values are session-wide counters, not a whole-machine sum
+or a count of unique events lost across sessions. The near-equal DWM/RSX
+increase and the smaller HWiNFO increase do not identify a provider, event,
+initiating logger, or the October 7 source of the PresentMon failure. The DWM
+logger had all 256 buffers free while its aggregate event-loss counter rose;
+that does not establish where the loss was charged. This current snapshot does
+not resolve the cause. The approved one-logger counterfactual STOP remains
+unperformed: the unsigned guard was previously blocked by Enterprise Code
+Integrity and an approved signed execution path remains unconfirmed. No
+alternate stop path or name-only STOP was attempted.
+
+Including the two new recovery directories, 33 available SHA-256 manifests
+cover 145 evidence files; all entries verify. Seven earlier intermediate
+attempt directories still have no directory-level manifest and remain
+distinguished as partial or failed attempts in the earlier checkpoint. The
+new snapshots are local-only and were not staged or pushed.
+
+## Recovery verification — 2026-10-09 12:09 UTC / 21:09 JST
+
+After restoring the session, I reconciled the working state before resuming
+the P0. The local Linux environment rebooted at about 09:14 UTC; the Windows
+host did not reboot and its latest `LastBootUpTime` remains October 1. At the
+start of recovery, `master` and `origin/master` both pointed to
+`73f91e9208165f84786c10c966f504c62725f571`. Four tracked documentation files
+already contained intentional recovery edits; the other recovery snapshots
+remain untracked and were not staged. The active Goal is still P0 ETW peer
+attribution. All listed subagents had completed, including the read-only
+review of the 12:00 snapshot. No local WPR, xperf, PresentMon CLI,
+`trace_gate`, or ETL-analysis task was running. Existing Codex and SSH
+connections were left untouched.
+
+A fresh read-only Windows status/process query ran at
+`2026-10-09T12:09:09.6129145Z` with SSH exit 0. WPR returned “not recording.”
+The host still reports its October 1 boot. The process inventory found the
+Intel `PresentMonSharedService` (`PresentMonService.exe`, PID 4772),
+`HWiNFO64.EXE` PID 40944, `RadeonSoftware.exe` PID 14272, and 13 `sshd.exe`
+processes, including the two-process SSH server chain created at
+12:09:09.111Z/12:09:09.285Z for this query. It found no `wpr.exe`, `xperf.exe`,
+`trace_gate.exe`, or `PresentMon-x64.exe` process at that instant; this is a
+point-in-time process query, not a statement about earlier lifetime. Intel's
+`PresentMonService.exe` and OpenSSH service were running. The raw output,
+CP932-decoded copy, script,
+context, and checksums are preserved under
+`etw-attribution-20261007/recovery-live-process-check-20261009T120909Z/`.
+No process, service, logger, provider, or policy was changed.
+
+I compared the saved full `xperf -loggers` inventories from 11:51 and 12:06
+without starting another trace or reading an ETL. Both contain the same 42
+logger names and IDs, with no changes in the compared buffer sizing, log mode,
+provider flags, flush timer, age limit, or filename fields. Five sessions had
+an increased session-wide `Events Lost` count: the DWM-named logger
+`20261005T150227Z_dwm.exe_b41992e7` +10,959,269, RSXTraceSession +10,956,316,
+HWiNFO64 +10,374,163, Steam Event Tracing +76, and
+Windows-Compat-Inventory-InstallMon +76. The comparison endpoints are wrapper
+timestamps, not exact counter-read times; these are counter deltas, not
+unique-event counts or per-provider loss attribution. The other three sessions
+with a nonzero current counter had no increase in this interval.
+
+At 12:06, the DWM-named, RSX, and HWiNFO64 sessions all listed the DXGI
+provider with keyword mask `0x8000000000000002` and level `0xff`, and all had
+large cumulative session-wide loss counters. `discord_game_perf` also listed
+DXGI, but with level `0x4`, `IndependentSession`, and zero loss. This is a
+current configuration/counter correlation only. It does not show that the
+same DXGI events were enabled, identify where a failed write occurred, or
+prove the October 7 initiating peer. The DWM logger remains a lead, not a
+causal finding. The exact-peer counterfactual is still blocked before STOP:
+Enterprise Code Integrity rejected the unsigned guard and no approved signed
+execution route has been confirmed. The user-approved one-logger STOP has not
+been issued; no alternate or name-only stop was attempted.
+
+The 12:09 process-check directory added seven manifest-covered files. Across
+the 35 available recovery manifests, all 159 entries now verify by SHA-256;
+the seven older partial/failed directories without directory manifests remain
+identified as such. The raw snapshots remain local-only. No ETL was replayed,
+no WPR/ETW session was started or changed, and no Windows security or service
+setting was changed. The independent review of the earlier checkpoint found
+no blocker or major issue and one minor correction about the first failed
+command's unspecified output stream; that wording is corrected above.

@@ -10,6 +10,45 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 recovery verification (read-only, 2026-10-09 12:09 UTC): local Linux
+execution environment restarted, while the Windows host still reports its
+October 1 boot. A fresh Windows query reports WPR not recording, Intel
+PresentMonSharedService PID 4772, HWiNFO64 PID 40944, RadeonSoftware PID
+14272, and 13 sshd processes (including the two-process SSH chain created for
+that query); no wpr.exe, xperf.exe, trace_gate.exe, or PresentMon-x64.exe
+process was found in that point-in-time query. The Intel PresentMon service
+remains running. Existing Codex/SSH sessions were preserved. A saved full
+xperf inventory diff compared 42 unchanged logger
+names/IDs and unchanged selected static fields between 11:51 and 12:06. DWM,
+RSX, and HWiNFO64 each enable DXGI at level 0xff and accumulated large
+session-wide losses; `discord_game_perf` enables DXGI at level 0x4 in an
+IndependentSession and has zero losses. Steam and Compat-Inventory counters
+each rose by 76. This is current correlation only, not event-level or
+October 7 causal attribution. The approved one-logger STOP remains unissued
+because the unsigned guard is blocked by Enterprise Code Integrity and no
+approved signing route is confirmed. All 159 entries in 35 available recovery
+manifests verify. No Windows process, service, session, provider, or policy
+changed. See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
+P0 resume continuation (read-only, 2026-10-09 12:00 UTC): after another
+`git fetch origin`, `master` and `origin/master` match at `73f91e9`; the tracked
+tree is clean and all prior untracked recovery evidence was preserved. A new
+Windows snapshot wrapper completed successfully after a first output-decoding
+failure was retained separately as inconclusive. The wrapper reports WPR
+not recording, Windows still booted since October 1, PresentMonSharedService
+PID 4772 running, AMD PresentMon PID 21524, and 13 sshd processes. DWM, RSX,
+HWiNFO64, and PMService loggers remain listed. Across the wrapper's
+approximately 561-second observation window, their session-wide Events Lost
+counters rose by 6,862,000 / 6,859,297 / 6,451,603 / 0, respectively. Exact
+xperf counter-read instants were not recorded, and buffer-loss counters stayed
+at zero. These current aggregate counters still do not identify an
+event/provider or the October 7 initiating peer. All 145 entries in 33
+available recovery manifests verify. No Windows process, ETW session, service,
+provider, or policy changed. The approved single-logger STOP remains
+incomplete because the unsigned guard is blocked by Enterprise Code Integrity
+and an approved signing path is unconfirmed.
+See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
 P0 resume reconciliation (read-only, 2026-10-09 11:51 UTC): the local Linux
 environment booted at 2026-10-09 18:14:53 JST; the Windows host still reports
 its October 1 boot. After fetching `origin`, `master` and `origin/master` both

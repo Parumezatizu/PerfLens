@@ -79,6 +79,28 @@ starting point when no human decision is required.
   or peer attribution. All 136 entries in the 31 recovery manifests verify.
   The approved guarded STOP remains unperformed because the unsigned helper is
   rejected by Enterprise Code Integrity.
+  A 12:00 UTC read-only Windows query after local recovery again reports WPR
+  inactive and the DWM-named/RSX/HWiNFO64/PMService loggers present. Over
+  approximately 561 seconds (exact xperf read times were not recorded) their
+  session-wide Events Lost counters rose by
+  6,862,000/6,859,297/6,451,603/0 with zero buffer-loss counters. This
+  confirms ongoing aggregate loss only; it does not attribute the October 7
+  missing DXGI events. The first query's UTF-8 decoding failed after the
+  command returned and is preserved as inconclusive; a separate CP932-aware,
+  byte-preserving retry succeeded. All 145 entries in 33 available recovery
+  manifests verify. Existing processes and ETW sessions were not changed.
+  A later full read-only xperf inventory comparison (11:51 vs 12:06 UTC) found
+  the same 42 logger names/IDs and no change in compared buffer-sizing, mode,
+  provider-mask, flush, age, or filename fields. DWM, RSX, and HWiNFO64 all
+  enable DXGI at level 0xff and show high session-wide cumulative loss;
+  Discord's DXGI level-0x4 IndependentSession shows zero loss. This is only a
+  current correlation, not per-provider attribution or proof of the October 7
+  peer. A 12:09 read-only process query found WPR inactive, Intel
+  PresentMonSharedService and HWiNFO64 running, 13 sshd processes, and no
+  wpr.exe/xperf.exe/trace_gate.exe/PresentMon-x64.exe process; the SSH count
+  includes the two-process chain created for that query. All 159 entries in 35
+  available recovery manifests verify; raw recovery snapshots remain local.
+  The approved guarded STOP is still unissued and P0 remains unresolved.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative
