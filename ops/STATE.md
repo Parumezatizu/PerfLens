@@ -10,6 +10,21 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 continuation (ETW controller API safety review at 2026-10-09 11:17 UTC /
+20:17 JST): Read the Microsoft `QueryAllTracesW`, `WNODE_HEADER`, and
+`ControlTraceW` documentation and the staged `trace_gate.cpp`. The API can
+enumerate a queryable logger's current `HistoricalContext` and target a
+handle-addressed query/STOP with that ID. Independent Luna review confirmed
+that this does not make GUID/configuration comparison and STOP atomic, does not
+document protection from ID reuse after logger recreation, and does not define
+nonzero ID plus name as a conjunctive check. This is an API capability, not a
+race-free substitute; the existing guard already stops by the pinned handle.
+No Windows/API execution, code, policy, process, or ETW session changed. Exact
+peer attribution still needs the approved Enterprise-signed guard execution;
+the approved single-logger STOP remains unperformed. `master` and
+`origin/master` were both `6ee7b15` before this documentation update. See the
+[`counterfactual API review`](investigations/etw-attribution-20261007/counterfactual/EXECUTION-BLOCK-20261008.md).
+
 Recovery checkpoint (2026-10-09 09:59 UTC / 18:59 JST): The local Linux
 execution environment booted at 09:14:53 UTC. A direct read-only WMI query at
 09:59 UTC confirmed the Windows host's `LastBootUpTime` is

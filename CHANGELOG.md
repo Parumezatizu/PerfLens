@@ -21,6 +21,16 @@
   reproduced the counts and found a residual “ordering calibration” phrase;
   that wording has been corrected. No blocker or major finding remains.
 
+- Reviewed Microsoft's `QueryAllTracesW`, `WNODE_HEADER`, and `ControlTraceW`
+  documentation for a safer way to stop the approved historical ETW logger.
+  Enumeration provides the current session handle and supports handle-addressed
+  control, but Microsoft documents no atomic identity-conditional STOP or
+  session-ID generation guarantee; the existing guard already uses the pinned
+  handle. Independent Luna review confirms this route does not remove the
+  check-to-STOP race. No Windows command, process, helper execution, policy, or
+  ETW session was changed. Exact-peer attribution remains blocked pending an
+  approved Enterprise-signed guard.
+
 - After local OS recovery, a read-only Windows snapshot confirmed WPR was not
   recording and found no WPR/xperf/PresentMon CLI/trace_gate process. The
   DWM-named, HWiNFO, and PMService loggers remained present; RSXTraceSession

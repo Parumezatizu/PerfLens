@@ -74,3 +74,27 @@ Enterprise signing path. A route that stops by logger name without session GUID
 verification requires a separately reviewed design and the user's approval.
 Do not relax or bypass the device's Code Integrity policy as part of this
 experiment.
+
+## Handle-addressed STOP API review — 2026-10-09
+
+Microsoft's [`QueryAllTracesW`](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-queryalltracesw)
+can enumerate properties for sessions the caller may query (but not private
+logger sessions). Its example reports `Wnode.HistoricalContext` as the session
+ID; Microsoft's [`WNODE_HEADER` reference](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wmistr/ns-wmistr-_wnode_header)
+defines that member as the event-tracing session handle. [`ControlTraceW`](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-controltracew)
+accepts a `CONTROLTRACE_ID` and permits a null instance name when a valid
+nonzero handle is supplied. Therefore the enumerated handle can be used for a
+handle-addressed query/STOP, but it is not an atomic identity guarantee.
+
+Independent Luna review confirmed that Microsoft does not document a
+conditional compare-and-stop operation, an ID-generation guarantee against
+reuse after session termination, or that passing both a nonzero ID and a name
+requires them to match. This is an inference about the documented race boundary,
+not evidence that ID reuse occurred. The existing guard already re-queries the
+name, validates the GUID/handle/mode/zero consumers, while the runner checks
+stable configuration, then issues STOP by the pinned handle; switching
+discovery to `QueryAllTracesW` would not remove the check-to-STOP race. The
+already approved experiment remains bounded
+best-effort handle targeting, subject to its recorded race limitation, and the
+unsigned helper remains blocked by Enterprise Code Integrity. No source,
+signature, policy, process, or ETW session was changed during this review.

@@ -43,6 +43,11 @@ starting point when no human decision is required.
   local script; no persistent policy is changed and Code Integrity still
   blocks the unsigned native helper. Evidence:
   [counterfactual execution blocker](investigations/etw-attribution-20261007/counterfactual/EXECUTION-BLOCK-20261008.md).
+  A Microsoft API review found that `QueryAllTracesW` can provide a queryable
+  logger's `HistoricalContext` for handle-addressed `ControlTraceW`, but neither
+  it nor the API docs promise atomic compare-and-stop or protection against
+  session-ID reuse; the existing guard already stops by its pinned handle.
+  Independent Luna review confirms this does not remove the check-to-STOP race.
   Recovery on October 9 confirmed only the local Linux execution environment
   rebooted; direct Windows WMI still reports a last boot of October 1. A
   read-only snapshot found matching DXGI masks and near-equal session-wide loss

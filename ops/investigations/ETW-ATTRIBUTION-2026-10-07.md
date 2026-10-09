@@ -718,3 +718,28 @@ and cannot calibrate the DWM→RSX→Standard sequence from the October 7 host
 trace. No reversed-start-order control is present. This offline check changed
 no source CSV, ETL, session, process, service, or policy; the exact existing
 peer remains unresolved.
+
+### Handle-addressed stop feasibility review (2026-10-09)
+
+Microsoft's [`QueryAllTracesW`](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-queryalltracesw)
+returns properties for sessions visible to the caller and its example labels
+`Wnode.HistoricalContext` as the session ID. The [`WNODE_HEADER` reference](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wmistr/ns-wmistr-_wnode_header)
+defines that field as the ETW session handle. [`ControlTraceW`](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/nf-evntrace-controltracew)
+accepts a nonzero `CONTROLTRACE_ID` with a null instance name, so enumeration
+can support a handle-addressed query/STOP. `QueryAllTracesW` excludes private
+logger sessions.
+
+This does not close the check-to-STOP race. The API documentation does not
+promise atomic comparison of the session GUID/configuration with the STOP,
+generation protection if a logger stops and its numeric handle is reused, or
+that supplying both a nonzero handle and logger name makes the API require both
+to match. This is the documented boundary, not evidence that handle reuse
+occurred. The staged guard already validates the target's GUID, handle, mode,
+configuration, and zero realtime consumers before issuing `ControlTraceW` by
+the pinned handle. `QueryAllTracesW` would make enumeration dynamic but would
+not materially strengthen that final race boundary. Independent Luna review
+reached the same conclusion. The approved counterfactual remains best-effort
+handle targeting and is blocked from execution by the host's Enterprise Code
+Integrity requirement for a signed helper; no name-only stop or signing-policy
+bypass is acceptable. No Windows process, logger, provider, policy, or helper
+was run or changed during this review.
