@@ -688,3 +688,25 @@ blocker, major, or minor finding. The current 12:29 checkpoint awaits its own
 review. Exact peer attribution remains unresolved, and the approved
 identity-guarded STOP remains unperformed while the helper signing constraint
 is unresolved.
+
+## Targeted PDH consumer/loss read — 2026-10-09 12:35 UTC / 21:35 JST
+
+A read-only `typeperf` query reused the exact six PDH paths that succeeded at
+12:16 and was saved separately at
+`ops/investigations/etw-attribution-20261007/recovery-pdh-counters-20261009T123513Z/`.
+It exited 0. The capture interval was `12:35:13.239Z`–`12:35:14.535Z`, with
+the PDH sample timestamp at `12:35:14.533` (Windows local time `21:35:14.533`).
+It reported DWM-named logger consumers=0 and session-wide cumulative
+`Events Lost`=1,144,544,136; HWiNFO64 consumers=1 and session-wide cumulative
+`Events Lost`=201,344,866; and PMService consumers=1 and session-wide
+cumulative `Events Lost`=0. The consumer counts match the successful 12:16
+sample. Consumer counts do not identify the consuming process, and the loss
+counters do not identify a provider or event ID. The PDH values are broadly
+consistent with the 12:29 xperf snapshot; since that snapshot's individual
+xperf read time is unstamped, no exact inter-snapshot rate is derived.
+
+No pre-existing process, service, ETW session, provider, or policy was
+modified; the query used temporary SSH/PowerShell/typeperf processes. Its raw
+output, script, context, exit status, and SHA-256 manifest remain local and
+untracked. This sample adds no causal attribution. Exact peer attribution is
+still unresolved; the guarded single-logger STOP remains unperformed.

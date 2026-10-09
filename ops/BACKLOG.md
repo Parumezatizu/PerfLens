@@ -137,6 +137,11 @@ starting point when no human decision is required.
   query spawned temporary collection processes. The new snapshot is awaiting
   independent review. All 207 files referenced by 42 recovery manifests
   verify by SHA-256.
+  A 12:35 read-only six-counter PDH query succeeded: DWM consumers=0 / Events
+  Lost=1,144,544,136, HWiNFO64=1 / 201,344,866, PMService=1 / 0. Consumer
+  counts match 12:16; identities remain unknown. Loss is session-wide, and no
+  precise rate or provider/event attribution is inferred. All 213 entries in
+  43 recovery manifests verify by SHA-256; raw files remain local/untracked.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

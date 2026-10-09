@@ -25,6 +25,12 @@
   evidence remains local for independent review. No pre-existing target
   process or ETW state was modified.
 
+- A read-only 12:35 PDH retry using the previously successful six counters
+  succeeded. Consumer counts remain DWM=0, HWiNFO64=1, PMService=1; session-wide
+  loss counters are 1,144,544,136 / 201,344,866 / 0. Consumer ownership and
+  provider/event attribution remain unknown; no precise loss rate is inferred.
+  All 213 files in 43 local recovery manifests verify by SHA-256.
+
 - Continued read-only P0 ETW recovery. A five-session PDH query failed with
   `0xC0000BC6` and emitted mismatched header/row field counts, so its values
   are unassigned and retained as inconclusive. A separate validated six-counter

@@ -10,6 +10,17 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 recovery continuation (latest targeted PDH sample 2026-10-09 12:35 UTC):
+the read-only six-counter query succeeded. DWM consumers=0 / session-wide
+Events Lost=1,144,544,136; HWiNFO64=1 / session-wide Events Lost=201,344,866;
+PMService=1 / session-wide Events Lost=0. Consumer counts match the successful
+12:16 sample; they do not identify the consumer process. Cumulative loss values
+rose, but cannot identify provider/event or
+yield an exact inter-snapshot rate. The identity-guarded STOP remains
+unperformed and exact peer attribution unresolved. All 213 entries in 43
+recovery manifests verify. See
+[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
 12:29 UTC): WPR is not recording and the complete xperf inventory has the same
 41 logger name/ID pairs as at 12:23. Offline comparison found all provider
