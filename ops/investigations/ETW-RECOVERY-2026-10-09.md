@@ -581,3 +581,103 @@ process-snapshot recency, and the no-intervention boundary. It found no
 blocker, major, or minor issue. The invalid wide-query values remain
 unassigned; the six-counter sample and stated attribution limits match the
 saved evidence.
+
+## Read-only logger inventory — 2026-10-09 12:23 UTC / 21:23 JST
+
+At this checkpoint, `master` and `origin/master` matched at
+`9a3209564278764ae0d0446b521c8e8857695b08` and tracked files were clean. I
+made three read-only PDH attempts for RSX and Discord counters that the earlier
+five-session query did not validate. The 12:21:55 script had an extra leading
+backslash and `typeperf` reported that no valid counters were supplied. The
+12:22:09 and 12:22:30 scripts are byte-identical (SHA-256
+`7177cf052db24c9fe39b1070d2bec4ce1f4ec422dfe880cf7e4360ec2b2026dd`) and both
+used the single-leading-backslash form; each returned `0xC0000BC6`, a PDH
+version marker, and four `-1` values without counter headings. The 12:22:30
+call inadvertently repeated the 12:22:09 query and added no independent
+evidence. The cause of those two invalid-data results is unknown. None of the
+values is interpreted as a consumer count or zero. Each attempt has its own
+raw output, script, status, context, and SHA-256 manifest in a unique
+directory. The failed attempts were preserved, not overwritten.
+
+A read-only `wpr -status`, `xperf -loggers`, and filtered process inventory
+was collected at approximately 12:23 UTC. Its local wrapper ran from
+`2026-10-09T12:23:02.519Z` to `2026-10-09T12:23:04.127Z`; WPR status exited 0,
+xperf exited 0, and SSH exited 0. The embedded capture timestamp precedes
+these queries, and the process query has no separate read timestamp, so the
+individual inventory reads cannot be assigned a more exact time. WPR said
+“not recording.” Compared with the complete 12:06 logger inventory, the new
+complete inventory had 41 sessions versus 42:
+`RSXTraceSession` (ID `0x2e`) and `discord_game_perf` (ID `0x2f`) were no
+longer listed, `WindowsUpdate_trace_log` (ID `0x2a`) was newly listed, and the
+other 40 names and IDs matched. This only bounds their disappearance to the
+two snapshots; it does not establish who stopped them or why. No stop or other
+session-control operation was issued by this query.
+
+The DWM-named logger (ID `0x29`) remains listed with DXGI enabled at level
+`0xff`, 256/256 buffers free, zero logged-buffer loss, and cumulative
+session-wide `Events Lost=1,143,889,575`. HWiNFO64 (ID `0x28`) remains listed
+with the same DXGI mask, 256/256 buffers free, zero logged-buffer loss, and
+`Events Lost=200,700,093`. `PMService` (ID `0x1d`) remains listed with zero
+session-wide event loss. DWM and HWiNFO counters are higher than their 12:16
+PDH values; no precise rate is inferred because the xperf counter-read instant
+was not independently timestamped. The inventory does not attribute loss to
+DXGI or any event ID. The separate 12:16 PDH sample still reports consumer
+counts DWM=0, HWiNFO64=1, PMService=1; ownership of those consumers is unknown.
+
+The filtered process query found `PresentMonService.exe` PID 4772,
+`HWiNFO64.EXE` PID 40944, `RadeonSoftware.exe` PID 14272, and 17 `sshd.exe`
+instances. It found no `wpr.exe`, `xperf.exe`, `trace_gate.exe`, or
+`PresentMon-x64.exe` in that point-in-time result. The SSH chain created for
+this inventory is PID 21124 (parent 4348, created 12:23:01.798Z) and PID 33224
+(parent 21124, created 12:23:01.987Z). These are process-presence facts only;
+this query did not measure working set or private memory. It made no change to
+pre-existing target processes, services, providers, loggers, or policy; the
+SSH/PowerShell/xperf query processes were transient. No ETL was read.
+
+All 41 available recovery manifests now cover 201 distinct evidence files and
+verify by SHA-256. The new raw evidence remains local and untracked. Independent
+Luna review found no blocker or major issue; it identified the PDH retry and
+timestamp wording corrections now applied above. The exact October 7
+initiating peer remains unresolved; the approved identity-guarded STOP remains
+unperformed because the unsigned helper was blocked by Enterprise Code
+Integrity and no approved signed path is confirmed.
+
+## Read-only post-review runtime check — 2026-10-09 approximately 12:29 UTC
+
+After the wording review, a fresh read-only snapshot was collected with the
+same inventory script and stored separately at
+`ops/investigations/etw-attribution-20261007/recovery-live-inventory-20261009T122900Z/`.
+The SSH wrapper ran from `12:29:00.008637Z` to `12:29:01.351184Z`; WPR,
+xperf, and SSH all exited 0. WPR again reported “not recording.” The parsed
+xperf output contains 41 loggers, with the same name/ID pairs as the 12:23
+snapshot: RSXTraceSession and `discord_game_perf` remain absent, and
+`WindowsUpdate_trace_log` remains present. No logger-control command was run.
+
+The DWM-named logger still has 256/256 buffers free and zero logged-buffer
+loss; its cumulative session-wide `Events Lost` is 1,144,232,655, compared
+with 1,143,889,575 in the prior snapshot. HWiNFO64 still has 256/256 buffers
+free and zero logged-buffer loss; its cumulative `Events Lost` is 201,033,390,
+compared with 200,700,093. PMService remains at zero. These are session-wide
+counters; the snapshots do not identify provider or event attribution, and no
+precise loss rate is inferred because individual xperf read instants are not
+stamped.
+
+The selected process query again found `PresentMonService.exe` PID 4772,
+`HWiNFO64.EXE` PID 40944, `RadeonSoftware.exe` PID 14272, and 17 `sshd.exe`
+instances; it listed no `wpr.exe`, `xperf.exe`, `trace_gate.exe`, or
+`PresentMon-x64.exe`. It did not collect memory counters. This confirms only
+point-in-time process presence and category/count stability, not PID
+continuity. The 12:29 SSH query chain used PIDs 4140 (parent 4348, created
+12:28:59.284Z) and 39064 (parent 4140, created 12:28:59.483Z), replacing the
+12:23 query chain PIDs 21124/33224. The separate raw outputs, script, context,
+exit status, and SHA-256 manifest are preserved locally. No pre-existing
+target process, service, ETW session, provider, or policy was modified; the
+SSH/PowerShell/xperf query processes were transient. Across all 42 recovery
+manifests, 207 entries reference 207 distinct evidence files, and all hashes
+verify.
+
+Independent Luna follow-up reviewed the corrected 12:23 narrative and found no
+blocker, major, or minor finding. The current 12:29 checkpoint awaits its own
+review. Exact peer attribution remains unresolved, and the approved
+identity-guarded STOP remains unperformed while the helper signing constraint
+is unresolved.

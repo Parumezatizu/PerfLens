@@ -10,6 +10,45 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
+12:29 UTC): WPR is not recording and the complete xperf inventory has the same
+41 logger name/ID pairs as at 12:23. DWM and HWiNFO session-wide Events Lost
+rose to 1,144,232,655 and 201,033,390 respectively; both report 256/256 buffers
+free and zero logged-buffer loss. PMService remains at zero. The selected
+process check again found PresentMonService, HWiNFO64, RadeonSoftware, and 17
+sshd instances, with no listed wpr/xperf/trace_gate/PresentMon-x64 process.
+These are stable selected process categories/counts, not exact PID continuity;
+the SSH query chain changed between snapshots. This is read-only point-in-time
+evidence; it does not attribute provider/event loss or establish a rate.
+Independent review of the prior 12:23 wording found
+no blocker, major, or minor issue; this new snapshot still needs review. Exact
+peer attribution remains unresolved. All 207 entries in 42 recovery manifests
+verify. The identity-guarded STOP remains unperformed due the unsigned-helper
+signing block. See
+[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
+P0 recovery continuation (read-only, 2026-10-09 12:23 UTC): a complete
+`xperf -loggers` inventory contains 41 sessions versus 42 at 12:06;
+RSXTraceSession (ID 0x2e) and discord_game_perf (ID 0x2f) are absent, while
+WindowsUpdate_trace_log (ID 0x2a) is newly present. The other 40 names/IDs
+match. The DWM-named logger remains with DXGI level 0xff, all 256 buffers
+free, zero buffer loss, and session-wide Events Lost=1,143,889,575;
+HWiNFO64 remains with the same mask and Events Lost=200,700,093; PMService
+remains at zero. These counters do not identify provider/event loss. A
+read-only WPR status reports not recording. The filtered process snapshot found
+Intel PresentMon service PID 4772, HWiNFO64 PID 40944, RadeonSoftware PID
+14272, and 17 sshd processes (including this query chain), with no listed
+wpr/xperf/trace_gate/PresentMon-x64 process. No target process/session control
+was performed; the SSH query spawned transient collection processes.
+The three attempted RSX/Discord PDH reads comprised one malformed-path query
+and two byte-identical invalid-data queries; no counter values were used.
+All 201 entries in 41 recovery manifests verify. Independent Luna review found
+no blocker or major issue and prompted wording corrections to the inventory
+timing and repeated PDH query. Exact peer attribution is unresolved; the
+approved guarded STOP remains unperformed due the unsigned helper signing
+block. See
+[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
 P0 recovery continuation (read-only, latest successful PDH sample at
 2026-10-09 12:16:27 UTC): the targeted six-counter query succeeded and reports
 DWM-named realtime consumers=0 / session-wide Events Lost=1,143,258,324,

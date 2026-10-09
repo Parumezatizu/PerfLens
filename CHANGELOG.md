@@ -2,6 +2,27 @@
 
 ## Unreleased
 
+- Continued read-only ETW peer investigation. A 12:23 complete logger
+  inventory found 41 sessions vs 42 at 12:06: RSXTraceSession and
+  discord_game_perf were absent, WindowsUpdate_trace_log was new, and the
+  other 40 logger names/IDs matched. DWM and HWiNFO still listed DXGI with
+  zero buffer loss but rising session-wide event-loss totals; PMService stayed
+  at zero. WPR was not recording. Three RSX/Discord PDH attempts comprised
+  one malformed-path query and two identical invalid-data queries; none of
+  their values was interpreted. All 201 files in 41 recovery manifests verify.
+  Independent review found no blocker or major issue. No pre-existing target
+  process, service, ETW, or policy state was modified; exact peer attribution
+  remains unresolved.
+
+- A fresh read-only ~12:29 Windows inventory found WPR inactive and the same
+  41 ETW logger identities as the 12:23 snapshot. DWM and HWiNFO session-wide
+  event-loss totals increased, with zero logged-buffer loss and all buffers
+  free; no rate or provider attribution is inferred. Selected process
+  categories/counts were stable; transient SSH query PIDs differed. All 207
+  evidence files referenced by 42 local recovery manifests verify; new raw
+  evidence remains local for independent review. No pre-existing target
+  process or ETW state was modified.
+
 - Continued read-only P0 ETW recovery. A five-session PDH query failed with
   `0xC0000BC6` and emitted mismatched header/row field counts, so its values
   are unassigned and retained as inconclusive. A separate validated six-counter

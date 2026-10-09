@@ -110,6 +110,30 @@ starting point when no human decision is required.
   verify; no Windows state changed. The identity-guarded STOP remains
   unperformed pending an approved signed helper. Independent Luna review
   rechecked raw output and manifests; no blocker, major, or minor issue found.
+  A 12:23 read-only complete logger inventory found 41 sessions vs 42 at 12:06:
+  RSXTraceSession and discord_game_perf are absent, WindowsUpdate_trace_log is
+  newly present, and the other 40 names/IDs match. DWM and HWiNFO remain with
+  broad DXGI masks, all buffers free, zero buffer loss, and rising session-wide
+  event-loss counters; PMService remains at zero. Three PDH attempts for the
+  disappeared RSX/Discord counter paths comprised one malformed-path query and
+  two byte-identical invalid-data retries; none of their values was used. The
+  second retry duplicated the first corrected query and added no evidence. WPR
+  is not recording; selected process inventory found Intel
+  PresentMon service, HWiNFO64, RadeonSoftware, and 17 sshd processes. This is
+  state correlation only, not peer/event attribution; no state was changed.
+  There are 201 verified files in 41 recovery manifests. Independent Luna
+  review found no blocker or major issue; wording corrections were applied.
+  A fresh read-only ~12:29 inventory found the same 41 logger name/ID pairs
+  and WPR still inactive. DWM Events Lost increased by 343,080 and HWiNFO64 by
+  333,297 from the ~12:23 snapshot; both retained 256 free buffers and zero
+  logged-buffer loss, while PMService stayed at zero. No loss rate or
+  provider/event attribution is inferred. Selected process categories/counts
+  were stable (PresentMonService, HWiNFO64, RadeonSoftware, 17 sshd; no
+  wpr/xperf/trace_gate/PresentMon-x64), while the transient SSH query PIDs
+  changed. No pre-existing target process or ETW session was controlled; the
+  query spawned temporary collection processes. The new snapshot is awaiting
+  independent review. All 207 files referenced by 42 recovery manifests
+  verify by SHA-256.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative
