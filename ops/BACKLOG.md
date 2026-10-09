@@ -149,12 +149,25 @@ starting point when no human decision is required.
   Resource-Exhaustion log search
   returned zero matching records; a Japanese no-match exception was
   mislabeled `query_error` by its English-only classifier. It does not rule
-  out unlogged memory pressure. Next **READY** step: continue read-only source
-  and sequence analysis. Event 19 provider metadata labels it task
-  ETW_TASK_LOST_EVENT; status 0xC0000017 is STATUS_NO_MEMORY, but does not
-  attribute a failure stage or peer. No synchronized host-memory counters
-  cover the October 7 failure. Any experiment that injects DXGI
-  traffic to existing peers requires review before running.
+  out unlogged memory pressure. Microsoft documentation and the saved
+  no-consumer control confirm the root mechanism: a failed provider write in
+  one enabled non-independent session can suppress the event in other
+  non-independent sessions; the matched PresentMon A/B shows this occurs
+  before its callback and produces the zero-row live CSV. The control records
+  141 losses in both the known failing session and healthy Standard, none in
+  Independent, then delivers the next 16 events to both healthy sessions after
+  disabling the failing provider. This proves the propagation mechanism, not
+  which existing peer initiated the October 7
+  failures. Event 19 metadata calls the reported status
+  `STATUS_NO_MEMORY`, but it does not attribute a failure stage or peer, and
+  it is not proof of global RAM exhaustion. No synchronized host-memory
+  counters cover the capture. The DWM-earliest notice uses System Time and is
+  not unique causal evidence. Exact-peer attribution remains **BLOCKED**:
+  Enterprise Code Integrity rejected the unsigned guarded helper before
+  STOP. Do not substitute a name-only stop or bypass signing policy. Next
+  **READY** step: obtain an approved Enterprise-signed helper for the already
+  scoped identity-guarded experiment, or present a separately reviewed,
+  identity-safe alternative for user approval. No existing peer was touched.
   Details and file hashes are in
   [ETW attribution investigation](investigations/ETW-ATTRIBUTION-2026-10-07.md).
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —

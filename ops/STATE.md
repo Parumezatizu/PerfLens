@@ -98,6 +98,29 @@ failed. This still does not rule out unlogged memory pressure or provide
 synchronized memory counters. See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md)
 for hashes and the remaining limitations.
 
+P0 continuation (2026-10-09 10:52 UTC / 19:52 JST): A read-only check of
+Microsoft's ETW logging-mode specification confirms the failure mechanism
+reproduced by the saved controls: without `EVENT_TRACE_INDEPENDENT_SESSION_MODE`,
+one enabled session's failed provider write can suppress that event in other
+non-independent sessions; an unconsumed real-time logger can eventually fail
+when its buffers fill. In the saved 256-event no-consumer control, 141 of the
+256 writes failed. The failing session and healthy Standard each recorded 141
+losses, while Independent retained all 256. After disabling the failing
+session's provider, the next 16 events reached both healthy sessions. Together
+with the flag-only PresentMon A/B, this identifies ETW cross-session
+EventWrite failure propagation before
+PresentMon's callback as the root mechanism for the reproduced empty CSV. It
+does not identify the initiating peer in the October 7 host capture: DWM,
+RSX, and Standard all logged the same lost events, and their recorded order
+uses System Time. Session-wide loss counters can include propagated failures.
+The exact-peer experiment remains blocked before STOP because Enterprise Code
+Integrity rejects the unsigned guard helper; no name-only stop or policy
+bypass was attempted, and no existing session was changed. Independent Luna
+review found no unsupported causal claim. P0 remains in progress pending an
+approved Enterprise-signed helper or another separately reviewed, authorized
+identity-safe peer attribution method. Details and source hashes are in
+[`ETW attribution investigation`](investigations/ETW-ATTRIBUTION-2026-10-07.md).
+
 Latest checkpoint (2026-10-09): Implemented the approved Issue #12 Phase B
 data-quality validator from clean `master` at `033b1d6`; no existing P0 or ETW
 session was changed. It binds condition C to the exact Run Manifest,

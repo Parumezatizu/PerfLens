@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Confirmed the reproduced PresentMon live zero-row failure mechanism against
+  Microsoft's ETW logging-mode documentation and the saved no-consumer control.
+  A failed provider write in one enabled non-independent session can suppress
+  the event in other non-independent sessions; the matched PresentMon A/B
+  localizes loss before its callback. The synthetic control lost 141 events in
+  both the failing and healthy Standard sessions, none in Independent, and
+  delivered 16 events to both healthy sessions after the failing provider was
+  disabled.
+  This establishes cross-session failure propagation, not the initiating peer
+  in the October 7 host capture. DWM/RSX/Standard all report losses and the
+  timestamp order is System Time; unique peer attribution remains blocked
+  until an approved signed identity-guard helper is available. Existing ETW
+  sessions and policies were not changed. Independent Luna review found no
+  unsupported causal claims.
+
 - Revalidated the active P0 investigation after the reported OS restart. The
   local execution environment restarted; the Windows host remained available
   and a fresh read-only snapshot again found WPR inactive, no PresentMon CLI,

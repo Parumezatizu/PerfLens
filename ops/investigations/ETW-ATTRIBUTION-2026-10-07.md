@@ -637,3 +637,58 @@ fixed before the four accepted runs. Focused22 tests pass; Windows compiler
 case skips, native ABI/QPC/hash passes. Final6.1-sol/medium review independently
 reaggregates all4 full reports with exact equality, verifies all16 saved checks,
 Raw/input hashes and normal cleanup; no blocker/major/minor.
+
+## Recovery continuation — ETW failure propagation semantics (2026-10-09)
+
+Read-only review of Microsoft's logging-mode documentation clarifies the
+mechanism behind the saved controlled A/B. Microsoft documents that, without
+`EVENT_TRACE_INDEPENDENT_SESSION_MODE`, if a provider cannot publish an event
+to one enabled session, that event can be suppressed in the provider's other
+non-independent sessions. Independent-session mode prevents a write failure
+in one session from affecting writes to other sessions. Microsoft separately notes
+that a real-time session without a consumer eventually fails when its buffers
+fill. See [Logging Mode Constants](https://learn.microsoft.com/en-us/windows/win32/etw/logging-mode-constants)
+and [About Event Tracing — Missing Events](https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing#missing-events).
+
+The saved synthetic control reproduces that behavior without touching existing
+peers. Its deliberately unconsumed real-time `Small` session requested two
+128 KiB buffers; the initial query showed Windows actually allocated 24.
+During 256 writes of event 901, 141 `EventWrite` calls returned
+`ERROR_NOT_ENOUGH_MEMORY` (8); the failing session and the otherwise healthy
+non-independent Standard session each recorded 141 losses, while the
+Independent session retained all 256 events and recorded no loss. After the
+test disabled the provider on `Small`, the next 16 events were delivered to
+both healthy sessions. Observer counts and exact source are preserved in
+`no-consumer-counts.json` (SHA-256
+`601889d2886c956a95fed5be58967536b69d6b4d923363dfc979e7b459bfd83e`),
+`no-consumer-report.json` (SHA-256
+`f264543dc91ef83103b677c21b789b077b26d08395a8acb4378781b038fc1586`), and
+`etw_no_consumer_control.cpp` (SHA-256
+`f1969a3db98878c494b14258bc3ebcfb109b6a9edb71d8ffb056f5e255f3fd68`).
+
+Together with the matched PresentMon build A/B, these results establish the
+root mechanism for the reproducible zero-row failure: a failed ETW write in
+one enabled, non-independent session can suppress DXGI events before they
+reach PresentMon's callback; the missing callback rows then yield an empty
+live CSV. Matching event filters and the IndependentSession-only source
+difference argue against the PresentMon CSV parser or those filters being the
+cause of this reproduced failure. This does **not** identify which existing
+peer first fails on the October 7 host capture. DWM, RSX, and Standard all
+record loss notices for each target event; session-wide `EventsLost` counters
+can also increase in a healthy session because the failure propagates. The
+recorded DWM→RSX→Standard ordering uses System Time and is not unique causal
+proof. `0xC0000017` is the Event 19 NTSTATUS and must not be conflated with the
+synthetic provider's Win32 return code 8 or treated as proof of global RAM
+exhaustion; no synchronized host-memory counters cover the incident.
+
+The exact-peer counterfactual remains blocked before its target STOP because
+Enterprise Code Integrity rejected the unsigned guard helper. The prior
+authorization was scoped to that exact logger and its full identity/config
+checks; no built-in name-only stop was substituted, and no existing session,
+provider, process, service, or policy was changed. Resuming that experiment
+requires an approved Enterprise-signed helper (or a separately reviewed and
+authorized alternative that can meet the target identity guard). The
+independent Luna review confirmed the causal boundary and remaining
+peer-attribution blocker. It also caught and corrected the requested-versus-
+actual buffer count and clarified the affected non-independent sessions; no
+code or raw evidence was changed.
