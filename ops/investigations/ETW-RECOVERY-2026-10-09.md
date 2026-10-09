@@ -66,3 +66,174 @@ validation: all 48 recorded evidence hashes verified, local Markdown links in
 the four updated documents resolved, and `git diff --check` passed. This is an
 evidence and documentation recovery checkpoint; no product code changed, so
 product tests were not run.
+
+## Recovery continuation — 2026-10-09 10:25 UTC / 19:25 JST
+
+After resuming, `git fetch origin` succeeded and `master` remained at
+`4eef79468f03e9a0f6452fc8997784001480041c`, equal to `origin/master`. The
+four tracked files changed for the earlier event-sequence note were preserved;
+all recovery snapshots remain untracked and local-only. The goal is still
+active. Local process inventory again found no active WPR, PresentMon CLI,
+`trace_gate`, or P0 trace-analysis process. Existing `codex resume` processes
+and Blender MCP SSH connections were left untouched.
+
+A fresh read-only Windows snapshot was saved under
+`recovery-runtime-20261009T102504Z-de3049/`. WPR reported not recording. The
+process query found `PresentMonService.exe` PID 4772, `HWiNFO64.EXE` PID 40944
+(Session 3), AMD processes, and existing SSH children; it found no PresentMon
+CLI, `wpr.exe`, or `trace_gate.exe`. `xperf -loggers` listed the DWM-named
+logger, HWiNFO64, and PMService, but not RSXTraceSession. Current cumulative
+logger data:
+
+| Logger | Events Lost | Buffers | Free | Buffers written | Log / realtime buffer loss |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| DWM-named (`0x29`) | 1,094,903,067 | 256 × 64 KiB | 256 | 337 | 0 / 0 |
+| HWiNFO64 (`0x28`) | 154,197,766 | 256 × 64 KiB | 256 | 14,515,269 | 0 / 0 |
+| PMService (`0x1d`) | 0 | 256 × 64 KiB | 256 | 362,326 | 0 / 0 |
+
+These are session-wide totals, not provider/event attribution. The snapshot
+does not show a current WPR/PresentMon capture and does not establish who owns
+the DWM-named logger. No process, peer logger, service, or policy was changed.
+All xperf snapshots, including the new one, remain available locally with
+SHA-256 manifests.
+
+The saved observer CSV was rechecked after an independent review spotted a
+row-schema mistake in the first derived summary. For
+`Microsoft-Windows-Kernel-EventTracing` Event 19, `tracerpt` omits the generic
+`Type` field. The Event ID value occupies zero-based raw index 1, while
+PID/TID/Clock-Time are at zero-based raw indices 8/9/15. The earlier analysis
+read index 9 (TID) as PID and
+incorrectly said PID 2300 did not match the target. The original CSV and first
+derived summary were not modified. A separate corrected parser and summary
+were created locally and hash-verified. A follow-up parser also validates the
+Event 19 provider GUID against Microsoft-Windows-DXGI before accepting rows.
+
+The corrected join confirms target DXGI 42/43 rows all have PID/TID
+42724/2300. For each event ID, each of the DWM, RSX, and Standard sessions has
+257 Event 19 notices with matching payload event ID and producer PID/TID;
+the one-to-one nearest-time join within 2 ms finds 257 distinct matches per
+session, with no tie or unmatched target. Recorded timestamps still order
+DWM→RSX→Standard in every group. This strengthens the per-event context
+association but not unique causal attribution: all three sessions report a
+loss notice, Event 19 has no unique source Activity ID, and Microsoft cautions
+that System Time may be too coarse to sequence high-rate events. DWM remains
+the earliest-notice lead pending stronger causal evidence. No ETW session was
+started, stopped, or changed; `xperf -loggers` was used only to query current
+logger state. Its saved context stores the PowerShell command as an
+encoded-command placeholder, so the exact invocation is not independently
+auditable from that context file. The pending documentation change was corrected before any
+commit or push; independent review found no blocker or major issue. A
+provider-checked parser and separate output were added locally at
+`recovery-clock-sequence-20261009T1019Z/analyze_event_sequence_provider_checked.py`
+and `recovery-clock-sequence-20261009T1019Z/analysis-summary-provider-checked.json`.
+It verifies the DXGI provider GUID for selected Event 19 rows and refuses to
+overwrite its output. Its manifest also covers the script, output, and README.
+The provider-checked replay produced the same 257/257 matches and
+DWM→RSX→Standard recorded order for each event ID. Its output file timestamp
+is 10:37:11 UTC; the exact parser start time was not separately recorded.
+
+## Registered Event 19 metadata and status
+
+A read-only wevtutil gp Microsoft-Windows-Kernel-EventTracing /ge:true /gm:true
+query at 10:40 UTC returned provider GUID
+{b675ec37-bdb6-4648-bc92-f3fdc74d3ca2}. The registered Event 19 is version 0,
+level 2, task 7 (ETW_TASK_LOST_EVENT / “Lost Event”), keyword 0x40, with no
+localized event message or template shown in the returned metadata. This
+confirms the event's broad loss-notice category but does not identify which
+ETW pipeline stage or logger caused an event to be rejected. Raw output was
+preserved locally at
+recovery-provider-metadata-20261009T1040Z-2b7f6d/ with a SHA-256 manifest.
+
+The captured notices carry status 0xC0000017. Microsoft's NTSTATUS table
+defines this as STATUS_NO_MEMORY and describes insufficient virtual-memory
+or paging-file quota for an operation. That identifies a memory/quota failure
+status for the reported operation; it does not prove system-wide physical RAM
+exhaustion or name the responsible logger. Microsoft's general ETW guidance
+lists multiple possible loss conditions, including oversized events, buffers
+too small for an event, a real-time consumer falling behind, or slow file
+storage. These are candidate mechanisms, not a diagnosis of this capture.
+Later free-buffer snapshots do not rule out earlier loss. The exact allocation
+site and whether the status originates at provider write, ETW routing, or a
+session/consumer boundary remain unproven.
+No synchronized host available-memory, commit, or page-file counters for the
+October 7 failing interval were found in the reviewed saved artifacts. The
+October 9 recovery counter samples contain ETW consumer/loss counters only, so
+they cannot establish whether host memory pressure coincided with the earlier
+status.
+
+References: Microsoft's [NTSTATUS values](https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-erref/596a1078-e883-4972-9bbc-49e60bebca55), [About Event Tracing](https://learn.microsoft.com/en-us/windows/win32/etw/about-event-tracing), and [EVENT_TRACE_PROPERTIES](https://learn.microsoft.com/en-us/windows/win32/api/evntrace/ns-evntrace-event_trace_properties).
+
+## Post-restart resume check — 2026-10-09 10:44 UTC / 19:44 JST
+
+After the OS restart report, the local repository and running agents were
+rechecked before resuming the active Goal. `master` and `origin/master` both
+remain at `4eef79468f03e9a0f6452fc8997784001480041c`; five tracked documents
+have pending investigation notes, while the uniquely named recovery evidence
+directories are untracked and local-only. The active Goal remains unresolved.
+The local process inventory contains no WPR, xperf, PresentMon CLI,
+`trace_gate`, or ETL-analysis process. Existing `codex resume` processes and
+Blender MCP SSH connections were left alone. No live subagent remained; the
+recovery and sequence reviewers had completed.
+
+A fresh read-only Windows snapshot ran from 10:44:43.684Z to 10:44:44.983Z.
+WPR reported not recording. The filtered process inventory found
+`PresentMonService.exe` PID 4772 and `HWiNFO64.EXE` PID 40944 (Session 3),
+but no WPR, xperf, PresentMon CLI, or `trace_gate`; the service query showed
+`PresentMonSharedService` running as PID 4772. `xperf -loggers` listed
+`20261005T150227Z_dwm.exe_b41992e7`, HWiNFO64, and PMService, and did not list
+RSXTraceSession. All three named loggers had 256/256 free 64 KiB buffers and
+zero log/realtime buffer-loss counters at this snapshot. Their session-wide
+Events Lost counters were 1,095,289,201 (DWM), 154,583,882 (HWiNFO64), and 0
+(PMService). Compared with the 10:25 snapshot, DWM and HWiNFO had increased by
+386,134 and 386,116 over roughly 19m39s, while PMService stayed at zero. The
+current DXGI provider mask shown for DWM and HWiNFO is the same; other listed
+provider masks differ. This shows continuing, nearly equal aggregate loss
+growth, not provider/event attribution or a unique source. No session, process,
+service, or policy was changed. Raw output, exact script, context, and hashes
+are stored under
+`recovery-runtime-20261009T104443Z-postrestart/`.
+
+The bounded resource-exhaustion event search for 2026-10-07 14:00–15:00 UTC
+returned zero matching records from System and the two installed
+Resource-Exhaustion channels. Its saved script incorrectly labels all three
+results `query_error`: it only recognizes the English “No events were found”
+exception text, while this host returned the Japanese no-match text
+“指定した選択条件に一致するイベントが見つかりませんでした。” The original
+script and result were preserved unchanged, and all saved evidence hashes
+verify. The correct interpretation is “no events matched this filter in
+these queried logs,” not a query failure. The Japanese no-match message is in the saved
+result/decoded stdout; stderr contains PowerShell first-use progress messages,
+not the no-match text. This does not prove that no transient memory pressure
+occurred, and it supplies no synchronized memory/commit/page-file measurement
+for the loss interval. Raw query evidence remains under
+`recovery-memory-log-query-20261009T1043Z-ab95e7/`.
+
+A one-sample read-only PDH and process-memory query ran at 10:47:38.836–
+10:47:40.177 UTC. It found 0 realtime consumers for the DWM-named logger, 1
+for HWiNFO64, and 1 for PMService. Their Events Lost counters were
+1,095,346,610, 154,641,288, and 0, respectively. Compared with the 10:44
+snapshot about 175 seconds earlier, DWM and HWiNFO increased by 57,409 and
+57,406; PMService remained at zero. Thus the no-consumer DWM-named logger and
+the actively consumed HWiNFO logger continue to show almost identical
+session-wide loss increments. This strengthens the observation of shared
+loss accounting but still cannot tell which session rejected a particular
+DXGI event or which session caused the others' notices. The saved PDH sample
+does not identify an event/provider-specific loss source.
+
+The process-memory snapshot found 15 Windows `sshd.exe` processes. At that
+instant, their largest reported Working Set was 11.8 MiB and largest Private
+Bytes was 3.0 MiB; the reported 21 GB consumption was not present in this
+snapshot. `PresentMonService.exe` was 3.2 MiB Working Set / 12.8 MiB Private,
+and `HWiNFO64.EXE` was 26.7 / 57.8 MiB. `VirtualSize` was about 2 TiB per
+process, which is virtual address-space size and must not be read as resident
+or private RAM consumption. These are point-in-time values and do not explain
+the historical October 7 ETW status. The exact script, output, context, and
+hashes are under `recovery-process-pdh-20261009T104739Z-postrestart/`.
+
+The independent sequence reviewer finished with no blocker or major finding
+after the provider assertion and replay-time wording were checked. The recovery
+document review found no blocker or major issue; one minor wording correction
+about stdout versus stderr has been made. No product source or tests changed.
+P0 remains unresolved; further progress must use saved evidence, source
+inspection, or other read-only checks until a safe and specifically authorized
+experiment can distinguish the peers.

@@ -2,6 +2,48 @@
 
 ## Unreleased
 
+- Revalidated the active P0 investigation after the reported OS restart. The
+  local execution environment restarted; the Windows host remained available
+  and a fresh read-only snapshot again found WPR inactive, no PresentMon CLI,
+  DWM/HWiNFO/PMService loggers present, and RSXTraceSession absent. DWM and
+  HWiNFO cumulative session-wide loss rose by 386,134/386,116 between the
+  10:25 and 10:44 UTC snapshots, while PMService stayed at zero. This remains
+  correlation only. A bounded Resource-Exhaustion log query returned no
+  matching records; a Japanese no-match response was mislabeled `query_error`
+  by its English-only classifier. The saved raw result was preserved, and
+  docs now state the limited conclusion. A 10:47 PDH sample reports DWM
+  realtime consumer=0, HWiNFO=1, PMService=1, with near-equal DWM/HWiNFO loss
+  increments; one process-memory snapshot found no `sshd.exe` near 21 GB.
+  These current aggregate/point-in-time values do not attribute the historical
+  failure. No ETW session/process/service was changed; product code and tests
+  remain untouched.
+
+- Continued recovery of the P0 ETW peer-attribution investigation using only
+  already-saved event CSVs and source. The three target ETLs and the exact
+  session source use System Time (`ClientContext=2` / `ClockType=0x2`), not
+  QPC. One-to-one timestamp joins pair all 257 target DXGI 42/43 events with
+  loss notices naming DWM, RSX, and Standard, with recorded timestamps in
+  DWM→RSX→Standard order; a same-status owned-session control records its known
+  failing sink first in 141/141 pairs. Independent review caught a generic
+  tracerpt CSV row-layout shift: Event 19 omits the generic Type field, so the
+  earlier summary mislabeled TID 2300 as PID. Re-parsing raw rows confirms
+  target event ID and PID/TID 42724/2300 for 257/257 notices per ID in DWM,
+  RSX, and Standard, uniquely joined with no ties. A separate follow-up parser
+  validates the selected Event 19 provider GUID and refuses to overwrite its
+  output. Independent review found no blocker or major issue. Recorded
+  timestamps still order DWM→RSX→Standard. Event 19 has no unique source-event Activity ID. All three sessions report
+  loss, and Microsoft warns System Time may be too coarse for high-rate
+  ordering. DWM remains the earliest-notice lead, not a
+  proven unique cause. A fresh read-only Windows snapshot found WPR inactive,
+  DWM/HWiNFO/PMService present, and RSX absent; no ETW session was started,
+  stopped, or changed; `xperf -loggers` only queried logger state. Product
+  code and raw inputs remain unchanged; raw snapshots and the corrected local
+  parser/output were not pushed. A read-only provider metadata query classifies
+  Event 19 as `ETW_TASK_LOST_EVENT`; status `0xC0000017` is `STATUS_NO_MEMORY`,
+  which narrows the failure class but does not identify the cause.
+  Evidence is recorded in
+  `ops/investigations/ETW-ATTRIBUTION-2026-10-07.md`.
+
 - Recovered the active P0 ETW peer-attribution investigation after a local
   execution-environment restart. A read-only Windows WMI query confirmed the
   workstation last booted on October 1; WPR was not recording, and no existing

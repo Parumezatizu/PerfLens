@@ -123,8 +123,40 @@ starting point when no human decision is required.
   the October 7 audit setting or HWiNFO's presence. The exact peer remains
   unknown; details are in
   [ETW recovery checkpoint](investigations/ETW-RECOVERY-2026-10-09.md). Next
-  **READY** step: continue read-only correlation of provider enable/configuration
-  and saved live/ETL event sequences; leave all existing sessions untouched.
+  read-only continuation: the saved sequence has now been correlated against
+  the exact ETL clock headers and probe source. All three sessions used
+  `ClientContext=2` / `ClockType=0x2` (System Time, not QPC). Every target
+  event 42/43 has one time-near Event19 for DWM, RSX, and Standard, with the
+  recorded timestamps ordered DWM→RSX→Standard for all 257 events per ID; a
+  known same-status control records its known failing sink before healthy
+  Standard in 141/141 pairs. Independent raw-row review caught a generic CSV
+  schema shift: Event 19 omits the Type cell, so its PID/TID are zero-based
+  indices 8/9, not the ordinary DXGI indices 9/10. Re-parsing confirms exact target event-ID
+  and producer PID/TID (42724/2300) matches for all 257 events per ID in all
+  three sessions, with unique rows and no ties. Microsoft warns System-Time
+  timestamps may not order high-rate events precisely; all three sessions
+  report loss and no unique source Activity ID exists. DWM is the strongest
+  earliest-notice lead, not a proven unique cause; no peer was touched. A
+  fresh 10:44 UTC read-only snapshot again found WPR inactive,
+  DWM/HWiNFO/PMService present, and RSX absent. DWM/HWiNFO session-wide loss
+  rose by 386,134/386,116 over roughly 19m39s; PMService stayed at zero, and
+  all buffers were free at the snapshot. This is shared-counter correlation,
+  not provider/event attribution. A 10:47 PDH sample showed realtime
+  consumers DWM=0, HWiNFO=1, PMService=1; their counters then grew by
+  57,409/57,406/0 over about 175 seconds. A process-memory point sample found
+  no sshd.exe near 21 GB (maximum 11.8 MiB Working Set / 3.0 MiB Private
+  Bytes). This is current state, not historical cause evidence. The bounded
+  Resource-Exhaustion log search
+  returned zero matching records; a Japanese no-match exception was
+  mislabeled `query_error` by its English-only classifier. It does not rule
+  out unlogged memory pressure. Next **READY** step: continue read-only source
+  and sequence analysis. Event 19 provider metadata labels it task
+  ETW_TASK_LOST_EVENT; status 0xC0000017 is STATUS_NO_MEMORY, but does not
+  attribute a failure stage or peer. No synchronized host-memory counters
+  cover the October 7 failure. Any experiment that injects DXGI
+  traffic to existing peers requires review before running.
+  Details and file hashes are in
+  [ETW attribution investigation](investigations/ETW-ATTRIBUTION-2026-10-07.md).
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
   Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The

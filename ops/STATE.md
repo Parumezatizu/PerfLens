@@ -33,6 +33,71 @@ setting or HWiNFO's historical presence.
 P0 stays in progress; the specific peer remains unresolved. Detailed evidence
 and hashes: [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
 
+P0 continuation (sequence analysis at 2026-10-09 10:19 UTC / 19:19 JST;
+runtime snapshot at 10:25 UTC / 19:25 JST): Hash-verified saved
+observer, independent, and standard CSVs plus the exact DXGI probe source now
+show all three sessions used `ClientContext=2` / ETL `ClockType=0x2` (System
+Time, not QPC). A one-to-one nearest-time join pairs every target PID 42724
+event 42/43 with one Event19 each for DWM, RSX, and Standard; recorded
+timestamps order DWM→RSX→Standard for all 257 events per ID. The known
+same-status nonconsumer control also records its failing sink before healthy
+Standard in 141/141 pairs. A raw-CSV schema review found Event 19 omits the
+generic `Type` field and shifts PID/TID left: the first derived summary
+mislabeled TID 2300 as PID. Re-parsing shows each Event 19 payload matches the
+target event ID and producer PID/TID 42724/2300; every target event has a
+unique match in DWM, RSX, and Standard, with no timestamp ties. The recorded
+order remains DWM→RSX→Standard. All three sessions report loss, Event 19 has
+no unique source Activity ID, and Microsoft cautions about System-Time
+ordering at high event rates. DWM remains the earliest-notice lead, not a
+proven unique cause. A fresh Windows snapshot at 10:25 UTC found WPR inactive,
+DWM/HWiNFO/PMService loggers present, and RSX absent; their current buffers
+were all free despite large cumulative loss counters. No ETL replay, session
+start/stop/change, or process mutation occurred; `xperf -loggers` was used
+only to query current logger state. Its saved context uses an encoded-command
+placeholder, so the invocation is not independently auditable from that file.
+Raw evidence and the corrected/provider-checked parsers are retained locally;
+product code and tests are unchanged.
+
+Read-only Windows provider metadata lookup at 10:40 UTC identifies Event 19
+as Kernel-EventTracing ETW_TASK_LOST_EVENT (task 7). The returned metadata
+has no localized message/template to attribute the failing stage. The observed
+0xC0000017 is STATUS_NO_MEMORY (virtual-memory/page-file quota failure for an
+operation), but does not prove global physical-memory exhaustion or name
+the responsible logger. This narrows the recorded failure class, not its
+cause; P0 remains unresolved.
+No synchronized host available-memory, commit, or page-file sample for the
+October 7 capture is present in the reviewed artifacts; the later recovery
+counter samples report ETW counters only.
+
+Resume check (2026-10-09 10:47 UTC / 19:47 JST): local `master` and
+`origin/master` are both at `4eef794`; five tracked investigation documents
+and local-only raw evidence remain pending. The Goal is still active. No
+WPR/PresentMon CLI/trace_gate or P0 analysis process is running locally, and
+all observed codex-resume and Blender MCP processes were left untouched. A
+new read-only Windows snapshot found WPR not recording; PresentMonSharedService
+PID 4772 and HWiNFO64 PID 40944 are present; DWM, HWiNFO64, and PMService
+loggers remain, while RSXTraceSession is absent. DWM and HWiNFO session-wide
+Events Lost counters rose by 386,134 and 386,116 respectively since the
+10:25 snapshot (about 19m39s); PMService remains at 0. A 10:47 one-sample
+PDH query reports realtime consumers DWM=0, HWiNFO=1, PMService=1; between the
+10:44 and 10:47 snapshots DWM/HWiNFO Events Lost rose by 57,409/57,406 and
+PMService stayed at 0. Buffers were all free and buffer-loss counters were
+zero at 10:44. This shared session-wide growth does not attribute loss to a
+provider or identify a unique logger. The same point-in-time process query
+found 15 Windows `sshd.exe` processes, each with at most 11.8 MiB Working Set
+and 3.0 MiB Private Bytes; a 21 GB process was not present at that snapshot.
+The reported ~2 TiB VirtualSize is virtual address space, not RAM usage.
+
+The bounded Resource-Exhaustion log query over October 7 14:00–15:00 UTC
+returned zero matching events, but its result labels the Japanese no-match
+exception as `query_error` because the saved script matches only English
+exception text. The no-match text is in the result/decoded stdout; stderr has
+only PowerShell progress messages. The raw result is preserved; the accurate
+conclusion is no matching records in the queried logs, not that the query
+failed. This still does not rule out unlogged memory pressure or provide
+synchronized memory counters. See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md)
+for hashes and the remaining limitations.
+
 Latest checkpoint (2026-10-09): Implemented the approved Issue #12 Phase B
 data-quality validator from clean `master` at `033b1d6`; no existing P0 or ETW
 session was changed. It binds condition C to the exact Run Manifest,

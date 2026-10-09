@@ -19,6 +19,17 @@ and warns that real-time sessions without consumers eventually reject events.
 The same-status controlled experiment below reproduces both behaviors.
 `STATUS_NO_MEMORY` here describes ETW's event-write failure; it does not prove
 system-wide RAM exhaustion or connect the result to sshd's reported memory use.
+Read-only Windows provider metadata identifies Event 19 as task
+`ETW_TASK_LOST_EVENT`, but supplies no message/template that names the
+rejected pipeline stage. No synchronized available-memory, commit, or
+page-file counters for the October 7 failure were found in the retained
+artifacts, so the status cannot be correlated with whole-system memory
+pressure. A bounded Event Log query of System and the two installed
+Resource-Exhaustion channels for the capture interval returned no matching
+records; its saved script misclassified the localized no-match exception as
+`query_error`. This means only that those filters returned no retained event,
+not that memory pressure was absent. It narrows the failure class, not the
+responsible peer.
 
 ## Later checkpoint: prior PerfLens logger and clean Release validation
 
@@ -169,16 +180,102 @@ intentional hitch. All probes returned 0; observer loss was 0.
 | Free / allocated buffers | 54 / 64 | 54 / 64 |
 
 Observer CSV contains 71,694 event19 notices, all `0xC0000017`.
-For the target PID, it contains exactly 257 notices per event42 and event43
-for **each** of DWM-named `20261005T150227Z_dwm.exe_b41992e7`,
+During the target workload interval, it contains exactly 257 notices per
+event42 and event43 for **each** of DWM-named
+`20261005T150227Z_dwm.exe_b41992e7`,
 `RSXTraceSession`, and `PerfLensAttributionStandard20261007`. No notice names
 the independent diagnostic session. Across all PIDs, DXGI42/43 each had
 1,162 notices for each existing peer; our standard session had 1,142/1,141.
 Those 2,283 standard notices match the final tracerpt ETL loss counter 2,283,
 and differ from the earlier pre-stop query counter 2,282; a query/stop timing
 gap is plausible but not independently established.
-Notice ordering is not causal attribution. Event19 header PID matches the
-workload in this run, but is not assumed universally to identify the publisher.
+The generic `tracerpt` CSV uses different row layouts for DXGI and Event 19.
+Event 19 omits the generic `Type` field, shifting its remaining fields left by
+one. The first derived sequence summary read zero-based raw index 9 as PID;
+for Event 19 that index is TID. The corrected mapping is PID/TID at
+zero-based raw indices 8/9, `Clock-Time` at 15, the dropped provider event ID
+at 20, and session name at 21. Ordinary DXGI rows use indices 9/10/16 for
+PID/TID/`Clock-Time` and index 2 for event ID. The raw event CSVs and first
+summary were preserved unchanged; separately named corrected parsers and
+summaries record the corrected interpretation. The follow-up parser also
+checks that selected Event 19 rows name the Microsoft-Windows-DXGI provider
+GUID `{ca11c036-0102-4a2d-a6ad-f03cfed5d3c9}`.
+
+### Saved event-order and clock refinement
+
+The existing exported CSVs were reread locally; no ETL was replayed and no
+session was started, stopped, or changed. The exact
+`dxgi_eventid_filter_probe.cpp` source used for the standard/independent pair
+sets `Wnode.ClientContext = 2` and changes only the independent-session mode
+flag between those two sessions. The observer, both DXGI ETL headers, and the
+standard session ETL header report `ClockType=0x2`. Microsoft defines
+`ClientContext=2` as System Time and `1` as QPC, so these captures use a shared
+System-Time clock domain, not QPC. Microsoft also warns that System Time may
+not resolve high-rate event ordering well enough; the sub-millisecond offsets
+below are the saved `Clock-Time` values and should not be treated as a
+standalone proof of causal order.
+
+The target DXGI rows have PID `0xA6E4` (42724) and TID `0x08FC` (2300). The
+correctly decoded Event 19 rows carry the same PID/TID and the dropped
+provider event ID 42 or 43 in their payload. The join required event ID, PID,
+and TID to match, then selected the nearest timestamp within 2 ms. Each of
+DWM, RSX, and Standard has 257 distinct matches per event ID, with no reused
+row, nearest-distance tie, or unmatched target. This is a strong event-context
+association rather than a timestamp-only association. Event 19 still has no
+unique source-event Activity ID.
+
+In the recorded timestamps, all 257 groups per ID order as DWM-named logger,
+then RSX, then Standard:
+
+| Target DXGI event | DWM Event19 minus target | RSX Event19 minus target | Standard Event19 minus target |
+| --- | ---: | ---: | ---: |
+| 42 | median −12.6 µs (range −84.2 to −10.8 µs) | median +0.5 µs (range +0.3 to +1.3 µs) | median +0.7 µs (range +0.5 to +1.7 µs) |
+| 43 | median −1.3 µs (range −51.9 to −1.0 µs) | median +0.2 µs (range +0.2 to +0.5 µs) | median +0.5 µs (range +0.4 to +1.1 µs) |
+
+The existing same-status nonconsumer control provides an ordering calibration
+for its own System-Time capture: in all 141 `0xC0000017` pairs, the known
+failing `Small` session's Event19 preceded the healthy Standard session's
+notice. The recorded gaps had a 7.4 µs median and 64.7 µs 95th percentile.
+This supports the observed notice pattern, but does not remove the System-Time
+resolution limit or prove that the first reporting session uniquely caused
+the later losses.
+
+Therefore the DWM-named logger is the strongest **earliest-notice lead** in
+the saved target sequence, not a proven unique causal peer. DWM, RSX, and the
+healthy Standard session all report a loss notice for every target event.
+Producer PID/TID and payload event ID now match directly, but Event 19 carries
+no unique source-event correlation identifier and these traces use System
+Time. QPC can improve event ordering; unique causality still needs stronger
+attribution evidence or a controlled intervention. Existing peers remain
+untouched.
+
+The extra local-only files used for this check are retained under
+`etw-attribution-20261007/recovery-event-sequence-20261009T101500Z-06b22e/`
+and `etw-attribution-20261007/recovery-clock-sequence-20261009T1019Z/` with
+SHA-256 manifests. The observer CSV is 31,142,059 bytes
+(`44830e4e511c56e76f99bdc63ffe7908b88646dae4fb1b500153c74ddc8ed712`), the
+independent CSV is 850,929 bytes
+(`4259a829843886e9ec9dd4956845032f6cf62f8170f1b17192ec86a1a41bc210`), and
+the standard CSV is 1,551 bytes
+(`732e6f957962d8b7e4bc552ad5ff91ba9d2cd7ce21e8242c414fafbfb30d8a16`). The
+probe source SHA-256 is
+`8b0fab0f1a758741d71437c2224ed0b1996057ca332cc799e40eca55ad8aab8a`. The
+additional CSV/source copies and raw host snapshots remain local-only.
+The row-corrected parser and summary are retained locally as
+`recovery-clock-sequence-20261009T1019Z/analyze_event_sequence_field_corrected.py`
+and `recovery-clock-sequence-20261009T1019Z/analysis-summary-field-corrected.json`;
+the earlier derived summary remains unchanged alongside them. A follow-up
+provider-checked parser and its separate output are retained as
+`recovery-clock-sequence-20261009T1019Z/analyze_event_sequence_provider_checked.py`
+and `recovery-clock-sequence-20261009T1019Z/analysis-summary-provider-checked.json`.
+It refuses to overwrite an existing output and verifies the selected Event 19
+provider GUID is DXGI. Independent review re-parsed the saved rows and found
+no blocker or major issue.
+
+Clock references: Microsoft documents the `WNODE_HEADER.ClientContext` values
+in [`WNODE_HEADER`](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/wmistr/ns-wmistr-_wnode_header); its ETW timestamp guidance warns that
+System Time may be too coarse for high-rate event ordering in
+[`Formatting the Properties Parameter`](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/xperf/formatting-the-properties-parameter).
 
 Earlier simultaneous file-only repeats also excluded the realtime callback
 and CSV layer: unfiltered standard had zero target42/43 but received target
