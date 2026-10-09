@@ -306,7 +306,10 @@ starting point when no human decision is required.
   major, or minor issue after the runner began recording that its one-way STOP
   result cannot establish historical October 7 attribution. Fifty local
   recovery manifests covering 248 files verify. Windows runtime STOP remains
-  unexecuted because the unsigned helper is blocked before execution.
+  unexecuted because the unsigned helper is blocked before execution. Recovery
+  changes are pushed as `dc15ce59057a382f68542629f5aa6ae9f84941e3`; Issue #2
+  remains open and the next safe work is read-only historical evidence/source
+  review while an approved signed-helper path is unavailable.
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
   Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The

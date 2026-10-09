@@ -10,13 +10,14 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-P0 recovery continuation after the forced local-session restart. At the
-recovery checkpoint, `git fetch` succeeded and `master` matched `origin/master`
-at `e2637146`. The current working tree contains eight intentional, unstaged
-recovery documentation/code/test edits; all raw recovery evidence remains
-untracked and preserved. The local process scan found no active WPR, xperf,
-trace-gate, PresentMon CLI, pytest, or ETL analysis task; existing `codex
-resume` and Blender MCP SSH processes were left untouched.
+P0 recovery continuation after the forced local-session restart. Recovery
+documentation and the counterfactual interpretation guard/test were committed
+and pushed as `dc15ce59057a382f68542629f5aa6ae9f84941e3`; `HEAD` matches
+`origin/master` and the tracked tree is clean. The 56 local recovery evidence
+directories remain untracked and preserved; all 50 SHA-256 manifests and 248
+referenced files verify. During recovery, the local process scan found no WPR,
+xperf, trace-gate, PresentMon CLI, pytest, or ETL-analysis task; existing
+`codex resume` and Blender MCP SSH processes were left untouched.
 
 A fresh read-only Windows snapshot at 2026-10-09 13:02:13.6728173 UTC reports
 that Windows itself is still booted since 2026-10-01 12:00:18.335 UTC; WPR is
@@ -53,13 +54,14 @@ blocks the unsigned helper. All 248 entries in 50 recovery manifests verify.
 See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
 
 Recovery validation is complete: the focused counterfactual suite passed 17
-tests; `pytest -q tests` passed 600 with 2 skipped; `pytest -q
-tools/wpr_etl/tests` passed 34; and default `pytest -q` passed 634 with 2
-skipped. Windows package consistency, `compileall -q src`, and
-`git diff --check` passed. Independent Luna follow-up found no blocker, major,
-or minor issue. The Windows STOP/runtime probe remains unexecuted because
-Enterprise Code Integrity blocked the unsigned helper before the target
-command; no ETW state was changed.
+tests; `.venv/bin/python -m pytest -q tests` passed 600 with 2 skipped;
+`.venv/bin/python -m pytest -q tools/wpr_etl/tests` passed 34; and
+`.venv/bin/python -m pytest -q` passed 634 with 2 skipped. Windows package
+consistency, `.venv/bin/python -m compileall -q src`, and `git diff --check`
+passed. Independent Luna follow-up found no blocker, major, or minor issue.
+The Windows STOP/runtime probe remains unexecuted because Enterprise Code
+Integrity blocked the unsigned helper before the target command; no ETW state
+was changed.
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
 12:29 UTC): WPR is not recording and the complete xperf inventory has the same

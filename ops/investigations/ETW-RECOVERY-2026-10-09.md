@@ -871,9 +871,10 @@ confirmed. No process, service, logger, provider, or policy was changed. All
 remains local and untracked.
 
 Recovery validation completed with 17 focused counterfactual tests passing;
-`pytest -q tests` passed 600 with 2 skipped; `pytest -q tools/wpr_etl/tests`
-passed 34; and integrated `pytest -q` passed 634 with 2 skipped. Windows
-package consistency, `compileall -q src`, and `git diff --check` passed.
+`.venv/bin/python -m pytest -q tests` passed 600 with 2 skipped;
+`.venv/bin/python -m pytest -q tools/wpr_etl/tests` passed 34; and
+`.venv/bin/python -m pytest -q` passed 634 with 2 skipped. Windows package
+consistency, `.venv/bin/python -m compileall -q src`, and `git diff --check` passed.
 Independent Luna review verified the Event 19 counts and source hash, checked
 that the existing STOP guards were unchanged, and found no blocker, major, or
 minor issue. The first manifest-check command used an incompatible working
@@ -881,3 +882,24 @@ directory and did not alter evidence. A path-aware verification resolved the
 three relative-path conventions used by existing manifests and confirmed all
 50 manifests and 248 referenced files. No Windows STOP/runtime probe was run
 after recovery.
+
+## Post-commit reconciliation — 2026-10-09 13:10 UTC
+
+The recovery checkpoint and counterfactual interpretation guard are committed
+as `dc15ce59057a382f68542629f5aa6ae9f84941e3` and pushed to `origin/master`.
+The current tracked tree is clean and `HEAD == origin/master`; 56 recovery
+evidence directories remain local and untracked. Their 50 manifests cover 248
+files, and the path-aware SHA-256 verification passed. The agents that were
+reactivated for independent review have completed; no project test, WPR,
+xperf, trace-gate, PresentMon CLI, or ETL-analysis process remains active in
+the local process scan. Existing Codex resume and Blender MCP SSH processes
+were left untouched.
+
+The recovery outcome and evidence limits were reported to GitHub Issue #2 in
+[comment 6081593449](https://github.com/Parumezatizu/PerfLens/issues/2#issuecomment-6081593449).
+Issue #2 remains open. The exact-identity STOP was not run because Enterprise
+Code Integrity rejected the unsigned helper before target execution. No
+existing ETW session was changed. Continue the P0 with read-only historical
+evidence/source review; any further STOP still requires the already-scoped
+identity guard to run through an approved signed helper, and a current-state
+effect must not be described as unique October 7 attribution.
