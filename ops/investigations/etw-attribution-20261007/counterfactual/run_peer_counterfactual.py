@@ -685,6 +685,17 @@ def build_probe_artifact(output_dir):
     artifact = {
         "authorization": "User explicitly approved one stop of the exact historical logger 20261005T150227Z_dwm.exe_b41992e7.",
         "scope": {"target": TARGET, "dwm_process": "untouched", "other_etw_sessions": "untouched", "vendor_processes_and_services": "untouched"},
+        "interpretation": {
+            "scope": "current_conditions_only",
+            "historical_peer_set_comparison": "not_performed",
+            "historical_attribution_supported": False,
+            "limitations": [
+                "The runner verifies that the current DXGI enable destinations remain stable across its before cohort and immediately before STOP; it does not verify that the complete peer set matches the October 7 capture.",
+                "The reviewed baseline-peers.json records the target logger configuration, not a complete historical peer inventory. October 7 Event 19 notices include RSXTraceSession, which was absent from the latest October 9 logger inventory.",
+                "Stopping the target discards its current session and buffered state, so this one-way test cannot restore the original state for an A-B-A comparison.",
+                "A successful result describes the effect under the peer configuration and workload present during the test. It cannot by itself identify the initiating peer for the October 7 failure.",
+            ],
+        },
         "generated_utc": utc_now(),
         "source_hashes": {
             "runner": sha256_file(__file__),

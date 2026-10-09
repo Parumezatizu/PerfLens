@@ -75,6 +75,26 @@ starting point when no human decision is required.
   process may be part of that aggregate; individual rows are unavailable to
   separate it. The query was not repeated; the summary's evidence limitation is
   explicit. All 232 entries across 47 local recovery manifests verify.
+  After the forced local-session restart, a new read-only Windows snapshot at
+  13:02 UTC confirmed Windows itself did not reboot (last boot remains Oct 1),
+  WPR is inactive, and 40 loggers remain. Only WindowsUpdate_trace_log
+  disappeared since 12:29; no logger was added. The DWM-named logger,
+  HWiNFO64, and PMService remain. DWM/HWiNFO session-wide Events Lost were
+  1,149,424,149/205,718,700 with all buffers free and zero buffer-loss counts;
+  PMService remains zero. The current process recheck found
+  PresentMonSharedService, HWiNFO64, RadeonSoftware, and SSH processes
+  (including its query chain), but no PresentMon-x64, WPR, xperf, or trace-gate
+  process. These are current-state observations only. An independently
+  reviewed all-session scan of the saved Event 19 CSV found 71,694 rows;
+  DXGI 42/43 `STATUS_NO_MEMORY` notices appear only in DWM/RSX/Standard rows
+  in that retained output, with 257 target PID/TID notices per event/session.
+  This does not uniquely attribute the loss or prove other sessions had no
+  loss. Review also found the approved STOP runner does not compare its
+  current peer set with the full October 7 peer set; RSX occurs in the old
+  notices but not the latest inventory. The plan and generated probe inputs
+  now limit any successful STOP result to current conditions. The helper
+  remains blocked before STOP by Enterprise Code Integrity; no existing
+  session was changed. All 248 files across 50 recovery manifests verify.
   After local recovery, a read-only Windows metadata query reconfirmed that
   the October 7 observer, Standard, and Independent ETL files remain present
   with their original sizes and modification times. Their contents were not
@@ -279,6 +299,14 @@ starting point when no human decision is required.
   identity-safe alternative for user approval. No existing peer was touched.
   Details and file hashes are in
   [ETW attribution investigation](investigations/ETW-ATTRIBUTION-2026-10-07.md).
+  Recovery validation after the local OS restart passed 17 focused
+  counterfactual tests, 600 core tests (2 skipped), 34 ETL tests, and the
+  integrated suite (634 passed, 2 skipped); package consistency, compileall,
+  and diff checks passed. Independent review found no remaining blocker,
+  major, or minor issue after the runner began recording that its one-way STOP
+  result cannot establish historical October 7 attribution. Fifty local
+  recovery manifests covering 248 files verify. Windows runtime STOP remains
+  unexecuted because the unsigned helper is blocked before execution.
 - `SRC-002` **IN PROGRESS** (GitHub #1 is unapproved; no new Issue authority) —
   Review the exact upstream session-mode change
   and integration/package behavior before changing the bundled binary. The

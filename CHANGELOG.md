@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+- Recovered the P0 ETW investigation after the forced local-session restart.
+  `master` remains aligned with `origin/master`; existing untracked evidence
+  and active Codex/Blender SSH processes were preserved. A 13:02 UTC
+  read-only Windows snapshot found WPR inactive and 40 loggers; only
+  `WindowsUpdate_trace_log` disappeared since 12:29. The DWM-named logger and
+  HWiNFO64 retained large session-wide loss counters with zero buffer-loss
+  counts; this does not attribute provider/event loss. A 13:04 process check
+  included the exact `PresentMon-x64.exe` name and found none. Windows itself
+  remained booted since October 1. The identity-guarded STOP remains blocked
+  before execution by Enterprise Code Integrity.
+
+- Independently re-scanned the pinned observer CSV across all 71,694 Event 19
+  rows. Retained DXGI `STATUS_NO_MEMORY` notices for event IDs 42/43 occur in
+  DWM, RSX, and Standard session rows; no matching HWiNFO/PMService notice
+  occurs in that bounded subset. All three sessions include the target
+  PID/TID, so the result does not identify the initiating peer. Independent
+  review verified the source hash, row layout, field mapping, and counts. The
+  review also found that the one-way STOP runner checks current peer stability,
+  not full equality with the October 7 peer set. Its plan and generated inputs
+  now state that any successful result applies to test-time conditions and
+  does not alone establish the October 7 cause. All 248 files in 50 local
+  recovery manifests verify. After correcting for the three relative-path
+  formats used by existing manifests, all 50 manifests and 248 references
+  verified. The focused counterfactual suite passed 17 tests; core pytest
+  passed 600 with 2 skipped, ETL pytest passed 34, and integrated pytest
+  passed 634 with 2 skipped. Package consistency, compileall, and diff checks
+  passed, and independent follow-up found no blocker, major, or minor issue.
+
 - Reconciled a completed read-only Windows process-memory query after local
   artifact persistence failed. Its displayed result showed 19 `sshd.exe`
   processes totaling 319.3 MiB working set / 53.8 MiB private bytes at

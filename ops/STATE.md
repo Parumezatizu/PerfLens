@@ -10,23 +10,56 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
-P0 recovery continuation (latest saved read-only process-memory query
-2026-10-09 12:48:41.8915980 UTC): a Windows process-memory query completed
-with SSH exit 0 and no remote mutations, but its raw stdout was lost when the
-local writer resolved an already-prefixed evidence path. A normalized summary
-was reconstructed only from the completed tool response; the query was not
-repeated. In that point-in-time response, 19 `sshd.exe` processes totaled
-319.328125 MiB working set and 53.765625 MiB private bytes. This snapshot does
-not support 21 GiB for that 19-process aggregate at that time. Because the
-query ran over SSH, its `sshd.exe` transport process may be included; missing
-individual rows prevent separating it. The earlier observation and its
-measurement basis remain unexplained. This snapshot does not attribute the
-ETW failure. The most recent ETW records remain the bounded Event ID 19 query
-at 12:40 UTC, the PDH sample at 12:35 UTC, and the full logger inventory at
-12:29 UTC. The failed xperf output serialization remains unretained and was
-not retried. Exact peer attribution is unresolved; the identity-guarded STOP
-remains unperformed. All 232 entries in 47 recovery manifests verify. See
-[`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+P0 recovery continuation after the forced local-session restart. At the
+recovery checkpoint, `git fetch` succeeded and `master` matched `origin/master`
+at `e2637146`. The current working tree contains eight intentional, unstaged
+recovery documentation/code/test edits; all raw recovery evidence remains
+untracked and preserved. The local process scan found no active WPR, xperf,
+trace-gate, PresentMon CLI, pytest, or ETL analysis task; existing `codex
+resume` and Blender MCP SSH processes were left untouched.
+
+A fresh read-only Windows snapshot at 2026-10-09 13:02:13.6728173 UTC reports
+that Windows itself is still booted since 2026-10-01 12:00:18.335 UTC; WPR is
+not recording. `xperf -loggers` lists 40 loggers versus 41 at 12:29. The only
+identity difference is `WindowsUpdate_trace_log` disappearing; no new logger
+appeared. The DWM-named logger remains ID `0x29`, HWiNFO64 ID `0x28`, and
+PMService ID `0x1d`. DWM/HWiNFO64 session-wide `Events Lost` are
+1,149,424,149 / 205,718,700; each has 256 free buffers and zero logged or
+realtime buffer-loss counts. PMService remains at zero. A 13:04:48 targeted
+process query found PresentMonSharedService PID 4772, HWiNFO64 PID 40944,
+RadeonSoftware PID 14272, 19 `sshd.exe` matches (including its query chain),
+and no `PresentMon-x64.exe`, WPR, xperf, or trace-gate process. These are
+point-in-time observations, not event/provider attribution.
+
+An offline scan of the pinned saved observer CSV covered all 71,694 Event 19
+rows. Matching DXGI `STATUS_NO_MEMORY` notices for lost event IDs 42/43 appear
+only in DWM, RSX, and Standard rows in this retained observer output; all
+three include target PID/TID 42724/2300. No matching HWiNFO/PMService notice
+appears in that subset. This does not prove those sessions had no other loss
+or identify the initiating peer. Independent review verified the CSV hash,
+22-field layout, mapping, and counts.
+
+The same independent review found a major interpretation limit in the
+approved STOP runner: it checks current peer-set stability across its own
+cohort, not equality with the full October 7 peer set. RSX appears in the
+October 7 notices but is absent from the latest October 9 inventory. The
+runner now records `current_conditions_only`, no historical peer-set
+comparison, and unsupported historical attribution in its generated inputs;
+the experiment plan carries the same limit. Thus even a successful STOP
+would test the target under test-time conditions and would not alone prove
+the October 7 initiating peer. Exact attribution remains unresolved, and the
+identity-guarded STOP is still unperformed because Enterprise Code Integrity
+blocks the unsigned helper. All 248 entries in 50 recovery manifests verify.
+See [`ETW recovery checkpoint`](investigations/ETW-RECOVERY-2026-10-09.md).
+
+Recovery validation is complete: the focused counterfactual suite passed 17
+tests; `pytest -q tests` passed 600 with 2 skipped; `pytest -q
+tools/wpr_etl/tests` passed 34; and default `pytest -q` passed 634 with 2
+skipped. Windows package consistency, `compileall -q src`, and
+`git diff --check` passed. Independent Luna follow-up found no blocker, major,
+or minor issue. The Windows STOP/runtime probe remains unexecuted because
+Enterprise Code Integrity blocked the unsigned helper before the target
+command; no ETW state was changed.
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
 12:29 UTC): WPR is not recording and the complete xperf inventory has the same

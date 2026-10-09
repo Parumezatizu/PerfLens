@@ -98,3 +98,20 @@ already approved experiment remains bounded
 best-effort handle targeting, subject to its recorded race limitation, and the
 unsigned helper remains blocked by Enterprise Code Integrity. No source,
 signature, policy, process, or ETW session was changed during this review.
+
+## Historical interpretation boundary — 2026-10-09
+
+Independent review of the runner found that it compares the current DXGI
+enable destinations across its own pre-STOP snapshots, but does not compare
+them with the complete October 7 peer set. `baseline-peers.json` stores the
+target logger's configuration only. The October 7 Event 19 notices include
+RSXTraceSession; the latest October 9 full inventory does not list RSX. The
+target STOP would also discard the session and unflushed buffers, so the
+experiment cannot perform an A-B-A restoration.
+
+The runner now records that its result is limited to the current peer
+configuration and workload, with historical peer-set comparison marked as
+not performed. Even if the signed-helper blocker is resolved and the probe
+completes, its result alone must not be reported as proof of the October 7
+initiating peer. The STOP remains unissued; this clarification does not alter
+the existing exact-identity, configuration, or zero-consumer preconditions.

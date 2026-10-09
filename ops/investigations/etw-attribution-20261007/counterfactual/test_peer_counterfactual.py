@@ -33,6 +33,24 @@ def snapshot():
 
 
 class PeerCounterfactualGuards(unittest.TestCase):
+    def test_probe_artifact_marks_historical_attribution_as_unsupported(self):
+        with tempfile.TemporaryDirectory() as temp:
+            with patch.object(runner, "sha256_file", return_value="a" * 64), patch.object(
+                runner,
+                "assert_binary_hash",
+                side_effect=lambda _path, expected, _label: expected,
+            ):
+                artifact = runner.build_probe_artifact(Path(temp))
+            saved = json.loads((Path(temp) / "inputs.json").read_text(encoding="utf-8"))
+
+        interpretation = artifact["interpretation"]
+        self.assertEqual(interpretation["scope"], "current_conditions_only")
+        self.assertEqual(interpretation["historical_peer_set_comparison"], "not_performed")
+        self.assertFalse(interpretation["historical_attribution_supported"])
+        self.assertEqual(saved["interpretation"], interpretation)
+        self.assertTrue(any("RSXTraceSession" in item for item in interpretation["limitations"]))
+        self.assertTrue(any("A-B-A" in item for item in interpretation["limitations"]))
+
     def test_logger_parser_preserves_exact_target_configuration(self):
         text = """Logger Name : 20261005T150227Z_dwm.exe_b41992e7
 Buffer Size : 64

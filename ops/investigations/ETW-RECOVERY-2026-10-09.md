@@ -792,3 +792,92 @@ An independent read-only Luna review checked the binary-unit conversions, the
 aggregate-only scope, the separation from the earlier 220 MiB snapshot, and the
 raw-output limitation. It found no blocker, major, or minor finding; the raw
 per-process response remains unavailable for independent rechecking.
+
+## Post-restart state reconciliation — 2026-10-09 13:02 UTC / 22:02 JST
+
+After the forced local-session restart, `git fetch origin` succeeded and
+`master` still matched `origin/master` at `e2637146a240bcac053b15269219cb187329b54a`.
+At that initial checkpoint there were no pre-existing tracked changes. The
+current worktree has eight intentional unstaged recovery documentation,
+counterfactual code, and test edits; all earlier recovery directories remain
+untracked and untouched. The local process scan found no active WPR, xperf,
+trace-gate, PresentMon CLI, pytest, or ETL-analysis task. Existing `codex
+resume` processes and Blender MCP SSH connections were left running; no
+process was killed. The initial agent check found prior reviewers complete;
+`peer_attribution_alt` was reactivated after the all-session scan exposed an
+interpretation limit. Its final read-only review found no blocker, major, or
+minor issue.
+
+A fresh Windows query at `2026-10-09T13:02:13.6728173Z` was read-only and
+saved under
+`etw-attribution-20261007/recovery-current-state-20261009T130213Z-920110/`.
+Windows `LastBootUpTime` remains `2026-10-01T12:00:18.335Z`, so the forced
+restart was confined to the local execution environment. WPR returned
+“not recording.” The complete `xperf -loggers` output contained 40 loggers,
+versus 41 at 12:29: `WindowsUpdate_trace_log` was absent and no logger was
+added. DWM-named logger ID `0x29`, HWiNFO64 ID `0x28`, and PMService ID `0x1d`
+remain. Their session-wide `Events Lost` were 1,149,424,149 / 205,718,700 / 0;
+DWM and HWiNFO each reported 256 free buffers and zero logged/realtime buffer
+loss. These totals do not identify provider/event loss. The 12:29 and 13:02
+snapshots show only a point-in-time difference; no reason for the disappeared
+WindowsUpdate logger is inferred.
+
+The 13:02 process filter found PresentMonSharedService PID 4772, HWiNFO64 PID
+40944, RadeonSoftware PID 14272, and 19 `sshd.exe` rows; the SSH query's own
+processes may be included. A separate exact-name follow-up at
+`2026-10-09T13:04:48.1595923Z` included `PresentMon-x64.exe` in the filter and
+again found no such process, no WPR/xperf/trace-gate process, and the same
+three selected applications. The saved process evidence is in
+`etw-attribution-20261007/recovery-current-presentmon-process-check-20261009T130448Z-cb600a/`.
+Both queries were read-only. Their raw outputs, scripts, contexts, exit codes,
+summaries, and SHA-256 manifests remain local.
+
+## All-session retained Event 19 scan and counterfactual review — 2026-10-09
+
+The offline audit in
+`etw-attribution-20261007/recovery-event19-all-session-audit-20261009T125821Z/`
+streams the pinned 31,142,059-byte `observer_events.csv` (SHA-256
+`44830e4e511c56e76f99bdc63ffe7908b88646dae4fb1b500153c74ddc8ed712`). It
+validated 71,694 Event 19 rows, all with the expected 22-field layout. Within
+the retained observer output, the DXGI provider GUID plus status
+`0xC0000017` and lost event IDs 42/43 appear for DWM (1,162 each), RSX (1,162
+each), and Standard (1,142/1,141). No matching notice appears for HWiNFO,
+PMService, or another session in this bounded subset. Each of the three
+sessions has 257 notices per lost event ID for producer PID/TID 42724/2300.
+Independent Luna review reproduced the row count, field mapping, and counts.
+
+This is a scan of retained observer notices, not a per-session loss census:
+absence of a matching row does not prove absence of session-wide loss or a
+loss that produced no retained notice. All three sessions report the target
+producer, so this adds no unique initiating-peer attribution.
+
+The same review found a major experiment-interpretation limitation in
+`counterfactual/run_peer_counterfactual.py`: it compares the current DXGI
+destinations between its own initial and pre-STOP snapshots but not against
+the full October 7 peer set. Its saved `baseline-peers.json` contains the DWM
+target configuration, not the complete historical peer inventory. RSX is
+present in the October 7 notice sequence but absent from the latest October 9
+logger inventory. A successful one-way STOP could therefore measure an
+effect under the future test-time conditions, but could not alone reconstruct
+the October 7 initiating peer; the target session and buffers cannot be
+restored for A-B-A. The plan and generated `inputs.json` now carry this
+interpretation boundary, with a regression test. This does not relax the
+pre-STOP identity/configuration/zero-consumer guards.
+
+The exact-identity STOP remains unperformed: Enterprise Code Integrity blocks
+the unsigned helper before execution, and no approved signing route is
+confirmed. No process, service, logger, provider, or policy was changed. All
+50 recovery manifests covering 248 files verify by SHA-256; raw evidence
+remains local and untracked.
+
+Recovery validation completed with 17 focused counterfactual tests passing;
+`pytest -q tests` passed 600 with 2 skipped; `pytest -q tools/wpr_etl/tests`
+passed 34; and integrated `pytest -q` passed 634 with 2 skipped. Windows
+package consistency, `compileall -q src`, and `git diff --check` passed.
+Independent Luna review verified the Event 19 counts and source hash, checked
+that the existing STOP guards were unchanged, and found no blocker, major, or
+minor issue. The first manifest-check command used an incompatible working
+directory and did not alter evidence. A path-aware verification resolved the
+three relative-path conventions used by existing manifests and confirmed all
+50 manifests and 248 referenced files. No Windows STOP/runtime probe was run
+after recovery.

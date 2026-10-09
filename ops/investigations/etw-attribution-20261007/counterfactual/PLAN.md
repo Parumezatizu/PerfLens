@@ -7,6 +7,20 @@
 停止前後を比較する。dwm.exeプロセスそのものではなく、過去の試験で残った
 ETW logger 1個だけが対象。
 
+## 解釈の境界 — 2026-10-09独立レビュー
+
+この試験の結果は、実施時点のpeer設定・負荷に対する一方向のcounterfactualとして
+解釈する。runnerは試験開始から停止直前までの現在のDXGI enable先が安定していることを
+確認するが、October 7の全peer集合との一致は検証しない。保存済み
+`baseline-peers.json`は対象loggerの設定を記録しており、完全な歴史的peer inventoryではない。
+保存Event 19には`RSXTraceSession`の通知が含まれる一方、最新のOctober 9 inventoryでは
+RSXが列挙されていない。従って成功しても、「現在の条件で対象loggerを停止すると出力が
+どう変わるか」を示すにとどまり、October 7のinitiating peerを確定しない。
+
+停止したsessionと未flush bufferは復元できず、この1回の試験でA-B-A比較はできない。
+この制約は生成される`inputs.json`にも記録する。歴史的原因の確定には、October 7時点の
+peer集合を示す追加の同時刻証拠、または別途レビュー・承認された実験が必要となる。
+
 ## 承認と停止条件
 
 ユーザーは2026-10-08に、この名前のlogger 1個だけを停止する対照試験を明示的に
