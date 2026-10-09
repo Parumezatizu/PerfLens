@@ -124,8 +124,11 @@ starting point when no human decision is required.
   There are 201 verified files in 41 recovery manifests. Independent Luna
   review found no blocker or major issue; wording corrections were applied.
   A fresh read-only ~12:29 inventory found the same 41 logger name/ID pairs
-  and WPR still inactive. DWM Events Lost increased by 343,080 and HWiNFO64 by
-  333,297 from the ~12:23 snapshot; both retained 256 free buffers and zero
+  and WPR still inactive. Offline comparison found provider Trace Flags and
+  non-runtime logger settings equal at both snapshots; it cannot rule out a
+  transient change-and-revert. DWM Events Lost
+  increased by 343,080 and HWiNFO64 by 333,297 from the ~12:23 snapshot; both
+  retained 256 free buffers and zero
   logged-buffer loss, while PMService stayed at zero. No loss rate or
   provider/event attribution is inferred. Selected process categories/counts
   were stable (PresentMonService, HWiNFO64, RadeonSoftware, 17 sshd; no

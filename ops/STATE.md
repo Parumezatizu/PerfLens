@@ -12,9 +12,13 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 P0 recovery continuation (read-only, latest snapshot approximately 2026-10-09
 12:29 UTC): WPR is not recording and the complete xperf inventory has the same
-41 logger name/ID pairs as at 12:23. DWM and HWiNFO session-wide Events Lost
-rose to 1,144,232,655 and 201,033,390 respectively; both report 256/256 buffers
-free and zero logged-buffer loss. PMService remains at zero. The selected
+41 logger name/ID pairs as at 12:23. Offline comparison found all provider
+Trace Flags and other non-runtime logger settings equal at both snapshots for
+those 41 sessions (runtime counters, buffer counts, and logger thread IDs
+excluded); a transient change-and-revert cannot be ruled out.
+DWM and HWiNFO session-wide Events Lost rose to 1,144,232,655 and 201,033,390
+respectively; both report 256/256 buffers free and zero logged-buffer loss.
+PMService remains at zero. The selected
 process check again found PresentMonService, HWiNFO64, RadeonSoftware, and 17
 sshd instances, with no listed wpr/xperf/trace_gate/PresentMon-x64 process.
 These are stable selected process categories/counts, not exact PID continuity;

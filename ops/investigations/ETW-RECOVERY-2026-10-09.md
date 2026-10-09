@@ -652,6 +652,13 @@ xperf, and SSH all exited 0. WPR again reported “not recording.” The parsed
 xperf output contains 41 loggers, with the same name/ID pairs as the 12:23
 snapshot: RSXTraceSession and `discord_game_perf` remain absent, and
 `WindowsUpdate_trace_log` remains present. No logger-control command was run.
+An offline comparison of both preserved `xperf -loggers` outputs found no
+differences in provider `Trace Flags` or other non-runtime logger settings for
+any of the 41 sessions at these two snapshots. The comparison excluded
+changing runtime counters, buffer counts, and logger thread IDs. This is
+evidence against configuration drift at the sampled checkpoints, but cannot
+exclude a transient change that was later reverted; it does not explain the
+session-wide event losses.
 
 The DWM-named logger still has 256/256 buffers free and zero logged-buffer
 loss; its cumulative session-wide `Events Lost` is 1,144,232,655, compared

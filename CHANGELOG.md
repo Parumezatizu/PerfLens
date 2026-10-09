@@ -15,9 +15,11 @@
   remains unresolved.
 
 - A fresh read-only ~12:29 Windows inventory found WPR inactive and the same
-  41 ETW logger identities as the 12:23 snapshot. DWM and HWiNFO session-wide
-  event-loss totals increased, with zero logged-buffer loss and all buffers
-  free; no rate or provider attribution is inferred. Selected process
+  41 ETW logger identities and provider/static settings as the 12:23 snapshot
+  (a transient change-and-revert between snapshots cannot be ruled out).
+  DWM and HWiNFO session-wide event-loss totals increased, with zero
+  logged-buffer loss and all buffers free; no rate or provider attribution is
+  inferred. Selected process
   categories/counts were stable; transient SSH query PIDs differed. All 207
   evidence files referenced by 42 local recovery manifests verify; new raw
   evidence remains local for independent review. No pre-existing target
