@@ -72,6 +72,13 @@ starting point when no human decision is required.
   so it postdates the incident. Current `sshd.exe` instances total 220 MiB
   working set / 36.7 MiB private bytes; this does not reconstruct the earlier
   21 GiB observation. No existing process, service, or session changed.
+  Post-restart read-only recheck at 11:51 UTC confirmed WPR inactive and the
+  DWM-named, RSX, HWiNFO64, and PMService loggers still present. DWM/RSX/HWiNFO
+  session-wide loss counters rose by 12,391,364 / 12,386,576 / 11,649,097 over
+  about 988–990 seconds, while PMService remained at zero; this is not event-level
+  or peer attribution. All 136 entries in the 31 recovery manifests verify.
+  The approved guarded STOP remains unperformed because the unsigned helper is
+  rejected by Enterprise Code Integrity.
   Additional bundled baseline is zero rows in3 runs; independent504 rows/loss0.
   Candidate dependencies/notices/SBOM stage is reviewed outside the product;
   main Linux schema/self-test and Windows deployed self-test pass6 negative

@@ -10,6 +10,36 @@ PresentMon-only compatibility and immutable Raw artifacts.
 
 ## Current phase
 
+P0 resume reconciliation (read-only, 2026-10-09 11:51 UTC): the local Linux
+environment booted at 2026-10-09 18:14:53 JST; the Windows host still reports
+its October 1 boot. After fetching `origin`, `master` and `origin/master` both
+remain at `7bb494da5c9a2a0fb4f487831ca4d636d1151685`. No tracked changes were
+pending; earlier recovery snapshots and this checkpoint's uniquely named
+evidence remain untracked. The 31 available recovery manifests cover 136 file
+entries, all of which verify. Seven older intermediate attempt directories
+have no directory manifest; their attempt notes identify partial/failed
+queries, and the two successful legacy query files have their own checksums.
+No local WPR, xperf, PresentMon CLI, `trace_gate`, or ETL analysis process was
+running; existing Codex and Blender MCP SSH connections were left untouched.
+
+A read-only Windows snapshot at 11:51:05 UTC reports WPR not recording and
+Windows `LastBootUpTime` on October 1. Intel `PresentMonSharedService` PID
+4772, AMD Radeon Software's `PresentMon-x64.exe` PID 21524, HWiNFO64 PID
+40944, and the existing SSH processes were present; none was changed. The
+selected logger inventory still lists the DWM-named logger, RSXTraceSession,
+HWiNFO64, and PMService. Between the 11:34:54.997–11:34:56.843 baseline
+query window and 11:51:25 UTC (about 988–990 seconds), their session-wide
+`Events Lost` counters changed by
+DWM +12,391,364, RSX +12,386,576, HWiNFO64 +11,649,097, and PMService +0.
+Buffer-loss counters remained zero; the sample does not associate loss with
+a provider or event and adds no attribution for October 7. One initial logger
+extraction returned no selected blocks and is inconclusive; its reason is not
+established. The corrected full xperf query and output are saved separately. No
+Windows process, ETW session, provider, service, or policy was changed. The
+exact October 7 peer remains unresolved, and the approved one-logger STOP has
+not occurred because the unsigned identity guard is blocked by Enterprise
+Code Integrity.
+
 P0 continuation (read-only Windows runtime/vendor inventory at 2026-10-09
 11:34–11:37 UTC): WPR is not recording. The current Windows snapshot shows
 `PresentMonService.exe` at the Intel `PresentMonSharedService` installation,

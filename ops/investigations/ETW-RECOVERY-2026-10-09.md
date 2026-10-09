@@ -326,3 +326,67 @@ The first process-detail attempt raised PowerShell `CommandNotFoundException`
 for inline `if` expressions while constructing target/parent owner records
 and is preserved as inconclusive; the corrected retry completed and its
 manifest verifies. No ETL contents were read or replayed during this inventory.
+
+## Resume reconciliation and runtime recheck — 2026-10-09 11:51 UTC
+
+The recovered local Linux environment reports boot time `2026-10-09T18:14:53`
+JST, matching the restart already recorded above. The Windows host's current
+read-only WMI result still reports `LastBootUpTime=2026-10-01 21:00:18` local
+time. `git fetch origin` succeeded; `master` and `origin/master` are both
+`7bb494da5c9a2a0fb4f487831ca4d636d1151685`. No tracked edits were present at
+intake. All prior recovery directories were preserved. The 31 directories
+with `SHA256SUMS` contain 136 entries and every entry verifies. Seven older
+intermediate directories have no directory-level manifest: four explicitly
+document partial/failed query attempts, one is empty, and the two completed
+legacy read-only queries have their own `.sha256` files, both verified. These
+are preserved attempts rather than evidence that a query returned no events.
+
+The local process snapshot found no active WPR, xperf, PresentMon CLI,
+`trace_gate`, or ETL-analysis process. Existing Codex and Blender MCP SSH
+processes were left running. The independent `peer_attribution_alt`,
+`peer_evidence_gap_audit`, and `tracehandle_safety_review` agents completed;
+no worker was left running at recovery intake. No Windows workload or capture
+was started.
+
+A read-only Windows snapshot at `2026-10-09T11:51:05Z` reports WPR not
+recording, with the Windows host still booted since October 1. It found Intel
+`PresentMonSharedService` PID 4772, AMD Radeon Software's `PresentMon-x64.exe`
+PID 21524, HWiNFO64 PID 40944, and existing SSH processes. The subsequent
+read-only `xperf -loggers` query at `11:51:25Z` lists DWM-named logger ID
+`0x29`, RSXTraceSession ID `0x2e`, HWiNFO64 ID `0x28`, and PMService ID
+`0x1d`. Buffer-loss counters were zero; the buffers available in that query
+were DWM 256/256, RSX 14/26, HWiNFO64 254/256, and PMService 256/256.
+
+Compared with the saved xperf inventory from the query window
+`11:34:54.997Z`–`11:34:56.843Z`, the `Events Lost` totals at
+`11:51:25.118Z` increased over about 988.275–990.121 seconds by DWM
+12,391,364 (about 12.5k/s), RSX 12,386,576 (about 12.5k/s), HWiNFO64
+11,649,097 (about 11.8k/s), and PMService 0. These are cumulative
+session-wide counters and do not identify which provider/event was rejected
+or the initiating session. Their near-equal changes are correlation only and
+do not identify the October 7 peer.
+
+The first current-snapshot script's logger selection returned no selected
+blocks. The saved split pattern is sensitive to xperf's aligned `Logger Name`
+label, but that does not alone explain the empty selection; the precise cause
+is unknown, and that attempt is inconclusive. A second uniquely named
+read-only query retained the full `xperf -loggers` output and selected all
+four relevant logger blocks. The fresh evidence directories are
+`etw-attribution-20261007/recovery-resume-check-20261009T115104Z/` and
+`etw-attribution-20261007/recovery-resume-loggers-20261009T115125Z/`; each
+has a SHA-256 manifest. No process, service, provider, ETW session, or policy
+was changed. The approved DWM-only counterfactual STOP remains unperformed:
+Enterprise Code Integrity previously rejected the unsigned guard before
+STOP, and an approved signed execution route is not available in this session.
+No existing peer was stopped or reconfigured.
+
+An independent Luna review found no blocker or major issue. It identified two
+minor documentation precision issues: the baseline xperf query time was a
+script window rather than a recorded sample instant, and the first selector's
+regex could not be claimed as the proven reason for its empty output. The
+interval and wording above have been corrected. The review independently
+verified the counter deltas and all 136 entries across 31 recovery manifests,
+plus the two successful legacy sidecar checksums. No files were changed by the
+reviewer. The follow-up found no remaining blocker, major, or minor factual
+issue; its note to round the per-second values for the bounded interval was
+applied.

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Reconciled the active ETW P0 after the local OS restart. `master` still
+  matches `origin/master`, all 136 entries in 31 recovery manifests verify,
+  and no P0 collector or analysis process resumed. A read-only Windows query
+  found WPR inactive and DWM-named, RSX, HWiNFO64, and PMService loggers still
+  present. Their session-wide loss counters increased at similar rates for
+  DWM/RSX/HWiNFO64 over about 988–990 seconds, but provide no provider/event attribution.
+  The one-logger counterfactual remains incomplete because Enterprise Code
+  Integrity blocks the unsigned guard; no Windows process or session changed.
+
 - Extended the read-only post-restart Windows inventory: the Intel
   `PresentMonSharedService` process has run since October 1 and the saved
   October 7 post-capture PDH sample shows one `PMService` realtime consumer,
