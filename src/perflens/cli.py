@@ -13,10 +13,17 @@ from .automation import (
     load_capture_preset,
     load_threshold_rules,
     write_json_export,
+    write_text_export,
 )
 from .artifact_store import FilesystemArtifactStore
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
+from .presentation import (
+    AnalysisPresentation,
+    PresentationError,
+    analyze_capture_file,
+    build_demo_presentation,
+)
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
 
@@ -80,6 +87,18 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="閾値ルールJSON（評価だけを行い、外部コマンドは実行しません）",
     )
+    analyze = subparsers.add_parser(
+        "analyze",
+        help="PresentMon形式のCSVを読み込んで解析します（ゲーム不要）",
+    )
+    analyze.add_argument("csv", nargs="?", type=Path, help="解析するCSVファイル")
+    analyze.add_argument(
+        "--demo",
+        action="store_true",
+        help="内蔵サンプルデータを解析します（CSV不要）",
+    )
+    analyze.add_argument("--json", type=Path, default=None, help="結果JSONの保存先")
+    analyze.add_argument("--markdown", type=Path, default=None, help="結果レポートの保存先")
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
 
@@ -89,6 +108,12 @@ def main(argv: list[str] | None = None) -> int:
     try:
         if args.command == "export":
             return _export(args.run_id, args.output, args.platform_root, args.rules)
+        if args.command == "analyze":
+            return _analyze(args.csv, args.demo, args.json, args.markdown)
+        if args.command == "gui":
+            from .gui import run_gui
+
+            return run_gui()
         provider = WindowsProcessProvider()
         if args.command == "processes":
             return _list_processes(provider, args.all)
@@ -102,14 +127,72 @@ def main(argv: list[str] | None = None) -> int:
                 args.preset,
                 args.preset_file,
             )
-        if args.command == "gui":
-            from .gui import run_gui
-
-            return run_gui()
-    except (AutomationError, BundleError, ProcessDiscoveryError, CaptureError, SessionError, RuntimeError) as exc:
+    except (
+        AutomationError,
+        BundleError,
+        PresentationError,
+        ProcessDiscoveryError,
+        CaptureError,
+        SessionError,
+        RuntimeError,
+    ) as exc:
         print(f"エラー: {exc}", file=sys.stderr)
         return 2
     return 2
+
+
+def _analyze(
+    csv_path: Path | None,
+    demo: bool,
+    json_path: Path | None,
+    markdown_path: Path | None,
+) -> int:
+    if demo:
+        if csv_path is not None:
+            raise AutomationError("CSV指定と--demoは併用できません")
+        presentation = build_demo_presentation()
+    else:
+        if csv_path is None:
+            raise AutomationError("解析するCSVを指定するか、--demoを使ってください")
+        presentation = analyze_capture_file(csv_path)
+    _print_presentation(presentation)
+    protected = (default_platform_root(), default_session_root())
+    if json_path is not None:
+        destination = write_json_export(json_path, presentation.to_dict(), protected_roots=protected)
+        print(f"\nJSON: {destination}")
+    if markdown_path is not None:
+        destination = write_text_export(
+            markdown_path,
+            presentation.to_markdown(),
+            protected_roots=protected,
+        )
+        print(f"レポート: {destination}")
+    return 0
+
+
+def _print_presentation(presentation: AnalysisPresentation) -> None:
+    print(f"対象: {presentation.source_label}")
+    print(f"判定: {presentation.title}（確信度: {presentation.confidence_label}）")
+    print(presentation.summary)
+    print()
+    for metric in presentation.metrics:
+        print(f"  {metric.label:<12} {metric.display:>8} {metric.unit}")
+    if presentation.recommendations:
+        print("\n次に試すこと:")
+        for item in presentation.recommendations:
+            print(f"  - {item}")
+    if presentation.limitations:
+        print("\n注意点:")
+        for item in presentation.limitations[:5]:
+            print(f"  - {item}")
+    if presentation.notes:
+        print("\n補足:")
+        for item in presentation.notes:
+            print(f"  - {item}")
+    if presentation.warnings:
+        print("\n警告:")
+        for item in presentation.warnings[:5]:
+            print(f"  - {item}")
 
 
 def _list_processes(provider: WindowsProcessProvider, include_all: bool) -> int:

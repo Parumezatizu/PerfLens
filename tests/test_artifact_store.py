@@ -39,6 +39,22 @@ def test_list_manifests_is_deterministic_and_ignores_orphans(tmp_path: Path) -> 
     assert len(store.list_manifests(limit=1)) == 1
 
 
+def test_list_manifests_keeps_newest_runs_when_truncated(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    for hour, run_id in ((1, "run:old"), (3, "run:new"), (2, "run:middle")):
+        store.register_run(
+            Run(
+                run_id,
+                started_at=datetime(2026, 9, 8, hour, 0, tzinfo=timezone.utc),
+            )
+        )
+
+    assert tuple(manifest.run.run_id for manifest in store.list_manifests(limit=2)) == (
+        "run:new",
+        "run:middle",
+    )
+
+
 @pytest.mark.parametrize("limit", [True, 0, 10001, "1"])
 def test_list_manifests_rejects_invalid_limit(tmp_path: Path, limit: object) -> None:
     store = FilesystemArtifactStore(tmp_path)

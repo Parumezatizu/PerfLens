@@ -16,11 +16,13 @@ the raw artifacts plus versioned configuration and code. AI interprets the
 deterministic analysis output; it does not replace collection, normalization,
 or analysis.
 
-The first product remains a Windows desktop application. A small PresentMon
-observer may flag frame-time candidates during capture; ETW normalization,
-correlation, and cause assessment remain post-capture work. The architecture
-leaves room for a Windows collector and a Linux analysis/storage server to
-become separate processes later.
+The desktop product targets Windows and Linux. Windows provides live capture
+through PresentMon; Linux provides the same analysis, history, comparison,
+report, and CSV-import screens without live capture. A small PresentMon observer
+may flag frame-time candidates during capture; ETW normalization, correlation,
+and cause assessment remain post-capture work. The architecture leaves room for
+a Windows collector and a Linux analysis/storage server to become separate
+processes later.
 
 ## Current implementation (as-is)
 
@@ -44,6 +46,7 @@ standard-library Python application:
 | Visualization read models | `visualization.py` | deterministic session-browser and frame-time views over Run/Analysis data |
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
+| User-facing presentation | `presentation.py`, `gui.py`, `cli.py` | source-neutral result view model, CSV/demo analysis, Markdown reports |
 | ETW adapter | `etw_correlation.py`, optional `tools/wpr_etl/windows` TraceProcessing extractor | ETL normalization to UTC records; no TraceProcessing types in Analysis |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |

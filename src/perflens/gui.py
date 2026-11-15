@@ -37,6 +37,12 @@ from .collector import CaptureError, PresentMonCliCollector
 from .etl_analysis import EtlAnalysisOutcome, skipped_outcome
 from .etl_analysis_history import EtlHistoryAnalysisService
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
+from .presentation import (
+    AnalysisPresentation,
+    analyze_capture_file,
+    build_demo_presentation,
+    build_presentation,
+)
 from .reanalysis import ReanalysisResult, ReanalysisService
 from .session import (
     SessionError,
@@ -77,6 +83,24 @@ _COLORS = {
     "blue": "#82b7ff",
 }
 _FONT = "Segoe UI"
+
+_PRESET_LABELS = {
+    "standard": "標準（推奨）",
+    "compatibility": "互換（古い環境向け）",
+    "stutter_light": "高詳細（WPR・Windows）",
+}
+_CANDIDATE_REASON_LABELS = {
+    "foreground window": "最前面のウィンドウ",
+    "visible window": "表示中のウィンドウ",
+    "window title available": "ウィンドウ名あり",
+    "executable outside Windows system directory": "Windowsシステム外の実行ファイル",
+    "Windows system directory": "Windowsシステム内",
+    "executable path unavailable": "実行ファイルの場所を取得できません",
+    "system process": "システムプロセス",
+    "PerfLens process": "PerfLens自身",
+    "PresentMon process": "PresentMon",
+    "resident/background process": "常駐・バックグラウンド",
+}
 
 _ETL_EVIDENCE_LABELS = {
     "cpu_idle_spike": "システムCPU idle増加",
@@ -122,6 +146,93 @@ _ETL_REASON_LABELS = {
     "raw_read_error": "TraceProcessingの出力を読み込めません",
     "analysis_persist_failed": "ETL分類を保存できません",
 }
+
+_HELP_SECTIONS: tuple[tuple[str, str], ...] = (
+    (
+        "h1",
+        "PerfLensでできること\n",
+    ),
+    (
+        "body",
+        "PerfLensは、PCゲームのフレーム時間を記録し、平均FPSだけでは見えない"
+        "「引っかかり」やCPU/GPUの偏りを、計測後のデータから説明するツールです。"
+        "ゲームを自動で判定したり、原因を断定したりはしません。結果は傾向と確認の手がかりとして使ってください。\n\n",
+    ),
+    ("h2", "いちばん短い使い方\n"),
+    (
+        "body",
+        "1. ゲームを起動する\n"
+        "2. PerfLensの一覧からゲームを選ぶ\n"
+        "3. 「計測を開始」を押す（PerfLensは自動で最小化されます）\n"
+        "4. ゲームを30〜120秒ほど普段どおり操作する\n"
+        "5. Ctrl+Shift+F12 で停止する（ゲームにフォーカスしたまま）\n"
+        "6. 表示された結果と「次に試すこと」を確認する\n\n",
+    ),
+    ("h2", "ゲームを計測できないとき\n"),
+    (
+        "body",
+        "・ゲームが一覧にない: ゲームを起動してから「候補を更新」を押し、"
+        "「低信頼候補も表示」を有効にしてください。\n"
+        "・全画面ゲーム: 一度ウィンドウモードにすると見つかりやすくなります。\n"
+        "・Linux: ゲームの自動計測はWindows専用です。PresentMon形式のCSVがある場合は"
+        "「CSVを解析」を使ってください。\n"
+        "・ゲームがない: 「サンプルで試す」で画面と判定の流れを確認できます。\n\n",
+    ),
+    ("h2", "計測のコツ\n"),
+    (
+        "body",
+        "・同じ場面、同じ設定、同じ時間帯で計測すると比較しやすくなります。\n"
+        "・設定を変えるときは1つだけ変えます。\n"
+        "・短すぎる計測（数秒）は判定が不安定になります。\n"
+        "・計測中にPerfLensの画面へ戻すと、ゲームのフォーカスが変わり結果に影響することがあります。\n"
+        "・アンチチートや権限制限で情報が取れないゲームがあります。その場合は結果に注意点が表示されます。\n\n",
+    ),
+    ("h2", "結果の読み方\n"),
+    (
+        "body",
+        "・平均FPS: 計測区間の平均。高いほど滑らかです。\n"
+        "・1% Low: 最も重い1%のフレームだけで見たFPS。平均との差が大きいほど引っかかりがあります。\n"
+        "・95%フレーム時間: 全体の95%がこの時間以内に描画された目安。小さいほど安定しています。\n"
+        "・スタッター候補: 通常より極端に長いフレーム。原因の確定ではありません。\n"
+        "・確信度: 高・中・低。データの量と質から見た、判定の自信の目安です。\n"
+        "・「次に試すこと」: 結果から考えられる確認手順です。すべてを一度に変えず、1つずつ試してください。\n\n",
+    ),
+    ("h2", "CSVだけを解析する\n"),
+    (
+        "body",
+        "PresentMonなどで保存したCSVを「CSVを解析」から読み込めます。ゲームの計測は行わず、"
+        "保存済みデータの解析だけを行います。対応する列は MsBetweenPresents、FrameTime、"
+        "MsBetweenDisplayChange などです。CPU/GPU使用率やBusy(ms)があると判定が詳しくなります。\n\n",
+    ),
+    ("h2", "保存済みの計測\n"),
+    (
+        "body",
+        "「保存済みの計測」から過去のRunを開き、再解析・比較・JSON書き出しができます。"
+        "元CSVは残るため、解析ルールを改善した後でも再解析できます。\n"
+        "保存先はWindowsでは %LOCALAPPDATA%\\PerfLens、Linuxでは"
+        " ~/.local/share/PerfLens です。\n\n",
+    ),
+    ("h2", "プライバシー\n"),
+    (
+        "body",
+        "PerfLensは解析をすべてこのPC内で行います。自動アップロードやAPIキーは不要です。"
+        "AI分析文は、ユーザーがコピーして任意のAIへ貼り付けるための文章です。"
+        "実行ファイルのフルパスなど、個人情報になり得る値は既定では含めません。\n\n",
+    ),
+    ("h2", "困ったとき\n"),
+    (
+        "body",
+        "・「計測を開始」が押せない: 一覧から対象を選んでいるか確認してください。\n"
+        "・停止できない: タスクバーからPerfLensを戻し、「計測終了・解析」を押してください。\n"
+        "・結果が空/エラー: ゲーム側のアンチチートや、CSVの列名・文字コードを確認してください。\n"
+        "・前回と比べたい: まず同じ設定で再計測し、「保存済みの計測」から2件を比較します。\n"
+        "・さらに詳しい説明: 配布元の docs/MANUAL_JA.md を参照してください。\n",
+    ),
+    (
+        "muted",
+        "\nF1: このヘルプ  ·  F5: 候補を更新  ·  Ctrl+O: CSVを開く  ·  Esc: 計測停止\n",
+    ),
+)
 
 
 def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
@@ -217,7 +328,20 @@ def run_gui(session_root: str | Path | None = None) -> int:
     except ImportError as exc:
         raise RuntimeError("Tkinterが利用できないためGUIを起動できません") from exc
 
-    root = tk.Tk()
+    _enable_windows_dpi_awareness()
+    try:
+        root = tk.Tk()
+    except tk.TclError as exc:
+        raise RuntimeError(
+            "GUIを起動できません。ディスプレイに接続できる環境で実行してください"
+            f"（{exc}）"
+        ) from exc
+    try:
+        scaling = root.winfo_fpixels("1i") / 72.0
+        if scaling > 1.0:
+            root.tk.call("tk", "scaling", scaling)
+    except tk.TclError:
+        pass
     PerfLensApp(
         root,
         session_root or default_session_root(),
@@ -228,6 +352,20 @@ def run_gui(session_root: str | Path | None = None) -> int:
     )
     root.mainloop()
     return 0
+
+
+def _enable_windows_dpi_awareness() -> None:
+    """Ask Windows for per-monitor DPI awareness before Tk chooses a scale."""
+
+    if os.name != "nt":
+        return
+    try:
+        ctypes.windll.shcore.SetProcessDpiAwareness(1)  # type: ignore[attr-defined]
+    except (AttributeError, OSError):
+        try:
+            ctypes.windll.user32.SetProcessDPIAware()  # type: ignore[attr-defined]
+        except (AttributeError, OSError):
+            pass
 
 
 class _WindowsStopHotkey:
@@ -499,6 +637,8 @@ class PerfLensApp:
         self._orchestrator: SessionOrchestrator | None = None
         self._handle: SessionHandle | None = None
         self._last_result: SessionResult | None = None
+        self._last_presentation: AnalysisPresentation | None = None
+        self._help_window: Any = None
         self._worker_events: queue.Queue[tuple[str, object]] = queue.Queue()
         self._state: UiState = "selecting"
         self._capture_started_monotonic: float | None = None
@@ -514,7 +654,7 @@ class PerfLensApp:
             preset.preset_id: preset for preset in builtin_capture_presets()
         }
         self._capture_preset_display: dict[str, str] = {
-            f"{preset.preset_id} — {preset.label}": preset.preset_id
+            _PRESET_LABELS.get(preset.preset_id, preset.label): preset.preset_id
             for preset in self._capture_presets.values()
         }
         self._capture_preset_var: Any = None
@@ -555,13 +695,18 @@ class PerfLensApp:
         )
 
         root.title("PerfLens  /  PCゲーム性能解析")
-        root.geometry("1080x720")
-        root.minsize(860, 600)
+        root.geometry("1200x820")
+        root.minsize(980, 680)
         root.protocol("WM_DELETE_WINDOW", self._close)
         root.bind("<Escape>", self._on_escape)
         root.bind("<F5>", self._on_refresh_key)
+        root.bind("<F1>", self._on_help_key)
+        root.bind("<Control-o>", self._on_open_csv_key)
+        root.bind("<Prior>", self._on_result_page_up)
+        root.bind("<Next>", self._on_result_page_down)
         self._configure_style()
         self._build_widgets()
+        self._center_window()
         self._initialize_provider()
         # Worker threads only enqueue completed results.  All Tk calls stay in
         # this main event-loop callback, including error handling.
@@ -706,6 +851,9 @@ class PerfLensApp:
             fieldbackground=_COLORS["surface"],
             foreground=_COLORS["text"],
             borderwidth=0,
+            bordercolor=_COLORS["surface"],
+            lightcolor=_COLORS["surface"],
+            darkcolor=_COLORS["surface"],
             rowheight=34,
             font=(_FONT, 9),
         )
@@ -738,8 +886,89 @@ class PerfLensApp:
             fieldbackground=_COLORS["surface_alt"],
             foreground=_COLORS["text"],
             insertcolor=_COLORS["text"],
-            borderwidth=0,
+            borderwidth=1,
+            bordercolor=_COLORS["border"],
+            lightcolor=_COLORS["border"],
+            darkcolor=_COLORS["border"],
             padding=(8, 5),
+        )
+        style.configure(
+            "Vertical.TScrollbar",
+            background=_COLORS["surface_alt"],
+            troughcolor=_COLORS["background"],
+            bordercolor=_COLORS["background"],
+            lightcolor=_COLORS["surface_alt"],
+            darkcolor=_COLORS["surface_alt"],
+            arrowcolor=_COLORS["muted"],
+            borderwidth=0,
+            gripcount=0,
+        )
+        style.map(
+            "Vertical.TScrollbar",
+            background=[("disabled", _COLORS["surface_alt"])],
+            troughcolor=[("disabled", _COLORS["background"])],
+            arrowcolor=[("disabled", _COLORS["muted"])],
+        )
+        style.configure(
+            "TCombobox",
+            fieldbackground=_COLORS["surface_alt"],
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["text"],
+            arrowcolor=_COLORS["text"],
+            selectbackground=_COLORS["surface_hover"],
+            selectforeground=_COLORS["text"],
+            bordercolor=_COLORS["surface_alt"],
+            lightcolor=_COLORS["surface_alt"],
+            darkcolor=_COLORS["surface_alt"],
+            padding=(6, 4),
+        )
+        style.map(
+            "TCombobox",
+            fieldbackground=[("readonly", _COLORS["surface_alt"])],
+            foreground=[("readonly", _COLORS["text"])],
+            background=[("readonly", _COLORS["surface_alt"])],
+            selectbackground=[("readonly", _COLORS["surface_alt"])],
+            selectforeground=[("readonly", _COLORS["text"])],
+        )
+        self.root.option_add("*TCombobox*Listbox.background", _COLORS["surface_alt"])
+        self.root.option_add("*TCombobox*Listbox.foreground", _COLORS["text"])
+        self.root.option_add("*TCombobox*Listbox.selectBackground", _COLORS["surface_hover"])
+        self.root.option_add("*TCombobox*Listbox.selectForeground", _COLORS["text"])
+        style.configure(
+            "GuideTitle.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["text"],
+            font=(_FONT, 10, "bold"),
+        )
+        style.configure(
+            "GuideStep.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["accent"],
+            font=(_FONT, 13, "bold"),
+        )
+        style.configure(
+            "GuideBody.TLabel",
+            background=_COLORS["surface_alt"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "Hint.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["muted"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "Warn.TLabel",
+            background=_COLORS["background"],
+            foreground=_COLORS["warning"],
+            font=(_FONT, 9),
+        )
+        style.configure(
+            "AccentBody.TLabel",
+            background=_COLORS["surface"],
+            foreground=_COLORS["accent"],
+            font=(_FONT, 9, "bold"),
         )
 
     def _build_widgets(self) -> None:
@@ -758,6 +987,13 @@ class PerfLensApp:
         ).pack(anchor="w", pady=(2, 0))
         self._header_status = self._ttk.Label(header, text="READY", style="Status.TLabel")
         self._header_status.pack(side="right", anchor="n")
+        help_button = self._ttk.Button(
+            header,
+            text="使い方  F1",
+            command=self._open_help_window,
+            style="Secondary.TButton",
+        )
+        help_button.pack(side="right", anchor="n", padx=(0, 10))
 
         self._steps = self._build_stepper(shell)
         self._content = self._ttk.Frame(shell, style="App.TFrame")
@@ -774,7 +1010,7 @@ class PerfLensApp:
         self._status.pack(side="left")
         self._ttk.Label(
             footer,
-            text="計測中はリアルタイム解析を行いません  ·  F5 更新  ·  Esc 停止",
+            text="計測中はリアルタイム解析を行いません  ·  F1 使い方  ·  Ctrl+O CSV  ·  F5 更新  ·  Esc 停止",
             style="Subtitle.TLabel",
         ).pack(side="right")
         self._set_state("selecting")
@@ -805,80 +1041,176 @@ class PerfLensApp:
         return steps
 
     def _build_selection_page(self) -> None:
-        page = self._ttk.Frame(self._content, style="App.TFrame")
-        self._pages["selecting"] = page
+        outer = self._ttk.Frame(self._content, style="App.TFrame")
+        self._pages["selecting"] = outer
+        canvas = self._tk.Canvas(
+            outer,
+            background=_COLORS["background"],
+            highlightthickness=0,
+            borderwidth=0,
+            takefocus=1,
+        )
+        scrollbar = self._ttk.Scrollbar(
+            outer, orient="vertical", command=canvas.yview, style="Vertical.TScrollbar"
+        )
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        page = self._ttk.Frame(canvas, style="App.TFrame")
+        page_window = canvas.create_window((0, 0), window=page, anchor="nw")
+        page.bind(
+            "<Configure>",
+            lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(page_window, width=max(event.width, 1)),
+        )
+        self._selection_canvas = canvas
+        self._selection_body = page
 
-        self._ttk.Label(page, text="計測するゲームを選択", style="PageTitle.TLabel").pack(anchor="w")
         self._ttk.Label(
             page,
-            text="起動中のウィンドウから候補を表示します。計測対象を1つ選んでください。",
+            text="計測するゲームを選択" if os.name == "nt" else "CSVを解析する",
+            style="PageTitle.TLabel",
+        ).pack(anchor="w")
+        self._ttk.Label(
+            page,
+            text=(
+                "起動中のゲームを一覧から選ぶだけです。ゲームがなくても、CSVの解析とサンプル表示を試せます。"
+                if os.name == "nt"
+                else "PresentMon形式のCSVを解析できます。Windowsではゲームを自動検出して計測できます。"
+            ),
             style="Body.TLabel",
-        ).pack(anchor="w", pady=(5, 18))
+        ).pack(anchor="w", pady=(5, 12))
+
+        guide = self._ttk.Frame(page, style="Inset.TFrame", padding=(16, 12))
+        guide.pack(fill="x", pady=(0, 12))
+        guide_left = self._ttk.Frame(guide, style="Inset.TFrame")
+        guide_left.pack(side="left", fill="x", expand=True)
+        self._ttk.Label(guide_left, text="はじめての方へ", style="GuideTitle.TLabel").pack(anchor="w")
+        steps = self._ttk.Frame(guide_left, style="Inset.TFrame")
+        steps.pack(anchor="w", pady=(6, 0))
+        guide_steps = (
+            (("1", "ゲームを起動"), ("2", "候補を選ぶ"), ("3", "計測開始"))
+            if os.name == "nt"
+            else (("1", "CSVを用意"), ("2", "CSVを解析"), ("3", "結果を確認"))
+        )
+        for number, label in guide_steps:
+            self._ttk.Label(steps, text=number, style="GuideStep.TLabel").pack(side="left")
+            self._ttk.Label(steps, text=f"  {label}", style="GuideBody.TLabel").pack(
+                side="left", padx=(0, 18)
+            )
+        self._ttk.Label(
+            guide_left,
+            text=(
+                "計測中はこの画面が最小化されます。ゲームを操作し、Ctrl+Shift+F12 で停止します。"
+                if os.name == "nt"
+                else "解析はこのPC内で完結します。レポートはMarkdownで保存できます。"
+            ),
+            style="GuideBody.TLabel",
+        ).pack(anchor="w", pady=(6, 0))
+        guide_actions = self._ttk.Frame(guide, style="Inset.TFrame")
+        guide_actions.pack(side="right", padx=(14, 0))
+        self._ttk.Button(
+            guide_actions,
+            text="使い方を見る",
+            command=self._open_help_window,
+            style="Secondary.TButton",
+        ).pack(side="left", padx=(0, 6))
+        self._open_csv_button = self._ttk.Button(
+            guide_actions,
+            text="CSVを解析",
+            command=self._open_csv_file,
+            style="Secondary.TButton",
+        )
+        self._open_csv_button.pack(side="left", padx=(0, 6))
+        self._demo_button = self._ttk.Button(
+            guide_actions,
+            text="サンプルで試す",
+            command=self._open_sample,
+            style="Secondary.TButton",
+        )
+        self._demo_button.pack(side="left")
 
         toolbar = self._ttk.Frame(page, style="App.TFrame")
-        toolbar.pack(fill="x", pady=(0, 10))
+        toolbar.pack(fill="x", pady=(0, 8))
         self._candidate_count = self._ttk.Label(toolbar, text="候補を確認中…", style="Body.TLabel")
         self._candidate_count.pack(side="left")
         self._candidate_filter_var = self._tk.StringVar(value="")
         self._ttk.Entry(
             toolbar,
             textvariable=self._candidate_filter_var,
-            width=24,
+            width=22,
             style="Search.TEntry",
-        ).pack(side="right", padx=(10, 0))
-        self._ttk.Label(toolbar, text="検索", style="Body.TLabel").pack(side="right")
+        ).pack(side="right", padx=(8, 0))
         self._candidate_filter_var.trace_add("write", self._on_candidate_filter_changed)
+        self._ttk.Label(toolbar, text="検索", style="Body.TLabel").pack(side="right")
         self._include_low_confidence_var = self._tk.BooleanVar(value=True)
         self._ttk.Checkbutton(
             toolbar,
-            text="低信頼候補も表示（全画面ゲーム向け）",
+            text="低信頼候補も表示",
             variable=self._include_low_confidence_var,
             command=self._refresh,
             style="Tool.TCheckbutton",
-        ).pack(side="right", padx=(0, 14))
+        ).pack(side="right", padx=(0, 12))
         self._refresh_button = self._ttk.Button(
             toolbar,
-            text="↻  候補を更新",
+            text="候補を更新",
             command=self._refresh,
             style="Secondary.TButton",
         )
         self._refresh_button.pack(side="right")
         self._history_button = self._ttk.Button(
             toolbar,
-            text="保存済み計測を見る",
+            text="保存済みの計測",
             command=self._open_history_browser,
             style="Secondary.TButton",
         )
         self._history_button.pack(side="right", padx=(8, 0))
 
-        table_card = self._ttk.Frame(page, style="Card.TFrame", padding=10)
+        self._selection_message = self._ttk.Label(
+            page,
+            text="",
+            style="Warn.TLabel",
+            wraplength=860,
+            justify="left",
+        )
+        self._selection_message.pack(anchor="w", pady=(0, 6))
+
+        table_card = self._ttk.Frame(page, style="Card.TFrame", padding=8)
         table_card.pack(fill="both", expand=True)
+        self._table_card = table_card
         columns = ("name", "pid", "window", "score", "reasons")
         self._tree = self._ttk.Treeview(
             table_card,
             columns=columns,
             show="headings",
             selectmode="browse",
+            height=6,
         )
         headings = {
             "name": "プロセス",
             "pid": "PID",
             "window": "ウィンドウ",
-            "score": "信号",
-            "reasons": "候補理由",
+            "score": "ゲームらしさ",
+            "reasons": "判定理由",
         }
-        widths = {"name": 190, "pid": 75, "window": 270, "score": 70, "reasons": 330}
+        widths = {"name": 190, "pid": 75, "window": 280, "score": 92, "reasons": 340}
         for column in columns:
             self._tree.heading(column, text=headings[column])
             self._tree.column(column, width=widths[column], anchor="w", stretch=column != "pid")
         self._tree.bind("<<TreeviewSelect>>", self._on_candidate_selected)
-        scrollbar = self._ttk.Scrollbar(table_card, orient="vertical", command=self._tree.yview)
+        scrollbar = self._ttk.Scrollbar(
+            table_card, orient="vertical", command=self._tree.yview, style="Vertical.TScrollbar"
+        )
         self._tree.configure(yscrollcommand=scrollbar.set)
         self._tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
         selection_card = self._ttk.Frame(page, style="Inset.TFrame", padding=(14, 11))
         selection_card.pack(fill="x", pady=(12, 0))
+        self._selection_card = selection_card
         self._selected_game = self._ttk.Label(
             selection_card,
             text="候補を選択すると、ここに対象プロセスが表示されます",
@@ -899,7 +1231,7 @@ class PerfLensApp:
         ).pack(side="left")
         self._start_button = self._ttk.Button(
             selection_card,
-            text="計測を開始  →",
+            text="計測を開始",
             command=self._start,
             style="Primary.TButton",
             state="disabled",
@@ -908,40 +1240,102 @@ class PerfLensApp:
 
         self._ttk.Label(
             page,
-            text="候補スコアはウィンドウや実行ファイルなどの信号による順位です。低信頼候補は全画面ゲームや権限制限で情報が少ない場合に表示されます。ゲームであることを保証するものではありません。",
+            text="「ゲームらしさ」はウィンドウや実行ファイルの信号による並び順で、ゲームであることを保証しません。全画面ゲームは「低信頼候補も表示」で見つかることがあります。",
             style="Subtitle.TLabel",
             wraplength=900,
-        ).pack(anchor="w", pady=(10, 0))
+        ).pack(anchor="w", pady=(9, 0))
+        self._build_offline_card(page)
+        self._bind_wheel(canvas, page)
+
+    def _build_offline_card(self, page: Any) -> None:
+        """Explain the CSV-only path on platforms without process discovery."""
+
+        card = self._ttk.Frame(page, style="Card.TFrame", padding=(26, 24))
+        self._ttk.Label(card, text="このOSではゲームの自動計測を利用できません", style="CardTitle.TLabel").pack(anchor="w")
+        self._ttk.Label(
+            card,
+            text=(
+                "ゲームのプロセス検出とPresentMonによるライブ計測はWindows専用です。"
+                "Linuxでは、PresentMon形式のCSVを読み込んで同じ解析画面を使えます。"
+                "ゲームがなくてもサンプルで操作を確認できます。"
+            ),
+            style="CardBody.TLabel",
+            wraplength=820,
+            justify="left",
+        ).pack(anchor="w", pady=(8, 12))
+        self._ttk.Label(
+            card,
+            text=(
+                "この画面でできること\n"
+                "・CSVを解析する: PresentMon形式のCSVから、FPS・フレーム時間・負荷を解析\n"
+                "・サンプルで試す: 合成データで結果画面と判定の流れを確認\n"
+                "・保存済みの計測: 過去のRunの再解析、2件比較、レポート出力"
+            ),
+            style="CardBody.TLabel",
+            wraplength=820,
+            justify="left",
+        ).pack(anchor="w", pady=(0, 16))
+        actions = self._ttk.Frame(card, style="Card.TFrame")
+        actions.pack(anchor="w")
+        self._ttk.Button(
+            actions,
+            text="CSVを解析する",
+            command=self._open_csv_file,
+            style="Primary.TButton",
+        ).pack(side="left")
+        self._ttk.Button(
+            actions,
+            text="サンプルで試す",
+            command=self._open_sample,
+            style="Secondary.TButton",
+        ).pack(side="left", padx=(10, 0))
+        self._ttk.Button(
+            actions,
+            text="使い方を見る",
+            command=self._open_help_window,
+            style="Secondary.TButton",
+        ).pack(side="left", padx=(10, 0))
+        self._offline_card = card
 
     def _build_capture_page(self) -> None:
         page = self._ttk.Frame(self._content, style="App.TFrame")
         self._pages["capturing"] = page
 
-        self._ttk.Label(page, text="ゲームを操作してください", style="PageTitle.TLabel").pack(anchor="w")
+        self._ttk.Label(page, text="計測中", style="PageTitle.TLabel").pack(anchor="w")
         self._ttk.Label(
             page,
-            text="計測中はPerfLensを最小化し、ゲームのフォーカスを維持します。",
+            text="この画面は自動で最小化されます。ゲームに戻り、普段どおり操作してください。",
             style="Body.TLabel",
-        ).pack(anchor="w", pady=(5, 18))
+        ).pack(anchor="w", pady=(5, 16))
 
-        card = self._ttk.Frame(page, style="Card.TFrame", padding=(28, 26))
+        card = self._ttk.Frame(page, style="Card.TFrame", padding=(30, 26))
         card.pack(fill="both", expand=True)
         self._capture_process = self._ttk.Label(card, text="", style="CardTitle.TLabel")
         self._capture_process.pack(anchor="w")
         self._capture_state = self._ttk.Label(card, text="計測中", style="CardValue.TLabel")
-        self._capture_state.pack(anchor="w", pady=(30, 4))
-        self._capture_elapsed = self._ttk.Label(card, text="経過時間  00:00", style="CardBody.TLabel")
+        self._capture_state.pack(anchor="w", pady=(26, 2))
+        self._capture_elapsed = self._ttk.Label(
+            card,
+            text="00:00",
+            style="CardValue.TLabel",
+            font=(_FONT, 34, "bold"),
+        )
         self._capture_elapsed.pack(anchor="w")
+        self._ttk.Label(
+            card,
+            text="経過時間の目安: 30〜120秒。短すぎると判定が不安定になります。",
+            style="CardBody.TLabel",
+        ).pack(anchor="w", pady=(2, 0))
         self._capture_message = self._ttk.Label(
             card,
             text="ゲームの操作を続け、再現したい場面を十分に記録してください。",
             style="CardBody.TLabel",
-            wraplength=760,
+            wraplength=820,
         )
-        self._capture_message.pack(anchor="w", pady=(28, 0))
+        self._capture_message.pack(anchor="w", pady=(24, 0))
 
-        shortcut = self._ttk.Frame(card, style="Inset.TFrame", padding=(14, 12))
-        shortcut.pack(fill="x", pady=(28, 0))
+        shortcut = self._ttk.Frame(card, style="Inset.TFrame", padding=(16, 13))
+        shortcut.pack(fill="x", pady=(24, 0))
         self._capture_shortcut = self._ttk.Label(
             shortcut,
             text="停止: Ctrl + Shift + F12  （ゲームにフォーカスしたまま）",
@@ -950,16 +1344,16 @@ class PerfLensApp:
         self._capture_shortcut.pack(anchor="w")
         self._ttk.Label(
             shortcut,
-            text="ショートカットが使えない場合は、タスクバーからPerfLensを戻して停止ボタンを押してください。",
+            text="ショートカットが使えない場合は、タスクバーからPerfLensを戻して「計測終了」を押してください。その操作でゲームのフォーカスが変わるため、結果に影響する場合があります。",
             style="InsetSubtitle.TLabel",
-            wraplength=760,
+            wraplength=820,
         ).pack(anchor="w", pady=(5, 0))
 
         actions = self._ttk.Frame(page, style="App.TFrame")
         actions.pack(fill="x", pady=(14, 0))
         self._stop_button = self._ttk.Button(
             actions,
-            text="計測終了・解析  →",
+            text="計測終了・解析",
             command=self._stop,
             style="Primary.TButton",
         )
@@ -969,95 +1363,143 @@ class PerfLensApp:
         page = self._ttk.Frame(self._content, style="App.TFrame")
         self._pages["results"] = page
 
-        self._ttk.Label(page, text="計測結果", style="PageTitle.TLabel").pack(anchor="w")
-        self._ttk.Label(
+        # The result page is long on small screens, so it lives inside a
+        # scrollable canvas instead of relying on a fixed 720 px height.
+        canvas = self._tk.Canvas(
             page,
-            text="計測データから、見えている傾向と追加確認の手がかりを整理しました。",
-            style="Body.TLabel",
-        ).pack(anchor="w", pady=(5, 16))
+            background=_COLORS["background"],
+            highlightthickness=0,
+            borderwidth=0,
+        )
+        scrollbar = self._ttk.Scrollbar(
+            page, orient="vertical", command=canvas.yview, style="Vertical.TScrollbar"
+        )
+        canvas.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y")
+        canvas.pack(side="left", fill="both", expand=True)
+        body = self._ttk.Frame(canvas, style="App.TFrame")
+        body_window = canvas.create_window((0, 0), window=body, anchor="nw")
+        body.bind(
+            "<Configure>",
+            lambda _event: canvas.configure(scrollregion=canvas.bbox("all")),
+        )
+        canvas.bind(
+            "<Configure>",
+            lambda event: canvas.itemconfigure(body_window, width=max(event.width, 1)),
+        )
+        self._bind_wheel(canvas, body)
+        self._result_canvas = canvas
+        self._result_body = body
 
-        verdict = self._ttk.Frame(page, style="Card.TFrame", padding=(18, 15))
+        header = self._ttk.Frame(body, style="App.TFrame")
+        header.pack(fill="x")
+        self._ttk.Label(header, text="解析結果", style="PageTitle.TLabel").pack(side="left")
+        self._result_confidence = self._ttk.Label(header, text="", style="Status.TLabel")
+        self._result_confidence.pack(side="right", padx=(0, 18))
+        self._result_source = self._ttk.Label(
+            body,
+            text="",
+            style="Body.TLabel",
+            wraplength=900,
+            justify="left",
+        )
+        self._result_source.pack(anchor="w", pady=(4, 12))
+
+        verdict = self._ttk.Frame(body, style="Card.TFrame", padding=(20, 16))
         verdict.pack(fill="x")
-        verdict_left = self._ttk.Frame(verdict, style="Card.TFrame")
-        verdict_left.pack(side="left", fill="x", expand=True)
-        self._result_diagnosis = self._ttk.Label(verdict_left, text="--", style="CardTitle.TLabel")
+        self._result_diagnosis = self._ttk.Label(verdict, text="--", style="CardTitle.TLabel")
         self._result_diagnosis.pack(anchor="w")
         self._result_summary = self._ttk.Label(
-            verdict_left,
+            verdict,
             text="",
             style="CardBody.TLabel",
-            wraplength=760,
+            wraplength=860,
+            justify="left",
         )
-        self._result_summary.pack(anchor="w", pady=(5, 0))
-        self._result_confidence = self._ttk.Label(verdict, text="", style="Status.TLabel")
-        self._result_confidence.pack(side="right", anchor="n")
+        self._result_summary.pack(anchor="w", pady=(6, 0))
 
-        metrics = self._ttk.Frame(page, style="App.TFrame")
-        metrics.pack(fill="x", pady=(12, 0))
+        recommend = self._ttk.Frame(body, style="Inset.TFrame", padding=(16, 13))
+        recommend.pack(fill="x", pady=(12, 0))
+        self._ttk.Label(recommend, text="次に試すこと", style="GuideTitle.TLabel").pack(anchor="w")
+        self._recommendations_label = self._ttk.Label(
+            recommend,
+            text="",
+            style="InsetBody.TLabel",
+            wraplength=860,
+            justify="left",
+        )
+        self._recommendations_label.pack(anchor="w", pady=(5, 0))
+
+        self._metrics_frame = self._ttk.Frame(body, style="App.TFrame")
+        self._metrics_frame.pack(fill="x", pady=(12, 0))
         self._result_metric_vars: dict[str, Any] = {}
-        self._metric_card(metrics, "平均FPS", "fps", "FPS")
-        self._metric_card(metrics, "1% Low", "one_percent_low", "FPS")
-        self._metric_card(metrics, "フレームタイム p95", "p95", "ms")
-        self._metric_card(metrics, "スタッター候補", "stutters", "件")
 
-        chart = self._ttk.Frame(page, style="Card.TFrame", padding=(14, 12))
+        chart = self._ttk.Frame(body, style="Card.TFrame", padding=(14, 12))
         chart.pack(fill="x", pady=(12, 0))
         chart_header = self._ttk.Frame(chart, style="Card.TFrame")
         chart_header.pack(fill="x")
         self._ttk.Label(chart_header, text="フレームタイム推移", style="CardTitle.TLabel").pack(side="left")
         self._frame_time_summary = self._ttk.Label(
             chart_header,
-            text="計測終了後に保存済みデータから表示します",
+            text="",
             style="InsetSubtitle.TLabel",
         )
         self._frame_time_summary.pack(side="right")
         self._frame_time_canvas = self._tk.Canvas(
             chart,
-            height=156,
+            height=170,
             background=_COLORS["surface"],
             highlightthickness=0,
             borderwidth=0,
         )
         self._frame_time_canvas.pack(fill="x", pady=(10, 0))
+        self._frame_time_canvas.bind("<Configure>", self._redraw_last_chart)
+        self._ttk.Label(
+            chart,
+            text="赤い点はスタッター候補、黄色い破線は95%フレーム時間です。",
+            style="Hint.TLabel",
+        ).pack(anchor="w", pady=(6, 0))
 
-        details = self._ttk.Frame(page, style="Card.TFrame", padding=(14, 12))
-        details.pack(fill="both", expand=True, pady=(12, 0))
+        details = self._ttk.Frame(body, style="Card.TFrame", padding=(14, 12))
+        details.pack(fill="x", pady=(12, 0))
         self._ttk.Label(details, text="根拠と注意点", style="CardTitle.TLabel").pack(anchor="w")
-        self._result_detail = self._tk.Text(
+        self._result_detail = self._ttk.Label(
             details,
-            height=6,
-            state="disabled",
-            wrap="word",
-            background=_COLORS["surface"],
-            foreground=_COLORS["text"],
-            insertbackground=_COLORS["text"],
-            relief="flat",
-            borderwidth=0,
-            highlightthickness=0,
-            font=(_FONT, 9),
-            padx=2,
-            pady=8,
+            text="",
+            style="CardBody.TLabel",
+            wraplength=860,
+            justify="left",
         )
-        self._result_detail.pack(fill="both", expand=True)
+        self._result_detail.pack(fill="x", pady=(6, 0))
 
-        output = self._ttk.Frame(page, style="Inset.TFrame", padding=(12, 10))
+        output = self._ttk.Frame(body, style="Inset.TFrame", padding=(12, 10))
         output.pack(fill="x", pady=(12, 0))
         self._result_output = self._ttk.Label(
             output,
             text="",
             style="InsetSubtitle.TLabel",
-            wraplength=720,
+            wraplength=860,
+            justify="left",
         )
-        self._result_output.pack(side="left", fill="x", expand=True)
+        self._result_output.pack(fill="x", anchor="w")
         output_actions = self._ttk.Frame(output, style="Inset.TFrame")
-        output_actions.pack(side="right")
+        output_actions.pack(fill="x", anchor="w", pady=(8, 0))
+        self._save_report_button = self._ttk.Button(
+            output_actions,
+            text="レポート保存",
+            command=self._save_report_markdown,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._save_report_button.pack(side="left", padx=(0, 8))
         self._copy_prompt_button = self._ttk.Button(
             output_actions,
             text="AI分析文をコピー",
             command=self._copy_ai_prompt,
             style="Secondary.TButton",
+            state="disabled",
         )
-        self._copy_prompt_button.pack(side="left", padx=(8, 0))
+        self._copy_prompt_button.pack(side="left", padx=(0, 8))
         self._save_ai_prompt_button = self._ttk.Button(
             output_actions,
             text="AI分析文を保存",
@@ -1065,7 +1507,7 @@ class PerfLensApp:
             style="Secondary.TButton",
             state="disabled",
         )
-        self._save_ai_prompt_button.pack(side="left", padx=(8, 0))
+        self._save_ai_prompt_button.pack(side="left", padx=(0, 8))
         self._save_summary_button = self._ttk.Button(
             output_actions,
             text="概要JSONを保存",
@@ -1073,42 +1515,117 @@ class PerfLensApp:
             style="Secondary.TButton",
             state="disabled",
         )
-        self._save_summary_button.pack(side="left", padx=(8, 0))
+        self._save_summary_button.pack(side="left", padx=(0, 8))
         self._open_folder_button = self._ttk.Button(
             output_actions,
             text="フォルダーを開く",
             command=self._open_session_folder,
             style="Secondary.TButton",
+            state="disabled",
         )
-        self._open_folder_button.pack(side="left", padx=(8, 0))
+        self._open_folder_button.pack(side="left")
 
-        actions = self._ttk.Frame(page, style="App.TFrame")
-        actions.pack(fill="x", pady=(14, 0))
+        actions = self._ttk.Frame(body, style="App.TFrame")
+        actions.pack(fill="x", pady=(14, 18))
         self._new_capture_button = self._ttk.Button(
             actions,
-            text="← 新しい計測",
+            text="新しい計測へ",
             command=self._new_capture,
             style="Primary.TButton",
         )
         self._new_capture_button.pack(side="right")
 
-    def _metric_card(self, parent: Any, title: str, key: str, unit: str) -> None:
+    def _bind_wheel(self, canvas: Any, body: Any) -> None:
+        """Allow wheel scrolling while the pointer is over any result widget."""
+
+        def on_wheel(event: Any) -> str:
+            delta = -1 if getattr(event, "delta", 0) > 0 else 1
+            canvas.yview_scroll(delta * 3, "units")
+            return "break"
+
+        def on_wheel_up(_event: Any) -> str:
+            canvas.yview_scroll(-3, "units")
+            return "break"
+
+        def on_wheel_down(_event: Any) -> str:
+            canvas.yview_scroll(3, "units")
+            return "break"
+
+        def bind_recursive(widget: Any) -> None:
+            widget.bind("<MouseWheel>", on_wheel)
+            widget.bind("<Button-4>", on_wheel_up)
+            widget.bind("<Button-5>", on_wheel_down)
+            for child in widget.winfo_children():
+                bind_recursive(child)
+
+        bind_recursive(body)
+
+    def _metric_card(
+        self,
+        parent: Any,
+        title: str,
+        key: str,
+        unit: str,
+        *,
+        value: str = "--",
+        hint: str = "",
+    ) -> None:
         card = self._ttk.Frame(parent, style="Card.TFrame", padding=(14, 11))
         card.pack(side="left", fill="both", expand=True, padx=(0, 8))
         self._ttk.Label(card, text=title, style="CardBody.TLabel").pack(anchor="w")
-        value = self._ttk.Label(card, text="--", style="CardValue.TLabel")
-        value.pack(anchor="w", pady=(3, 0))
+        value_label = self._ttk.Label(card, text=value, style="CardValue.TLabel")
+        value_label.pack(anchor="w", pady=(3, 0))
         self._ttk.Label(card, text=unit, style="MetricUnit.TLabel").pack(anchor="w")
-        self._result_metric_vars[key] = value
+        if hint:
+            self._ttk.Label(
+                card,
+                text=hint,
+                style="Hint.TLabel",
+                wraplength=190,
+                justify="left",
+            ).pack(anchor="w", pady=(6, 0))
+        self._result_metric_vars[key] = value_label
+
+    def _render_metrics(self, presentation: AnalysisPresentation) -> None:
+        for child in self._metrics_frame.winfo_children():
+            child.destroy()
+        self._result_metric_vars = {}
+        for metric in presentation.metrics:
+            self._metric_card(
+                self._metrics_frame,
+                metric.label,
+                metric.key,
+                metric.unit,
+                value=metric.display,
+                hint=metric.hint,
+            )
+        self._bind_wheel(self._result_canvas, self._result_body)
 
     def _initialize_provider(self) -> None:
         try:
             self._provider = WindowsProcessProvider()
         except ProcessDiscoveryError as exc:
-            self._set_status(str(exc))
-            self._show_selection_error("Windows上で起動してください。\n" + str(exc))
+            if os.name != "nt":
+                message = (
+                    "このOSではゲームプロセスの自動検出は利用できません。"
+                    "「CSVを解析」でPresentMon形式のCSVを読み込むか、「サンプルで試す」で画面を確認できます。"
+                )
+            else:
+                message = f"プロセス一覧を取得できません。Windowsの権限と環境を確認してください。\n{exc}"
+            self._set_status("プロセス自動検出は利用できません")
+            self._show_selection_error("" if os.name != "nt" else message)
+            self._candidate_count.configure(text="プロセス自動検出: 利用不可")
             self._refresh_button.configure(state="disabled")
             self._start_button.configure(state="disabled")
+            try:
+                if os.name != "nt":
+                    self._table_card.pack_forget()
+                    self._selection_card.pack_forget()
+                    self._offline_card.pack(
+                        fill="both", expand=True, after=self._selection_message
+                    )
+            except (AttributeError, self._tk.TclError):
+                pass
             return
         self._refresh()
 
@@ -1179,7 +1696,10 @@ class PerfLensApp:
                     identity.pid,
                     candidate.window_title or "-",
                     candidate.score,
-                    ", ".join(candidate.reasons),
+                    ", ".join(
+                        _CANDIDATE_REASON_LABELS.get(reason, reason)
+                        for reason in candidate.reasons
+                    ),
                 ),
                 tags=tags,
             )
@@ -1222,6 +1742,8 @@ class PerfLensApp:
             return
         if self._history_window is not None:
             self._close_history_browser()
+        if self._help_window is not None:
+            self._close_help_window()
         try:
             bundle = _find_bundled_presentmon()
             collector = PresentMonCliCollector(
@@ -1342,7 +1864,7 @@ class PerfLensApp:
         minutes, seconds = divmod(elapsed, 60)
         hours, minutes = divmod(minutes, 60)
         value = f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
-        self._capture_elapsed.configure(text=f"経過時間  {value}")
+        self._capture_elapsed.configure(text=value)
         self._capture_clock_after_id = self.root.after(1000, self._schedule_capture_clock)
 
     def _stop(self) -> None:
@@ -1378,129 +1900,136 @@ class PerfLensApp:
     def _poll_worker_events(self) -> None:
         """Deliver worker results from Tk's event loop thread."""
 
-        while True:
+        try:
+            while True:
+                try:
+                    event, value = self._worker_events.get_nowait()
+                except queue.Empty:
+                    break
+                try:
+                    self._dispatch_worker_event(event, value)
+                except Exception as exc:
+                    # A view-model or widget error must not stop the poller and
+                    # strand the UI in ANALYZING forever.
+                    self._finish_failed(exc)
+        finally:
             try:
-                event, value = self._worker_events.get_nowait()
-            except queue.Empty:
-                break
-            if event == "stop_hotkey":
-                if self._state == "capturing":
-                    self._stop()
-                elif self._state == "preparing":
-                    self._cancel_preparing_capture()
-            elif event == "succeeded" and isinstance(value, SessionResult):
-                self._finish_succeeded(value)
-            elif event == "history_succeeded" and isinstance(value, tuple) and len(value) in {3, 4, 5}:
-                run_id, token, view = value[:3]
-                reanalysis = value[3] if len(value) >= 4 else None
-                etl_analysis = value[4] if len(value) == 5 else None
-                if (
-                    isinstance(run_id, str)
-                    and isinstance(token, int)
-                    and isinstance(view, FrameTimeView)
-                    and (reanalysis is None or isinstance(reanalysis, ReanalysisResult))
-                    and (etl_analysis is None or isinstance(etl_analysis, EtlAnalysisOutcome))
-                ):
-                    if token == self._history_request_token:
-                        self._history_etl_cancel_event = None
-                    self._finish_history_succeeded(run_id, token, view, reanalysis, etl_analysis)
-                else:
-                    self._finish_history_failed(
-                        run_id if isinstance(run_id, str) else "",
-                        token if isinstance(token, int) else -1,
-                        RuntimeError("履歴workerの結果が不正です"),
-                    )
-            elif event == "history_failed" and isinstance(value, tuple) and len(value) == 3:
-                run_id, token, error = value
+                self._worker_poll_after_id = self.root.after(50, self._poll_worker_events)
+            except self._tk.TclError:
+                self._worker_poll_after_id = None
+
+    def _dispatch_worker_event(self, event: str, value: object) -> None:
+        """Apply one worker event; exceptions are handled by the poller."""
+
+        if event == "stop_hotkey":
+            if self._state == "capturing":
+                self._stop()
+            elif self._state == "preparing":
+                self._cancel_preparing_capture()
+        elif event == "succeeded" and isinstance(value, SessionResult):
+            self._finish_succeeded(value)
+        elif event == "history_succeeded" and isinstance(value, tuple) and len(value) in {3, 4, 5}:
+            run_id, token, view = value[:3]
+            reanalysis = value[3] if len(value) >= 4 else None
+            etl_analysis = value[4] if len(value) == 5 else None
+            if (
+                isinstance(run_id, str)
+                and isinstance(token, int)
+                and isinstance(view, FrameTimeView)
+                and (reanalysis is None or isinstance(reanalysis, ReanalysisResult))
+                and (etl_analysis is None or isinstance(etl_analysis, EtlAnalysisOutcome))
+            ):
+                if token == self._history_request_token:
+                    self._history_etl_cancel_event = None
+                self._finish_history_succeeded(run_id, token, view, reanalysis, etl_analysis)
+            else:
                 self._finish_history_failed(
                     run_id if isinstance(run_id, str) else "",
                     token if isinstance(token, int) else -1,
-                    error if isinstance(error, BaseException) else RuntimeError("履歴workerのエラーが不正です"),
+                    RuntimeError("履歴workerの結果が不正です"),
                 )
-            elif event == "history_comparison_succeeded" and isinstance(value, tuple) and len(value) == 3:
-                run_ids, token, view = value
-                if (
-                    isinstance(run_ids, tuple)
-                    and len(run_ids) == 2
-                    and all(isinstance(run_id, str) for run_id in run_ids)
-                    and isinstance(token, int)
-                    and isinstance(view, ComparisonView)
-                ):
-                    self._finish_history_comparison_succeeded(run_ids, token, view)
-                else:
-                    self._finish_history_comparison_failed(
-                        run_ids if isinstance(run_ids, tuple) else (),
-                        token if isinstance(token, int) else -1,
-                        RuntimeError("比較workerの結果が不正です"),
-                    )
-            elif event == "history_comparison_failed" and isinstance(value, tuple) and len(value) == 3:
-                run_ids, token, error = value
+        elif event == "history_failed" and isinstance(value, tuple) and len(value) == 3:
+            run_id, token, error = value
+            self._finish_history_failed(
+                run_id if isinstance(run_id, str) else "",
+                token if isinstance(token, int) else -1,
+                error if isinstance(error, BaseException) else RuntimeError("履歴workerのエラーが不正です"),
+            )
+        elif event == "history_comparison_succeeded" and isinstance(value, tuple) and len(value) == 3:
+            run_ids, token, view = value
+            if (
+                isinstance(run_ids, tuple)
+                and len(run_ids) == 2
+                and all(isinstance(run_id, str) for run_id in run_ids)
+                and isinstance(token, int)
+                and isinstance(view, ComparisonView)
+            ):
+                self._finish_history_comparison_succeeded(run_ids, token, view)
+            else:
                 self._finish_history_comparison_failed(
                     run_ids if isinstance(run_ids, tuple) else (),
                     token if isinstance(token, int) else -1,
-                    error if isinstance(error, BaseException) else RuntimeError("比較workerのエラーが不正です"),
+                    RuntimeError("比較workerの結果が不正です"),
                 )
-            elif event == "failed" and isinstance(value, BaseException):
-                self._finish_failed(value)
-            else:
-                self._finish_failed(RuntimeError("GUI worker returned an invalid result"))
-        try:
-            self._worker_poll_after_id = self.root.after(50, self._poll_worker_events)
-        except self._tk.TclError:
-            self._worker_poll_after_id = None
+        elif event == "history_comparison_failed" and isinstance(value, tuple) and len(value) == 3:
+            run_ids, token, error = value
+            self._finish_history_comparison_failed(
+                run_ids if isinstance(run_ids, tuple) else (),
+                token if isinstance(token, int) else -1,
+                error if isinstance(error, BaseException) else RuntimeError("比較workerのエラーが不正です"),
+            )
+        elif event == "failed" and isinstance(value, BaseException):
+            self._finish_failed(value)
+        elif event == "presentation_succeeded" and isinstance(value, AnalysisPresentation):
+            self._finish_presentation(value)
+        elif event == "presentation_failed" and isinstance(value, BaseException):
+            self._finish_failed(value)
+        else:
+            self._finish_failed(RuntimeError("GUI worker returned an invalid result"))
 
     def _finish_succeeded(self, result: SessionResult) -> None:
         self._restore_window()
         self._last_result = result
         self._register_history_manifest(result.platform_manifest)
-        summary = result.analysis.summary
-        evidence = "\n".join(f"• {item.message}" for item in result.diagnostic.evidence[:5])
-        limitations = "\n".join(f"• {item}" for item in result.diagnostic.limitations[:4])
-        detail = evidence or "利用可能な診断根拠はありません。"
-        if limitations:
-            detail += f"\n\n注意点:\n{limitations}"
+        warnings = list(result.warnings)
+        if self._capture_focus_warning:
+            warnings.append(self._capture_focus_warning)
+        extra_detail = ""
         if result.etw_correlation is not None:
-            detail += f"\n\nETW停止後相関: {result.etw_correlation.status}"
+            extra_detail += f"\n\nETW停止後相関: {result.etw_correlation.status}"
             for event in result.etw_correlation.candidates[:5]:
-                detail += (
-                    f"\n• candidate #{event.sequence}: {event.frame_time_ms:.1f} ms, "
+                extra_detail += (
+                    f"\n・候補 #{event.sequence}: {event.frame_time_ms:.1f} ms, "
                     f"確信度 {event.confidence}"
                 )
-                detail += "\n  " + (
+                extra_detail += "\n  " + (
                     "; ".join(event.supporting_evidence)
                     if event.supporting_evidence else "相関windowに根拠なし"
                 )
             if result.etw_correlation.limitations:
-                detail += "\n制約: " + "; ".join(result.etw_correlation.limitations[:2])
+                extra_detail += "\n制約: " + "; ".join(result.etw_correlation.limitations[:2])
         etl_detail = _etl_analysis_summary(result.etl_analysis)
         if etl_detail:
-            detail += "\n\n" + etl_detail
-        self._set_text(self._result_detail, detail)
-        self._result_diagnosis.configure(text=result.diagnostic.title)
-        self._result_summary.configure(text=result.diagnostic.summary)
-        self._result_confidence.configure(text=f"確信度  {result.diagnostic.confidence}")
-        self._result_metric_vars["fps"].configure(text=f"{summary.average_fps:.1f}")
-        self._result_metric_vars["one_percent_low"].configure(text=f"{summary.one_percent_low_fps:.1f}")
-        self._result_metric_vars["p95"].configure(text=f"{summary.frame_time_p95_ms:.1f}")
-        self._result_metric_vars["stutters"].configure(text=str(len(result.analysis.stutter_candidates)))
-        self._draw_frame_time_view(result.frame_time_view)
-        warnings = list(result.warnings)
-        if self._capture_focus_warning:
-            warnings.append(self._capture_focus_warning)
-        warning_text = ""
-        if warnings:
-            warning_text = "\n警告: " + " / ".join(warnings)
-        self._result_output_base_text = (
-            f"AI詳細分析文  {result.paths.ai_prompt_path}"
-            f"\nCSV  {result.paths.capture_path}"
-            f"{warning_text}"
+            extra_detail += "\n\n" + etl_detail
+        application = (
+            result.platform_manifest.environment.application_name
+            if result.platform_manifest is not None and result.platform_manifest.environment is not None
+            else result.paths.session_id
         )
-        self._result_output.configure(text=self._result_output_base_text)
-        self._save_summary_button.configure(
-            state="normal" if result.platform_reanalysis is not None else "disabled"
+        presentation = build_presentation(
+            result.capture,
+            result.analysis,
+            result.diagnostic,
+            source_label=application,
+            warnings=tuple(warnings),
+            path=result.paths.capture_path,
+            kind="session",
         )
-        if self._save_ai_prompt_button is not None:
-            self._save_ai_prompt_button.configure(state="normal")
+        self._render_presentation(
+            presentation,
+            session_result=result,
+            extra_detail=extra_detail,
+        )
         self._set_state("results")
         self._set_status("解析完了")
         self._handle = None
@@ -1510,10 +2039,183 @@ class PerfLensApp:
         self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
 
+    def _render_presentation(
+        self,
+        presentation: AnalysisPresentation,
+        *,
+        session_result: SessionResult | None = None,
+        extra_detail: str = "",
+    ) -> None:
+        self._last_presentation = presentation
+        self._result_diagnosis.configure(text=presentation.title)
+        self._result_summary.configure(text=presentation.summary)
+        self._result_confidence.configure(text=f"確信度  {presentation.confidence_label}")
+        self._result_source.configure(
+            text=(
+                f"対象: {presentation.source_label}  ·  "
+                f"グラフ {presentation.shown_samples:,}点 / 全{presentation.total_samples:,}フレーム"
+            )
+        )
+        self._render_metrics(presentation)
+        recommendations = "\n".join(f"・{item}" for item in presentation.recommendations)
+        self._recommendations_label.configure(text=recommendations or "追加の提案はありません。")
+        detail_parts: list[str] = []
+        if presentation.evidence:
+            detail_parts.append("根拠:\n" + "\n".join(f"・{item}" for item in presentation.evidence))
+        if presentation.limitations:
+            detail_parts.append("注意点:\n" + "\n".join(f"・{item}" for item in presentation.limitations))
+        if presentation.notes:
+            detail_parts.append("補足:\n" + "\n".join(f"・{item}" for item in presentation.notes))
+        if presentation.warnings:
+            detail_parts.append("警告:\n" + "\n".join(f"・{item}" for item in presentation.warnings))
+        if extra_detail:
+            detail_parts.append(extra_detail.strip())
+        self._result_detail.configure(
+            text="\n\n".join(detail_parts) or "追加の根拠はありません。"
+        )
+        self._draw_presentation_canvas(
+            self._frame_time_canvas,
+            self._frame_time_summary,
+            presentation,
+        )
+        if session_result is not None:
+            prompt_exists = session_result.paths.ai_prompt_path.is_file()
+            prompt_text = (
+                f"AI詳細分析文  {session_result.paths.ai_prompt_path}"
+                if prompt_exists
+                else "AI詳細分析文  作成できませんでした（警告を参照）"
+            )
+            self._result_output_base_text = (
+                f"CSV  {session_result.paths.capture_path}\n{prompt_text}"
+            )
+            self._copy_prompt_button.configure(state="normal" if prompt_exists else "disabled")
+            self._save_ai_prompt_button.configure(state="normal" if prompt_exists else "disabled")
+            self._save_summary_button.configure(
+                state="normal" if session_result.platform_reanalysis is not None else "disabled"
+            )
+            self._open_folder_button.configure(state="normal")
+        else:
+            source = presentation.path.name if presentation.path is not None else "サンプル"
+            self._result_output_base_text = (
+                f"解析元: {source}\n"
+                "この解析は保存済みの計測ではありません。必要な場合はレポートを保存してください。"
+            )
+            self._copy_prompt_button.configure(state="disabled")
+            self._save_ai_prompt_button.configure(state="disabled")
+            self._save_summary_button.configure(state="disabled")
+            self._open_folder_button.configure(state="disabled")
+        self._result_output.configure(text=self._result_output_base_text)
+        self._save_report_button.configure(state="normal")
+        try:
+            self._result_canvas.yview_moveto(0)
+            self.root.after_idle(self._redraw_last_chart)
+        except self._tk.TclError:
+            pass
+
+    def _redraw_last_chart(self, _event: Any = None) -> None:
+        presentation = self._last_presentation
+        if presentation is None:
+            return
+        try:
+            self._draw_presentation_canvas(
+                self._frame_time_canvas,
+                self._frame_time_summary,
+                presentation,
+            )
+        except self._tk.TclError:
+            pass
+
     def _draw_frame_time_view(self, view: FrameTimeView | None) -> None:
         """Render a bounded post-capture view; never run this during capture."""
 
         self._draw_frame_time_canvas(self._frame_time_canvas, self._frame_time_summary, view)
+
+    def _draw_presentation_canvas(
+        self,
+        canvas: Any,
+        summary_label: Any,
+        presentation: AnalysisPresentation,
+    ) -> None:
+        canvas.delete("all")
+        if not presentation.points:
+            summary_label.configure(text="グラフに表示できるフレームがありません")
+            return
+        width = max(int(canvas.winfo_width()), 820)
+        height = max(int(canvas.winfo_height()), 170)
+        left, top, right, bottom = 48, 14, 16, 24
+        plot_width = max(width - left - right, 1)
+        plot_height = max(height - top - bottom, 1)
+        values = [point.frame_time_ms for point in presentation.points]
+        minimum = min(values)
+        maximum = max(values)
+        if math.isclose(minimum, maximum):
+            minimum = max(0.0, minimum - 1.0)
+            maximum += 1.0
+        else:
+            padding = (maximum - minimum) * 0.08
+            minimum = max(0.0, minimum - padding)
+            maximum += padding
+
+        def point_xy(index: int, value: float) -> tuple[float, float]:
+            x = left + (plot_width * index / max(len(presentation.points) - 1, 1))
+            ratio = (value - minimum) / max(maximum - minimum, 1e-9)
+            return x, top + plot_height * (1.0 - ratio)
+
+        for ratio in (0.0, 0.5, 1.0):
+            y = top + plot_height * ratio
+            canvas.create_line(left, y, width - right, y, fill=_COLORS["border"], width=1)
+        canvas.create_text(left - 8, top, anchor="e", text=f"{maximum:.1f}", fill=_COLORS["muted"], font=(_FONT, 8))
+        canvas.create_text(left - 8, top + plot_height, anchor="e", text=f"{minimum:.1f}", fill=_COLORS["muted"], font=(_FONT, 8))
+        coordinates = [
+            coordinate
+            for index, point in enumerate(presentation.points)
+            for coordinate in point_xy(index, point.frame_time_ms)
+        ]
+        if len(coordinates) >= 4:
+            canvas.create_line(*coordinates, fill=_COLORS["accent"], width=2, smooth=False)
+        for index, point in enumerate(presentation.points):
+            if not point.stutter_candidate:
+                continue
+            x, y = point_xy(index, point.frame_time_ms)
+            canvas.create_oval(x - 3, y - 3, x + 3, y + 3, fill=_COLORS["danger"], outline="")
+        if presentation.frame_time_p95_ms is not None:
+            p95_y = point_xy(0, min(maximum, max(minimum, presentation.frame_time_p95_ms)))[1]
+            canvas.create_line(
+                left,
+                p95_y,
+                width - right,
+                p95_y,
+                fill=_COLORS["warning"],
+                dash=(4, 3),
+                width=1,
+            )
+        summary_label.configure(
+            text=(
+                f"{presentation.total_samples:,} フレーム  /  "
+                f"95% {presentation.frame_time_p95_ms:.1f} ms  /  "
+                f"スタッター候補 {presentation.stutter_count} 件"
+            )
+            if presentation.frame_time_p95_ms is not None
+            else f"{presentation.total_samples:,} フレーム"
+        )
+        first = presentation.points[0].time_seconds
+        last = presentation.points[-1].time_seconds
+        canvas.create_text(
+            left,
+            height - 8,
+            anchor="w",
+            text=f"{first:.1f} s",
+            fill=_COLORS["muted"],
+            font=(_FONT, 8),
+        )
+        canvas.create_text(
+            width - right,
+            height - 8,
+            anchor="e",
+            text=f"{last:.1f} s",
+            fill=_COLORS["muted"],
+            font=(_FONT, 8),
+        )
 
     def _draw_frame_time_canvas(self, canvas: Any, summary_label: Any, view: FrameTimeView | None) -> None:
         """Render one immutable view into a supplied, already-created Canvas."""
@@ -1614,13 +2316,27 @@ class PerfLensApp:
             self._save_summary_button.configure(state="disabled")
         if self._save_ai_prompt_button is not None:
             self._save_ai_prompt_button.configure(state="disabled")
+        if self._copy_prompt_button is not None:
+            self._copy_prompt_button.configure(state="disabled")
+        if self._save_report_button is not None:
+            self._save_report_button.configure(state="disabled")
+        if self._open_folder_button is not None:
+            self._open_folder_button.configure(state="disabled")
 
     def _new_capture(self) -> None:
         self._last_result = None
+        self._last_presentation = None
         if self._save_summary_button is not None:
             self._save_summary_button.configure(state="disabled")
         if self._save_ai_prompt_button is not None:
             self._save_ai_prompt_button.configure(state="disabled")
+        if self._copy_prompt_button is not None:
+            self._copy_prompt_button.configure(state="disabled")
+        if self._save_report_button is not None:
+            self._save_report_button.configure(state="disabled")
+        if self._open_folder_button is not None:
+            self._open_folder_button.configure(state="disabled")
+        self._show_selection_error("")
         self._set_state("selecting")
         self._set_status("次の計測対象を選択してください")
         self._refresh()
@@ -2795,6 +3511,218 @@ class PerfLensApp:
         except OSError as exc:
             self._messagebox.showerror("フォルダーを開けません", str(exc))
 
+    def _open_csv_file(self) -> None:
+        """Analyze one external PresentMon-compatible CSV (works on every OS)."""
+
+        if self._state not in {"selecting", "results"}:
+            return
+        try:
+            selected = self._filedialog.askopenfilename(
+                parent=self.root,
+                title="解析するCSVを選択",
+                filetypes=(("CSVファイル", "*.csv"), ("すべてのファイル", "*.*")),
+            )
+        except (AttributeError, OSError, self._tk.TclError):
+            return
+        if not selected:
+            return
+        self._start_csv_analysis(Path(selected))
+
+    def _start_csv_analysis(self, path: Path) -> None:
+        if self._handle is not None:
+            self._messagebox.showinfo("PerfLens", "計測中はCSVを読み込めません")
+            return
+        self._cancel_capture_timers()
+        self._stop_hotkey.stop()
+        self._capture_process.configure(text=path.name)
+        self._capture_state.configure(text="CSVを解析中")
+        self._capture_elapsed.configure(text="--:--")
+        self._capture_message.configure(
+            text="CSVを読み込み、フレームタイムと負荷を解析しています。大きなファイルでは少し待ってください。"
+        )
+        self._capture_shortcut.configure(text="ゲームの計測は行っていません。")
+        self._stop_button.configure(state="disabled")
+        self._set_state("analyzing")
+        self._set_status(f"CSVを解析しています  ·  {path.name}")
+        worker = threading.Thread(
+            target=self._analyze_csv_worker,
+            args=(path,),
+            name="PerfLensCsvAnalysis",
+            daemon=True,
+        )
+        worker.start()
+
+    def _analyze_csv_worker(self, path: Path) -> None:
+        try:
+            presentation = analyze_capture_file(path)
+        except Exception as exc:
+            self._worker_events.put(("presentation_failed", exc))
+        else:
+            self._worker_events.put(("presentation_succeeded", presentation))
+
+    def _finish_presentation(self, presentation: AnalysisPresentation) -> None:
+        self._restore_window()
+        if self._help_window is not None:
+            self._close_help_window()
+        self._last_result = None
+        self._render_presentation(presentation)
+        self._set_state("results")
+        self._set_status(
+            f"解析完了  ·  {presentation.total_samples:,}フレーム  ·  {presentation.title}"
+        )
+        self._refresh_button.configure(state="normal")
+        try:
+            self.root.after_idle(lambda: self._result_canvas.yview_moveto(0))
+        except self._tk.TclError:
+            pass
+
+    def _open_sample(self) -> None:
+        if self._state not in {"selecting", "results"} or self._handle is not None:
+            return
+        try:
+            presentation = build_demo_presentation()
+        except Exception as exc:
+            self._messagebox.showerror("サンプルを表示できません", str(exc))
+            return
+        self._finish_presentation(presentation)
+
+    def _save_report_markdown(self) -> None:
+        presentation = self._last_presentation
+        if presentation is None:
+            return
+        try:
+            selected = self._filedialog.asksaveasfilename(
+                parent=self.root,
+                title="解析レポートを保存",
+                defaultextension=".md",
+                initialfile="PerfLens-report.md",
+                filetypes=(("Markdown", "*.md"), ("テキスト", "*.txt")),
+            )
+        except (AttributeError, OSError, self._tk.TclError):
+            return
+        if not selected:
+            return
+        try:
+            destination = write_text_export(
+                Path(selected),
+                presentation.to_markdown(),
+                protected_roots=(default_platform_root(), self._session_root),
+            )
+        except Exception as exc:
+            self._messagebox.showerror("レポートを保存できません", str(exc))
+            return
+        self._set_status(f"レポートを保存しました  ·  {destination}")
+
+    def _center_window(self) -> None:
+        try:
+            self.root.update_idletasks()
+            scale = max(1.0, self.root.winfo_fpixels("1i") / 96.0)
+            self._ui_scale = scale
+            screen_width = self.root.winfo_screenwidth()
+            screen_height = self.root.winfo_screenheight()
+            width = min(int(1200 * scale), max(900, screen_width - 60))
+            height = min(int(820 * scale), max(620, screen_height - 100))
+            min_width = min(int(980 * scale), width)
+            min_height = min(int(680 * scale), height)
+            self.root.minsize(min_width, min_height)
+            x = max(0, (screen_width - width) // 2)
+            y = max(0, (screen_height - height) // 3)
+            self.root.geometry(f"{width}x{height}+{x}+{y}")
+        except self._tk.TclError:
+            pass
+
+    def _open_help_window(self) -> None:
+        if self._state in {"preparing", "capturing", "analyzing"}:
+            self._set_status("計測中はヘルプを開けません。停止後に確認してください")
+            return
+        if self._help_window is not None:
+            try:
+                self._help_window.deiconify()
+                self._help_window.lift()
+                return
+            except self._tk.TclError:
+                self._help_window = None
+        window = self._tk.Toplevel(self.root)
+        window.title("PerfLens の使い方")
+        window.geometry("880x720")
+        window.minsize(680, 520)
+        window.transient(self.root)
+        self._help_window = window
+        shell = self._ttk.Frame(window, style="App.TFrame", padding=(18, 16))
+        shell.pack(fill="both", expand=True)
+        header = self._ttk.Frame(shell, style="App.TFrame")
+        header.pack(fill="x", pady=(0, 10))
+        self._ttk.Label(header, text="PerfLens の使い方", style="PageTitle.TLabel").pack(side="left")
+        self._ttk.Button(
+            header,
+            text="CSVを解析",
+            command=self._open_csv_file,
+            style="Secondary.TButton",
+        ).pack(side="right")
+        self._ttk.Button(
+            header,
+            text="サンプルで試す",
+            command=self._open_sample,
+            style="Secondary.TButton",
+        ).pack(side="right", padx=(0, 8))
+        text = self._tk.Text(
+            shell,
+            wrap="word",
+            background=_COLORS["surface"],
+            foreground=_COLORS["text"],
+            relief="flat",
+            borderwidth=0,
+            highlightthickness=0,
+            font=(_FONT, 10),
+            padx=18,
+            pady=14,
+            spacing1=2,
+            spacing3=4,
+        )
+        scrollbar = self._ttk.Scrollbar(
+            shell, orient="vertical", command=text.yview, style="Vertical.TScrollbar"
+        )
+        text.configure(yscrollcommand=scrollbar.set)
+        scrollbar.pack(side="right", fill="y", pady=(0, 0))
+        text.pack(side="left", fill="both", expand=True)
+        text.tag_configure("h1", font=(_FONT, 14, "bold"), foreground=_COLORS["accent"], spacing1=10, spacing3=6)
+        text.tag_configure("h2", font=(_FONT, 11, "bold"), foreground=_COLORS["text"], spacing1=8, spacing3=3)
+        text.tag_configure("body", font=(_FONT, 10), foreground=_COLORS["text"], lmargin1=4, lmargin2=4)
+        text.tag_configure("muted", font=(_FONT, 9), foreground=_COLORS["muted"], lmargin1=4, lmargin2=4)
+        for tag, content in _HELP_SECTIONS:
+            text.insert("end", content, tag)
+        text.configure(state="disabled")
+        window.protocol("WM_DELETE_WINDOW", self._close_help_window)
+
+    def _close_help_window(self) -> None:
+        if self._help_window is None:
+            return
+        try:
+            self._help_window.destroy()
+        except self._tk.TclError:
+            pass
+        self._help_window = None
+
+    def _on_help_key(self, _event: Any = None) -> str:
+        self._open_help_window()
+        return "break"
+
+    def _on_open_csv_key(self, _event: Any = None) -> str:
+        self._open_csv_file()
+        return "break"
+
+    def _on_result_page_up(self, _event: Any = None) -> str | None:
+        if self._state != "results":
+            return None
+        self._result_canvas.yview_scroll(-1, "pages")
+        return "break"
+
+    def _on_result_page_down(self, _event: Any = None) -> str | None:
+        if self._state != "results":
+            return None
+        self._result_canvas.yview_scroll(1, "pages")
+        return "break"
+
     def _on_escape(self, _event: Any = None) -> str | None:
         if self._state == "capturing":
             self._stop()
@@ -2886,33 +3814,14 @@ class PerfLensApp:
     def _set_status(self, message: str) -> None:
         self._status.configure(text=message)
 
-    def _set_text(self, widget: Any, message: str) -> None:
-        widget.configure(state="normal")
-        widget.delete("1.0", "end")
-        widget.insert("1.0", message)
-        widget.configure(state="disabled")
-
     def _show_selection_error(self, message: str) -> None:
         self._show_result(message)
 
     def _show_result(self, message: str) -> None:
-        # Keep a compact diagnostic area on the selection page for errors and
-        # empty lists without adding another modal window.
-        if not hasattr(self, "_result_placeholder"):
-            self._result_placeholder = self._tk.Text(
-                self._pages["selecting"],
-                height=2,
-                state="disabled",
-                wrap="word",
-                background=_COLORS["background"],
-                foreground=_COLORS["muted"],
-                relief="flat",
-                borderwidth=0,
-                highlightthickness=0,
-                font=(_FONT, 9),
-            )
-            self._result_placeholder.pack(fill="x", pady=(8, 0))
-        self._set_text(self._result_placeholder, message)
+        # Keep a compact message area on the selection page instead of opening
+        # a modal dialog for every empty list or recoverable error.
+        if hasattr(self, "_selection_message"):
+            self._selection_message.configure(text=message)
 
     def _close(self) -> None:
         if self._handle is not None:
@@ -2923,6 +3832,8 @@ class PerfLensApp:
         self._stop_hotkey.stop()
         if self._history_window is not None:
             self._close_history_browser()
+        if self._help_window is not None:
+            self._close_help_window()
         if self._history_catalog is not None:
             self._history_catalog.close()
             self._history_catalog = None

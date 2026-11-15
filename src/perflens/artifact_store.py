@@ -331,7 +331,10 @@ class FilesystemArtifactStore:
             if expected_directory != directory.name:
                 raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
             manifests.append(manifest)
-        return tuple(sorted(manifests, key=lambda item: item.run.run_id)[:limit])
+        return tuple(sorted(manifests, key=lambda item: (
+            -(item.run.started_at.timestamp() if item.run.started_at is not None else float("-inf")),
+            item.run.run_id,
+        ))[:limit])
 
     def put(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         if not isinstance(artifact, Artifact) or not hasattr(source, "read"):

@@ -141,3 +141,26 @@ def test_catalog_has_no_raw_columns_and_rejects_schema_mismatch(tmp_path: Path) 
     connection.close()
     with pytest.raises(CatalogError):
         SQLiteCatalog(path)
+
+
+def test_list_manifests_returns_newest_runs_first() -> None:
+    def variant(run_id: str, hour: int) -> RunManifest:
+        base = manifest()
+        artifact_id = f"capture:{hour}"
+        run = replace(
+            base.run,
+            run_id=run_id,
+            started_at=datetime(2026, 9, 8, hour, tzinfo=timezone.utc),
+            artifact_ids=(artifact_id,),
+        )
+        artifact = replace(base.artifacts[0], artifact_id=artifact_id, run_id=run_id)
+        return replace(base, run=run, artifacts=(artifact,))
+
+    with SQLiteCatalog(":memory:") as catalog:
+        for hour, run_id in ((1, "run:old"), (3, "run:new"), (2, "run:middle")):
+            catalog.register_manifest(variant(run_id, hour))
+
+        assert tuple(item.run.run_id for item in catalog.list_manifests(limit=2)) == (
+            "run:new",
+            "run:middle",
+        )

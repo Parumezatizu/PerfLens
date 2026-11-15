@@ -2,6 +2,54 @@
 
 ## Unreleased
 
+- Usability overhaul for the Windows/Linux desktop GUI. The first screen now
+  explains the three-step flow, offers CSV analysis and a game-free sample, and
+  shows a dedicated card instead of an empty process table on Linux. Results
+  are scrollable and lead with the verdict, confidence, and deterministic
+  "next steps", followed by explained metrics and a full-width frame-time chart.
+  Added an in-app Japanese help window (F1), Windows DPI awareness, readable
+  preset labels, translated process-candidate reasons, and Markdown report
+  saving. See [`docs/MANUAL_JA.md`](docs/MANUAL_JA.md) and
+  [`docs/images`](docs/images).
+
+- Added `src/perflens/presentation.py`, a source-neutral view model shared by
+  live sessions, imported PresentMon CSVs, and the bundled sample. It owns
+  metric wording, confidence labels, bounded chart downsampling that preserves
+  stutter points, recommendations, and Raw-free JSON/Markdown reports.
+
+- Added `perflens analyze <csv>` / `perflens analyze --demo` with optional
+  `--json` and `--markdown` outputs. Fixed CLI dispatch so `perflens gui` no
+  longer constructs the Windows-only process provider before starting on Linux.
+
+- Audit fixes:
+  - An AI-prompt build or write failure now records a warning and keeps the
+    completed session, CSV, analysis, and manifest instead of marking the Run
+    failed (Issue #10 behavior).
+  - History listing orders Runs by `started_at` descending before applying the
+    limit, so newer Runs are not dropped when history exceeds the cap
+    (Issue #11 symptom). The catalog query uses the same order.
+  - Non-Windows default storage moved from a relative `sessions/` directory to
+    `~/.local/share/PerfLens` (respecting `XDG_DATA_HOME`).
+  - `WINDOWS_SETUP.md` now reflects the configured GitHub remote.
+
+- Docs: user-first README, new `docs/MANUAL_JA.md`, UI screenshots, updated
+  `docs/UI_DESIGN.md` and `docs/PROJECT_STATUS_JA.md`.
+
+- Validation: 653 tests passed with 2 skipped; `compileall`, Windows package
+  consistency, and `git diff --check` passed. GUI screenshots were rendered on
+  Linux under Xvfb; Windows live capture was not re-run in this cycle.
+
+- Independent review found no blocker. Fixed before commit: the Tk worker
+  poller now reschedules in `finally` and reports dispatch errors; the selection
+  page scrolls and window geometry is scaled/clamped for high DPI and small
+  screens; CSV import is bounded to 256 MiB; Linux storage falls back to legacy
+  `sessions/`/`platform/` directories; PageUp/PageDown scroll results; the
+  offline card is Linux-only; UNDETERMINED and CSV-specific recommendations
+  were added; file dialogs use the main window as parent; CLI exports protect
+  the session root; and a missing AI prompt shows a clear status instead of a
+  path. Full history paging (Issue #11), ISO-text catalog ordering, and Windows
+  live-capture validation remain open.
+
 - Recovered the P0 ETW investigation after the forced local-session restart.
   `master` remains aligned with `origin/master`; existing untracked evidence
   and active Codex/Blender SSH processes were preserved. A 13:02 UTC

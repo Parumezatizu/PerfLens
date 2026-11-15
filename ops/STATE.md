@@ -1,14 +1,74 @@
 # PerfLens State
 
-Updated: 2026-10-09
+Updated: 2026-11-16
 
 ## Current objective
+
+Make PerfLens usable for first-time users on Windows and Linux: a clear
+three-step GUI, in-app Japanese help, a user manual, CSV-only analysis for
+Linux, and fixes for audit findings that affected completed runs or history.
+
+## Latest checkpoint (2026-11-16)
+
+The user asked for a usability-focused overhaul, a manual, a project audit, and
+a commit/push, and explicitly allowed large changes. Work started from clean
+`master` at `6fe22d9` with `origin/master` matching. The prior ETW P0
+investigation was not resumed or modified; its 56 untracked local evidence
+directories were preserved.
+
+Delivered:
+
+- New `src/perflens/presentation.py`: one source-neutral `AnalysisPresentation`
+  for live sessions, imported CSVs, and the bundled sample. It owns metric
+  labels/hints, confidence wording, bounded chart downsampling, deterministic
+  "next steps" recommendations, Markdown/JSON reports, CSV analysis, and a
+  deterministic 1,800-frame sample.
+- GUI rework in `src/perflens/gui.py`: 1200x820 centered window, Windows DPI
+  awareness, Japanese first-run guide, CSV import (`Ctrl+O`), sample mode,
+  in-app help (`F1`), a Linux offline card, translated candidate reasons,
+  readable preset labels, scrollable result page, recommendation card, metric
+  explanations, full-width chart with stutter markers, Markdown report save,
+  and safer action layout.
+- CLI `perflens analyze <csv>|--demo [--json] [--markdown]`; `gui` no longer
+  constructs `WindowsProcessProvider` before dispatch, so Linux can start the
+  GUI.
+- Audit fixes: an AI prompt build/write failure now adds a warning and keeps the
+  completed session instead of marking it failed (Issue #10 behavior); history
+  listing now orders by `started_at` descending before truncation so new runs
+  are not dropped (Issue #11 symptom); Linux default storage moved from a
+  relative `sessions/` directory to `~/.local/share/PerfLens`.
+- Docs: rewritten user-first README, new `docs/MANUAL_JA.md`, screenshots in
+  `docs/images/`, updated `docs/UI_DESIGN.md`, `docs/PROJECT_STATUS_JA.md`, and
+  corrected stale GitHub-remote guidance in `WINDOWS_SETUP.md`.
+
+Validation: `.venv/bin/python -m pytest -q` passed 653 with 2 skipped;
+`compileall`, `packaging/validate_windows_package.py`, and `git diff --check`
+passed. GUI screenshots were rendered under Xvfb on Linux for selection,
+capture, results, and help screens. Windows live capture was not re-run in this
+cycle; Windows-only focus/hotkey and PresentMon behavior remain dependent on
+existing verification.
+
+Independent review found no blocker. Major findings were fixed before commit:
+the Tk worker poller now reschedules in `finally` and routes dispatch errors to
+the failure view; the selection page is scrollable and window geometry is
+scaled/clamped for high DPI and small screens; CSV import has a 256 MiB bound;
+the Linux storage move falls back to legacy `sessions/`/`platform/` when the
+new directory does not exist; PageUp/PageDown scroll the result page; the
+offline card is Linux-only; `UNDETERMINED` and CSV-specific recommendations were
+added; file dialogs use the main window as parent; CLI exports protect the
+session root too; and a missing AI prompt no longer displays a misleading path.
+Remaining limits: full history paging/cursor beyond the current limit
+(Issue #11) is still open, catalog ordering compares ISO text (UTC writes are
+unaffected), the two chart renderers remain separate, and no Windows live
+capture or installer smoke test was performed in this cycle.
+
+## Previous objective
 
 Add optional PresentMon live stutter-candidate detection and bounded WPR Light
 collection with post-stop, clock-verified ETW correlation, while retaining
 PresentMon-only compatibility and immutable Raw artifacts.
 
-## Current phase
+## Previous phase
 
 P0 recovery continuation after the forced local-session restart. Recovery
 documentation and the counterfactual interpretation guard/test were committed

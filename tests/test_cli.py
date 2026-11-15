@@ -1,6 +1,9 @@
 from __future__ import annotations
 
-from perflens.cli import _find_bundled_presentmon, build_parser
+import json
+from pathlib import Path
+
+from perflens.cli import _find_bundled_presentmon, build_parser, main
 
 
 def test_parser_exposes_process_capture_and_gui_commands() -> None:
@@ -10,7 +13,36 @@ def test_parser_exposes_process_capture_and_gui_commands() -> None:
     assert parser.parse_args(["capture", "--pid", "42"]).command == "capture"
     assert parser.parse_args(["capture", "--preset", "compatibility"]).preset == "compatibility"
     assert parser.parse_args(["export", "--run-id", "run:1", "--output", "out.json"]).command == "export"
+    assert parser.parse_args(["analyze", "capture.csv"]).command == "analyze"
+    assert parser.parse_args(["analyze", "--demo"]).demo is True
     assert parser.parse_args(["gui"]).command == "gui"
+
+
+def test_analyze_demo_prints_a_report(capsys) -> None:
+    assert main(["analyze", "--demo"]) == 0
+
+    output = capsys.readouterr().out
+    assert "サンプルデータ" in output
+    assert "平均FPS" in output
+    assert "次に試すこと" in output
+
+
+def test_analyze_writes_json_and_markdown(tmp_path: Path, capsys) -> None:
+    json_path = tmp_path / "report.json"
+    markdown_path = tmp_path / "report.md"
+
+    assert main(["analyze", "--demo", "--json", str(json_path), "--markdown", str(markdown_path)]) == 0
+
+    payload = json.loads(json_path.read_text(encoding="utf-8"))
+    assert payload["schema_version"] == 1
+    assert payload["kind"] == "sample"
+    assert "# PerfLens 解析レポート" in markdown_path.read_text(encoding="utf-8")
+    assert capsys.readouterr().out
+
+
+def test_analyze_requires_a_csv_or_demo(capsys) -> None:
+    assert main(["analyze"]) == 2
+    assert "CSV" in capsys.readouterr().err
 
 
 def test_bundled_presentmon_is_resolved_and_verified() -> None:

@@ -70,6 +70,18 @@ def default_session_root() -> Path:
         local_app_data = os.environ.get("LOCALAPPDATA")
         if local_app_data:
             return Path(local_app_data) / "PerfLens" / "sessions"
+    else:
+        data_home = os.environ.get("XDG_DATA_HOME")
+        base = Path(data_home).expanduser() if data_home else Path.home() / ".local" / "share"
+        target = base / "PerfLens" / "sessions"
+        # Older development builds wrote to ./sessions. Keep reading that
+        # directory when the new default has not been created yet, so moving
+        # to the XDG location does not make existing history appear lost.
+        if not data_home and not target.exists():
+            legacy = Path("sessions")
+            if legacy.is_dir():
+                return legacy
+        return target
     return Path("sessions")
 
 
@@ -80,6 +92,15 @@ def default_platform_root() -> Path:
         local_app_data = os.environ.get("LOCALAPPDATA")
         if local_app_data:
             return Path(local_app_data) / "PerfLens" / "platform"
+    else:
+        data_home = os.environ.get("XDG_DATA_HOME")
+        base = Path(data_home).expanduser() if data_home else Path.home() / ".local" / "share"
+        target = base / "PerfLens" / "platform"
+        if not data_home and not target.exists():
+            legacy = Path("platform")
+            if legacy.is_dir():
+                return legacy
+        return target
     return Path("platform")
 
 
@@ -531,6 +552,34 @@ class SessionOrchestrator:
                 handle.wpr_quality, handle.wpr_start_error, handle.wpr_stop_error,
                 handle.etw_normalization_quality, handle.wpr_recovery_outcomes,
             )
+            # Keep the local diagnosis durable before the optional manual-AI
+            # handoff. A prompt formatting or disk error must not erase the
+            # result that PerfLens itself already computed, so warnings gain a
+            # note and the session still completes.
+            try:
+                ai_prompt = self.ai_prompt_builder.build(
+                    capture,
+                    analysis,
+                    diagnostic,
+                    session_id=handle.paths.session_id,
+                    process_name=handle.request.process_identity.name,
+                    pid=handle.request.process_identity.pid,
+                    artifact=artifact,
+                    status_values=status_values,
+                )
+            except Exception as exc:
+                warnings = warnings + (
+                    "AI詳細分析文を作成できませんでした。解析結果とCSVは保存されています"
+                    f"（{type(exc).__name__}）。",
+                )
+            else:
+                try:
+                    self.store.write_text(handle.paths.ai_prompt_path, ai_prompt)
+                except Exception as exc:
+                    warnings = warnings + (
+                        "AI詳細分析文を保存できませんでした。解析結果とCSVは保存されています"
+                        f"（{type(exc).__name__}）。",
+                    )
             self.store.write_json(
                 handle.paths.analysis_path,
                 {
@@ -558,20 +607,6 @@ class SessionOrchestrator:
                     "diagnostic": asdict(diagnostic),
                 },
             )
-            # Keep the local diagnosis durable before the optional manual-AI
-            # handoff. A prompt formatting or disk error must not erase the
-            # result that PerfLens itself already computed.
-            ai_prompt = self.ai_prompt_builder.build(
-                capture,
-                analysis,
-                diagnostic,
-                session_id=handle.paths.session_id,
-                process_name=handle.request.process_identity.name,
-                pid=handle.request.process_identity.pid,
-                artifact=artifact,
-                status_values=status_values,
-            )
-            self.store.write_text(handle.paths.ai_prompt_path, ai_prompt)
             handle.state = "completed"
             completed_at = datetime.now(timezone.utc)
             self._write_manifest(

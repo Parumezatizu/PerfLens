@@ -11,6 +11,9 @@
 
 インストール後は、ショートカットからGUIを起動してゲームを選択し、計測・解析を行います。PresentMonはPerfLensに内包されているため、利用者が別途用意する必要はありません。この節の手順だけで利用を開始できます。
 
+画面の操作方法、結果の読み方、困ったときの対処は
+[ユーザーマニュアル](docs/MANUAL_JA.md) を参照してください。
+
 ## 開発者向け・検証者向け
 
 以下はソースコードから実行する場合、またはWindows配布物を作成する場合だけ必要です。通常の利用者は実行する必要がありません。
@@ -26,13 +29,15 @@ Pythonはpython.orgのWindows x64版を使用し、インストール時に`pip`
 
 ### 2. PerfLensをWindowsへ配置
 
-現在はGitHubリモートを設定していないため、Linux側の`PerfLens`ディレクトリをzip、USB、共有フォルダーなどでWindowsへコピーします。
+リポジトリは非公開の `git@github.com:Parumezatizu/PerfLens.git` にあります。
+アクセス権がある場合はcloneし、ない場合はLinux側の`PerfLens`ディレクトリを
+zip、USB、共有フォルダーなどでWindowsへコピーします。
 
 例:
 
 ```powershell
 New-Item -ItemType Directory -Force C:\Work | Out-Null
-# コピーしたPerfLensフォルダーを C:\Work\PerfLens に配置する
+git clone git@github.com:Parumezatizu/PerfLens.git C:\Work\PerfLens
 Set-Location C:\Work\PerfLens
 ```
 

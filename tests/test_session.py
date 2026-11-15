@@ -23,6 +23,8 @@ from perflens.artifact_store import FilesystemArtifactStore
 from perflens.processes import ProcessCandidate, ProcessIdentity
 from perflens.session import (
     SessionError,
+    default_platform_root,
+    default_session_root,
     SessionOrchestrator,
     _artifact_warnings,
     _diagnostic_warnings,
@@ -661,7 +663,7 @@ def test_session_rejects_invalid_collector_artifact_and_records_failure(
     assert status["error"]["type"] == "SessionError"
 
 
-def test_session_marks_manifest_failed_when_ai_prompt_generation_fails(
+def test_session_completes_when_ai_prompt_generation_fails(
     tmp_path: Path,
 ) -> None:
     class FailingPromptBuilder:
@@ -677,15 +679,17 @@ def test_session_marks_manifest_failed_when_ai_prompt_generation_fails(
     )
     handle = orchestrator.start(identity())
 
-    with pytest.raises(SessionError, match="解析"):
-        orchestrator.stop(handle)
+    result = orchestrator.stop(handle)
 
+    assert any("AI詳細分析文を作成できませんでした" in warning for warning in result.warnings)
     manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
     status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
-    assert manifest["state"] == "failed"
-    assert status["state"] == "failed"
+    assert manifest["state"] == "completed"
+    assert status["state"] == "completed"
     assert manifest["artifact"]["output_path"] == "capture.csv"
     assert handle.paths.analysis_path.is_file()
+    analysis_document = json.loads(handle.paths.analysis_path.read_text(encoding="utf-8"))
+    assert any("AI詳細分析文" in warning for warning in analysis_document["warnings"])
     assert not handle.paths.ai_prompt_path.exists()
 
 
@@ -747,3 +751,37 @@ def test_wpr_stop_retry_success_is_not_reported_as_unavailable() -> None:
     warnings = _diagnostic_warnings(quality, None, None, None)  # type: ignore[arg-type]
 
     assert warnings == ()
+
+
+def test_posix_default_roots_use_xdg_data_home(monkeypatch, tmp_path: Path) -> None:
+    import perflens.session as session_module
+
+    monkeypatch.setattr(session_module.os, "name", "posix")
+    monkeypatch.setenv("XDG_DATA_HOME", str(tmp_path))
+
+    assert default_session_root() == tmp_path / "PerfLens" / "sessions"
+    assert default_platform_root() == tmp_path / "PerfLens" / "platform"
+
+
+def test_session_completes_when_ai_prompt_write_fails(
+    tmp_path: Path, monkeypatch
+) -> None:
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions", FakeProvider(), FakeCollector()
+    )
+    original = orchestrator.store.write_text
+
+    def failing_write(path: Path, value: str) -> None:
+        if path.name == "ai_analysis_prompt.md":
+            raise OSError("disk full")
+        original(path, value)
+
+    monkeypatch.setattr(orchestrator.store, "write_text", failing_write)
+    handle = orchestrator.start(identity())
+
+    result = orchestrator.stop(handle)
+
+    assert any("AI詳細分析文を保存できませんでした" in warning for warning in result.warnings)
+    assert json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))["state"] == "completed"
+    assert handle.paths.analysis_path.is_file()
+    assert not handle.paths.ai_prompt_path.exists()

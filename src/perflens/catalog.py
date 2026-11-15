@@ -333,7 +333,8 @@ class SQLiteCatalog:
         where = " WHERE " + " AND ".join(clauses) if clauses else ""
         try:
             rows = self._check().execute(
-                f"SELECT r.* FROM runs r LEFT JOIN environments e ON e.environment_id=r.environment_id{where} ORDER BY r.run_id LIMIT ?",
+                f"SELECT r.* FROM runs r LEFT JOIN environments e ON e.environment_id=r.environment_id{where}"
+                " ORDER BY (r.started_at IS NULL), r.started_at DESC, r.run_id LIMIT ?",
                 (*args, limit),
             ).fetchall()
             return tuple(self._run_from_row(row) for row in rows)
@@ -347,7 +348,7 @@ class SQLiteCatalog:
             raise CatalogError("limitは1..10000の整数である必要があります")
         try:
             rows = self._check().execute(
-                "SELECT * FROM runs ORDER BY run_id LIMIT ?",
+                "SELECT * FROM runs ORDER BY (started_at IS NULL), started_at DESC, run_id LIMIT ?",
                 (limit,),
             ).fetchall()
             manifests: list[RunManifest] = []

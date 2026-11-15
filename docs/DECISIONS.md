@@ -642,3 +642,25 @@ Phase 3 Deep collection, TraceProcessing redistribution/release, and changes to
 existing ETW sessions require separate authorization and are not included.
 Detailed field mapping and acceptance gates are in
 [`ETL_ANALYSIS_INTEGRATION.md`](ETL_ANALYSIS_INTEGRATION.md).
+
+## ADR-042: one cross-platform Tkinter desktop UI with Windows-only live capture
+
+**Status: accepted.**
+
+PerfLens releases target both Windows and Linux desktops. The product UI stays
+a single Tkinter/ttk desktop application rather than a browser-hosted service,
+so packaging, focus handling, and the local-first boundary remain simple. The
+UI must not require Tkinter at module import time; the CLI continues to work in
+headless environments.
+
+Windows provides process discovery, PresentMon live capture, focus restoration,
+and the global stop hotkey. Linux provides the same result, history, comparison,
+report, and CSV-analysis screens, but not live capture. A missing process
+provider is a supported state with an explicit CSV/sample path, not an error
+dialog. `src/perflens/presentation.py` is the shared source-neutral view model
+for live sessions, imported CSVs, and the bundled sample; the GUI must not
+re-implement analysis thresholds or confidence wording.
+
+Live-capture verification remains Windows-specific. Linux unit tests, CSV
+analysis, and headless screenshot checks do not count as Windows live-capture
+or installer validation.

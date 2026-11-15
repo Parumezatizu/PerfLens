@@ -7,6 +7,19 @@ starting point when no human decision is required.
 プロジェクトの現状と仕様を人向けに説明した文書は
 [`docs/PROJECT_STATUS_JA.md`](../docs/PROJECT_STATUS_JA.md)を参照。
 
+## Recently completed
+
+- `UX-001` **COMPLETE** (2026-11-16) — Usability overhaul for Windows and
+  Linux. Added a first-run guide, in-app Japanese help, CSV-only analysis,
+  deterministic sample mode, scrollable results with plain-language
+  recommendations, Markdown reports, translated candidate reasons, and a
+  user manual with screenshots. Added `perflens analyze` and fixed three audit
+  findings: AI prompt failure no longer fails a completed run, history keeps
+  newest runs when truncated, and Linux storage uses
+  `~/.local/share/PerfLens`. Tests: 653 passed / 2 skipped; compileall,
+  Windows package consistency, and diff check passed. Independent review
+  results are recorded with the commit.
+
 ## P0
 
 - `CORE-STOP-001` **COMPLETE** — Ensure a failure writing the intermediate

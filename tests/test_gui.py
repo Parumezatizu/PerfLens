@@ -575,6 +575,10 @@ def test_history_worker_event_accepts_legacy_and_etl_payloads(monkeypatch) -> No
         _history_request_token=3,
         _history_etl_cancel_event=None,
         _poll_worker_events=lambda: None,
+        _dispatch_worker_event=lambda event, value: gui.PerfLensApp._dispatch_worker_event(
+            app, event, value
+        ),
+        _finish_failed=lambda value: calls.append(("failed", value)),
         _finish_history_succeeded=lambda *args: calls.append(args),
         _finish_history_failed=lambda *args: calls.append(("failed", *args)),
     )
@@ -847,3 +851,89 @@ def test_history_comparison_worker_reports_one_run_failure(monkeypatch) -> None:
     assert event == "history_comparison_failed"
     assert payload[0:2] == (("run:a", "run:b"), 9)
     assert "raw artifact unavailable" in str(payload[2])
+
+
+def test_open_csv_file_hands_the_selected_path_to_the_worker(monkeypatch, tmp_path: Path) -> None:
+    selected = tmp_path / "capture.csv"
+    selected.write_text("x", encoding="utf-8")
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def askopenfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    app = SimpleNamespace(
+        _state="selecting",
+        _filedialog=_FileDialog(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _start_csv_analysis=lambda path: calls.__setitem__("path", path),
+    )
+
+    gui.PerfLensApp._open_csv_file(app)
+
+    assert calls["path"] == selected
+    assert "CSV" in str(calls["dialog"])
+
+
+def test_save_report_markdown_writes_the_presentation(monkeypatch, tmp_path: Path) -> None:
+    selected = tmp_path / "report.md"
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            calls["dialog"] = kwargs
+            return str(selected)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+    class _Presentation:
+        def to_markdown(self):
+            return "# PerfLens 解析レポート\n"
+
+    app = SimpleNamespace(
+        _last_presentation=_Presentation(),
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _set_status=lambda value: calls.__setitem__("status", value),
+    )
+    monkeypatch.setattr(gui, "default_platform_root", lambda: tmp_path / "platform")
+
+    gui.PerfLensApp._save_report_markdown(app)
+
+    assert selected.read_text(encoding="utf-8").startswith("# PerfLens")
+    assert "レポートを保存しました" in str(calls["status"])
+
+
+def test_dispatch_worker_event_routes_presentation_results() -> None:
+    from perflens.presentation import build_demo_presentation
+
+    calls: dict[str, object] = {}
+    app = SimpleNamespace(
+        _finish_presentation=lambda value: calls.__setitem__("presentation", value),
+        _finish_failed=lambda value: calls.__setitem__("failed", value),
+    )
+    presentation = build_demo_presentation()
+
+    gui.PerfLensApp._dispatch_worker_event(app, "presentation_succeeded", presentation)
+
+    assert calls["presentation"] is presentation
+    assert "failed" not in calls
+
+
+def test_dispatch_worker_event_rejects_unknown_results() -> None:
+    calls: dict[str, object] = {}
+    app = SimpleNamespace(
+        _finish_presentation=lambda value: calls.__setitem__("presentation", value),
+        _finish_failed=lambda value: calls.__setitem__("failed", value),
+    )
+
+    gui.PerfLensApp._dispatch_worker_event(app, "unknown", object())
+
+    assert "failed" in calls
