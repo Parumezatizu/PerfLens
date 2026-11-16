@@ -1254,3 +1254,42 @@ def test_trace_start_short_history_and_legacy_feature_seed_helper_signature() ->
         77, 1 * NS_MS, 26 * NS_MS,
     )
     assert "2 ready wait(s)" in ready_seed.detail
+
+
+def test_pre_trace_io_rows_are_excluded_from_duration_evidence(tmp_path: Path) -> None:
+    """IO rows with initialize_rel_ns == 0 predate tracing.
+
+    Measuring from trace origin fabricates minute-long durations for
+    kilobyte reads (observed: 62.8 s for a 64 KiB read). They must be
+    skipped with a visible warning instead of anchoring candidates.
+    """
+
+    raw_dir = tmp_path / "raw"
+    _fixture(raw_dir)
+    poison = {
+        "initialize_rel_ns": 0,
+        "complete_rel_ns": 62837037000,
+        "io_time_ns": 62837037000,
+        "service_time_ns": 551000,
+        "process_id": 42,
+        "process_name": TARGET,
+        "thread_id": 99,
+        "io_type": "Read",
+        "path": "D:\\Games\\Wuthering Waves Game\\Client\\Binaries\\Win64\\pakchunk70-UHD-WindowsNoEditor.pak",
+        "file_name": "pakchunk70-UHD-WindowsNoEditor.pak",
+        "size_bytes": 65536,
+        "disk_number": 0,
+    }
+    disk_path = raw_dir / "disk_io.jsonl.gz"
+    with gzip.open(disk_path, "rt", encoding="utf-8") as stream:
+        rows = [json.loads(line) for line in stream if line.strip()]
+    rows.append(poison)
+    _write_gzip_jsonl(disk_path, rows)
+
+    result = shared_analyze_raw_export(raw_dir)
+
+    assert any("unknown initiation" in warning for warning in result.quality.warnings)
+    assert all(
+        (candidate.stop_rel_ns - candidate.start_rel_ns) < 62_000_000_000
+        for candidate in result.candidates
+    )

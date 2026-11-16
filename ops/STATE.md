@@ -15,12 +15,15 @@ The user asked to resolve the WPR analysis story. All four sub-problems moved:
 
 - Past results: verified working end to end on Windows (catalog hit, 2 Runs,
   reanalysis succeeds, history filters match). No code change needed.
-- FG separation: PresentMon research (independent review) found v2.5.1+ has a
-  `FrameType` column, but NOT in our default v2-metrics output, and v2.5.1
-  cannot distinguish FSR FG / DLSS FG (shows `Unknown` at best; DLSS has no
-  provider). Measured traces show no bimodal signature, and `--track_frame_type`
-  interacts badly with FrameTime=0 rows (csv_reader would silently skip them).
-  Heuristic separation is rejected; metadata declaration stays the approach.
+- FG separation: per-frame separation is infeasible with our data (verified:
+  PresentMon releases notes confirm a `FrameType` column exists since v2.3.0
+  for Intel XeSS XeFG / AMD Fluid Motion Frames only — NOT DLSS FG or FSR FG;
+  v2.5.1 README shows it is a Beta opt-in (`--track_frame_type`, requires
+  driver/app instrumentation), absent from default output; our collector uses
+  v2 metrics without the flag. Measured traces show no bimodal signature, and
+  enabling the flag would interact badly with FrameTime=0 rows, which
+  csv_reader would silently skip. Heuristic separation is rejected; metadata
+  declaration stays the approach).
 - Game identification: shipped in adf068e (install-dir labels, window titles).
 - WPR/ETL (resolved to working state on the test machine):
   - Installed .NET 8 SDK (winget) and published the extractor (self-contained,
@@ -31,9 +34,17 @@ The user asked to resolve the WPR analysis story. All four sub-problems moved:
     Overhead sanity: +1.22pp total CPU on 24 logical CPUs; ~4.4 MB/s ETL.
   - Fixed `PerfLens.spec` to bundle the publish tree recursively (was silently
     dropping `wpt/`) and `publish-extractor.sh` to not use single-file.
-  - Verified end to end on a real 10 s kernel trace: 382,702 context switches
-    extracted, standalone analyzer produced a classified candidate report
-    (1 unknown-severity candidate on idle steam data — correct, not a failure).
+  - Verified end to end on a real 10 s kernel trace, then on the user's
+    60 s high-detail game capture (39.5 MB ETL, 403k context switches):
+    standalone classification works. It also exposed a real analyzer bug:
+    disk_io rows with `initialize_rel_ns == 0` (initiation predates tracing)
+    were measured from trace origin, fabricating a 62.8 s candidate.
+    Fixed (skip + visible warning; regression test fails without the fix);
+    the same capture now yields 1 moderate (30 ms A+F) + 2 severe mixed D+E
+    (~0.7–1.1 s, 132 hard faults each) + 1 trace-spanning aggregate flagged
+    as edge-anchored. PresentMon ground truth stayed smooth, ruling out any
+    minute-long visible hitch. Product GUI path still defers over-limit
+    exports by design (393k rows vs 25k cap; compact streaming = Issue #14).
   - Recorded redistribution groundwork: `licenses/TraceProcessing/` (EULA RTF,
     SHA-256 verified against independent research),
     `licenses/dotnet/` (verbatim MIT + third-party notices from runtime

@@ -1176,11 +1176,19 @@ def _build_timeline(
         ready_observations = ready
 
     io_rows: list[dict[str, Any]] = []
+    unknown_initiation_rows = 0
     for row in _read_jsonl(raw_dir / "disk_io.jsonl.gz", status):
         start = _integer(row.get("initialize_rel_ns"))
         stop = _integer(row.get("complete_rel_ns"))
         observe_time(start, stop)
         if not _is_target(row, target_ids, target_name) and not _game_path(_text(row.get("path"))) and not _is_pagefile(_text(row.get("path"))):
+            continue
+        if start is None or start <= 0:
+            # The extractor records 0 when initiation predates tracing.
+            # Measuring from trace origin would fabricate e.g. minute-long
+            # durations for kilobyte reads, so these rows are excluded from
+            # duration evidence instead of being trusted.
+            unknown_initiation_rows += 1
             continue
         io_time = _integer(row.get("io_time_ns"))
         service = _integer(row.get("service_time_ns"))
@@ -1204,6 +1212,12 @@ def _build_timeline(
                 if io_row["_kind"] == "Flush":
                     target_bin["_flush_count"] += 1
             index += 1
+
+    if unknown_initiation_rows:
+        status.warn(
+            f"disk_io.jsonl.gz: skipped {unknown_initiation_rows} row(s) with unknown "
+            "initiation (I/O started before tracing); their durations were not measured."
+        )
 
     faults: list[dict[str, Any]] = []
     for row in _read_jsonl(raw_dir / "hard_faults.jsonl.gz", status):

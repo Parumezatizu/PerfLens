@@ -12,11 +12,11 @@ starting point when no human decision is required.
 - `WPR-ETL-001` **COMPLETE (test machine)** (2026-11-17) — WPR ETL pipeline
   unblocked: .NET 8 SDK installed, extractor published (non-single-file) and
   detected by the product, StutterLight profile fixed (CSwitch+ReadyThread),
-  spec bundles wpt/ recursively, EULA/.NET notice groundwork recorded,
-  end-to-end classification verified on a real kernel trace. Release
-  bundling awaits human license decisions (ops/ESCALATION.md). Real-game
-  classification needs one high-detail capture (user action).
-  Tests: 678 passed / 2 skipped (extractor guard scaled to ETL size).
+  extractor guard scaled to ETL size, spec bundles wpt/ recursively,
+  EULA/.NET notice groundwork recorded, analyzer pre-trace-IO bug fixed and
+  verified on the user's 60 s game ETL (1 bogus candidate -> 4 credible ones).
+  Release bundling awaits human license decisions (ops/ESCALATION.md).
+  Tests: 679 passed / 2 skipped.
 
 - `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
   frame-generation tracking from live Windows measurements. Install-folder

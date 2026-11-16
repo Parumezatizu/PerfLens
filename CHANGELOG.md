@@ -12,8 +12,9 @@
     NOTICE.md and package validator extended. Standalone distribution remains
     prohibited; installer bundling awaits human license decisions.
 
-- Validation (WPR cycle): 678 passed / 2 skipped; `compileall`, Windows
-  package consistency, and `git diff --check` passed.
+- Validation (WPR cycle): 679 passed / 2 skipped; `compileall`, Windows
+  package consistency, and `git diff --check` passed. Analyzer pre-trace-IO
+  fix verified against the user's real game ETL before commit.
 
 - Game identification and frame-generation tracking:
   - Installed-folder product names (e.g. "Wuthering Waves Game") and window
