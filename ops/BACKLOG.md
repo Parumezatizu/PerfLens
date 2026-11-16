@@ -9,6 +9,11 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `WIN-TEST-DOC` **COMPLETE** (2026-11-16) — Added
+  `docs/WINDOWS_REAL_TEST.md` with exact Windows paths, source and installer
+  procedures, W1–W15 acceptance checks, evidence collection, and failure
+  investigation pointers.
+
 - `AUDIT-2026-11-16` **COMPLETE** — Efficiency and release-readiness audit.
   Measured fixes: AI prompt 1.50 s -> 0.25 s and analysis 0.44 s -> 0.09 s on
   200k rows; normalized persistence peak RSS 532 MB -> 210 MB; per-Run manifest

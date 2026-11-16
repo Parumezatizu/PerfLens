@@ -68,8 +68,9 @@ Release/docs:
 
 Validation: 659 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
-Remaining: no Windows live-capture/installer run in this cycle; normalized JSON
-size remains open; full history paging
+A Windows real-test runbook now exists at `docs/WINDOWS_REAL_TEST.md`; it is
+not a substitute for executing the run. Remaining: no Windows live-capture/
+installer run in this cycle; normalized JSON size remains open; full history paging
 (Issue #11), SBOM generation, project license, and a Linux binary distribution
 remain release tasks.
 

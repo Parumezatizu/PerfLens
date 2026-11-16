@@ -38,6 +38,10 @@
 - Validation: 659 tests passed with 2 skipped; `compileall`, Windows package
   consistency, and `git diff --check` passed.
 
+- Added `docs/WINDOWS_REAL_TEST.md`: Windows file placement, source/installer
+  test procedure, acceptance IDs W1–W15, evidence collection commands, and
+  known limitations. Linked from README and `WINDOWS_SETUP.md`.
+
 - Usability overhaul for the Windows/Linux desktop GUI. The first screen now
   explains the three-step flow, offers CSV analysis and a game-free sample, and
   shows a dedicated card instead of an empty process table on Linux. Results
