@@ -225,3 +225,27 @@ def test_comparison_view_rejects_duplicate_keys_and_non_finite_values() -> None:
                 (ComparisonWarning("METRIC_INVALID", "invalid value"),),
             )
         )
+
+
+def test_browser_prefers_display_name_but_stays_searchable() -> None:
+    from perflens.domain import Environment
+
+    manifest = _manifest("run:d", 3, application="Client-Win64-Shipping.exe")
+    env = manifest.environment
+    assert env is not None
+    manifest = RunManifest(
+        manifest.schema_version,
+        manifest.run,
+        manifest.artifacts,
+        Environment(
+            env.environment_id,
+            env.application_name,
+            env.application_version,
+            attributes={"display_name": "Wuthering Waves Game"},
+        ),
+        manifest.machine,
+    )
+    (item,) = build_session_browser((manifest,))
+    assert item.application_name == "Wuthering Waves Game（Client-Win64-Shipping.exe）"
+    assert filter_session_browser((item,), application_query="wuthering")
+    assert filter_session_browser((item,), application_query="client-win64")

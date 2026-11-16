@@ -9,7 +9,55 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-16 efficiency audit)
+## Latest checkpoint (2026-11-17 game labels and frame-generation tracking)
+
+The user measured Wuthering Waves twice on Windows (FSR Balanced+FG vs FSR
+off) and asked for four things: viewable past results, FG separation, better
+game identification, and the current WPR story. Findings and changes:
+
+- Past results: verified working. Both Windows Runs reanalyze headlessly
+  (`ReanalysisService.analyze` succeeds for both); open them from the GUI's
+  「保存済みの計測」. No code change needed.
+- FG separation: PresentMon v2.5.1 CSVs carry no per-frame generated-frame
+  flag, and the measured traces show no bimodal signature (tight FrameTime
+  distribution; GPUBusy substantial on all frames), so per-frame separation is
+  infeasible. Implemented honest metadata tracking instead: `CaptureRequest`
+  / `SessionOrchestrator.start` accept `frame_generation` ("on"/"off"/
+  "unknown"); CLI `--frame-generation`; GUI "FG有効" checkbox (untouched =
+  "unknown", read at capture start so settle-window toggles count); manifest
+  `capture.frame_generation` + environment attribute; results note; history
+  detail line; non-blocking `FRAME_GENERATION_MISMATCH` / `_UNKNOWN`
+  comparison warnings. Strict environment equality ignores `display_name` and
+  `frame_generation`.
+- Game identification: installed-folder product names
+  (e.g. "Wuthering Waves Game") are derived via
+  `display_name_for_executable` (skips packaging dirs, generic folder names,
+  dot segments, short names) and recorded with the window title in the
+  session manifest (`display_name` capped at 128 chars, `window_title`
+  normalized and capped at 512; titles never fail a capture). Legacy import
+  carries them into environment attributes; history and results combine them
+  at render time via `combine_display_label`. No claim that a process is a
+  game; labels stay traceable to the exe name.
+- WPR: unchanged. The two user Runs used the standard preset (PresentMon
+  only, no ETL). WPR Light remains opt-in via the high-detail preset; ETL
+  classification needs the separate TraceProcessing extractor, which is not
+  bundled — the product reports extractor-unavailable, as documented.
+
+Privacy note: `window_title` may contain user content (document names). It is
+stored only in the local v0 session files, never in platform Environments or
+exports; do not copy it into shared reports.
+
+Independent DeepSeek review found no blocker; all major findings fixed before
+commit (tri-state FG with settle-time read, title normalization instead of
+hard failure, corrected coverage test, STATE/BACKLOG/CHANGELOG sync, label
+length caps, shared label helper, FG wording, FG history note, CLI FG output).
+
+Validation: 675 passed / 2 skipped; `compileall` for `src` and `tools`;
+`packaging/validate_windows_package.py`; and `git diff --check` passed.
+GUI main screen re-verified under Xvfb (table full width, fixed bottom action
+bar with FG checkbox).
+
+## Previous checkpoint (2026-11-16 efficiency audit)
 
 The user asked for a full-project audit while away, with emphasis on
 inefficiency. Three independent read-only reviews covered core performance,

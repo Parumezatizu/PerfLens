@@ -26,6 +26,22 @@ class ComparisonWarning:
     blocking: bool = True
 
 
+# Environment keys that describe display or capture metadata rather than the
+# measured conditions.  They are excluded from the strict equality check and
+# reported through dedicated non-blocking warnings instead.
+_VOLATILE_ENVIRONMENT_KEYS = frozenset({"display_name", "frame_generation"})
+
+
+def _comparable_settings(environment: Environment) -> dict[str, str]:
+    """Return environment settings/attributes relevant to comparability."""
+
+    merged = dict(environment.settings)
+    for key, value in environment.attributes.items():
+        if key not in _VOLATILE_ENVIRONMENT_KEYS:
+            merged[f"attr:{key}"] = value
+    return merged
+
+
 @dataclass(frozen=True, slots=True)
 class MetricComparison:
     key: str
@@ -195,9 +211,9 @@ class DeterministicComparisonEngine:
         if left.environment is None or right.environment is None:
             warnings.append(ComparisonWarning("ENVIRONMENT_MISSING", "both Runs require an Environment snapshot"))
         elif (left.environment.application_name, left.environment.application_version, left.environment.graphics_api,
-              left.environment.resolution, dict(left.environment.settings), dict(left.environment.attributes)) != (
+              left.environment.resolution, _comparable_settings(left.environment)) != (
               right.environment.application_name, right.environment.application_version, right.environment.graphics_api,
-              right.environment.resolution, dict(right.environment.settings), dict(right.environment.attributes)):
+              right.environment.resolution, _comparable_settings(right.environment)):
             warnings.append(ComparisonWarning("ENVIRONMENT_MISMATCH", "Environment snapshots are incompatible"))
         elif left.environment.environment_id != right.environment.environment_id:
             warnings.append(ComparisonWarning(
@@ -205,6 +221,23 @@ class DeterministicComparisonEngine:
                 "Environment snapshot IDs differ, but comparable values match",
                 blocking=False,
             ))
+        left_fg = left.environment.attributes.get("frame_generation") if left.environment is not None else None
+        right_fg = right.environment.attributes.get("frame_generation") if right.environment is not None else None
+        if left_fg != right_fg:
+            if {left_fg, right_fg} == {"on", "off"}:
+                warnings.append(ComparisonWarning(
+                    "FRAME_GENERATION_MISMATCH",
+                    "frame_generation differs (on vs off): average FPS includes generated frames on one side only",
+                    blocking=False,
+                ))
+            else:
+                left_label = left_fg if left_fg in ("on", "off") else "unknown"
+                right_label = right_fg if right_fg in ("on", "off") else "unknown"
+                warnings.append(ComparisonWarning(
+                    "FRAME_GENERATION_UNKNOWN",
+                    f"frame_generation is {left_label} vs {right_label}: treat average FPS as not directly comparable",
+                    blocking=False,
+                ))
         if left.machine is None or right.machine is None:
             warnings.append(ComparisonWarning("MACHINE_MISSING", "both Runs require a Machine snapshot"))
         else:

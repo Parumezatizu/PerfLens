@@ -785,3 +785,61 @@ def test_session_completes_when_ai_prompt_write_fails(
     assert json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))["state"] == "completed"
     assert handle.paths.analysis_path.is_file()
     assert not handle.paths.ai_prompt_path.exists()
+
+
+def test_session_records_window_title_display_name_and_frame_generation(tmp_path: Path) -> None:
+    from perflens.processes import ProcessIdentity
+
+    orchestrator = SessionOrchestrator(tmp_path / "sessions", FakeProvider(), FakeCollector())
+    identity = ProcessIdentity(
+        4242,
+        "Client-Win64-Shipping.exe",
+        "F:\\Games\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe",
+        None,
+    )
+    handle = orchestrator.start(identity, frame_generation="on", window_title="Wuthering Waves")
+    result = orchestrator.stop(handle)
+
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["process"]["window_title"] == "Wuthering Waves"
+    assert manifest["process"]["display_name"] == "Wuthering Waves Game"
+    assert manifest["capture"]["frame_generation"] == "on"
+    status = json.loads(handle.paths.status_path.read_text(encoding="utf-8"))
+    assert status["process"]["display_name"] == "Wuthering Waves Game"
+    assert result.paths.capture_path.is_file()
+
+
+def test_session_rejects_invalid_frame_generation(tmp_path: Path) -> None:
+    orchestrator = SessionOrchestrator(tmp_path / "sessions", FakeProvider(), FakeCollector())
+
+    with pytest.raises(SessionError, match="frame_generation"):
+        orchestrator.start(identity(), frame_generation="maybe")
+
+
+def test_session_normalizes_window_title_instead_of_failing(tmp_path: Path) -> None:
+    orchestrator = SessionOrchestrator(tmp_path / "sessions", FakeProvider(), FakeCollector())
+    handle = orchestrator.start(identity(), window_title="   ")
+    result = orchestrator.stop(handle)
+
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    assert "window_title" not in manifest["process"]
+    assert result.paths.capture_path.is_file()
+
+    long_title = "W" * 600
+    handle = orchestrator.start(identity(), window_title=long_title)
+    orchestrator.stop(handle)
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    assert manifest["process"]["window_title"] == "W" * 512
+
+
+def test_session_caps_display_name_length(tmp_path: Path) -> None:
+    from perflens.processes import ProcessIdentity
+
+    long_dir = "D" * 200
+    orchestrator = SessionOrchestrator(tmp_path / "sessions", FakeProvider(), FakeCollector())
+    identity = ProcessIdentity(1, "game.exe", f"F:\\{long_dir}\\game.exe", None)
+    handle = orchestrator.start(identity)
+    orchestrator.stop(handle)
+
+    manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
+    assert len(manifest["process"]["display_name"]) <= 128

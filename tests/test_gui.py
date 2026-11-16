@@ -955,3 +955,13 @@ def test_dispatch_worker_event_rejects_unknown_results() -> None:
     gui.PerfLensApp._dispatch_worker_event(app, "unknown", object())
 
     assert "failed" in calls
+
+
+def test_frame_generation_result_note_only_when_on() -> None:
+    assert gui._frame_generation_result_note({"frame_generation": "on"}) is not None
+    assert "生成フレーム" in (gui._frame_generation_result_note({"frame_generation": "on"}) or "")
+    assert gui._frame_generation_result_note({"frame_generation": "off"}) is None
+    assert gui._frame_generation_result_note({"frame_generation": "unknown"}) is None
+    assert gui._frame_generation_result_note({}) is None
+    assert gui._frame_generation_result_note(None) is None
+    assert gui._frame_generation_result_note("on") is None

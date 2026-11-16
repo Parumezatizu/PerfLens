@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Game identification and frame-generation tracking:
+  - Installed-folder product names (e.g. "Wuthering Waves Game") and window
+    titles are recorded in session manifests and platform environments;
+    history and results prefer combined "Display（exe）" labels. No claim
+    that a process is a game.
+  - Frame generation state ("on"/"off"/"unknown") recorded via CLI
+    `--frame-generation` and a GUI checkbox (untouched = "unknown"),
+    displayed in results and history, with non-blocking comparison warnings
+    on mismatch. Per-frame FG separation is infeasible with PresentMon
+    v2.5.1 data (no flag column, no bimodal signature), so metadata tracking
+    is the honest approach.
+  - Selection action bar is fixed at the bottom of the selection page.
+
+- Validation (game labels + FG): 675 tests passed with 2 skipped; `compileall`,
+  Windows package consistency, and `git diff --check` passed. GUI main screen
+  re-verified under Xvfb.
+
 - Efficiency and release-readiness audit (2026-11-16):
   - AI prompt generation now streams statistics and keeps only a bounded
     slow-frame heap (200k rows: 1.50 s -> 0.25 s; 1M-row projection ~8.3 s ->

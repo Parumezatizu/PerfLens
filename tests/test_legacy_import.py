@@ -178,3 +178,29 @@ def test_existing_import_rejects_partial_optional_artifact_upgrade(tmp_path: Pat
     current = store.read_manifest(initial.run.run_id)
     assert current == initial
     assert {item.role for item in current.artifacts} == {"raw_capture", "status", "manifest", "prompt"}
+
+
+def test_import_carries_display_name_and_frame_generation_into_environment(tmp_path: Path) -> None:
+    source = _write_session(tmp_path / "legacy")
+    data = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    data["process"]["display_name"] = "Wuthering Waves Game"
+    data["process"]["window_title"] = "Wuthering Waves"
+    data["capture"]["frame_generation"] = "on"
+    (source / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+    store = FilesystemArtifactStore(tmp_path / "target")
+
+    manifest = LegacySessionImporter(store).import_session(source)
+
+    assert manifest.environment is not None
+    assert manifest.environment.attributes["display_name"] == "Wuthering Waves Game"
+    assert manifest.environment.attributes["frame_generation"] == "on"
+
+
+def test_import_tolerates_manifests_without_new_fields(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path / "target")
+
+    manifest = LegacySessionImporter(store).import_session(_write_session(tmp_path / "legacy"))
+
+    assert manifest.environment is not None
+    assert "display_name" not in manifest.environment.attributes
+    assert "frame_generation" not in manifest.environment.attributes

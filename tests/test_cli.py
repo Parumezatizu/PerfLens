@@ -72,3 +72,12 @@ def test_analyze_can_save_a_csv_as_a_history_run(monkeypatch, tmp_path: Path, ca
     output = capsys.readouterr().out
     assert "保存済みRun:" in output
     assert len(FilesystemArtifactStore(platform_root).list_manifests()) == 1
+
+
+def test_capture_accepts_frame_generation_flag() -> None:
+    from perflens.cli import _FRAME_GENERATION_LABELS, build_parser
+
+    assert _FRAME_GENERATION_LABELS == {"on": "有効", "off": "無効", "unknown": "未設定"}
+    parser = build_parser()
+    assert parser.parse_args(["capture", "--pid", "1", "--frame-generation", "on"]).frame_generation == "on"
+    assert parser.parse_args(["capture", "--pid", "1"]).frame_generation is None

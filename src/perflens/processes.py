@@ -21,6 +21,75 @@ class ProcessDiscoveryError(RuntimeError):
     """Raised when process discovery cannot be performed safely."""
 
 
+# Directory names that describe packaging layouts rather than the product
+# itself.  They are skipped when deriving a human-readable product label from
+# an executable path (e.g. ".../Wuthering Waves Game/Client/Binaries/Win64").
+_NON_PRODUCT_DIR_NAMES = frozenset({
+    "bin", "binaries", "win64", "win32", "x64", "x86", "arm64", "client",
+    "game", "games", "usr", "desktop", "program files", "program files (x86)",
+    "system32", "windows", "users",
+})
+
+
+def display_name_for_executable(executable_path: str | None) -> str | None:
+    """Derive a product-like label from an install path, if one is evident.
+
+    Returns ``None`` when no directory above the executable looks like a
+    product name.  This is a display hint only; it never asserts that the
+    process is a game.
+    """
+
+    if not isinstance(executable_path, str) or not executable_path.strip():
+        return None
+    text = executable_path.strip().replace("/", "\\")
+    parts = [part for part in text.split("\\") if part and part != "."]
+    if len(parts) < 2:
+        return None
+    if ".." in parts:
+        # Never derive a product name from a non-canonical path.
+        return None
+    for depth in range(1, min(6, len(parts))):
+        candidate = parts[-(depth + 1)]
+        if candidate.endswith(":"):
+            break
+        if candidate.casefold() in _NON_PRODUCT_DIR_NAMES:
+            continue
+        if len(candidate) < 3:
+            continue
+        return candidate
+    return None
+
+
+def format_process_label(
+    name: str,
+    executable_path: str | None = None,
+    window_title: str | None = None,
+) -> str:
+    """Format a recognizable process label without claiming game identity.
+
+    Prefers the install-directory product name, then the window title, and
+    always keeps the executable name so the label stays traceable.
+    """
+
+    display = display_name_for_executable(executable_path)
+    if display is None and isinstance(window_title, str) and window_title.strip():
+        title = " ".join(window_title.split())
+        display = title[:48] + ("…" if len(title) > 48 else "")
+    return combine_display_label(name, display)
+
+
+def combine_display_label(application_name: str, display_name: str | None) -> str:
+    """Combine a friendly label with the executable name for traceability."""
+
+    if (
+        isinstance(display_name, str)
+        and display_name.strip()
+        and display_name.strip() != application_name
+    ):
+        return f"{display_name.strip()}（{application_name}）"
+    return application_name
+
+
 @dataclass(frozen=True, slots=True)
 class ProcessIdentity:
     """Stable-enough identity data used to validate a discovered process.
@@ -629,5 +698,8 @@ __all__ = [
     "ProcessIdentity",
     "ProcessProvider",
     "WindowsProcessProvider",
+    "combine_display_label",
+    "display_name_for_executable",
+    "format_process_label",
     "score_process_candidate",
 ]

@@ -51,6 +51,7 @@ class CaptureRequest:
     preset_label: str = "標準（v2メトリクス）"
     diagnostics_mode: str = "off"
     live_stutter_detection: bool = False
+    frame_generation: str = "unknown"
 
     def __post_init__(self) -> None:
         if not isinstance(self.process_identity, ProcessIdentity):
@@ -61,6 +62,8 @@ class CaptureRequest:
             raise TypeError("terminate_on_process_exitはboolである必要があります")
         if not isinstance(self.live_stutter_detection, bool):
             raise TypeError("live_stutter_detectionはboolである必要があります")
+        if not isinstance(self.frame_generation, str) or self.frame_generation not in {"on", "off", "unknown"}:
+            raise ValueError("frame_generationはon/off/unknownである必要があります")
         if not isinstance(self.diagnostics_mode, str) or self.diagnostics_mode not in {"off", "stutter_light"}:
             raise ValueError("diagnostics_modeはoffまたはstutter_lightである必要があります")
         if not isinstance(self.preset_id, str) or not self.preset_id.strip() or len(self.preset_id) > 64:

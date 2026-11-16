@@ -12,6 +12,7 @@ import math
 import os
 import queue
 import threading
+from collections.abc import Mapping
 from ctypes import wintypes
 from datetime import datetime, time as datetime_time
 from pathlib import Path
@@ -37,7 +38,13 @@ from .collector import CaptureError, PresentMonCliCollector
 from .csv_import import CsvImportError, import_csv_run
 from .etl_analysis import EtlAnalysisOutcome, skipped_outcome
 from .etl_analysis_history import EtlHistoryAnalysisService
-from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
+from .processes import (
+    ProcessCandidate,
+    ProcessDiscoveryError,
+    WindowsProcessProvider,
+    combine_display_label,
+    format_process_label,
+)
 from .presentation import (
     AnalysisPresentation,
     analyze_capture_file,
@@ -234,6 +241,19 @@ _HELP_SECTIONS: tuple[tuple[str, str], ...] = (
         "\nF1: このヘルプ  ·  F5: 候補を更新  ·  Ctrl+O: CSVを開く  ·  Esc: 計測停止\n",
     ),
 )
+
+
+def _frame_generation_result_note(attributes: object) -> str | None:
+    """Return the results-screen FG note, or None when FG is not on."""
+
+    if not isinstance(attributes, Mapping):
+        return None
+    if attributes.get("frame_generation") != "on":
+        return None
+    return (
+        "フレーム生成（FG）が有効です。平均FPSには生成フレームが含まれます。"
+        "1% Lowと95%フレーム時間の落差も確認してください。"
+    )
 
 
 def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
@@ -653,6 +673,7 @@ class PerfLensApp:
         self._csv_import_running = False
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
+        self._frame_generation_touched = False
         self._capture_focus_warning: str | None = None
         self._result_output_base_text = ""
         self._save_ai_prompt_button: Any = None
@@ -1062,6 +1083,12 @@ class PerfLensApp:
             outer, orient="vertical", command=canvas.yview, style="Vertical.TScrollbar"
         )
         canvas.configure(yscrollcommand=scrollbar.set)
+        # The action bar stays fixed below the scroll area so the primary
+        # action is visible even with many candidates.  It must be packed
+        # before the canvas so it spans the full width.
+        selection_card = self._ttk.Frame(outer, style="Inset.TFrame", padding=(14, 11))
+        selection_card.pack(side="bottom", fill="x", pady=(12, 0))
+        self._selection_card = selection_card
         scrollbar.pack(side="right", fill="y")
         canvas.pack(side="left", fill="both", expand=True)
         page = self._ttk.Frame(canvas, style="App.TFrame")
@@ -1216,9 +1243,7 @@ class PerfLensApp:
         self._tree.pack(side="left", fill="both", expand=True)
         scrollbar.pack(side="right", fill="y")
 
-        selection_card = self._ttk.Frame(page, style="Inset.TFrame", padding=(14, 11))
-        selection_card.pack(fill="x", pady=(12, 0))
-        self._selection_card = selection_card
+        selection_card = self._selection_card
         self._selected_game = self._ttk.Label(
             selection_card,
             text="候補を選択すると、ここに対象プロセスが表示されます",
@@ -1237,6 +1262,16 @@ class PerfLensApp:
             state="readonly",
             width=19,
         ).pack(side="left")
+        self._frame_generation_var = self._tk.BooleanVar(value=False)
+        self._ttk.Checkbutton(
+            preset_box,
+            text="FG有効",
+            variable=self._frame_generation_var,
+            # Explicit user interaction only: trace_add would also fire if Tk
+            # ever writes the variable on widget creation.
+            command=lambda: setattr(self, "_frame_generation_touched", True),
+            style="Tool.TCheckbutton",
+        ).pack(side="left", padx=(10, 0))
         self._start_button = self._ttk.Button(
             selection_card,
             text="計測を開始",
@@ -1772,8 +1807,9 @@ class PerfLensApp:
             return
         identity = candidate.identity
         window = candidate.window_title or "ウィンドウ情報なし"
+        label = format_process_label(identity.name, identity.executable_path, candidate.window_title)
         self._selected_game.configure(
-            text=f"選択中  {identity.name}  ·  PID {identity.pid}  ·  {window}",
+            text=f"選択中  {label}  ·  PID {identity.pid}  ·  {window}",
             foreground=_COLORS["text"],
         )
         self._start_button.configure(state="normal")
@@ -1829,7 +1865,10 @@ class PerfLensApp:
         self._refresh_button.configure(state="disabled")
         self._start_button.configure(state="disabled")
         self._capture_process.configure(
-            text=f"{candidate.identity.name}  ·  PID {candidate.identity.pid}",
+            text=(
+                f"{format_process_label(candidate.identity.name, candidate.identity.executable_path, candidate.window_title)}"
+                f"  ·  PID {candidate.identity.pid}"
+            ),
         )
         self._capture_state.configure(text="計測準備中")
         self._capture_message.configure(
@@ -1896,7 +1935,16 @@ class PerfLensApp:
                 else focus_warning
             )
         try:
-            self._handle = self._orchestrator.start_candidate(candidate)
+            touched = bool(self._frame_generation_touched)
+            fg_on = bool(self._frame_generation_var.get()) if touched else False
+            frame_generation = ("on" if fg_on else "off") if touched else "unknown"
+        except Exception:
+            frame_generation = "unknown"
+        try:
+            self._handle = self._orchestrator.start_candidate(
+                candidate,
+                frame_generation=frame_generation,
+            )
         except (BundleError, CaptureError, SessionError, OSError, ValueError) as exc:
             self._finish_failed(exc)
             return
@@ -2089,12 +2137,26 @@ class PerfLensApp:
             if result.platform_manifest is not None and result.platform_manifest.environment is not None
             else result.paths.session_id
         )
+        manifest_display = result.platform_manifest.environment.attributes.get("display_name") if (
+            result.platform_manifest is not None and result.platform_manifest.environment is not None
+        ) else None
+        application = combine_display_label(application, manifest_display)
+        notes: list[str] = []
+        attributes = (
+            result.platform_manifest.environment.attributes
+            if result.platform_manifest is not None and result.platform_manifest.environment is not None
+            else None
+        )
+        fg_note = _frame_generation_result_note(attributes)
+        if fg_note is not None:
+            notes.append(fg_note)
         presentation = build_presentation(
             result.capture,
             result.analysis,
             result.diagnostic,
             source_label=application,
             warnings=tuple(warnings),
+            notes=tuple(notes),
             path=result.paths.capture_path,
             kind="session",
         )
@@ -3270,6 +3332,14 @@ class PerfLensApp:
             if view.frame_time_p95_ms is not None
             else f"Run ID: {run_id}  ·  {view.total_samples:,} samples"
         )
+        manifest = getattr(reanalysis, "manifest", None)
+        environment = getattr(manifest, "environment", None)
+        if reanalysis is not None and environment is not None:
+            history_fg = environment.attributes.get("frame_generation")
+            if history_fg == "on":
+                detail += "\nフレーム生成（FG）: 有効（平均FPSには生成フレームが含まれます）"
+            elif history_fg == "off":
+                detail += "\nフレーム生成（FG）: 無効"
         etl_detail = _etl_analysis_summary(etl_analysis)
         if etl_detail:
             detail += "\n\n" + etl_detail

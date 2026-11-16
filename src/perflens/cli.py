@@ -29,6 +29,9 @@ from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessPr
 from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
 
 
+_FRAME_GENERATION_LABELS = {"on": "有効", "off": "無効", "unknown": "未設定"}
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="perflens",
@@ -72,6 +75,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=Path,
         default=None,
         help="カスタムCapturePresetのJSONファイル（--presetと併用不可）",
+    )
+    capture.add_argument(
+        "--frame-generation",
+        choices=("on", "off"),
+        default=None,
+        help="フレーム生成（DLSS FG/FSR FG等）の有効/無効。結果表示と比較警告に使います",
     )
     export = subparsers.add_parser("export", help="保存済みRunをRawなしのJSONへ書き出します")
     export.add_argument("--run-id", required=True, help="書き出すRun ID")
@@ -137,6 +146,7 @@ def main(argv: list[str] | None = None) -> int:
                 args.platform_root,
                 args.preset,
                 args.preset_file,
+                args.frame_generation,
             )
     except (
         AutomationError,
@@ -240,7 +250,9 @@ def _capture(
     platform_root: Path | None = None,
     preset_name: str = "standard",
     preset_file: Path | None = None,
+    frame_generation: str | None = None,
 ) -> int:
+    frame_generation = frame_generation or "unknown"
     # An explicit PID is an intentional user choice, so include low-score
     # candidates for that lookup while keeping automatic selection restricted
     # to the normal game-candidate threshold.
@@ -273,8 +285,14 @@ def _capture(
         platform_store=FilesystemArtifactStore(platform_root or default_platform_root()),
         capture_preset=preset,
     )
-    handle = orchestrator.start_candidate(candidate)
-    print(f"計測中: {candidate.identity.name} (PID {candidate.identity.pid})")
+    from .processes import format_process_label
+
+    handle = orchestrator.start_candidate(
+        candidate,
+        frame_generation=frame_generation,
+        window_title=candidate.window_title,
+    )
+    print(f"計測中: {format_process_label(candidate.identity.name, candidate.identity.executable_path, candidate.window_title)} (PID {candidate.identity.pid})")
     print("EnterまたはCtrl+Cで計測を終了します。ゲームの操作を続けてください。")
     try:
         input()
@@ -284,6 +302,7 @@ def _capture(
     summary = result.analysis.summary
     print(f"計測完了: {result.paths.directory}")
     print(f"CapturePreset: {preset.preset_id}")
+    print(f"フレーム生成(FG): {_FRAME_GENERATION_LABELS.get(frame_generation, frame_generation)}")
     print(f"リアルタイムスタッター候補: {len(result.artifact.stutter_candidates)}件")
     if result.wpr_quality is not None:
         print(f"WPR Light: {result.wpr_quality.status}")

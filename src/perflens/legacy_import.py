@@ -205,7 +205,14 @@ class LegacySessionImporter:
                 producer = candidate.strip()
         run_id = _stable_id("legacy", session_id)
         environment_id = _stable_id("legacy-env", session_id)
-        environment = Environment(environment_id, name.strip(), attributes={"origin": "legacy-session"})
+        attributes: dict[str, str] = {"origin": "legacy-session"}
+        display_name = process.get("display_name")
+        if isinstance(display_name, str) and display_name.strip() and len(display_name) <= 256:
+            attributes["display_name"] = display_name.strip()
+        frame_generation = capture.get("frame_generation")
+        if frame_generation in ("on", "off"):
+            attributes["frame_generation"] = frame_generation
+        environment = Environment(environment_id, name.strip(), attributes=attributes)
         return (
             Run(
                 run_id=run_id,

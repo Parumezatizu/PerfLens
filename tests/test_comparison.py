@@ -176,3 +176,41 @@ def test_machine_attributes_are_part_of_compatibility() -> None:
         _case("run:c", 2, machine=different_id_and_attributes),
     )
     assert {item.code for item in result.warnings} >= {"MACHINE_ID_MISMATCH", "MACHINE_MISMATCH"}
+
+
+def _env_with(**attributes: str) -> Environment:
+    return Environment(
+        "env:1", "game", application_version="1", graphics_api="DX12",
+        resolution="1920x1080", settings={"quality": "high"}, attributes=attributes,
+    )
+
+
+def test_display_name_difference_does_not_block_comparison() -> None:
+    left = _case("run:a", 100, env=_env_with(display_name="Game X"))
+    right_env = _env_with(display_name="Game Y")
+    right = _case("run:b", 120, env=right_env)
+    # Sanity: without the volatile-key exclusion this would mismatch.
+    assert left.environment.attributes["display_name"] != right.environment.attributes["display_name"]
+
+    result = DeterministicComparisonEngine().compare(left, right)
+
+    assert result.compatible is True
+    assert all(item.code != "ENVIRONMENT_MISMATCH" for item in result.warnings)
+
+
+def test_frame_generation_mismatch_warns_without_blocking() -> None:
+    result = DeterministicComparisonEngine().compare(
+        _case("run:a", 160, env=_env_with(frame_generation="on")),
+        _case("run:b", 66, env=_env_with(frame_generation="off")),
+    )
+    assert result.compatible is True
+    assert "FRAME_GENERATION_MISMATCH" in {item.code for item in result.warnings}
+
+
+def test_frame_generation_recorded_one_side_warns() -> None:
+    result = DeterministicComparisonEngine().compare(
+        _case("run:a", 160, env=_env_with(frame_generation="on")),
+        _case("run:b", 66),
+    )
+    assert result.compatible is True
+    assert "FRAME_GENERATION_UNKNOWN" in {item.code for item in result.warnings}

@@ -572,3 +572,15 @@ def test_live_capture_refuses_existing_path_without_deleting_it(
         collector.start(request)
 
     assert request.output_path.read_bytes() == b"pre-existing raw bytes"
+
+
+def test_capture_request_rejects_invalid_frame_generation(tmp_path) -> None:
+    import pytest
+
+    from perflens.collector import CaptureRequest
+    from perflens.processes import ProcessIdentity
+
+    identity = ProcessIdentity(1, "game.exe")
+    with pytest.raises(ValueError, match="frame_generation"):
+        CaptureRequest(identity, tmp_path / "out.csv", frame_generation="maybe")
+    assert CaptureRequest(identity, tmp_path / "out.csv", frame_generation="on").frame_generation == "on"

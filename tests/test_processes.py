@@ -206,3 +206,54 @@ def test_validate_identity_can_fall_back_to_pid_and_name_for_protected_process(
 
     assert provider.validate_identity(ProcessIdentity(4321, "r5apex.exe")) is True
     assert provider.validate_identity(ProcessIdentity(4321, "other.exe")) is False
+
+
+def test_display_name_skips_packaging_directories() -> None:
+    from perflens.processes import display_name_for_executable
+
+    assert (
+        display_name_for_executable(
+            "F:\\鳴潮\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe"
+        )
+        == "Wuthering Waves Game"
+    )
+    assert (
+        display_name_for_executable("/games/BaldursGate3/bin/bg3.exe")
+        == "BaldursGate3"
+    )
+    assert (
+        display_name_for_executable(
+            "D:\\SteamLibrary\\steamapps\\common\\ELDEN RING\\Game\\eldenring.exe"
+        )
+        == "ELDEN RING"
+    )
+    assert display_name_for_executable(None) is None
+    assert display_name_for_executable("") is None
+    assert display_name_for_executable("game.exe") is None
+    assert display_name_for_executable("D:\\Games\\tool.exe") is None
+    assert display_name_for_executable("C:\\evil\\..\\tool.exe") is None
+
+
+def test_format_process_label_prefers_product_name() -> None:
+    from perflens.processes import format_process_label
+
+    assert format_process_label(
+        "Client-Win64-Shipping.exe",
+        "F:\\鳴潮\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe",
+        "Wuthering Waves",
+    ) == "Wuthering Waves Game（Client-Win64-Shipping.exe）"
+    assert format_process_label("game.exe", None, "My Game Window  ") == "My Game Window（game.exe）"
+    assert format_process_label("game.exe") == "game.exe"
+    assert format_process_label("game.exe", None, "game.exe") == "game.exe"
+    # Generic install folders fall back instead of producing noise labels.
+    assert format_process_label("tool.exe", "C:\\Users\\me\\Desktop\\tool.exe", None) == "tool.exe"
+    assert format_process_label("python3", "/usr/bin/python3", None) == "python3"
+
+
+def test_combine_display_label_handles_edge_cases() -> None:
+    from perflens.processes import combine_display_label
+
+    assert combine_display_label("a.exe", "Game") == "Game（a.exe）"
+    assert combine_display_label("a.exe", "a.exe") == "a.exe"
+    assert combine_display_label("a.exe", "  ") == "a.exe"
+    assert combine_display_label("a.exe", None) == "a.exe"

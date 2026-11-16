@@ -149,6 +149,7 @@ class SessionHandle:
     etw_normalization_quality: EtwNormalizationQuality | None = None
     etw_correlation: CorrelationReport | None = None
     etw_extraction_result: EtwExtractionResult | None = None
+    window_title: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -316,14 +317,41 @@ class SessionOrchestrator:
     def active_session(self) -> SessionHandle | None:
         return self._active
 
-    def start_candidate(self, candidate: ProcessCandidate) -> SessionHandle:
-        return self.start(candidate.identity)
+    def start_candidate(
+        self,
+        candidate: ProcessCandidate,
+        *,
+        frame_generation: str = "unknown",
+        window_title: str | None = None,
+    ) -> SessionHandle:
+        if window_title is None:
+            window_title = candidate.window_title
+        return self.start(
+            candidate.identity,
+            frame_generation=frame_generation,
+            window_title=window_title,
+        )
 
-    def start(self, identity: ProcessIdentity) -> SessionHandle:
+    def start(
+        self,
+        identity: ProcessIdentity,
+        *,
+        frame_generation: str = "unknown",
+        window_title: str | None = None,
+    ) -> SessionHandle:
         if self._active is not None:
             raise SessionError("すでに計測中のセッションがあります")
         if not isinstance(identity, ProcessIdentity):
             raise SessionError("対象プロセスのidentityが不正です")
+        if not isinstance(frame_generation, str) or frame_generation not in {"on", "off", "unknown"}:
+            raise SessionError("frame_generationはon/off/unknownである必要があります")
+        if window_title is not None:
+            # A window title is display-only metadata; never fail a capture
+            # because of it.  Normalize empties away and truncate long titles.
+            if not isinstance(window_title, str):
+                raise SessionError("window_titleは文字列またはNoneである必要があります")
+            collapsed = " ".join(window_title.split())
+            window_title = collapsed[:512] or None
         try:
             valid = self.process_provider.validate_identity(identity)
         except Exception as exc:
@@ -345,15 +373,18 @@ class SessionOrchestrator:
             preset_label=self.capture_preset.label,
             diagnostics_mode=self.capture_preset.diagnostics_mode,
             live_stutter_detection=True,
+            frame_generation=frame_generation,
         )
         created_at = datetime.now(timezone.utc)
         try:
             self._write_manifest(
                 paths, identity, request, "ready", created_at, created_at,
+                window_title=window_title,
                 wpr_recovery_outcomes=recovery_outcomes,
             )
             self._write_status(
                 paths, identity, "ready", created_at, created_at,
+                window_title=window_title,
                 wpr_recovery_outcomes=recovery_outcomes,
             )
         except Exception as exc:
@@ -361,10 +392,12 @@ class SessionOrchestrator:
             try:
                 self._write_manifest(
                     paths, identity, request, "failed", created_at, failed_at,
+                    window_title=window_title,
                     wpr_recovery_outcomes=recovery_outcomes,
                 )
                 self._write_status(
                     paths, identity, "failed", created_at, failed_at, exc,
+                    window_title=window_title,
                     wpr_recovery_outcomes=recovery_outcomes,
                 )
             except Exception:
@@ -405,12 +438,14 @@ class SessionOrchestrator:
             failed_at = datetime.now(timezone.utc)
             self._write_manifest(
                 paths, identity, request, "failed", created_at, failed_at,
+                window_title=window_title,
                 wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
                 wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
                 wpr_recovery_outcomes=recovery_outcomes,
             )
             self._write_status(
                 paths, identity, "failed", created_at, failed_at, exc,
+                window_title=window_title,
                 wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
                 wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
                 wpr_recovery_outcomes=recovery_outcomes,
@@ -424,16 +459,19 @@ class SessionOrchestrator:
             paths, request, collector_handle, started_at,
             wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
             wpr_recovery_outcomes=recovery_outcomes,
+            window_title=window_title,
         )
         self._active = handle
         try:
             self._write_manifest(
                 paths, identity, request, "capturing", created_at, started_at,
+                window_title=window_title,
                 wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
                 wpr_recovery_outcomes=recovery_outcomes,
             )
             self._write_status(
                 paths, identity, "capturing", created_at, started_at,
+                window_title=window_title,
                 wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
                 wpr_recovery_outcomes=recovery_outcomes,
             )
@@ -446,14 +484,20 @@ class SessionOrchestrator:
             failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle, recovery_outcomes)
             failed_at = datetime.now(timezone.utc)
             try:
-                self._write_manifest(paths, identity, request, "failed", created_at, failed_at,
-                                     wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
-                                     wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
-                                     wpr_recovery_outcomes=recovery_outcomes)
-                self._write_status(paths, identity, "failed", created_at, failed_at, exc,
-                                   wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
-                                   wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
-                                   wpr_recovery_outcomes=recovery_outcomes)
+                self._write_manifest(
+                    paths, identity, request, "failed", created_at, failed_at,
+                    window_title=window_title,
+                    wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                    wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                    wpr_recovery_outcomes=recovery_outcomes,
+                )
+                self._write_status(
+                    paths, identity, "failed", created_at, failed_at, exc,
+                    window_title=window_title,
+                    wpr_handle=wpr_handle, wpr_quality=failed_wpr_quality,
+                    wpr_start_error=wpr_start_error, wpr_stop_error=failed_wpr_error,
+                    wpr_recovery_outcomes=recovery_outcomes,
+                )
             except Exception:
                 # Preserve the original startup error; the best-effort cleanup
                 # above is more important than masking it with a disk error.
@@ -477,6 +521,7 @@ class SessionOrchestrator:
                     "stopping",
                     handle.started_at,
                     datetime.now(timezone.utc),
+                    window_title=handle.window_title,
                     wpr_handle=handle.wpr_handle,
                     wpr_quality=handle.wpr_quality,
                     wpr_start_error=handle.wpr_start_error,
@@ -535,6 +580,7 @@ class SessionOrchestrator:
                 "analyzing",
                 handle.started_at,
                 datetime.now(timezone.utc),
+                window_title=handle.window_title,
                 artifact=artifact,
                 wpr_handle=handle.wpr_handle,
                 wpr_quality=handle.wpr_quality,
@@ -628,6 +674,7 @@ class SessionOrchestrator:
                 "completed",
                 handle.started_at,
                 completed_at,
+                window_title=handle.window_title,
                 artifact=artifact,
                 wpr_handle=handle.wpr_handle,
                 wpr_quality=handle.wpr_quality,
@@ -641,6 +688,7 @@ class SessionOrchestrator:
                 "completed",
                 handle.started_at,
                 completed_at,
+                window_title=handle.window_title,
                 artifact=artifact,
                 wpr_handle=handle.wpr_handle,
                 wpr_quality=handle.wpr_quality,
@@ -766,6 +814,7 @@ class SessionOrchestrator:
                     handle.started_at,
                     failed_at,
                     artifact=failed_artifact,
+                    window_title=handle.window_title,
                     wpr_handle=handle.wpr_handle,
                     wpr_quality=handle.wpr_quality,
                     wpr_start_error=handle.wpr_start_error,
@@ -783,6 +832,7 @@ class SessionOrchestrator:
                     failed_at,
                     exc,
                     artifact=failed_artifact,
+                    window_title=handle.window_title,
                     wpr_handle=handle.wpr_handle,
                     wpr_quality=handle.wpr_quality,
                     wpr_start_error=handle.wpr_start_error,
@@ -1082,6 +1132,7 @@ class SessionOrchestrator:
         created_at: datetime,
         updated_at: datetime,
         *,
+        window_title: str | None = None,
         artifact: CaptureArtifact | None = None,
         wpr_handle: WprCaptureHandle | None = None,
         wpr_quality: WprCaptureQuality | None = None,
@@ -1097,10 +1148,11 @@ class SessionOrchestrator:
                 "state": state,
                 "created_at": created_at,
                 "updated_at": updated_at,
-                "process": _identity_json(identity),
+                "process": _identity_json(identity, window_title),
                 "capture": {
                     "output_path": paths.capture_path.name,
                     "session_name": request.session_name,
+                    "frame_generation": request.frame_generation,
                     "v2_metrics": request.v2_metrics,
                     "terminate_on_process_exit": request.terminate_on_process_exit,
                     "preset_id": request.preset_id,
@@ -1136,6 +1188,7 @@ class SessionOrchestrator:
         updated_at: datetime,
         error: BaseException | None = None,
         *,
+        window_title: str | None = None,
         artifact: CaptureArtifact | None = None,
         wpr_handle: WprCaptureHandle | None = None,
         wpr_quality: WprCaptureQuality | None = None,
@@ -1151,7 +1204,7 @@ class SessionOrchestrator:
                 "state": state,
                 "started_at": started_at,
                 "updated_at": updated_at,
-                "process": _identity_json(identity),
+                "process": _identity_json(identity, window_title),
                 "artifact": _artifact_json(artifact) if artifact else None,
                 "diagnostics": _wpr_quality_json(
                     wpr_quality, wpr_handle, wpr_start_error, wpr_stop_error,
@@ -1162,13 +1215,21 @@ class SessionOrchestrator:
         )
 
 
-def _identity_json(identity: ProcessIdentity) -> dict[str, Any]:
-    return {
+def _identity_json(identity: ProcessIdentity, window_title: str | None = None) -> dict[str, Any]:
+    from .processes import display_name_for_executable, format_process_label
+
+    payload: dict[str, Any] = {
         "pid": identity.pid,
         "name": identity.name,
         "executable_path": identity.executable_path,
         "started_at": identity.started_at,
     }
+    display_name = display_name_for_executable(identity.executable_path)
+    if display_name is not None:
+        payload["display_name"] = display_name[:128]
+    if isinstance(window_title, str) and window_title.strip():
+        payload["window_title"] = " ".join(window_title.split())[:512]
+    return payload
 
 
 def _file_digest(path: Path) -> tuple[str | None, int | None]:

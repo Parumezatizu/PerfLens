@@ -9,6 +9,14 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
+  frame-generation tracking from live Windows measurements. Install-folder
+  product labels + window titles recorded in manifests and environments;
+  history/results prefer combined labels; FG on/off/unknown recorded via CLI
+  flag and GUI checkbox (untouched = unknown), shown in results/history, with
+  non-blocking comparison warnings. Independent DeepSeek review: no blocker;
+  all majors fixed. Tests: 675 passed / 2 skipped.
+
 - `WIN-TEST-DOC` **COMPLETE** (2026-11-16) — Added
   `docs/WINDOWS_REAL_TEST.md` with exact Windows paths, source and installer
   procedures, W1–W15 acceptance checks, evidence collection, and failure

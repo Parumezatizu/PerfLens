@@ -9,6 +9,7 @@ from typing import Iterable
 
 from .artifact_store import RunManifest
 from .comparison import ComparisonResult, ComparisonWarning, MetricComparison
+from .processes import combine_display_label
 from .domain import (
     AnalysisReport,
     Artifact,
@@ -108,9 +109,17 @@ def build_session_browser(manifests: Iterable[RunManifest]) -> tuple[SessionBrow
             raise VisualizationError("manifestのrun_idが重複しています")
         seen.add(run.run_id)
         env = manifest.environment
+        if env is None:
+            application_label = "Unknown"
+        else:
+            # Keep both names searchable: the friendly product label first,
+            # the executable name in parentheses for traceability.
+            application_label = combine_display_label(
+                env.application_name, env.attributes.get("display_name")
+            )
         items.append(SessionBrowserItem(
             run.run_id, run.state,
-            env.application_name if env else "Unknown",
+            application_label,
             env.application_version if env else None,
             run.started_at, run.ended_at, run.machine_id, run.environment_id,
             len(manifest.artifacts),
