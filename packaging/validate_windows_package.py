@@ -147,6 +147,7 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "PERFLENS_INCLUDE_TRACEPROCESSING",
         "win-x64",
         "WprEtlExtractor.exe",
+        "rglob",
         "NOTICE.md",
         "Analysis(",
         "COLLECT(",
@@ -158,11 +159,26 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
             raise ValidationError(f"PyInstaller spec is missing required token {token!r}")
     if "from perflens.gui import run_gui" not in launcher_text:
         raise ValidationError("Windows launcher does not invoke perflens.gui.run_gui")
+    # Redistribution groundwork ships with the repo regardless of opt-in;
+    # the .iss bundling itself stays gated behind human license decisions.
+    for name in ("traceprocessing-eula.rtf", "SOURCE.txt"):
+        snapshot = repo_root / "licenses" / "TraceProcessing" / name
+        if not snapshot.is_file():
+            raise ValidationError(f"TraceProcessing license snapshot is missing: {snapshot}")
+    for name in ("LICENSE.txt", "THIRD-PARTY-NOTICES.txt", "SOURCE.txt"):
+        notice = repo_root / "licenses" / "dotnet" / name
+        if not notice.is_file():
+            raise ValidationError(f".NET redistribution notice is missing: {notice}")
     if os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1":
         extractor = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "WprEtlExtractor.exe"
         if not extractor.is_file() or extractor.stat().st_size == 0:
             raise ValidationError(
                 f"TraceProcessing packaging was requested but the staged extractor is missing: {extractor}"
+            )
+        wpt_dir = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "wpt"
+        if not wpt_dir.is_dir():
+            raise ValidationError(
+                f"TraceProcessing packaging was requested but the staged wpt/ natives are missing: {wpt_dir}"
             )
 
 
@@ -285,8 +301,14 @@ def _validate_wpr_profile(path: Path) -> None:
     required = {"CpuConfig", "ProcessThread", "SampledProfile", "DiskIO", "DiskIOInit", "HardFaults", "DPC", "Interrupt"}
     if not required.issubset(keywords):
         raise ValidationError(f"StutterLight is missing provider keywords: {sorted(required - keywords)}")
-    if keywords.intersection({"CSwitch", "ReadyThread", "FileIO", "FileIOInit"}):
-        raise ValidationError("StutterLight must not enable high-volume scheduler or detailed file I/O keywords")
+    # CSwitch + ReadyThread are the only scheduling keywords allowed. They are
+    # required: without them the extractor reports zero context switches and
+    # ETL cause classification cannot run (verified 2026-11-17). Buffers stay
+    # bounded (256 KiB x 128 circular) and FileIO/stack walking stays off.
+    if not {"CSwitch", "ReadyThread"}.issubset(keywords):
+        raise ValidationError("StutterLight must enable CSwitch and ReadyThread for ETL cause classification")
+    if keywords.intersection({"FileIO", "FileIOInit"}):
+        raise ValidationError("StutterLight must not enable detailed file I/O keywords")
     if root.findall(".//Stack") or root.findall(".//StackWalk"):
         raise ValidationError("StutterLight must not enable stack walking")
 

@@ -204,3 +204,18 @@ def test_import_tolerates_manifests_without_new_fields(tmp_path: Path) -> None:
     assert manifest.environment is not None
     assert "display_name" not in manifest.environment.attributes
     assert "frame_generation" not in manifest.environment.attributes
+
+
+def test_import_derives_display_name_from_executable_path(tmp_path: Path) -> None:
+    source = _write_session(tmp_path / "legacy")
+    data = json.loads((source / "manifest.json").read_text(encoding="utf-8"))
+    data["process"]["executable_path"] = (
+        "F:\\Games\\Wuthering Waves Game\\Client\\Binaries\\Win64\\Client-Win64-Shipping.exe"
+    )
+    (source / "manifest.json").write_text(json.dumps(data), encoding="utf-8")
+    store = FilesystemArtifactStore(tmp_path / "target")
+
+    manifest = LegacySessionImporter(store).import_session(source)
+
+    assert manifest.environment is not None
+    assert manifest.environment.attributes["display_name"] == "Wuthering Waves Game"

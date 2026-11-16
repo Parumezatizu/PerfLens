@@ -10,6 +10,11 @@
         <Keyword Value="CpuConfig" />
         <Keyword Value="ProcessThread" />
         <Keyword Value="SampledProfile" />
+        <!-- CSwitch + ReadyThread are required: without them the extractor
+             yields zero context switches, zero CPU intervals, and no
+             ready-thread data, so ETL cause classification cannot run. -->
+        <Keyword Value="CSwitch" />
+        <Keyword Value="ReadyThread" />
         <Keyword Value="DiskIO" />
         <Keyword Value="DiskIOInit" />
         <Keyword Value="HardFaults" />

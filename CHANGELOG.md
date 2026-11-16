@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- WPR ETL pipeline unblocked (test machine; release bundling still gated):
+  - `StutterLight.wprp` now collects `CSwitch` + `ReadyThread` (the old
+    profile yielded zero context switches, making classification impossible).
+  - `publish-extractor.sh` no longer uses single-file publish (it broke wpt/
+    native resolution); `PerfLens.spec` bundles the publish tree recursively.
+  - `licenses/TraceProcessing/` (SHA-verified EULA snapshot + terms record)
+    and `licenses/dotnet/` (verbatim MIT + third-party notices) recorded;
+    NOTICE.md and package validator extended. Standalone distribution remains
+    prohibited; installer bundling awaits human license decisions.
+
+- Validation (WPR cycle): 676 passed / 2 skipped; `compileall`, Windows
+  package consistency, and `git diff --check` passed.
+
 - Game identification and frame-generation tracking:
   - Installed-folder product names (e.g. "Wuthering Waves Game") and window
     titles are recorded in session manifests and platform environments;

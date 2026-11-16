@@ -1,0 +1,32 @@
+# TraceProcessing license snapshot (redistribution groundwork)
+
+Package: Microsoft.Windows.EventTracing.Processing.All 1.12.10
+  (metapackage; implementation in 24 dependency packages, incl.
+  Microsoft.Windows.EventTracing.Processing 1.12.10 and
+  Microsoft.Windows.EventTracing.Toolkit 1.11.0)
+NuGet: https://www.nuget.org/packages/Microsoft.Windows.EventTracing.Processing.All/1.12.10
+License URL (NuGet registration, live link, may change without notice):
+  https://aka.ms/TraceProcessingLicense
+Resolved snapshot (downloaded 2026-11-17):
+  https://download.microsoft.com/download/4/3/e/43e0c186-e0af-495e-a557-328d9b62e955/traceprocessing-eula.rtf
+  SHA-256: c48361e15bad453ee90f62fc7755f5e1a4ee98083e6d341a01ce43e6b1747260
+  Size: 174894 bytes
+  Document: MICROSOFT SOFTWARE LICENSE TERMS - MICROSOFT.WINDOWS.EVENTTRACING.TRACEPROCESSING
+Local copy: traceprocessing-eula.rtf (this directory)
+
+Notes:
+- The aka.ms link is NOT version-pinned. Re-download and compare the hash
+  before every release; treat any hash change as a license review trigger.
+- The EULA permits distributing the object code inside applications you
+  develop, subject to: (a) adding substantial primary functionality,
+  (b) requiring distributors/end users to agree to terms at least as
+  protective of Microsoft, (c) displaying your own valid copyright notice,
+  (d) indemnifying Microsoft. (b)-(d) are unresolved human decisions;
+  see ops/ESCALATION.md (project LICENSE, copyright holder).
+- Do NOT distribute WprEtlExtractor.exe standalone (EULA prohibits hosted
+  standalone distribution); only inside the installer, unmodified.
+- Do NOT remove or alter Microsoft/supplier notices (EULA scope of license).
+- WPT native DLLs (perf*.dll etc. via Toolkit 1.11.0) have an unresolved
+  redistribution question (TraceProcessing EULA vs Windows SDK EULA);
+  written confirmation recommended before any public/commercial release.
+- This file is a factual record, not legal advice.

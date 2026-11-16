@@ -282,8 +282,10 @@ Performance Log Users権限が必要な場合があります。
 
 注意:
 
-- 配布版にはTraceProcessing抽出器を同梱していません。ETL分類は
-  「抽出器を利用できません」と表示されるのが現状の期待値です。
+- ETL分類にはTraceProcessing抽出器のビルドが必要です（`WINDOWS_SETUP.md`
+  の「7b」を参照）。ビルド済みの場合は `TraceProcessingAdapter().available`
+  が `True` になります。未ビルドの場合は「抽出器を利用できません」と
+  表示されるのが現状の期待値です。
 - 既存のWPR/ETWセッションを停止・変更しないでください。
 - 計測前に`wpr -status`で記録中でないことを確認します。
 
@@ -386,7 +388,7 @@ Copy-Item "C:\Work\PerfLens\tools\windows_e2e\results" "$Evidence\e2e-results" -
 | W12 | exe | `PerfLens.exe`が起動し、実ゲームを計測できる |
 | W13 | Installer | ユーザー単位で導入・起動・アンインストールできる |
 | W14 | データ保持 | アンインストール後もユーザーデータが残る |
-| W15 | WPR（任意） | ETLが保存され、抽出器不足の表示が正しい |
+| W15 | WPR（任意） | ETLが保存される。抽出器ビルド済みならETL分類が出る。未ビルドなら抽出器不足の表示が正しい |
 
 失敗時は「どのIDが、どの条件で、何を期待し、実際に何が起きたか」を
 `notes.md`へ書きます。成功扱いにするのは、W1〜W12（Installerを試す場合は

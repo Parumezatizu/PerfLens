@@ -43,8 +43,16 @@ causality from those totals. See the session fields in
 The checked-in [`StutterLight.wprp`](../src/perflens/components/wpr/StutterLight.wprp)
 uses a 256 KiB buffer size and 128 buffers (32 MiB configured), circular
 Memory logging, and the `CpuConfig`, `ProcessThread`, `SampledProfile`,
-`DiskIO`, `DiskIOInit`, `HardFaults`, `DPC`, and `Interrupt` system keywords. It
-does not enable CSwitch, ReadyThread, or stack walking. The XML does not set a
+`CSwitch`, `ReadyThread`, `DiskIO`, `DiskIOInit`, `HardFaults`, `DPC`, and
+`Interrupt` system keywords. It does not enable stack walking. `CSwitch` and
+`ReadyThread` were added because the TraceProcessing extractor reported zero
+context switches without them, which made ETL cause classification impossible
+(verified 2026-11-17: 0 vs 382,702 context switches on a 10 s capture).
+A 10 s capture produced a ~44 MB ETL (~4.4 MB/s; a 60 s capture is on the
+order of 260 MB, within the per-run ETL size limits). During that capture,
+total CPU rose from 7.79% to 9.01% (+1.22pp on a 24-logical-CPU machine under
+normal desktop use) — a light, bounded cost consistent with circular 32 MiB
+buffers, not a formal game-time overhead result. The XML does not set a
 sampling interval. A read-only snapshot of the Windows host reported the
 effective profile interval as 10,000 × 100 ns (1 ms) at that time; this is a
 host snapshot, not a durable setting or a guarantee for later runs. The XML

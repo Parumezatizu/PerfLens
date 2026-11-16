@@ -55,9 +55,17 @@ if INCLUDE_TRACEPROCESSING and not (TRACEPROCESSING_PUBLISH_ROOT / "WprEtlExtrac
         "Run tools/wpr_etl/windows/publish-extractor.sh first."
     )
 if INCLUDE_TRACEPROCESSING:
+    # Preserve the publish tree layout: the extractor resolves its wpt/
+    # native dependencies relative to its own directory, so subdirectories
+    # must be bundled recursively (a flat file list silently breaks it).
     datas.extend(
-        (str(path), "perflens/components/wpr")
-        for path in sorted(TRACEPROCESSING_PUBLISH_ROOT.iterdir())
+        (
+            str(path),
+            "perflens/components/wpr"
+            if path.parent == TRACEPROCESSING_PUBLISH_ROOT
+            else f"perflens/components/wpr/{path.parent.relative_to(TRACEPROCESSING_PUBLISH_ROOT).as_posix()}",
+        )
+        for path in sorted(TRACEPROCESSING_PUBLISH_ROOT.rglob("*"))
         if path.is_file() and path.suffix.casefold() != ".pdb"
     )
 datas.append((str(NOTICE_FILE), "."))

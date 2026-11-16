@@ -202,6 +202,28 @@ dist\installer\PerfLens-Setup-0.2.0.exe
 
 InstallerはPyInstallerの配布ツリーを丸ごと収録し、PresentMonの4ファイルを明示的なエントリとSHA-256付きで収録します。`LICENSE.txt`と`THIRD_PARTY.txt`は実行時のパッケージ内に加えて、インストール先の`licenses\PresentMon`にも残します。PresentMonのライセンスはInstallerのLicenseページにも表示されます。
 
+### 7b. TraceProcessing抽出器のビルド（ETL分類を使う場合のみ）
+
+高詳細計測で保存したETLの原因分類（A–G）には、開発者向けの追加ビルドが必要です。配布版には同梱していません。再配布条件は `NOTICE.md` と `licenses/TraceProcessing/SOURCE.txt` を参照してください（自社EULA・著作権表示などの人間判断が残っています）。
+
+```powershell
+# .NET 8 SDKが必要です（未導入の場合）
+winget install Microsoft.DotNet.SDK.8 -e --silent --accept-package-agreements --accept-source-agreements
+
+Set-Location C:\Work\PerfLens
+.\tools\wpr_etl\windows\publish-extractor.sh  # Git Bash / MSYS2 の bash で実行
+```
+
+PowerShellのみの環境では、Git Bashを起動して同じコマンドを実行してください。成功すると `tools\wpr_etl\windows\publish\win-x64\WprEtlExtractor.exe` と `wpt\` が生成されます。単一ファイル化は使っていません（`wpt\` のネイティブ解決が壊れるため）。
+
+次のコマンドで検出を確認できます。
+
+```powershell
+.\.venv\Scripts\python.exe -c "from perflens.etw_correlation import TraceProcessingAdapter; print(TraceProcessingAdapter().available)"
+```
+
+`True` と出れば、履歴の再解析でETL分類が利用できます。
+
 ### 8. Linux上での配布定義チェック
 
 LinuxではWindows用PyInstaller bootloaderやInno Setupを実行できないため、Windows exe/Installerそのものは生成できません。リポジトリ上のビルド定義、Python構文、相対パス、PresentMonの同梱元ファイルとハッシュ、Installerの必須項目は次で確認できます。

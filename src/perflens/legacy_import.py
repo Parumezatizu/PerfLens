@@ -207,6 +207,12 @@ class LegacySessionImporter:
         environment_id = _stable_id("legacy-env", session_id)
         attributes: dict[str, str] = {"origin": "legacy-session"}
         display_name = process.get("display_name")
+        if not (isinstance(display_name, str) and display_name.strip()):
+            # Old manifests predate display_name; derive it from the recorded
+            # install path so re-imported sessions get friendly labels too.
+            from .processes import display_name_for_executable
+
+            display_name = display_name_for_executable(process.get("executable_path"))
         if isinstance(display_name, str) and display_name.strip() and len(display_name) <= 256:
             attributes["display_name"] = display_name.strip()
         frame_generation = capture.get("frame_generation")

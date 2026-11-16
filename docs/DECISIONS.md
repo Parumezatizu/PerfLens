@@ -612,6 +612,19 @@ TraceProcessing package terms, notices, and user conditions have been reviewed
 for the intended distribution. Raw ETL retention and PresentMon-only results
 remain available when the extractor is absent.
 
+Verified 2026-11-17 on Windows (dotnet SDK 8.0.428, TraceProcessing 1.12.10):
+single-file publish BREAKS the extractor (`TryGetProcessBinDirectoryDefaultToolkitPath`
+fails with ArgumentNullException because the wpt/ natives cannot be resolved),
+so `publish-extractor.sh` no longer uses PublishSingleFile and `PerfLens.spec`
+bundles the publish tree recursively. The StutterLight profile lacked CSwitch
+and ReadyThread keywords (extractor reported zero context switches); both are
+now collected. A 10s real kernel trace extracted 382k context switches and
+the standalone analyzer produced a classified candidate report. EULA snapshot
+(`licenses/TraceProcessing/`, SHA-verified) and .NET notices
+(`licenses/dotnet/`, runtime 8.0.34) are recorded; self-EULA, copyright notice,
+indemnification acceptance, and the WPT DLL question remain human decisions
+(see `ops/ESCALATION.md`).
+
 ## ADR-041: Standalone ETL classifications integrate as a separate derived result
 
 **Status: accepted for Issue #16 Phase 0–2 implementation.**

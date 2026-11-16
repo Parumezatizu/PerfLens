@@ -15,10 +15,12 @@ dotnet publish "${PROJECT_FILE}" \
     --runtime win-x64 \
     --self-contained true \
     --output "${OUTPUT_DIR}" \
-    -p:PublishSingleFile=true \
-    -p:IncludeNativeLibrariesForSelfExtract=true \
     -p:DebugType=None \
     -p:DebugSymbols=false
+
+# NOTE: do NOT add PublishSingleFile here. The extractor resolves its wpt/
+# native dependencies relative to its own directory; single-file bundling
+# breaks that lookup and extraction fails with ArgumentNullException.
 
 if [[ ! -s "${OUTPUT_DIR}/WprEtlExtractor.exe" ]]; then
     echo "dotnet publish did not produce WprEtlExtractor.exe" >&2

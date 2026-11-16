@@ -9,7 +9,45 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 game labels and frame-generation tracking)
+## Latest checkpoint (2026-11-17 WPR ETL pipeline unblocked)
+
+The user asked to resolve the WPR analysis story. All four sub-problems moved:
+
+- Past results: verified working end to end on Windows (catalog hit, 2 Runs,
+  reanalysis succeeds, history filters match). No code change needed.
+- FG separation: PresentMon research (independent review) found v2.5.1+ has a
+  `FrameType` column, but NOT in our default v2-metrics output, and v2.5.1
+  cannot distinguish FSR FG / DLSS FG (shows `Unknown` at best; DLSS has no
+  provider). Measured traces show no bimodal signature, and `--track_frame_type`
+  interacts badly with FrameTime=0 rows (csv_reader would silently skip them).
+  Heuristic separation is rejected; metadata declaration stays the approach.
+- Game identification: shipped in adf068e (install-dir labels, window titles).
+- WPR/ETL (resolved to working state on the test machine):
+  - Installed .NET 8 SDK (winget) and published the extractor (self-contained,
+    non-single-file: single-file breaks wpt/ native resolution with
+    ArgumentNullException — verified).
+  - Fixed `StutterLight.wprp`: added `CSwitch` + `ReadyThread` (old profile
+    yielded ZERO context switches, making classification impossible).
+    Overhead sanity: +1.22pp total CPU on 24 logical CPUs; ~4.4 MB/s ETL.
+  - Fixed `PerfLens.spec` to bundle the publish tree recursively (was silently
+    dropping `wpt/`) and `publish-extractor.sh` to not use single-file.
+  - Verified end to end on a real 10 s kernel trace: 382,702 context switches
+    extracted, standalone analyzer produced a classified candidate report
+    (1 unknown-severity candidate on idle steam data — correct, not a failure).
+  - Recorded redistribution groundwork: `licenses/TraceProcessing/` (EULA RTF,
+    SHA-256 verified against independent research),
+    `licenses/dotnet/` (verbatim MIT + third-party notices from runtime
+    8.0.34), NOTICE.md section, validator checks. Release bundling still
+    blocked on human decisions (project LICENSE, copyright notice,
+    indemnification, WPT DLL written confirmation) — see ops/ESCALATION.md.
+  - Remaining for real-game classification: one high-detail capture with the
+    game running (user action), then headless extract + classify.
+
+Validation: 676 passed / 2 skipped; `compileall` for `src` and `tools`;
+`packaging/validate_windows_package.py`; and `git diff --check` passed.
+GUI unaffected by this cycle (no GUI changes).
+
+## Previous checkpoint (2026-11-17 game labels and frame-generation tracking)
 
 The user measured Wuthering Waves twice on Windows (FSR Balanced+FG vs FSR
 off) and asked for four things: viewable past results, FG separation, better
@@ -52,7 +90,7 @@ commit (tri-state FG with settle-time read, title normalization instead of
 hard failure, corrected coverage test, STATE/BACKLOG/CHANGELOG sync, label
 length caps, shared label helper, FG wording, FG history note, CLI FG output).
 
-Validation: 675 passed / 2 skipped; `compileall` for `src` and `tools`;
+Validation: 676 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
 GUI main screen re-verified under Xvfb (table full width, fixed bottom action
 bar with FG checkbox).

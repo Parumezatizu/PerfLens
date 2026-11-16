@@ -1,0 +1,18 @@
+# .NET notices bundled with the self-contained extractor
+
+When WprEtlExtractor is published self-contained, parts of the .NET runtime
+are embedded in the output (runtime pack
+Microsoft.NETCore.App.Runtime.win-x64 8.0.34).
+Per dotnet/core license-information.md, each .NET binary distribution must
+carry its license and third-party notices. `dotnet publish` does NOT copy
+these files into the publish output, so they are recorded here and must be
+shipped next to (not inside) the extractor bundle.
+
+- licenses/dotnet/LICENSE.txt: verbatim copy of LICENSE.TXT from the
+  Microsoft.NETCore.App.Runtime.win-x64 8.0.34 nupkg (MIT,
+  Copyright (c) .NET Foundation and Contributors).
+- licenses/dotnet/THIRD-PARTY-NOTICES.TXT: verbatim copy from the same nupkg
+  (68,910 bytes).
+- Runtime pack: https://www.nuget.org/packages/Microsoft.NETCore.App.Runtime.win-x64/8.0.34
+- If the targeted runtime version changes, replace both files with the
+  verbatim copies from the new runtime pack and record the version here.

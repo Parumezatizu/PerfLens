@@ -9,13 +9,22 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `WPR-ETL-001` **COMPLETE (test machine)** (2026-11-17) — WPR ETL pipeline
+  unblocked: .NET 8 SDK installed, extractor published (non-single-file) and
+  detected by the product, StutterLight profile fixed (CSwitch+ReadyThread),
+  spec bundles wpt/ recursively, EULA/.NET notice groundwork recorded,
+  end-to-end classification verified on a real kernel trace. Release
+  bundling awaits human license decisions (ops/ESCALATION.md). Real-game
+  classification needs one high-detail capture (user action).
+
 - `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
   frame-generation tracking from live Windows measurements. Install-folder
   product labels + window titles recorded in manifests and environments;
   history/results prefer combined labels; FG on/off/unknown recorded via CLI
   flag and GUI checkbox (untouched = unknown), shown in results/history, with
   non-blocking comparison warnings. Independent DeepSeek review: no blocker;
-  all majors fixed. Tests: 675 passed / 2 skipped.
+  all majors fixed. Tests: 675 passed / 2 skipped. (Suite is now 676;
+  see WPR entry above.)
 
 - `WIN-TEST-DOC` **COMPLETE** (2026-11-16) — Added
   `docs/WINDOWS_REAL_TEST.md` with exact Windows paths, source and installer
