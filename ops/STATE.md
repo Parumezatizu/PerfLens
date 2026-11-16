@@ -43,7 +43,7 @@ The user asked to resolve the WPR analysis story. All four sub-problems moved:
   - Remaining for real-game classification: one high-detail capture with the
     game running (user action), then headless extract + classify.
 
-Validation: 676 passed / 2 skipped; `compileall` for `src` and `tools`;
+Validation: 678 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
 GUI unaffected by this cycle (no GUI changes).
 
@@ -90,7 +90,7 @@ commit (tri-state FG with settle-time read, title normalization instead of
 hard failure, corrected coverage test, STATE/BACKLOG/CHANGELOG sync, label
 length caps, shared label helper, FG wording, FG history note, CLI FG output).
 
-Validation: 676 passed / 2 skipped; `compileall` for `src` and `tools`;
+Validation: 678 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
 GUI main screen re-verified under Xvfb (table full width, fixed bottom action
 bar with FG checkbox).

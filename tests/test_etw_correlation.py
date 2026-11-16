@@ -360,9 +360,10 @@ def test_extractor_uses_configured_executable_safe_argv_and_runtime_guard_args(t
     )
 
     assert result.status == "extracted"
+    # The 8-byte fixture scales the worst-case budget down to its floors.
     assert captured["argv"] == [
         str(executable), str(trace), str(destination), "--target-exe", "Game.exe",
-        "--max-private-memory-gb", "22", "--min-available-ram-gb", "2",
+        "--max-private-memory-gb", "4", "--min-available-ram-gb", "2",
         "--min-available-commit-gb", "4",
     ]
     assert captured["kwargs"] == {
@@ -380,8 +381,8 @@ def test_extractor_uses_configured_executable_safe_argv_and_runtime_guard_args(t
         ("platform", (8 * 1024**3, 30 * 1024**3), "platform_unavailable"),
         ("missing_extractor", (8 * 1024**3, 30 * 1024**3), "extractor_unavailable"),
         ("unknown_headroom", None, "skipped_resource_limit"),
-        ("low_ram", (5 * 1024**3, 30 * 1024**3), "skipped_resource_limit"),
-        ("low_commit", (8 * 1024**3, 23 * 1024**3), "skipped_resource_limit"),
+        ("low_ram", (1 * 1024**3, 30 * 1024**3), "skipped_resource_limit"),
+        ("low_commit", (8 * 1024**3, 5 * 1024**3), "skipped_resource_limit"),
     ],
 )
 def test_extractor_preflight_failures_do_not_launch(
@@ -689,3 +690,34 @@ def test_extractor_rejects_preexisting_output_symlink_without_launch(tmp_path: P
     assert result.status == "output_path_unsafe"
     assert launched == []
     assert (outside / "keep.txt").read_text(encoding="utf-8") == "keep"
+
+
+def test_extraction_limits_scale_with_trace_size_but_keep_large_etl_guard(tmp_path: Path) -> None:
+    from perflens.etw_correlation import _scaled_extraction_limits
+
+    gib = 1024**3
+    # 39.5 MiB game capture: small budgets that fit ordinary gaming PCs.
+    assert _scaled_extraction_limits(int(39.5 * 1024**2)) == (4.0, 2.0, 6.0)
+    # 1 GiB ETL: identical to the previous static worst-case budget.
+    assert _scaled_extraction_limits(gib) == (16, 6.0, 24.0)
+    # Larger ETLs stay capped, never exceed the static budget.
+    assert _scaled_extraction_limits(10 * gib) == (22.0, 6.0, 24.0)
+
+
+def test_large_etl_keeps_strict_commit_gate(tmp_path: Path, monkeypatch) -> None:
+    executable, trace, destination = _extract_inputs(tmp_path)
+    with open(trace, "wb") as stream:
+        stream.truncate(2 * 1024**3)
+    _enable_windows(monkeypatch, headroom=(8 * 1024**3, 23 * 1024**3))
+    launched: list[object] = []
+    monkeypatch.setattr(etw_correlation.subprocess, "Popen", lambda *a, **k: launched.append(a))
+
+    result = TraceProcessingAdapter(executable).extract(
+        trace,
+        destination,
+        target_executable="Game.exe",
+        max_etl_bytes=4 * 1024**3,
+    )
+
+    assert result.status == "skipped_resource_limit"
+    assert launched == []

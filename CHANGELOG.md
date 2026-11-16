@@ -12,7 +12,7 @@
     NOTICE.md and package validator extended. Standalone distribution remains
     prohibited; installer bundling awaits human license decisions.
 
-- Validation (WPR cycle): 676 passed / 2 skipped; `compileall`, Windows
+- Validation (WPR cycle): 678 passed / 2 skipped; `compileall`, Windows
   package consistency, and `git diff --check` passed.
 
 - Game identification and frame-generation tracking:

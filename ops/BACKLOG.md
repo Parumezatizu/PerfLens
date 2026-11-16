@@ -16,6 +16,7 @@ starting point when no human decision is required.
   end-to-end classification verified on a real kernel trace. Release
   bundling awaits human license decisions (ops/ESCALATION.md). Real-game
   classification needs one high-detail capture (user action).
+  Tests: 678 passed / 2 skipped (extractor guard scaled to ETL size).
 
 - `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
   frame-generation tracking from live Windows measurements. Install-folder
@@ -23,7 +24,7 @@ starting point when no human decision is required.
   history/results prefer combined labels; FG on/off/unknown recorded via CLI
   flag and GUI checkbox (untouched = unknown), shown in results/history, with
   non-blocking comparison warnings. Independent DeepSeek review: no blocker;
-  all majors fixed. Tests: 675 passed / 2 skipped. (Suite is now 676;
+  all majors fixed. Tests: 675 passed / 2 skipped. (Suite is now 678;
   see WPR entry above.)
 
 - `WIN-TEST-DOC` **COMPLETE** (2026-11-16) — Added

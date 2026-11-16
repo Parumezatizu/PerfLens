@@ -167,6 +167,16 @@ class TraceProcessingAdapter:
         ):
             return EtwExtractionResult("invalid_limits", None, None, None)
 
+        # Scale the static worst-case budget down to the actual trace size so
+        # ordinary small captures are not rejected on gaming PCs, while the
+        # large-ETL behavior is unchanged.
+        scaled_private, scaled_start_ram, scaled_start_commit = _scaled_extraction_limits(
+            trace_stat.st_size
+        )
+        max_private_memory_gb = min(float(max_private_memory_gb), scaled_private)
+        start_available_ram_gb = min(float(start_available_ram_gb), scaled_start_ram)
+        start_available_commit_gb = min(float(start_available_commit_gb), scaled_start_commit)
+
         if _path_is_linklike(destination):
             return EtwExtractionResult("output_path_unsafe", None, None, None)
         if destination.exists():
@@ -431,6 +441,23 @@ def _positive_int(value: object) -> bool:
 
 def _gb_to_bytes(value: float) -> int:
     return int(float(value) * _GIB)
+
+
+def _scaled_extraction_limits(etl_size_bytes: int) -> tuple[float, float, float]:
+    """Scale the extractor memory budget to the trace size.
+
+    The static 22 GiB child cap / 24 GiB commit gate protects worst-case
+    (1 GiB ETL) runs, but it blocks small captures on ordinary gaming PCs.
+    TraceProcessing memory grows roughly with input size, so small ETLs get
+    small budgets while the large-ETL behavior is unchanged.
+    """
+
+    gib = etl_size_bytes / _GIB
+    return (
+        min(22.0, max(4.0, math.ceil(gib * 16))),
+        min(6.0, max(2.0, math.ceil(gib * 8))),
+        min(24.0, max(6.0, math.ceil(gib * 32))),
+    )
 
 
 def _format_gb(value: float) -> str:
