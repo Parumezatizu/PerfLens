@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 import sys
 from dataclasses import dataclass
-from typing import Literal
+from typing import Iterable, Literal
 
 from .analysis import AnalysisPipeline, AnalysisResult
 from .models import CaptureData
@@ -18,6 +18,8 @@ _CPU_PERCENT_THRESHOLD = 85.0
 _GPU_PERCENT_THRESHOLD = 90.0
 _MS_BUSY_RATIO_THRESHOLD = 0.80
 _MS_RATIO_MIN_SAMPLES = 2
+_FG_ALTERNATION_MIN_SAMPLES = 120
+_FG_ALTERNATION_LAG1_THRESHOLD = -0.10
 _GPU_WAIT_RATIO_EVIDENCE_THRESHOLD = 0.25
 _P95_P50_RATIO_THRESHOLD = 1.50
 _P99_P50_RATIO_THRESHOLD = 2.00
@@ -51,6 +53,57 @@ class BottleneckDiagnostic:
     summary: str
     evidence: tuple[DiagnosticEvidence, ...]
     limitations: tuple[str, ...]
+
+
+def detect_frame_generation_alternation(
+    gpu_busy_ms_values: Iterable[float | None],
+) -> tuple[bool, float | None]:
+    """Detect FG-like odd/even alternation in per-frame GPU busy times.
+
+    With frame generation on, PresentMon observes alternating real and
+    generated frames, which shows up as a negative lag-1 autocorrelation of
+    per-frame GPU busy time (measured: around -0.3 on a 16k-frame FG capture
+    vs +0.98 without FG on the same title). This is a hint, not proof:
+    multi-GPU alternate-frame rendering can look similar.
+    Returns (detected, lag1) with lag1 None when data is insufficient.
+    """
+
+    values = [value for value in gpu_busy_ms_values if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0]
+    if len(values) < _FG_ALTERNATION_MIN_SAMPLES:
+        return False, None
+    mean = math.fsum(values) / len(values)
+    numerator = math.fsum((a - mean) * (b - mean) for a, b in zip(values, values[1:]))
+    denominator = math.fsum((value - mean) ** 2 for value in values)
+    if denominator <= 0:
+        return False, None
+    lag1 = numerator / denominator
+    return lag1 <= _FG_ALTERNATION_LAG1_THRESHOLD, lag1
+
+
+def frame_generation_consistency_note(declared: str, detected: bool) -> str | None:
+    """Compare the declared FG state with measured alternation.
+
+    Returns a user-facing message when they disagree (or when FG-like
+    alternation appears without a declaration), else None. Wording stays
+    hedged: alternation is typical of FG but not exclusive proof.
+    """
+
+    if declared == "on" and not detected:
+        return (
+            "フレーム生成(FG)が有効と記録されていますが、交互パターンは "
+            "検出されませんでした。設定を確認してください。"
+        )
+    if declared == "off" and detected:
+        return (
+            "フレーム生成(FG)のような交互パターンを検出しました。FGが有効な "
+            "場合はチェックを入れてください。"
+        )
+    if declared == "unknown" and detected:
+        return (
+            "フレーム生成(FG)のような交互パターンを検出しました。FG使用時は "
+            "計測設定で申告すると比較が正確になります。"
+        )
+    return None
 
 
 class BottleneckAnalyzer:

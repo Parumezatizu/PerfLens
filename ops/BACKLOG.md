@@ -16,7 +16,7 @@ starting point when no human decision is required.
   EULA/.NET notice groundwork recorded, analyzer pre-trace-IO bug fixed and
   verified on the user's 60 s game ETL (1 bogus candidate -> 4 credible ones).
   Release bundling awaits human license decisions (ops/ESCALATION.md).
-  Tests: 679 passed / 2 skipped.
+  Tests: 680 passed / 2 skipped.
 
 - `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
   frame-generation tracking from live Windows measurements. Install-folder
@@ -24,7 +24,7 @@ starting point when no human decision is required.
   history/results prefer combined labels; FG on/off/unknown recorded via CLI
   flag and GUI checkbox (untouched = unknown), shown in results/history, with
   non-blocking comparison warnings. Independent DeepSeek review: no blocker;
-  all majors fixed. Tests: 675 passed / 2 skipped. (Suite is now 678;
+  all majors fixed. Tests: 675 passed / 2 skipped. (Suite is now 680;
   see WPR entry above.)
 
 - `WIN-TEST-DOC` **COMPLETE** (2026-11-16) — Added

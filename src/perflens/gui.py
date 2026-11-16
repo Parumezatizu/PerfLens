@@ -45,6 +45,7 @@ from .processes import (
     combine_display_label,
     format_process_label,
 )
+from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
 from .presentation import (
     AnalysisPresentation,
     analyze_capture_file,
@@ -2150,6 +2151,20 @@ class PerfLensApp:
         fg_note = _frame_generation_result_note(attributes)
         if fg_note is not None:
             notes.append(fg_note)
+        frame_generation = "unknown"
+        if isinstance(attributes, Mapping):
+            recorded = attributes.get("frame_generation")
+            if recorded in ("on", "off"):
+                frame_generation = recorded
+        alternation_detected, _alternation_lag1 = detect_frame_generation_alternation(
+            sample.gpu_busy_ms for sample in result.capture.samples
+        )
+        consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
+        if consistency is not None:
+            if frame_generation == "unknown":
+                notes.append(consistency)
+            else:
+                warnings.append(consistency)
         presentation = build_presentation(
             result.capture,
             result.analysis,

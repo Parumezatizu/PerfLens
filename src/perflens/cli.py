@@ -25,6 +25,7 @@ from .presentation import (
     analyze_capture_file,
     build_demo_presentation,
 )
+from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
 
@@ -315,6 +316,12 @@ def _capture(
     print(f"平均FPS: {summary.average_fps:.2f}")
     print(f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms")
     print(f"診断: {result.diagnostic.title}（確信度: {result.diagnostic.confidence}）")
+    alternation_detected, _alternation_lag1 = detect_frame_generation_alternation(
+        sample.gpu_busy_ms for sample in result.capture.samples
+    )
+    consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
+    if consistency is not None:
+        print(f"FG照合: {consistency}")
     for limitation in result.diagnostic.limitations:
         print(f"注意: {limitation}")
     for warning in result.warnings:

@@ -191,3 +191,24 @@ def test_diagnostic_evidence_is_frozen_and_slots_based() -> None:
     assert not hasattr(evidence, "__dict__")
     with pytest.raises(AttributeError):
         evidence.code = "CHANGED"  # type: ignore[misc]
+
+
+def test_fg_alternation_detector_matches_measured_behavior() -> None:
+    from perflens.diagnostics import (
+        detect_frame_generation_alternation,
+        frame_generation_consistency_note,
+    )
+
+    assert detect_frame_generation_alternation([9.0, 5.0] * 100)[0] is True
+    assert detect_frame_generation_alternation([9.0] * 130 + [9.1] * 130)[0] is False
+    assert detect_frame_generation_alternation([float("nan")] * 200) == (False, None)
+    assert detect_frame_generation_alternation([]) == (False, None)
+    assert detect_frame_generation_alternation([None] * 200) == (False, None)
+    assert detect_frame_generation_alternation([5.0] * 119) == (False, None)
+
+    assert frame_generation_consistency_note("on", True) is None
+    assert frame_generation_consistency_note("off", False) is None
+    assert frame_generation_consistency_note("unknown", False) is None
+    assert "確認" in (frame_generation_consistency_note("on", False) or "")
+    assert "チェック" in (frame_generation_consistency_note("off", True) or "")
+    assert "申告" in (frame_generation_consistency_note("unknown", True) or "")

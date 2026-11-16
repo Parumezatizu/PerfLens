@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-11-16
+Updated: 2026-11-17
 
 ## Current objective
 
@@ -9,7 +9,21 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 WPR ETL pipeline unblocked)
+## Latest checkpoint (2026-11-17 FG alternation auto-check)
+
+Implemented the honest FG verification the user asked for: `detect_frame_
+generation_alternation` (lag-1 autocorrelation of per-frame GPU busy, measured
+-0.36 on the user's FG capture vs +0.98 without FG) plus
+`frame_generation_consistency_note`, wired into GUI results (warning/note vs
+declared state) and CLI capture output. Real-data verified. Product GUI ETL
+path still defers over-limit exports by design (Issue #14 follow-up).
+Two independent subagent reviews (game-label/FG changes; packaging/docs)
+returned no blockers; all findings addressed before commit.
+
+Validation: 680 passed / 2 skipped; `compileall`; Windows package consistency;
+`git diff --check` passed.
+
+## Previous checkpoint (2026-11-17 WPR ETL pipeline unblocked)
 
 The user asked to resolve the WPR analysis story. All four sub-problems moved:
 
@@ -54,7 +68,7 @@ The user asked to resolve the WPR analysis story. All four sub-problems moved:
   - Remaining for real-game classification: one high-detail capture with the
     game running (user action), then headless extract + classify.
 
-Validation: 678 passed / 2 skipped; `compileall` for `src` and `tools`;
+Validation: 679 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
 GUI unaffected by this cycle (no GUI changes).
 
@@ -101,7 +115,7 @@ commit (tri-state FG with settle-time read, title normalization instead of
 hard failure, corrected coverage test, STATE/BACKLOG/CHANGELOG sync, label
 length caps, shared label helper, FG wording, FG history note, CLI FG output).
 
-Validation: 678 passed / 2 skipped; `compileall` for `src` and `tools`;
+Validation: 675 passed / 2 skipped; `compileall` for `src` and `tools`;
 `packaging/validate_windows_package.py`; and `git diff --check` passed.
 GUI main screen re-verified under Xvfb (table full width, fixed bottom action
 bar with FG checkbox).
