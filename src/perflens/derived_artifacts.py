@@ -4,8 +4,11 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
+import tempfile
 from dataclasses import asdict, dataclass
 from io import BytesIO
+from pathlib import Path
 from typing import Any, Mapping
 
 from .artifact_store import FilesystemArtifactStore, RunManifest
@@ -33,20 +36,14 @@ _SCHEMA_VERSION = "1"
 _PRODUCER = "perflens-derived-artifacts-v1"
 
 
-def _json_value(value: object) -> object:
-    if isinstance(value, Mapping):
-        return {str(key): _json_value(item) for key, item in value.items()}
-    if isinstance(value, tuple):
-        return [_json_value(item) for item in value]
-    if isinstance(value, list):
-        return [_json_value(item) for item in value]
-    return value
-
-
 def _dump(payload: Mapping[str, object]) -> bytes:
+    # ``asdict`` already converts nested dataclasses and tuples; json handles
+    # the remaining dict/list/tuple/str/number values directly. Walking the
+    # payload again used to duplicate a multi-megabyte normalized dataset in
+    # memory for every Run.
     try:
         return json.dumps(
-            _json_value(payload),
+            payload,
             ensure_ascii=False,
             sort_keys=True,
             separators=(",", ":"),
@@ -56,8 +53,7 @@ def _dump(payload: Mapping[str, object]) -> bytes:
         raise DerivedArtifactError("Derived Artifactを決定論的JSONへ変換できません") from exc
 
 
-def _artifact(run_id: str, role: str, fmt: str, payload: bytes) -> Artifact:
-    digest = hashlib.sha256(payload).hexdigest()
+def _artifact(run_id: str, role: str, fmt: str, digest: str) -> Artifact:
     run_digest = hashlib.sha256(run_id.encode("utf-8")).hexdigest()[:16]
     artifact_id = f"artifact:{role}:{run_digest}:{_SCHEMA_VERSION}:{digest}"
     return Artifact(
@@ -70,6 +66,55 @@ def _artifact(run_id: str, role: str, fmt: str, payload: bytes) -> Artifact:
         producer=_PRODUCER,
         schema_version=_SCHEMA_VERSION,
     )
+
+
+def _write_normalized_json(path: Path, result: ReanalysisResult) -> str:
+    """Stream the normalized dataset to disk and return its SHA-256.
+
+    A long capture used to be materialized as one tuple of sample dicts, one
+    JSON string, and one bytes object. Streaming keeps only one sample dict
+    alive at a time while preserving the same JSON document shape.
+    """
+
+    digest = hashlib.sha256()
+    try:
+        with path.open("wb") as stream:
+            def write(text: str) -> None:
+                data = text.encode("utf-8")
+                digest.update(data)
+                stream.write(data)
+
+            write('{"format":' + json.dumps(_NORMALIZED_FORMAT))
+            write(',"schema_version":' + json.dumps(_SCHEMA_VERSION))
+            write(',"dataset_schema_version":' + json.dumps(result.dataset.schema_version))
+            write(',"run_id":' + json.dumps(result.dataset.run_id))
+            write(',"source_artifact_ids":' + json.dumps(result.dataset.source_artifact_ids))
+            write(',"samples":[')
+            for index, sample in enumerate(result.dataset.samples):
+                if index:
+                    write(",")
+                write(json.dumps(
+                    asdict(sample),
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                ))
+            write('],"events":[')
+            for index, event in enumerate(result.dataset.events):
+                if index:
+                    write(",")
+                write(json.dumps(
+                    asdict(event),
+                    ensure_ascii=False,
+                    sort_keys=True,
+                    separators=(",", ":"),
+                    allow_nan=False,
+                ))
+            write(']}')
+    except (OSError, TypeError, ValueError, UnicodeError) as exc:
+        raise DerivedArtifactError("Derived Artifactを決定論的JSONへ変換できません") from exc
+    return digest.hexdigest()
 
 
 class DerivedArtifactService:
@@ -89,15 +134,30 @@ class DerivedArtifactService:
             original_manifest = self._store.read_manifest(run_id)
             original_ids = set(original_manifest.run.artifact_ids)
             result = ReanalysisService(self._store).analyze(run_id, environment=environment)
-            normalized_payload = _dump({
-                "format": _NORMALIZED_FORMAT,
-                "schema_version": _SCHEMA_VERSION,
-                "dataset_schema_version": result.dataset.schema_version,
-                "run_id": result.dataset.run_id,
-                "source_artifact_ids": result.dataset.source_artifact_ids,
-                "samples": tuple(asdict(item) for item in result.dataset.samples),
-                "events": tuple(asdict(item) for item in result.dataset.events),
-            })
+            normalized_digest: str | None = None
+            temporary_path: Path | None = None
+            fd, temporary_name = tempfile.mkstemp(
+                prefix=".normalized-",
+                suffix=".json",
+                dir=self._store.root,
+            )
+            os.close(fd)
+            temporary_path = Path(temporary_name)
+            try:
+                normalized_digest = _write_normalized_json(temporary_path, result)
+                normalized_candidate = _artifact(
+                    run_id, "normalized", _NORMALIZED_FORMAT, normalized_digest
+                )
+                with temporary_path.open("rb") as stream:
+                    normalized = self._store.put(normalized_candidate, stream)
+            finally:
+                if temporary_path is not None:
+                    try:
+                        temporary_path.unlink()
+                    except OSError:
+                        pass
+            if normalized_candidate.artifact_id not in original_ids:
+                created.append(normalized)
             analysis_payload = _dump({
                 "format": _ANALYSIS_FORMAT,
                 "schema_version": _SCHEMA_VERSION,
@@ -108,14 +168,12 @@ class DerivedArtifactService:
                 "events": tuple(asdict(item) for item in result.report.events),
                 "limitations": result.report.limitations,
             })
-            normalized_candidate = _artifact(run_id, "normalized", _NORMALIZED_FORMAT, normalized_payload)
-            normalized = self._store.put(
-                normalized_candidate,
-                BytesIO(normalized_payload),
+            analysis_candidate = _artifact(
+                run_id,
+                "analysis",
+                _ANALYSIS_FORMAT,
+                hashlib.sha256(analysis_payload).hexdigest(),
             )
-            if normalized_candidate.artifact_id not in original_ids:
-                created.append(normalized)
-            analysis_candidate = _artifact(run_id, "analysis", _ANALYSIS_FORMAT, analysis_payload)
             analysis = self._store.put(
                 analysis_candidate,
                 BytesIO(analysis_payload),

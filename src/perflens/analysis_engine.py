@@ -119,6 +119,7 @@ class DeterministicAnalysisEngine:
             "gpu_wait": "ms",
         }
         samples: list[FrameSample] = []
+        has_cpu_busy = has_gpu_busy = has_cpu_busy_time = has_gpu_busy_time = has_gpu_wait = False
         for index, sample in enumerate(dataset.samples):
             unknown = set(sample.values) - set(allowed_units)
             if unknown:
@@ -129,6 +130,11 @@ class DeterministicAnalysisEngine:
                 expected = allowed_units[key]
                 if sample.units.get(key) != expected:
                     raise ValueError(f"metric {key}のunitは{expected}である必要があります")
+            has_cpu_busy = has_cpu_busy or "cpu_busy" in sample.values
+            has_gpu_busy = has_gpu_busy or "gpu_busy" in sample.values
+            has_cpu_busy_time = has_cpu_busy_time or "cpu_busy_time" in sample.values
+            has_gpu_busy_time = has_gpu_busy_time or "gpu_busy_time" in sample.values
+            has_gpu_wait = has_gpu_wait or "gpu_wait" in sample.values
             samples.append(
                 FrameSample(
                     frame_index=index,
@@ -147,11 +153,11 @@ class DeterministicAnalysisEngine:
                 frame_time="frame_time",
                 frame_time_unit="milliseconds",
                 time_seconds="timestamp_ns",
-                cpu_busy_percent="cpu_busy" if any("cpu_busy" in sample.values for sample in dataset.samples) else None,
-                gpu_busy_percent="gpu_busy" if any("gpu_busy" in sample.values for sample in dataset.samples) else None,
-                gpu_wait_ms="gpu_wait" if any("gpu_wait" in sample.values for sample in dataset.samples) else None,
-                cpu_busy_ms="cpu_busy_time" if any("cpu_busy_time" in sample.values for sample in dataset.samples) else None,
-                gpu_busy_ms="gpu_busy_time" if any("gpu_busy_time" in sample.values for sample in dataset.samples) else None,
+                cpu_busy_percent="cpu_busy" if has_cpu_busy else None,
+                gpu_busy_percent="gpu_busy" if has_gpu_busy else None,
+                gpu_wait_ms="gpu_wait" if has_gpu_wait else None,
+                cpu_busy_ms="cpu_busy_time" if has_cpu_busy_time else None,
+                gpu_busy_ms="gpu_busy_time" if has_gpu_busy_time else None,
                 time_unit="seconds",
                 time_reference="run_monotonic",
             ),

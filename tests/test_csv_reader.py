@@ -401,3 +401,17 @@ def test_display_interval_is_only_a_fallback(tmp_path: Path) -> None:
     capture = CsvReader().read(path)
     assert capture.samples[0].frame_time_ms == 30
     assert capture.columns.frame_time_semantics == "display_change_interval"
+
+
+def test_allow_truncated_final_row_keeps_valid_prefix(tmp_path: Path) -> None:
+    path = tmp_path / "truncated.csv"
+    path.write_text(
+        "MsBetweenPresents,MsCPUBusy\n16.0,5.0\n17.0\n",
+        encoding="utf-8",
+    )
+
+    capture = CsvReader(allow_truncated_final_row=True).read(path)
+
+    assert len(capture.samples) == 1
+    assert capture.skipped_row_count == 1
+    assert capture.quality.skipped_frame_counts["truncated_final_row"] == 1

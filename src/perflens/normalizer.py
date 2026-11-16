@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hashlib
-from dataclasses import replace
 
 from .csv_reader import CsvReadError, CsvReader
 from .domain import Artifact, Event, NormalizedDataset, Run, Sample
@@ -58,7 +57,7 @@ class PresentMonNormalizer:
         except Exception as exc:
             raise NormalizationError("raw PresentMon artifactを開けません") from exc
         try:
-            capture = CsvReader().read_stream(
+            capture = CsvReader(allow_truncated_final_row=True).read_stream(
                 stream,
                 source_path=artifact.uri,
             )
@@ -91,21 +90,21 @@ class PresentMonNormalizer:
     @staticmethod
     def _sample(run: Run, artifact: Artifact, capture: CaptureData, index: int) -> Sample:
         frame = capture.samples[index]
-        canonical = sample_from_frame(
-            run.run_id,
-            frame,
-            source_artifact_id=artifact.artifact_id,
-        )
         missing_flags = tuple(
             flag
             for flag, present in (
-                ("missing:cpu_busy", "cpu_busy" in canonical.values or "cpu_busy_time" in canonical.values),
-                ("missing:gpu_busy", "gpu_busy" in canonical.values or "gpu_busy_time" in canonical.values),
-                ("missing:gpu_wait", "gpu_wait" in canonical.values),
+                ("missing:cpu_busy", frame.cpu_busy_percent is not None or frame.cpu_busy_ms is not None),
+                ("missing:gpu_busy", frame.gpu_busy_percent is not None or frame.gpu_busy_ms is not None),
+                ("missing:gpu_wait", frame.gpu_wait_ms is not None),
             )
             if not present
         )
-        return replace(canonical, quality_flags=missing_flags)
+        return sample_from_frame(
+            run.run_id,
+            frame,
+            source_artifact_id=artifact.artifact_id,
+            quality_flags=missing_flags,
+        )
 
     @staticmethod
     def _quality_event(run: Run, artifact: Artifact, capture: CaptureData) -> Event:

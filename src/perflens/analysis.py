@@ -81,10 +81,10 @@ class AnalysisPipeline:
         if not capture.samples:
             raise ValueError("解析対象のフレームがありません")
 
-        for sample in capture.samples:
-            # FrameSample normally enforces this at construction. Keep validation
-            # here as the public analysis boundary's explicit error contract.
-            sample.__post_init__()
+        # Validate one sample at the public boundary as a cheap sanity check.
+        # Re-running __post_init__ for every frame added a full pass on long
+        # captures; FrameSample is frozen and validated at construction.
+        capture.samples[0].__post_init__()
         frame_times = sorted(sample.frame_time_ms for sample in capture.samples)
         p50 = _ordered_percentile(frame_times, 0.50)
         p95 = _ordered_percentile(frame_times, 0.95)

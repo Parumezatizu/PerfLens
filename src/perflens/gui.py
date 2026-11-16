@@ -34,6 +34,7 @@ from .bundle import BundleError
 from .cli import _find_bundled_presentmon
 from .comparison import ComparisonInput, DeterministicComparisonEngine
 from .collector import CaptureError, PresentMonCliCollector
+from .csv_import import CsvImportError, import_csv_run
 from .etl_analysis import EtlAnalysisOutcome, skipped_outcome
 from .etl_analysis_history import EtlHistoryAnalysisService
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
@@ -634,6 +635,8 @@ class PerfLensApp:
         self._provider: WindowsProcessProvider | None = None
         self._candidates: dict[str, ProcessCandidate] = {}
         self._all_candidates: tuple[ProcessCandidate, ...] = ()
+        self._process_request_token = 0
+        self._filter_after_id: Any = None
         self._orchestrator: SessionOrchestrator | None = None
         self._handle: SessionHandle | None = None
         self._last_result: SessionResult | None = None
@@ -645,6 +648,9 @@ class PerfLensApp:
         self._capture_clock_after_id: Any = None
         self._capture_start_after_id: Any = None
         self._worker_poll_after_id: Any = None
+        self._analysis_watchdog_after_id: Any = None
+        self._chart_redraw_after_id: Any = None
+        self._csv_import_running = False
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
         self._capture_focus_warning: str | None = None
@@ -680,6 +686,8 @@ class PerfLensApp:
         self._history_etl_cancel_event: threading.Event | None = None
         self._history_catalog: SQLiteCatalog | None = None
         self._history_catalog_ready = False
+        self._history_skipped_count = 0
+        self._history_store: FilesystemArtifactStore | None = None
         self._history_selected_run_id: str | None = None
         self._history_selected_run_ids: tuple[str, ...] = ()
         self._history_request_token = 0
@@ -1492,6 +1500,14 @@ class PerfLensApp:
             state="disabled",
         )
         self._save_report_button.pack(side="left", padx=(0, 8))
+        self._save_as_run_button = self._ttk.Button(
+            output_actions,
+            text="計測として保存",
+            command=self._save_csv_as_run,
+            style="Secondary.TButton",
+            state="disabled",
+        )
+        self._save_as_run_button.pack(side="left", padx=(0, 8))
         self._copy_prompt_button = self._ttk.Button(
             output_actions,
             text="AI分析文をコピー",
@@ -1632,14 +1648,37 @@ class PerfLensApp:
     def _refresh(self) -> None:
         if self._provider is None or self._handle is not None or self._state != "selecting":
             return
+        self._process_request_token += 1
+        token = self._process_request_token
+        if self._filter_after_id is not None:
+            try:
+                self.root.after_cancel(self._filter_after_id)
+            except self._tk.TclError:
+                pass
+            self._filter_after_id = None
+        self._refresh_button.configure(state="disabled")
+        self._candidate_count.configure(text="候補を確認中…")
+        include_low = bool(self._include_low_confidence_var.get())
+        worker = threading.Thread(
+            target=self._list_candidates_worker,
+            args=(token, include_low),
+            name="PerfLensProcessList",
+            daemon=True,
+        )
+        worker.start()
+
+    def _list_candidates_worker(self, token: int, include_low: bool) -> None:
         try:
-            candidates = self._provider.list_candidates(
-                include_low_confidence=bool(self._include_low_confidence_var.get())
-            )
-        except ProcessDiscoveryError as exc:
-            self._set_status(str(exc))
-            self._show_selection_error(str(exc))
+            candidates = self._provider.list_candidates(include_low_confidence=include_low) if self._provider else ()
+        except Exception as exc:
+            self._worker_events.put(("candidates_failed", (token, exc)))
+        else:
+            self._worker_events.put(("candidates_succeeded", (token, candidates)))
+
+    def _finish_candidates(self, token: int, candidates: tuple[ProcessCandidate, ...]) -> None:
+        if token != self._process_request_token or self._state != "selecting":
             return
+        self._refresh_button.configure(state="normal")
         self._all_candidates = tuple(
             candidate
             for candidate in candidates
@@ -1650,8 +1689,7 @@ class PerfLensApp:
             and candidate.score >= 0
         )
         self._apply_candidate_filter()
-        candidates = self._all_candidates
-        if not candidates:
+        if not self._all_candidates:
             self._show_selection_error(
                 "候補が見つかりません。ゲームを起動してから「候補を更新」を押してください。"
             )
@@ -1662,15 +1700,29 @@ class PerfLensApp:
                 foreground=_COLORS["muted"],
             )
             self._start_button.configure(state="disabled")
-        self._set_status(f"候補を更新しました  ·  {len(candidates)}件")
+        self._set_status(f"候補を更新しました  ·  {len(self._all_candidates)}件")
+
+    def _finish_candidates_failed(self, token: int, error: BaseException) -> None:
+        if token != self._process_request_token:
+            return
+        self._refresh_button.configure(state="normal")
+        self._set_status("プロセス一覧を取得できませんでした")
+        self._show_selection_error(str(error))
 
     def _on_candidate_filter_changed(self, *_args: Any) -> None:
-        if self._state == "selecting":
-            self._apply_candidate_filter()
+        if self._state != "selecting":
+            return
+        if self._filter_after_id is not None:
+            try:
+                self.root.after_cancel(self._filter_after_id)
+            except self._tk.TclError:
+                pass
+        self._filter_after_id = self.root.after(150, self._apply_candidate_filter)
 
     def _apply_candidate_filter(self) -> None:
         """Render the cached process list without re-enumerating Windows."""
 
+        self._filter_after_id = None
         query = self._candidate_filter_var.get().strip().casefold()
         candidates = tuple(
             candidate
@@ -1727,6 +1779,8 @@ class PerfLensApp:
         self._start_button.configure(state="normal")
 
     def _start(self) -> None:
+        if self._state != "selecting" or self._handle is not None:
+            return
         selection = self._tree.selection()
         candidate = self._candidates.get(selection[0]) if selection else None
         if candidate is None:
@@ -1847,15 +1901,20 @@ class PerfLensApp:
             self._finish_failed(exc)
             return
 
-        self._capture_started_monotonic = monotonic()
-        self._capture_state.configure(text="計測中")
-        self._capture_message.configure(
-            text="ゲームの操作を続け、再現したい場面を十分に記録してください。"
-        )
-        self._stop_button.configure(state="normal")
-        self._set_state("capturing")
-        self._set_status(f"計測中  ·  {candidate.identity.name}")
-        self._schedule_capture_clock()
+        try:
+            self._capture_started_monotonic = monotonic()
+            self._capture_state.configure(text="計測中")
+            self._capture_message.configure(
+                text="ゲームの操作を続け、再現したい場面を十分に記録してください。"
+            )
+            self._stop_button.configure(state="normal")
+            self._set_state("capturing")
+            self._set_status(f"計測中  ·  {candidate.identity.name}")
+            self._schedule_capture_clock()
+        except Exception as exc:
+            # The collector is already running. Route through the failure path
+            # so it is stopped instead of leaving an orphaned PresentMon.
+            self._finish_failed(exc)
 
     def _schedule_capture_clock(self) -> None:
         if self._state != "capturing" or self._capture_started_monotonic is None:
@@ -1881,6 +1940,7 @@ class PerfLensApp:
         )
         self._set_state("analyzing")
         self._set_status("PresentMonを停止し、CSVを解析しています…")
+        self._schedule_analysis_watchdog()
         worker = threading.Thread(
             target=self._finish_capture,
             args=(orchestrator, handle),
@@ -1892,7 +1952,7 @@ class PerfLensApp:
     def _finish_capture(self, orchestrator: SessionOrchestrator, handle: SessionHandle) -> None:
         try:
             result = orchestrator.stop(handle)
-        except Exception as exc:
+        except BaseException as exc:
             self._worker_events.put(("failed", exc))
         else:
             self._worker_events.put(("succeeded", result))
@@ -1984,10 +2044,23 @@ class PerfLensApp:
             self._finish_presentation(value)
         elif event == "presentation_failed" and isinstance(value, BaseException):
             self._finish_failed(value)
+        elif event == "candidates_succeeded" and isinstance(value, tuple) and len(value) == 2:
+            token, candidates = value
+            if isinstance(token, int) and isinstance(candidates, tuple):
+                self._finish_candidates(token, candidates)
+        elif event == "candidates_failed" and isinstance(value, tuple) and len(value) == 2:
+            token, error = value
+            if isinstance(token, int) and isinstance(error, BaseException):
+                self._finish_candidates_failed(token, error)
+        elif event == "csv_import_succeeded" and isinstance(value, RunManifest):
+            self._finish_csv_import(value)
+        elif event == "csv_import_failed" and isinstance(value, BaseException):
+            self._finish_csv_import_failed(value)
         else:
             self._finish_failed(RuntimeError("GUI worker returned an invalid result"))
 
     def _finish_succeeded(self, result: SessionResult) -> None:
+        self._cancel_analysis_watchdog()
         self._restore_window()
         self._last_result = result
         self._register_history_manifest(result.platform_manifest)
@@ -2094,6 +2167,7 @@ class PerfLensApp:
                 state="normal" if session_result.platform_reanalysis is not None else "disabled"
             )
             self._open_folder_button.configure(state="normal")
+            self._save_as_run_button.configure(state="disabled", text="計測として保存")
         else:
             source = presentation.path.name if presentation.path is not None else "サンプル"
             self._result_output_base_text = (
@@ -2104,6 +2178,16 @@ class PerfLensApp:
             self._save_ai_prompt_button.configure(state="disabled")
             self._save_summary_button.configure(state="disabled")
             self._open_folder_button.configure(state="disabled")
+            self._save_as_run_button.configure(
+                state=(
+                    "normal"
+                    if presentation.kind == "csv"
+                    and presentation.path is not None
+                    and presentation.path.is_file()
+                    else "disabled"
+                ),
+                text="計測として保存",
+            )
         self._result_output.configure(text=self._result_output_base_text)
         self._save_report_button.configure(state="normal")
         try:
@@ -2113,6 +2197,17 @@ class PerfLensApp:
             pass
 
     def _redraw_last_chart(self, _event: Any = None) -> None:
+        if self._last_presentation is None:
+            return
+        if self._chart_redraw_after_id is not None:
+            try:
+                self.root.after_cancel(self._chart_redraw_after_id)
+            except self._tk.TclError:
+                pass
+        self._chart_redraw_after_id = self.root.after(80, self._draw_last_chart_now)
+
+    def _draw_last_chart_now(self) -> None:
+        self._chart_redraw_after_id = None
         presentation = self._last_presentation
         if presentation is None:
             return
@@ -2298,15 +2393,42 @@ class PerfLensApp:
             else f"{view.total_samples:,} samples"
         )
 
+    def _abandon_capture(self, *, stop: bool) -> None:
+        """Release the live handle, stopping an owned collector in the background."""
+
+        orchestrator = self._orchestrator
+        handle = self._handle
+        self._handle = None
+        self._orchestrator = None
+        if not stop or orchestrator is None or handle is None:
+            return
+        worker = threading.Thread(
+            target=self._stop_abandoned_capture,
+            args=(orchestrator, handle),
+            name="PerfLensAbandonCapture",
+            daemon=True,
+        )
+        worker.start()
+
+    @staticmethod
+    def _stop_abandoned_capture(orchestrator: SessionOrchestrator, handle: SessionHandle) -> None:
+        try:
+            orchestrator.stop(handle)
+        except Exception:
+            # The UI has already returned to the selection page; a stop error
+            # must not crash the daemon thread or hide the original failure.
+            pass
+
     def _finish_failed(self, error: BaseException) -> None:
+        self._cancel_analysis_watchdog()
+        needs_stop = self._state in {"preparing", "capturing"}
         self._stop_hotkey.stop()
         self._cancel_capture_timers()
         self._restore_window()
         self._set_state("selecting")
         self._set_status("計測または解析に失敗しました")
         self._show_selection_error(str(error))
-        self._handle = None
-        self._orchestrator = None
+        self._abandon_capture(stop=needs_stop)
         self._capture_pid = None
         self._pending_candidate = None
         self._capture_focus_warning = None
@@ -2322,6 +2444,8 @@ class PerfLensApp:
             self._save_report_button.configure(state="disabled")
         if self._open_folder_button is not None:
             self._open_folder_button.configure(state="disabled")
+        if self._save_as_run_button is not None:
+            self._save_as_run_button.configure(state="disabled", text="計測として保存")
 
     def _new_capture(self) -> None:
         self._last_result = None
@@ -2336,6 +2460,8 @@ class PerfLensApp:
             self._save_report_button.configure(state="disabled")
         if self._open_folder_button is not None:
             self._open_folder_button.configure(state="disabled")
+        if self._save_as_run_button is not None:
+            self._save_as_run_button.configure(state="disabled", text="計測として保存")
         self._show_selection_error("")
         self._set_state("selecting")
         self._set_status("次の計測対象を選択してください")
@@ -2680,6 +2806,12 @@ class PerfLensApp:
             self._history_ai_prompt_save_button.configure(state="disabled")
         if self._history_compare_button is not None:
             self._history_compare_button.configure(state="disabled")
+        if self._history_status is not None:
+            self._history_status.configure(text="履歴を読み込み中…")
+            try:
+                self.root.update_idletasks()
+            except self._tk.TclError:
+                pass
         try:
             manifests = self._load_history_manifests()
             items = build_session_browser(manifests)
@@ -2699,39 +2831,48 @@ class PerfLensApp:
         self._history_all_items = items
         self._apply_history_filters()
 
+    def _platform_store(self) -> FilesystemArtifactStore:
+        if self._history_store is None:
+            self._history_store = FilesystemArtifactStore(default_platform_root())
+        return self._history_store
+
     def _load_history_manifests(self) -> tuple[RunManifest, ...]:
         """Load history from the metadata catalog, rebuilding it from manifests when needed."""
 
         platform_root = default_platform_root()
-        store = FilesystemArtifactStore(platform_root)
-        if self._history_catalog is None:
+        store = self._platform_store()
+        catalog = self._history_catalog
+        if catalog is None:
             try:
-                self._history_catalog = SQLiteCatalog(platform_root / "catalog.sqlite")
+                catalog = SQLiteCatalog(platform_root / "catalog.sqlite")
+                self._history_catalog = catalog
             except CatalogError:
                 self._history_catalog = None
-                return store.list_manifests()
-
-        catalog = self._history_catalog
-        if not self._history_catalog_ready:
-            manifests = store.list_manifests()
-            try:
-                catalog.rebuild(manifests)
-            except CatalogError:
-                self._history_catalog_ready = False
+                manifests, skipped = store.list_manifests_lenient(limit=10000)
+                self._history_skipped_count = skipped
                 return manifests
-            self._history_catalog_ready = True
-            return manifests
+
         try:
-            return catalog.list_manifests()
+            manifests = catalog.list_manifests(limit=10000)
+            catalog_count = catalog.count_runs()
         except CatalogError:
-            manifests = store.list_manifests()
-            try:
-                catalog.rebuild(manifests)
-            except CatalogError:
-                self._history_catalog_ready = False
-            else:
-                self._history_catalog_ready = True
+            manifests = ()
+            catalog_count = -1
+        disk_count = store.count_run_directories()
+        if manifests and catalog_count == disk_count:
+            self._history_catalog_ready = True
+            self._history_skipped_count = 0
             return manifests
+
+        manifests, skipped = store.list_manifests_lenient(limit=10000)
+        self._history_skipped_count = skipped
+        try:
+            catalog.rebuild(manifests)
+        except CatalogError:
+            self._history_catalog_ready = False
+        else:
+            self._history_catalog_ready = True
+        return manifests
 
     def _register_history_manifest(self, manifest: RunManifest | None) -> None:
         """Keep an initialized history catalog current after a successful capture."""
@@ -2815,6 +2956,7 @@ class PerfLensApp:
             text=(
                 f"表示 {len(filtered)} / {len(self._history_all_items)}件  ·  "
                 "manifestのみ読み込み"
+                + (f"  ·  読込不可 {self._history_skipped_count}件" if self._history_skipped_count else "")
             )
         )
         self._history_detail.configure(text="一覧から計測を選ぶと、Runの保存状態を表示します。")
@@ -2863,6 +3005,12 @@ class PerfLensApp:
         selected = tuple(
             item for item in (self._history_items.get(run_id) for run_id in selection) if item is not None
         )
+        new_ids = tuple(item.run_id for item in selected)
+        if (
+            new_ids == self._history_selected_run_ids
+            and (self._history_loading_run_id is not None or self._history_loading_run_ids)
+        ):
+            return
         self._history_loading_run_id = None
         self._history_loading_run_ids = None
         self._history_reanalysis = None
@@ -2933,6 +3081,9 @@ class PerfLensApp:
         item = self._history_items.get(selection[0]) if len(selection) == 1 else None
         if item is None or not item.has_raw_capture:
             return
+        if self._history_loading_run_id is not None or self._history_loading_run_ids:
+            self._history_status.configure(text="前の再解析が終わるまでお待ちください")
+            return
         self._cancel_history_etl_request()
         self._history_request_token += 1
         self._history_reanalysis = None
@@ -2979,6 +3130,9 @@ class PerfLensApp:
             item for item in (self._history_items.get(run_id) for run_id in selection) if item is not None
         )
         if len(selected) != 2 or not all(item.has_raw_capture for item in selected):
+            return
+        if self._history_loading_run_id is not None or self._history_loading_run_ids:
+            self._history_status.configure(text="前の再解析が終わるまでお待ちください")
             return
         run_ids = self._comparison_run_ids(selected)
         self._history_selected_run_ids = run_ids
@@ -3027,7 +3181,7 @@ class PerfLensApp:
         try:
             from .visualization import build_frame_time_view
 
-            store = FilesystemArtifactStore(default_platform_root())
+            store = self._platform_store()
             result = ReanalysisService(store).analyze(run_id)
             view = build_frame_time_view(result.manifest, result.dataset, result.report)
             try:
@@ -3044,7 +3198,7 @@ class PerfLensApp:
 
     def _load_history_comparison(self, run_ids: tuple[str, str], request_token: int) -> None:
         try:
-            store = FilesystemArtifactStore(default_platform_root())
+            store = self._platform_store()
             service = ReanalysisService(store)
             inputs: list[ComparisonInput] = []
             for run_id in run_ids:
@@ -3544,6 +3698,7 @@ class PerfLensApp:
         self._stop_button.configure(state="disabled")
         self._set_state("analyzing")
         self._set_status(f"CSVを解析しています  ·  {path.name}")
+        self._schedule_analysis_watchdog()
         worker = threading.Thread(
             target=self._analyze_csv_worker,
             args=(path,),
@@ -3555,12 +3710,13 @@ class PerfLensApp:
     def _analyze_csv_worker(self, path: Path) -> None:
         try:
             presentation = analyze_capture_file(path)
-        except Exception as exc:
+        except BaseException as exc:
             self._worker_events.put(("presentation_failed", exc))
         else:
             self._worker_events.put(("presentation_succeeded", presentation))
 
     def _finish_presentation(self, presentation: AnalysisPresentation) -> None:
+        self._cancel_analysis_watchdog()
         self._restore_window()
         if self._help_window is not None:
             self._close_help_window()
@@ -3585,6 +3741,54 @@ class PerfLensApp:
             self._messagebox.showerror("サンプルを表示できません", str(exc))
             return
         self._finish_presentation(presentation)
+
+    def _save_csv_as_run(self) -> None:
+        presentation = self._last_presentation
+        if (
+            presentation is None
+            or presentation.kind != "csv"
+            or presentation.path is None
+            or self._csv_import_running
+        ):
+            return
+        self._csv_import_running = True
+        self._save_as_run_button.configure(state="disabled", text="保存しています…")
+        self._set_status("CSVを保存済みの計測へ追加しています…")
+        worker = threading.Thread(
+            target=self._import_csv_worker,
+            args=(presentation.path,),
+            name="PerfLensCsvImport",
+            daemon=True,
+        )
+        worker.start()
+
+    def _import_csv_worker(self, path: Path) -> None:
+        try:
+            manifest = import_csv_run(self._platform_store(), path)
+        except BaseException as exc:
+            self._worker_events.put(("csv_import_failed", exc))
+        else:
+            self._worker_events.put(("csv_import_succeeded", manifest))
+
+    def _finish_csv_import(self, manifest: RunManifest) -> None:
+        self._csv_import_running = False
+        self._save_as_run_button.configure(state="disabled", text="保存済み")
+        self._history_catalog_ready = False
+        self._set_status("保存済みの計測に追加しました")
+        if self._history_window is not None:
+            self._refresh_history_browser()
+        self._result_output.configure(
+            text=(
+                f"{self._result_output_base_text}\n"
+                f"保存済みRun: {manifest.run.run_id}"
+            )
+        )
+
+    def _finish_csv_import_failed(self, error: BaseException) -> None:
+        self._csv_import_running = False
+        self._save_as_run_button.configure(state="normal", text="計測として保存")
+        self._set_status("CSVを保存済みの計測へ追加できませんでした")
+        self._messagebox.showerror("保存できません", str(error))
 
     def _save_report_markdown(self) -> None:
         presentation = self._last_presentation
@@ -3786,6 +3990,26 @@ class PerfLensApp:
                 setattr(self, attribute, None)
         self._capture_started_monotonic = None
 
+    def _schedule_analysis_watchdog(self) -> None:
+        self._cancel_analysis_watchdog()
+        self._analysis_watchdog_after_id = self.root.after(15000, self._on_analysis_slow)
+
+    def _cancel_analysis_watchdog(self) -> None:
+        after_id = self._analysis_watchdog_after_id
+        if after_id is None:
+            return
+        try:
+            self.root.after_cancel(after_id)
+        except self._tk.TclError:
+            pass
+        self._analysis_watchdog_after_id = None
+
+    def _on_analysis_slow(self) -> None:
+        self._analysis_watchdog_after_id = None
+        if self._state != "analyzing":
+            return
+        self._set_status("解析に時間がかかっています。大きなCSVの場合は完了までお待ちください")
+
     def _cancel_preparing_capture(self) -> None:
         """Cancel the hidden pre-capture phase without creating a session."""
 
@@ -3793,11 +4017,10 @@ class PerfLensApp:
             return
         self._stop_hotkey.stop()
         self._cancel_capture_timers()
+        self._abandon_capture(stop=True)
         self._pending_candidate = None
         self._capture_pid = None
         self._capture_focus_warning = None
-        self._orchestrator = None
-        self._handle = None
         self._restore_window()
         self._set_state("selecting")
         self._set_status("計測準備をキャンセルしました")
@@ -3824,11 +4047,18 @@ class PerfLensApp:
             self._selection_message.configure(text=message)
 
     def _close(self) -> None:
-        if self._handle is not None:
-            self._messagebox.showinfo("PerfLens", "計測を終了してから閉じてください")
+        if self._state == "capturing":
+            self._messagebox.showinfo("PerfLens", "計測中です。先に計測を終了してください")
+            return
+        if self._state == "analyzing":
+            self._messagebox.showinfo("PerfLens", "解析中です。完了までお待ちください")
             return
         if self._state == "preparing":
             self._cancel_preparing_capture()
+        elif self._handle is not None:
+            # Inconsistent state from an earlier UI error: stop the collector
+            # rather than silently leaving it running.
+            self._abandon_capture(stop=True)
         self._stop_hotkey.stop()
         if self._history_window is not None:
             self._close_history_browser()

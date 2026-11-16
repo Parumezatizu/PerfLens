@@ -7,6 +7,7 @@ import json
 import os
 import re
 import tempfile
+import threading
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -17,6 +18,22 @@ from .domain import Artifact, Environment, Machine, Run
 
 class ArtifactStoreError(RuntimeError):
     """Raised when a manifest, reference, or artifact operation is invalid."""
+
+
+_MANIFEST_LOCKS: dict[tuple[str, str], threading.RLock] = {}
+_MANIFEST_LOCKS_GUARD = threading.Lock()
+
+
+def _manifest_lock(root: Path, run_id: str) -> threading.RLock:
+    """Serialize read-modify-write operations for one Run manifest."""
+
+    key = (str(root), run_id)
+    with _MANIFEST_LOCKS_GUARD:
+        lock = _MANIFEST_LOCKS.get(key)
+        if lock is None:
+            lock = threading.RLock()
+            _MANIFEST_LOCKS[key] = lock
+        return lock
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,6 +130,9 @@ class FilesystemArtifactStore:
             raise ArtifactStoreError(f"ArtifactStoreの保存先を準備できません: {root_directory!s}") from exc
         if self.root.is_symlink() or self._runs_root.is_symlink() or not self._runs_root.is_dir():
             raise ArtifactStoreError("ArtifactStoreの保存先が安全なディレクトリではありません")
+        # Hash verification is expensive on large Raw CSVs. Reuse it for the
+        # same path/size/mtime within one store instance.
+        self._verified_files: dict[tuple[str, int, int], str] = {}
 
     def _run_dir(self, run_id: str) -> Path:
         if not isinstance(run_id, str) or not run_id:
@@ -234,6 +254,21 @@ class FilesystemArtifactStore:
         environment: Environment | None = None,
         machine: Machine | None = None,
     ) -> RunManifest:
+        if not isinstance(run, Run):
+            raise ArtifactStoreError("Runの型が不正です")
+        with _manifest_lock(self.root, run.run_id):
+            return self._register_run_unlocked(
+                run, artifacts, environment=environment, machine=machine
+            )
+
+    def _register_run_unlocked(
+        self,
+        run: Run,
+        artifacts: tuple[Artifact, ...] = (),
+        *,
+        environment: Environment | None = None,
+        machine: Machine | None = None,
+    ) -> RunManifest:
         if not isinstance(run, Run) or not isinstance(artifacts, tuple):
             raise ArtifactStoreError("Runとartifactsの型が不正です")
         if not all(isinstance(item, Artifact) for item in artifacts):
@@ -309,36 +344,78 @@ class FilesystemArtifactStore:
         return self._read(run_id)
 
     def list_manifests(self, limit: int = 1000) -> tuple[RunManifest, ...]:
+        manifests, _skipped = self._scan_manifests(limit, strict=True)
+        return manifests
+
+    def list_manifests_lenient(self, limit: int = 1000) -> tuple[tuple[RunManifest, ...], int]:
+        """Return valid manifests and the number of skipped unsafe/corrupt entries.
+
+        The history browser uses this so one truncated or symlinked Run cannot
+        hide every other measurement.
+        """
+
+        return self._scan_manifests(limit, strict=False)
+
+    def count_run_directories(self) -> int:
+        """Count canonical Run directories without parsing their manifests."""
+
+        try:
+            entries = tuple(self._runs_root.iterdir())
+        except OSError as exc:
+            raise ArtifactStoreError("Run一覧を読み込めません") from exc
+        return sum(
+            1
+            for directory in entries
+            if not directory.is_symlink()
+            and directory.is_dir()
+            and re.fullmatch(r"[0-9a-f]{64}", directory.name) is not None
+        )
+
+    def _scan_manifests(
+        self, limit: int, *, strict: bool
+    ) -> tuple[tuple[RunManifest, ...], int]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
             raise ArtifactStoreError("manifest一覧のlimitが不正です")
         manifests: list[RunManifest] = []
+        skipped = 0
         try:
             entries = sorted(self._runs_root.iterdir(), key=lambda item: item.name)
         except OSError as exc:
             raise ArtifactStoreError("Run一覧を読み込めません") from exc
         for directory in entries:
-            if directory.is_symlink():
-                raise ArtifactStoreError("Runの保存先にsymlinkが含まれています")
-            if not directory.is_dir() or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None:
+            try:
+                if directory.is_symlink():
+                    raise ArtifactStoreError("Runの保存先にsymlinkが含まれています")
+                if not directory.is_dir() or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None:
+                    continue
+                manifest_path = directory / "run.manifest.json"
+                if not manifest_path.exists() and not manifest_path.is_symlink():
+                    continue
+                if manifest_path.is_symlink():
+                    raise ArtifactStoreError("manifest pathがsymlinkです")
+                manifest = self._read_path(manifest_path)
+                expected_directory = hashlib.sha256(manifest.run.run_id.encode("utf-8")).hexdigest()
+                if expected_directory != directory.name:
+                    raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
+            except (ArtifactStoreError, OSError, ValueError):
+                if strict:
+                    raise
+                skipped += 1
                 continue
-            manifest_path = directory / "run.manifest.json"
-            if not manifest_path.exists() and not manifest_path.is_symlink():
-                continue
-            if manifest_path.is_symlink():
-                raise ArtifactStoreError("manifest pathがsymlinkです")
-            manifest = self._read_path(manifest_path)
-            expected_directory = hashlib.sha256(manifest.run.run_id.encode("utf-8")).hexdigest()
-            if expected_directory != directory.name:
-                raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
             manifests.append(manifest)
-        return tuple(sorted(manifests, key=lambda item: (
+        ordered = tuple(sorted(manifests, key=lambda item: (
             -(item.run.started_at.timestamp() if item.run.started_at is not None else float("-inf")),
             item.run.run_id,
         ))[:limit])
+        return ordered, skipped
 
     def put(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         if not isinstance(artifact, Artifact) or not hasattr(source, "read"):
             raise ArtifactStoreError("artifactまたはsourceの型が不正です")
+        with _manifest_lock(self.root, artifact.run_id):
+            return self._put_unlocked(artifact, source)
+
+    def _put_unlocked(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         try:
             manifest = self._read(artifact.run_id)
         except ArtifactStoreError as exc:
@@ -413,6 +490,12 @@ class FilesystemArtifactStore:
                     pass
 
     def remove_derived_artifact(self, artifact: Artifact) -> None:
+        if not isinstance(artifact, Artifact):
+            raise ArtifactStoreError("artifactの型が不正です")
+        with _manifest_lock(self.root, artifact.run_id):
+            return self._remove_derived_artifact_unlocked(artifact)
+
+    def _remove_derived_artifact_unlocked(self, artifact: Artifact) -> None:
         """Remove one newly-created derived artifact during a failed batch.
 
         Raw artifacts are intentionally outside this narrow rollback operation.
@@ -468,7 +551,11 @@ class FilesystemArtifactStore:
             resolved = path.resolve(strict=True)
             if resolved.parent != path.parent.resolve() or path.is_symlink() or not path.is_file():
                 raise ArtifactStoreError("artifact pathが安全ではありません")
-            _verify_artifact_file(resolved, registered)
+            stat = resolved.stat()
+            cache_key = (str(resolved), stat.st_size, stat.st_mtime_ns)
+            if self._verified_files.get(cache_key) != registered.sha256:
+                _verify_artifact_file(resolved, registered)
+                self._verified_files[cache_key] = registered.sha256 or ""
             stream = resolved.open("rb")
             return stream
         except ArtifactStoreError:

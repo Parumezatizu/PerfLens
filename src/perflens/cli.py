@@ -18,6 +18,7 @@ from .automation import (
 from .artifact_store import FilesystemArtifactStore
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
+from .csv_import import CsvImportError, import_csv_run
 from .presentation import (
     AnalysisPresentation,
     PresentationError,
@@ -99,17 +100,27 @@ def build_parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument("--json", type=Path, default=None, help="結果JSONの保存先")
     analyze.add_argument("--markdown", type=Path, default=None, help="結果レポートの保存先")
+    analyze.add_argument(
+        "--save-run",
+        action="store_true",
+        help="CSVをRaw Runとして保存し、履歴・比較で開けるようにします",
+    )
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError, ValueError):
+            pass
     args = build_parser().parse_args(argv)
     try:
         if args.command == "export":
             return _export(args.run_id, args.output, args.platform_root, args.rules)
         if args.command == "analyze":
-            return _analyze(args.csv, args.demo, args.json, args.markdown)
+            return _analyze(args.csv, args.demo, args.json, args.markdown, args.save_run)
         if args.command == "gui":
             from .gui import run_gui
 
@@ -130,6 +141,7 @@ def main(argv: list[str] | None = None) -> int:
     except (
         AutomationError,
         BundleError,
+        CsvImportError,
         PresentationError,
         ProcessDiscoveryError,
         CaptureError,
@@ -146,16 +158,25 @@ def _analyze(
     demo: bool,
     json_path: Path | None,
     markdown_path: Path | None,
+    save_run: bool = False,
 ) -> int:
     if demo:
         if csv_path is not None:
             raise AutomationError("CSV指定と--demoは併用できません")
+        if save_run:
+            raise AutomationError("--save-runはCSV指定時だけ使用できます")
         presentation = build_demo_presentation()
     else:
         if csv_path is None:
             raise AutomationError("解析するCSVを指定するか、--demoを使ってください")
         presentation = analyze_capture_file(csv_path)
     _print_presentation(presentation)
+    if save_run and csv_path is not None:
+        manifest = import_csv_run(
+            FilesystemArtifactStore(default_platform_root()),
+            csv_path,
+        )
+        print(f"\n保存済みRun: {manifest.run.run_id}")
     protected = (default_platform_root(), default_session_root())
     if json_path is not None:
         destination = write_json_export(json_path, presentation.to_dict(), protected_roots=protected)

@@ -734,10 +734,12 @@ def _cpu_context_is_covered(
     timeline: Sequence[Mapping[str, Any]],
     start_ns: int,
     stop_ns: int,
+    starts: Sequence[int] | None = None,
 ) -> bool:
     if not timeline or stop_ns <= start_ns:
         return False
-    starts = [int(row["timestamp_rel_ns"]) for row in timeline]
+    if starts is None:
+        starts = [int(row["timestamp_rel_ns"]) for row in timeline]
     index = bisect.bisect_right(starts, start_ns) - 1
     if index < 0:
         return False
@@ -2460,6 +2462,10 @@ def _compute_analysis_impl(
     # rejected DPC/ISR fragments as incomplete structured input quality.
     if invalid_dpc_intervals:
         status.incomplete_files.add("dpc_isr.jsonl.gz")
+    timeline_starts = (
+        [int(row["timestamp_rel_ns"]) for row in timeline]
+        if require_cpu_bin_context else None
+    )
     candidates = [
         candidate for candidate in candidates
         if candidate.start_ns >= analysis_start_ns and candidate.stop_ns <= analysis_stop_ns
@@ -2469,6 +2475,7 @@ def _compute_analysis_impl(
                 timeline,
                 candidate.start_ns - CORRELATION_NS,
                 candidate.stop_ns + CORRELATION_NS,
+                timeline_starts,
             )
         )
     ]

@@ -53,6 +53,8 @@ from .wpr_collector import (
 )
 
 
+_MAX_PERSISTED_STUTTER_CANDIDATES = 1000
+
 SessionState = Literal[
     "ready",
     "capturing",
@@ -295,7 +297,7 @@ class SessionOrchestrator:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
         self.collector = collector
-        self.csv_reader = csv_reader or CsvReader()
+        self.csv_reader = csv_reader or CsvReader(allow_truncated_final_row=True)
         self.analysis_pipeline = analysis_pipeline or AnalysisPipeline()
         self.bottleneck_analyzer = bottleneck_analyzer or BottleneckAnalyzer()
         self.ai_prompt_builder = ai_prompt_builder or AiAnalysisPromptBuilder()
@@ -591,8 +593,18 @@ class SessionOrchestrator:
                     "analysis_metadata": analysis.metadata,
                     "warnings": list(warnings),
                     "summary": asdict(analysis.summary),
-                    "stutter_candidates": [asdict(item) for item in analysis.stutter_candidates],
-                    "live_stutter_candidates": [asdict(item) for item in artifact.stutter_candidates],
+                    "stutter_candidates": [
+                        asdict(item) for item in analysis.stutter_candidates[:_MAX_PERSISTED_STUTTER_CANDIDATES]
+                    ],
+                    "stutter_candidates_omitted": max(
+                        0, len(analysis.stutter_candidates) - _MAX_PERSISTED_STUTTER_CANDIDATES
+                    ),
+                    "live_stutter_candidates": [
+                        asdict(item) for item in artifact.stutter_candidates[:_MAX_PERSISTED_STUTTER_CANDIDATES]
+                    ],
+                    "live_stutter_candidates_omitted": max(
+                        0, len(artifact.stutter_candidates) - _MAX_PERSISTED_STUTTER_CANDIDATES
+                    ),
                     "live_capture_quality": asdict(artifact.live_quality) if artifact.live_quality else None,
                     "clock_sync_path": handle.paths.clock_sync_path.name,
                     "stutter_candidates_path": handle.paths.stutter_candidates_path.name,

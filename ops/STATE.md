@@ -4,11 +4,76 @@ Updated: 2026-11-16
 
 ## Current objective
 
-Make PerfLens usable for first-time users on Windows and Linux: a clear
-three-step GUI, in-app Japanese help, a user manual, CSV-only analysis for
-Linux, and fixes for audit findings that affected completed runs or history.
+Audit and harden PerfLens for efficient long-capture analysis and release
+readiness on Windows and Linux: remove measured pipeline hot spots, protect
+concurrent Run writes, make history robust, and make CSV-only Linux history a
+first-class path.
 
-## Latest checkpoint (2026-11-16)
+## Latest checkpoint (2026-11-16 efficiency audit)
+
+The user asked for a full-project audit while away, with emphasis on
+inefficiency. Three independent read-only reviews covered core performance,
+GUI/history, and packaging/docs. Measured fixes on a synthetic 200k-row
+PresentMon CSV (10 MB):
+
+- AI prompt generation: 1.50 s -> 0.25 s by streaming statistics and keeping
+  only the bounded slow-frame heap (1M-row projection: ~8.3 s -> ~1.3 s).
+- Analysis: 0.44 s -> 0.09 s by validating one boundary sample instead of every
+  frame; diagnostics dropped its duplicate full validation pass.
+- Derived normalized persistence: peak RSS 532 MB -> 210 MB by streaming the
+  normalized JSON to a temp file instead of materializing a sample tuple,
+  JSON string, and bytes copy. The normalized artifact is still 65 MB for this
+  input; its size remains a known limit.
+- Diagnostics: `_duration_ratios` uses running sums instead of three float
+  lists; ETL CPU-context coverage precomputes sorted starts once.
+- Analysis JSON now bounds persisted stutter candidates to 1,000 with omitted
+  counts; history chart downsampling no longer builds every point before
+  discarding 99.9%.
+- `CsvReader(allow_truncated_final_row=True)` is used by live sessions,
+  normalization, and CSV analysis so a PresentMon stop that leaves a partial
+  final line keeps the valid prefix instead of failing the whole capture. The
+  strict default remains for direct CSV API callers.
+
+Reliability and GUI:
+
+- Added per-Run manifest locks. An 8-thread `put()` regression now keeps all
+  eight artifacts registered (previously one survived).
+- Added a per-store artifact hash cache keyed by path/size/mtime; the GUI reuses
+  one platform store for history.
+- History load tries the SQLite catalog first, compares catalog/disk counts,
+  uses `started_at` ordering, and skips corrupt/symlink manifests while showing
+  a skipped count. This fixes the full rebuild on every start and the
+  one-bad-manifest-hides-all failure.
+- GUI process enumeration and filter application moved off the Tk thread
+  (debounced search); worker polling reschedules in `finally`; an owned
+  collector is stopped in the background if a post-start UI error occurs;
+  analysis has a 15-second slow warning; chart resize redraws are debounced.
+- CSV analysis now has "計測として保存" and `perflens analyze --save-run`,
+  registering the CSV as a Raw Run so Linux history/comparison has a real data
+  source. Verified end-to-end under Xvfb: CSV -> results -> saved Run -> history.
+
+Release/docs:
+
+- Added `.github/workflows/ci.yml` (Linux and Windows pytest/validation).
+- `requirements-build.txt` now includes pytest, so the documented Windows
+  build command works on a fresh venv.
+- Version consistency is validated across `pyproject.toml`, the Inno Setup
+  script, and `build_windows.ps1`.
+- README now distinguishes the bundled WPR/ETL capture from the opt-in
+  TraceProcessing classifier, documents CLI as source-only, and documents the
+  `platform/` Run store. Quality gates include Windows commands.
+- Licensing/distribution decisions that require the user (project LICENSE,
+  Linux release channel, TraceProcessing redistribution) are recorded in
+  `ops/ESCALATION.md`; no license was invented.
+
+Validation: 659 passed / 2 skipped; `compileall` for `src` and `tools`;
+`packaging/validate_windows_package.py`; and `git diff --check` passed.
+Remaining: no Windows live-capture/installer run in this cycle; normalized JSON
+size remains open; full history paging
+(Issue #11), SBOM generation, project license, and a Linux binary distribution
+remain release tasks.
+
+## Previous checkpoint (2026-11-16 usability overhaul)
 
 The user asked for a usability-focused overhaul, a manual, a project audit, and
 a commit/push, and explicitly allowed large changes. Work started from clean

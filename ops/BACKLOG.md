@@ -9,6 +9,14 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `AUDIT-2026-11-16` **COMPLETE** — Efficiency and release-readiness audit.
+  Measured fixes: AI prompt 1.50 s -> 0.25 s and analysis 0.44 s -> 0.09 s on
+  200k rows; normalized persistence peak RSS 532 MB -> 210 MB; per-Run manifest
+  locks; catalog-first/lenient history; async process enumeration; CSV
+  save-as-Run for Linux history; CI workflow; version consistency; Windows
+  build requirements. Remaining human decisions are in `ops/ESCALATION.md`.
+  Tests: 659 passed / 2 skipped.
+
 - `UX-001` **COMPLETE** (2026-11-16) — Usability overhaul for Windows and
   Linux. Added a first-run guide, in-app Japanese help, CSV-only analysis,
   deterministic sample mode, scrollable results with plain-language

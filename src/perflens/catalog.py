@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
-from datetime import datetime
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable
 
@@ -145,8 +145,8 @@ class SQLiteCatalog:
             (
                 run.run_id,
                 run.state,
-                run.started_at.isoformat() if run.started_at else None,
-                run.ended_at.isoformat() if run.ended_at else None,
+                run.started_at.astimezone(timezone.utc).isoformat() if run.started_at else None,
+                run.ended_at.astimezone(timezone.utc).isoformat() if run.ended_at else None,
                 run.environment_id,
                 run.machine_id,
                 run.collector_id,
@@ -323,6 +323,15 @@ class SQLiteCatalog:
             return self._run_from_row(row) if row is not None else None
         except (sqlite3.Error, TypeError, ValueError, OverflowError) as exc:
             raise CatalogError("Runを読み取れません") from exc
+
+    def count_runs(self) -> int:
+        """Return the number of rows in the metadata catalog."""
+
+        try:
+            row = self._check().execute("SELECT COUNT(*) FROM runs").fetchone()
+        except sqlite3.Error as exc:
+            raise CatalogError("Run件数を読み取れません") from exc
+        return int(row[0]) if row is not None else 0
 
     def find_runs(self, state: str | None = None, application_name: str | None = None, limit: int = 100) -> tuple[Run, ...]:
         if not isinstance(limit, int) or isinstance(limit, bool) or not 0 < limit <= 1000:

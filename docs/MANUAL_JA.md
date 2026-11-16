@@ -157,6 +157,11 @@ CSV解析の結果は保存済みの計測には含まれません。必要な�
 「レポート保存」でMarkdownを保存してください。256 MiBを超えるCSVは、
 安全のため読み込みを拒否します。
 
+結果画面の「計測として保存」を押すと、CSVがRaw Runとして
+`platform/` に登録され、「保存済みの計測」から再解析・比較できます。
+Linuxではこの方法で履歴を蓄積します。CLIでは
+`perflens analyze capture.csv --save-run` が同じ操作です。
+
 ## 7. 保存済みの計測と比較
 
 「保存済みの計測」から、過去のRunを一覧できます。
@@ -186,7 +191,7 @@ PerfLensは外部AIへ自動送信しません。APIキーも不要です。AI�
 | OS | 保存先 |
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\PerfLens\sessions` と `%LOCALAPPDATA%\PerfLens\platform` |
-| Linux | `~/.local/share/PerfLens/sessions` と `~/.local/share/PerfLens/platform` |
+| Linux | `~/.local/share/PerfLens/sessions` と `~/.local/share/PerfLens/platform`（旧 `./sessions` / `./platform` があれば互換利用） |
 
 セッションには次のファイルが保存されます。
 
@@ -215,8 +220,9 @@ sessions/<session-id>/
 | 前回と比べたい | 同じ設定で再計測し、「保存済みの計測」から2件を比較する |
 | 画面が小さい | ウィンドウを広げる。結果画面はスクロールできる |
 
-起動時にエラーが出る場合は、ターミナルから `perflens gui` を実行すると
-詳しいエラーを確認できます。
+起動時にエラーが出る場合は、ソースから導入した環境でターミナルから `perflens gui` を
+実行すると詳しいエラーを確認できます。インストーラー版はコンソールコマンドを
+含みません。
 
 ## 11. 用語集
 

@@ -47,6 +47,7 @@ standard-library Python application:
 | Legacy compatibility import | `legacy_import.py` | read-only v0 SessionStore → new Run/Artifact manifest |
 | Capture integration | `session.py`, `cli.py`, `gui.py` | optional v0 completion → platform import/reanalysis bridge |
 | User-facing presentation | `presentation.py`, `gui.py`, `cli.py` | source-neutral result view model, CSV/demo analysis, Markdown reports |
+| CSV history import | `csv_import.py`, `gui.py`, `cli.py` | copy CSV into Raw Run; reanalysis remains the only analysis path |
 | ETW adapter | `etw_correlation.py`, optional `tools/wpr_etl/windows` TraceProcessing extractor | ETL normalization to UTC records; no TraceProcessing types in Analysis |
 | Status input | `status_reader.py` | bounded, safe status parsing |
 | AI handoff | `ai_export.py` | offline, bounded, redacted prompt |

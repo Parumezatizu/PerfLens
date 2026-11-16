@@ -28,7 +28,8 @@ def test_manual_uac_json_aggregation_with_windows_powershell_51() -> None:
             str(POWERSHELL_TEST),
         ],
         capture_output=True,
-        text=True,
+        encoding="utf-8",
+        errors="replace",
         timeout=60,
         check=False,
     )

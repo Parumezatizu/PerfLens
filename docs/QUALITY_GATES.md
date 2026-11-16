@@ -34,6 +34,15 @@ The `testpaths` setting in `pyproject.toml` includes both `tests/` and
 `tools/wpr_etl/tests/`. Keep the default full-suite command in routine quality
 gates so ETL analyzer and CLI regressions cannot be silently omitted.
 
+Windows equivalents:
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q
+.venv\Scripts\python.exe packaging\validate_windows_package.py
+.venv\Scripts\python.exe -m compileall -q src
+git diff --check
+```
+
 On Windows, also run the documented PyInstaller/Inno Setup build when the
 change touches packaging. A Linux pass never counts as a Windows smoke test.
 

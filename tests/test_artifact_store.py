@@ -229,3 +229,41 @@ def test_register_does_not_replace_a_corrupt_existing_manifest(tmp_path: Path) -
         store.register_run(run)
 
     assert manifest_path.read_text(encoding="utf-8") == "not-json"
+
+
+def test_concurrent_put_keeps_every_artifact_in_the_manifest(tmp_path: Path) -> None:
+    import threading
+
+    store = FilesystemArtifactStore(tmp_path / "store")
+    run = Run("run:concurrent", started_at=datetime(2026, 9, 8, tzinfo=timezone.utc))
+    store.register_run(run)
+    barrier = threading.Barrier(8)
+    errors: list[BaseException] = []
+
+    def worker(index: int) -> None:
+        artifact = Artifact(
+            f"capture:{index}",
+            run.run_id,
+            "raw_capture",
+            "test",
+            "placeholder",
+            "text/csv",
+        )
+        try:
+            barrier.wait()
+            store.put(artifact, BytesIO(f"payload-{index}".encode()))
+        except BaseException as exc:
+            errors.append(exc)
+
+    threads = [threading.Thread(target=worker, args=(index,)) for index in range(8)]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+
+    assert not errors
+    manifest = store.read_manifest(run.run_id)
+    assert len(manifest.artifacts) == 8
+    assert {artifact.artifact_id for artifact in manifest.artifacts} == {
+        f"capture:{index}" for index in range(8)
+    }

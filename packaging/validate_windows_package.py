@@ -14,6 +14,7 @@ import json
 import os
 import re
 import sys
+import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Any
@@ -57,6 +58,7 @@ def main(argv: list[str] | None = None) -> int:
         validate_source_tree(repo_root)
         validate_pyinstaller_spec(repo_root)
         validate_installer_script(repo_root)
+        validate_version_consistency(repo_root)
         if args.dist is not None:
             validate_distribution(args.dist.expanduser().resolve())
     except ValidationError as exc:
@@ -67,6 +69,29 @@ def main(argv: list[str] | None = None) -> int:
     if args.dist is not None:
         print(f"OK: generated bundle verified: {args.dist.expanduser().resolve()}")
     return 0
+
+
+def validate_version_consistency(repo_root: Path) -> None:
+    """Keep pyproject, Inno Setup, and the build output name in sync."""
+
+    pyproject = repo_root / "pyproject.toml"
+    installer = repo_root / "packaging" / "installer" / "PerfLens.iss"
+    build_script = repo_root / "packaging" / "build_windows.ps1"
+    try:
+        version = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
+    except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
+        raise ValidationError(f"pyproject.tomlのversionを読み取れません: {pyproject}") from exc
+    installer_text = _read_text(installer)
+    build_text = _read_text(build_script)
+    installer_match = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', installer_text)
+    build_match = re.search(r"PerfLens-Setup-([0-9A-Za-z.+-]+)\.exe", build_text)
+    if installer_match is None or build_match is None:
+        raise ValidationError("インストーラーまたはビルドスクリプトのversionを検出できません")
+    if not (version == installer_match.group(1) == build_match.group(1)):
+        raise ValidationError(
+            "versionが一致しません: "
+            f"pyproject={version}, iss={installer_match.group(1)}, build={build_match.group(1)}"
+        )
 
 
 def validate_source_tree(repo_root: Path) -> None:

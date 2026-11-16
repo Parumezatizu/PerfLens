@@ -239,10 +239,9 @@ class BottleneckAnalyzer:
     def _validate_capture(capture: CaptureData) -> None:
         if not capture.samples:
             raise ValueError("解析対象のフレームがありません")
-        for sample in capture.samples:
-            # CaptureData is normalized at the boundary, but revalidation keeps
-            # diagnostics safe if a caller bypassed dataclass immutability.
-            sample.__post_init__()
+        # CaptureData is constructed from validated FrameSample instances. The
+        # analysis pipeline validates the public boundary once; repeating the
+        # full per-sample validation here doubled work on long captures.
 
     @staticmethod
     def _finite_value(value: float | None) -> float | None:
@@ -279,26 +278,37 @@ class BottleneckAnalyzer:
 
     @staticmethod
     def _duration_ratios(capture: CaptureData) -> "_DurationRatios":
-        cpu: list[float] = []
-        gpu: list[float] = []
-        wait: list[float] = []
+        cpu_sum = gpu_sum = wait_sum = 0.0
+        cpu_count = gpu_count = wait_count = 0
         for sample in capture.samples:
             frame_time = sample.frame_time_ms
-            for value, target in ((sample.cpu_busy_ms, cpu),
-                                  (sample.gpu_busy_ms, gpu),
-                                  (sample.gpu_wait_ms, wait)):
-                if value is not None:
-                    ratio = value / frame_time
-                    # The evidence is expressed as percent; both stages must be finite.
-                    if math.isfinite(ratio) and ratio <= sys.float_info.max / 100.0:
-                        target.append(ratio)
+            for value, name in (
+                (sample.cpu_busy_ms, "cpu"),
+                (sample.gpu_busy_ms, "gpu"),
+                (sample.gpu_wait_ms, "wait"),
+            ):
+                if value is None:
+                    continue
+                ratio = value / frame_time
+                # The evidence is expressed as percent; both stages must be finite.
+                if not math.isfinite(ratio) or ratio > sys.float_info.max / 100.0:
+                    continue
+                if name == "cpu":
+                    cpu_sum += ratio
+                    cpu_count += 1
+                elif name == "gpu":
+                    gpu_sum += ratio
+                    gpu_count += 1
+                else:
+                    wait_sum += ratio
+                    wait_count += 1
         return _DurationRatios(
-            cpu=math.fsum(v / len(cpu) for v in cpu) if cpu else None,
-            gpu=math.fsum(v / len(gpu) for v in gpu) if gpu else None,
-            wait=math.fsum(v / len(wait) for v in wait) if wait else None,
-            cpu_count=len(cpu),
-            gpu_count=len(gpu),
-            wait_count=len(wait),
+            cpu=cpu_sum / cpu_count if cpu_count else None,
+            gpu=gpu_sum / gpu_count if gpu_count else None,
+            wait=wait_sum / wait_count if wait_count else None,
+            cpu_count=cpu_count,
+            gpu_count=gpu_count,
+            wait_count=wait_count,
         )
 
     @staticmethod

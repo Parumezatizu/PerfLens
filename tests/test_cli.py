@@ -57,3 +57,18 @@ def test_gui_module_import_does_not_require_tkinter_at_import_time() -> None:
 
     assert PerfLensApp is not None
     assert run_gui is not None
+
+
+def test_analyze_can_save_a_csv_as_a_history_run(monkeypatch, tmp_path: Path, capsys) -> None:
+    import perflens.cli as cli
+    from perflens.artifact_store import FilesystemArtifactStore
+
+    platform_root = tmp_path / "platform"
+    monkeypatch.setattr(cli, "default_platform_root", lambda: platform_root)
+    fixture = Path(__file__).parent / "fixtures" / "presentmon_v2.csv"
+
+    assert main(["analyze", str(fixture), "--save-run"]) == 0
+
+    output = capsys.readouterr().out
+    assert "保存済みRun:" in output
+    assert len(FilesystemArtifactStore(platform_root).list_manifests()) == 1

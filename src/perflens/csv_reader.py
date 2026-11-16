@@ -111,27 +111,35 @@ def _missing(value: str | None) -> bool:
     return value is None or value.strip().casefold() in ("", "na", "n/a", "null")
 
 
-def _frame_reason(value: str | None) -> str | None:
+def _frame_value(value: str | None) -> tuple[str | None, float | None]:
     if _missing(value):
-        return "missing_frame_time"
+        return "missing_frame_time", None
     try:
-        number = float(value)
+        number = float(value)  # type: ignore[arg-type]
     except ValueError:
-        return "invalid_frame_time"
+        return "invalid_frame_time", None
     if not math.isfinite(number):
-        return "non_finite_frame_time"
+        return "non_finite_frame_time", None
     if number <= 0:
-        return "non_positive_frame_time"
-    return None
+        return "non_positive_frame_time", None
+    return None, number
 
 
 class CsvReader:
     """CSV adapter. Invalid frame rows are skipped; invalid telemetry is missing."""
 
-    def __init__(self, ambiguous_frame_time_unit: FrameTimeUnit = "milliseconds") -> None:
+    def __init__(
+        self,
+        ambiguous_frame_time_unit: FrameTimeUnit = "milliseconds",
+        *,
+        allow_truncated_final_row: bool = False,
+    ) -> None:
         if ambiguous_frame_time_unit not in ("milliseconds", "seconds"):
             raise ValueError("ambiguous_frame_time_unitは'milliseconds'または'seconds'です")
+        if not isinstance(allow_truncated_final_row, bool):
+            raise TypeError("allow_truncated_final_rowはboolである必要があります")
         self._ambiguous_frame_time_unit = ambiguous_frame_time_unit
+        self._allow_truncated_final_row = allow_truncated_final_row
 
     def read(
         self,
@@ -335,9 +343,14 @@ class CsvReader:
         elapsed_seconds = 0.0
         for row_number, row in enumerate(reader, start=2):
             total += 1
-            if None in row:
-                raise CsvReadError(f"CSVの{row_number}行目にヘッダー数を超えるフィールドがあります")
-            if any(value is None for value in row.values()):
+            if None in row or None in row.values():
+                if self._allow_truncated_final_row and next(reader, None) is None:
+                    skipped += 1
+                    skipped_counts["truncated_final_row"] = skipped_counts.get("truncated_final_row", 0) + 1
+                    issue(row_number, "truncated_final_row")
+                    break
+                if None in row:
+                    raise CsvReadError(f"CSVの{row_number}行目にヘッダー数を超えるフィールドがあります")
                 raise CsvReadError(f"CSVの{row_number}行目はヘッダー数よりフィールドが少なくなっています")
             pid = row[detected.process_id].strip() if detected.process_id else None
             swap = row[detected.swap_chain].strip().casefold() if detected.swap_chain else None
@@ -370,14 +383,15 @@ class CsvReader:
                     raise CsvReadError(f"CSVの{row_number}行目のCPUStartQPCが無効です")
                 qpc_value = int(raw_qpc.strip())
                 if not qpc_range_ticks[0] <= qpc_value <= qpc_range_ticks[1]:
+                    # Intentional crop: these rows are outside the requested
+                    # QPC window, not malformed frames.
                     continue
-            reason = _frame_reason(row.get(frame_column))
-            if reason:
+            reason, raw_frame_time = _frame_value(row.get(frame_column))
+            if reason is not None:
                 skipped += 1
                 skipped_counts[reason] = skipped_counts.get(reason, 0) + 1
                 issue(row_number, reason)
                 continue
-            raw_frame_time = float(row[frame_column])
             frame_time_ms = raw_frame_time * 1000.0 if unit == "seconds" else raw_frame_time
             if not math.isfinite(frame_time_ms):
                 raise CsvReadError(
@@ -391,7 +405,10 @@ class CsvReader:
                     qpc_value = None
                 if qpc_value is None or qpc_value < 0:
                     source_time = None
-                    invalid_telemetry_counts["time_seconds"] = invalid_telemetry_counts.get("time_seconds", 0) + 1
+                    if raw_qpc is None or _missing(raw_qpc):
+                        missing_counts["time_seconds"] = missing_counts.get("time_seconds", 0) + 1
+                    else:
+                        invalid_telemetry_counts["time_seconds"] = invalid_telemetry_counts.get("time_seconds", 0) + 1
                 else:
                     if qpc_origin is None:
                         qpc_origin = qpc_value
@@ -401,7 +418,7 @@ class CsvReader:
                         invalid_telemetry_counts["time_seconds"] = invalid_telemetry_counts.get("time_seconds", 0) + 1
             else:
                 source_time = self._validated_metric(
-                    row, detected.time_seconds, "time_seconds", invalid_telemetry_counts
+                    row, detected.time_seconds, "time_seconds", invalid_telemetry_counts, missing_counts
                 )
                 if source_time is not None and time_unit == "milliseconds":
                     source_time /= 1000.0
@@ -417,13 +434,6 @@ class CsvReader:
                     issue(row_number, "timestamp_duplicate")
             if source_time is not None:
                 previous_source_time = source_time
-            for metric in (
-                "time_seconds", "cpu_busy_ms", "gpu_busy_ms",
-                "cpu_busy_percent", "gpu_busy_percent", "gpu_wait_ms",
-            ):
-                column = getattr(detected, metric)
-                if column is not None and _missing(row.get(column)):
-                    missing_counts[metric] = missing_counts.get(metric, 0) + 1
             time_seconds = source_time if source_time is not None else elapsed_seconds
             samples.append(
                 FrameSample(
@@ -431,16 +441,17 @@ class CsvReader:
                     frame_time_ms=frame_time_ms,
                     time_seconds=time_seconds,
                     cpu_busy_ms=self._validated_metric(
-                        row, detected.cpu_busy_ms, "cpu_busy_ms", invalid_telemetry_counts
+                        row, detected.cpu_busy_ms, "cpu_busy_ms", invalid_telemetry_counts, missing_counts
                     ),
                     gpu_busy_ms=self._validated_metric(
-                        row, detected.gpu_busy_ms, "gpu_busy_ms", invalid_telemetry_counts
+                        row, detected.gpu_busy_ms, "gpu_busy_ms", invalid_telemetry_counts, missing_counts
                     ),
                     cpu_busy_percent=self._validated_metric(
                         row,
                         detected.cpu_busy_percent,
                         "cpu_busy_percent",
                         invalid_telemetry_counts,
+                        missing_counts,
                         100.0,
                     ),
                     gpu_busy_percent=self._validated_metric(
@@ -448,10 +459,11 @@ class CsvReader:
                         detected.gpu_busy_percent,
                         "gpu_busy_percent",
                         invalid_telemetry_counts,
+                        missing_counts,
                         100.0,
                     ),
                     gpu_wait_ms=self._validated_metric(
-                        row, detected.gpu_wait_ms, "gpu_wait_ms", invalid_telemetry_counts
+                        row, detected.gpu_wait_ms, "gpu_wait_ms", invalid_telemetry_counts, missing_counts
                     ),
                 )
             )
@@ -486,12 +498,15 @@ class CsvReader:
         column: str | None,
         metric: str,
         invalid_counts: dict[str, int],
+        missing_counts: dict[str, int] | None = None,
         maximum: float | None = None,
     ) -> float | None:
         if column is None:
             return None
         raw = row.get(column)
         if not isinstance(raw, str) or _missing(raw):
+            if missing_counts is not None:
+                missing_counts[metric] = missing_counts.get(metric, 0) + 1
             return None
         number = _number(raw)
         if number is None or number < 0 or (maximum is not None and number > maximum):

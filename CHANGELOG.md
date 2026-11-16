@@ -2,6 +2,42 @@
 
 ## Unreleased
 
+- Efficiency and release-readiness audit (2026-11-16):
+  - AI prompt generation now streams statistics and keeps only a bounded
+    slow-frame heap (200k rows: 1.50 s -> 0.25 s; 1M-row projection ~8.3 s ->
+    ~1.3 s).
+  - Analysis validates one boundary sample instead of every frame (200k rows:
+    0.44 s -> 0.09 s); diagnostics no longer repeats the full validation pass.
+  - Derived normalized artifacts are streamed to disk instead of being
+    materialized as a tuple, JSON string, and bytes copy (200k-row peak RSS
+    532 MB -> 210 MB). The normalized JSON size itself remains a known limit.
+  - Per-Run manifest locks prevent concurrent `put()`/`register_run()` writes
+    from losing artifacts; an 8-thread regression is included. Artifact hash
+    verification is cached per store instance by path/size/mtime.
+  - History loading uses the catalog first, compares catalog/disk counts,
+    skips corrupt or symlinked manifests with a visible skipped count, and no
+    longer rebuilds the catalog on every app start.
+  - GUI process enumeration and search filtering run off the Tk thread; worker
+    polling reschedules in `finally`; a post-start UI error stops an already
+    started collector in the background; analysis shows a slow warning after
+    15 s; chart resize redraws are debounced.
+  - CSV analysis can be saved as a Raw Run from the result screen or with
+    `perflens analyze --save-run`, enabling Linux history and comparison.
+  - Analysis JSON bounds persisted stutter candidates to 1,000 with omitted
+    counts; history charts no longer materialize every point before
+    downsampling.
+  - Live/import CSV parsing can keep the valid prefix when PresentMon leaves a
+    truncated final line; the strict default remains for direct API callers.
+  - Added a Linux/Windows GitHub Actions test workflow, pytest to the Windows
+    build requirements, and a version-consistency check across `pyproject.toml`,
+    Inno Setup, and the build script. README now documents the opt-in ETL
+    classifier, source-only CLI, `platform/` store, and Windows quality gates.
+  - Licensing, Linux distribution channel, and TraceProcessing redistribution
+    are recorded as human decisions in `ops/ESCALATION.md`.
+
+- Validation: 659 tests passed with 2 skipped; `compileall`, Windows package
+  consistency, and `git diff --check` passed.
+
 - Usability overhaul for the Windows/Linux desktop GUI. The first screen now
   explains the three-step flow, offers CSV analysis and a game-free sample, and
   shows a dedicated card instead of an empty process table on Linux. Results

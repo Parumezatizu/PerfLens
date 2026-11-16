@@ -664,3 +664,15 @@ re-implement analysis thresholds or confidence wording.
 Live-capture verification remains Windows-specific. Linux unit tests, CSV
 analysis, and headless screenshot checks do not count as Windows live-capture
 or installer validation.
+
+## ADR-043: CSV import stores Raw Runs, not derived results
+
+**Status: accepted.**
+
+A CSV analyzed through the GUI/CLI may be registered as a `Run` with one
+`raw_capture` Artifact. The import copies the CSV into the platform store and
+does not persist normalized samples or analysis results eagerly; opening the Run
+uses the same `ReanalysisService` path as a live capture. This keeps the Raw
+file authoritative, avoids a second expensive analysis during import, and gives
+Linux the same history/comparison model as Windows. Duplicate imports create
+new Run IDs rather than mutating an existing Run.

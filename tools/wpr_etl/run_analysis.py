@@ -131,10 +131,11 @@ def write_not_analyzed(
     partial_output_removed: bool = False,
 ) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
-    (output_dir / "events.csv").write_text(",".join(EVENT_COLUMNS) + "\n", encoding="utf-8")
+    (output_dir / "events.csv").write_text(",".join(EVENT_COLUMNS) + "\n", encoding="utf-8", newline="\n")
     (output_dir / "cause_summary.csv").write_text(
         "category,count,share_percent,median_duration_ms,p95_duration_ms,p99_duration_ms,max_duration_ms\n",
         encoding="utf-8",
+        newline="\n",
     )
     report = [
         "# WPR ETL analysis",
@@ -163,7 +164,7 @@ def write_not_analyzed(
             name = binary.get("path", "").replace("\\", "/").rsplit("/", 1)[-1]
             report.append(f"- Legacy {name}: {binary.get('file_version')}.")
         report.append(f"- ETL size: {inventory.get('source_size_bytes')} bytes.")
-    (output_dir / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8")
+    (output_dir / "report.md").write_text("\n".join(report) + "\n", encoding="utf-8", newline="\n")
     status = {
         "analysis_status": "not_extracted",
         "reason": reason,
@@ -171,7 +172,7 @@ def write_not_analyzed(
         "presentmon_available": False,
         "partial_output_removed": partial_output_removed,
     }
-    (output_dir / "status.json").write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    (output_dir / "status.json").write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
 
 
 def main() -> int:
@@ -245,7 +246,7 @@ def main() -> int:
         write_not_analyzed(output_dir, "Inventory-only mode was selected; the ETL was not opened.", inventory)
         status = json.loads((output_dir / "status.json").read_text(encoding="utf-8"))
         status["analysis_status"] = "inventory_only"
-        (output_dir / "status.json").write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        (output_dir / "status.json").write_text(json.dumps(status, indent=2, ensure_ascii=False) + "\n", encoding="utf-8", newline="\n")
         print(f"Windows inventory saved under {windows_meta}")
         return 0
 

@@ -45,7 +45,13 @@ def artifact_from_capture(run_id: str, artifact: CaptureArtifact, *, sha256: str
     )
 
 
-def sample_from_frame(run_id: str, sample: FrameSample, *, source_artifact_id: str | None = None) -> Sample:
+def sample_from_frame(
+    run_id: str,
+    sample: FrameSample,
+    *,
+    source_artifact_id: str | None = None,
+    quality_flags: tuple[str, ...] = (),
+) -> Sample:
     """Map one normalized legacy frame to canonical metric IDs and units."""
 
     values: dict[str, int | float] = {"frame_time": sample.frame_time_ms}
@@ -69,6 +75,7 @@ def sample_from_frame(run_id: str, sample: FrameSample, *, source_artifact_id: s
         values=values,
         units=units,
         source_artifact_id=source_artifact_id,
+        quality_flags=quality_flags,
     )
 
 

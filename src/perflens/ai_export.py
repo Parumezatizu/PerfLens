@@ -8,6 +8,7 @@ for the external AI to follow.
 
 from __future__ import annotations
 
+import heapq
 import json
 import math
 import re
@@ -451,11 +452,10 @@ def build_ai_export_payload(
         raise TypeError("process_nameは文字列またはNoneである必要があります")
 
     sanitizer = _Sanitizer()
-    samples = _safe_samples(capture.samples, sanitizer)
-    statistics = _sample_statistics(samples, sanitizer)
-    slowest = sorted(
-        (sample for sample in samples if sample.frame_time_ms is not None),
-        key=lambda sample: (-sample.frame_time_ms, sample.position),
+    statistics, slowest, valid_frame_time_count = _collect_export_samples(
+        capture.samples,
+        sanitizer,
+        resolved_options.max_slow_frames,
     )
     stutters = tuple(analysis.stutter_candidates)
 
@@ -488,9 +488,7 @@ def build_ai_export_payload(
         },
         "capture": {
             "frame_count": len(capture.samples),
-            "valid_frame_time_count": sum(
-                sample.frame_time_ms is not None for sample in samples
-            ),
+            "valid_frame_time_count": valid_frame_time_count,
             "skipped_row_count": sanitizer.integer(
                 capture.skipped_row_count, minimum=0
             ),
@@ -506,6 +504,7 @@ def build_ai_export_payload(
             ),
             "slowest_frames": _slow_frame_section(
                 slowest,
+                valid_frame_time_count,
                 resolved_options.max_slow_frames,
                 sanitizer,
             ),
@@ -617,39 +616,22 @@ def _validate_inputs(
         raise TypeError("artifactはCaptureArtifactまたはNoneである必要があります")
     if not isinstance(capture.columns, DetectedColumns):
         raise TypeError("capture.columnsはDetectedColumnsである必要があります")
-    for sample in capture.samples:
-        if not isinstance(sample, FrameSample):
-            raise TypeError("capture.samplesにはFrameSampleだけを指定してください")
+    if capture.samples and not isinstance(capture.samples[0], FrameSample):
+        raise TypeError("capture.samplesにはFrameSampleだけを指定してください")
 
 
-def _safe_samples(samples: tuple[FrameSample, ...], sanitizer: _Sanitizer) -> tuple[_SafeSample, ...]:
-    safe: list[_SafeSample] = []
-    for position, sample in enumerate(samples):
-        safe.append(
-            _SafeSample(
-                position=position,
-                frame_index=sanitizer.integer(sample.frame_index, minimum=0),
-                frame_time_ms=sanitizer.finite_metric(
-                    sample.frame_time_ms, positive=True
-                ),
-                time_seconds=sanitizer.finite_metric(sample.time_seconds),
-                cpu_busy_percent=sanitizer.finite_metric(
-                    sample.cpu_busy_percent, maximum=100.0
-                ),
-                gpu_busy_percent=sanitizer.finite_metric(
-                    sample.gpu_busy_percent, maximum=100.0
-                ),
-                gpu_wait_ms=sanitizer.finite_metric(sample.gpu_wait_ms),
-                cpu_busy_ms=sanitizer.finite_metric(sample.cpu_busy_ms),
-                gpu_busy_ms=sanitizer.finite_metric(sample.gpu_busy_ms),
-            )
-        )
-    return tuple(safe)
+def _collect_export_samples(
+    samples: tuple[FrameSample, ...],
+    sanitizer: _Sanitizer,
+    max_slow_frames: int,
+) -> tuple[dict[str, dict[str, int | float | None]], list[_SafeSample], int]:
+    """Build bounded prompt statistics in one streaming pass.
 
+    Only the slowest ``max_slow_frames`` samples are materialized as objects;
+    a long capture no longer allocates one _SafeSample per frame just to sort
+    them all and keep twenty.
+    """
 
-def _sample_statistics(
-    samples: tuple[_SafeSample, ...], sanitizer: _Sanitizer
-) -> dict[str, dict[str, int | float | None]]:
     values: dict[str, list[float]] = {
         "frame_time_ms": [],
         "fps": [],
@@ -660,26 +642,68 @@ def _sample_statistics(
         "gpu_busy_ms": [],
         "gpu_wait_ms": [],
     }
-    for sample in samples:
-        if sample.frame_time_ms is not None:
-            values["frame_time_ms"].append(sample.frame_time_ms)
-            fps = 1000.0 / sample.frame_time_ms
+    slowest: list[tuple[float, int, _SafeSample]] = []
+    valid_frame_time_count = 0
+    for position, sample in enumerate(samples):
+        # FrameSample validates finite, positive frame times and 0..100
+        # percentages at construction. Only the bounded slow-frame objects need
+        # the sanitizer's defensive conversion.
+        frame_time_ms = sample.frame_time_ms
+        time_seconds = sample.time_seconds
+        cpu_busy_percent = sample.cpu_busy_percent
+        gpu_busy_percent = sample.gpu_busy_percent
+        gpu_wait_ms = sample.gpu_wait_ms
+        cpu_busy_ms = sample.cpu_busy_ms
+        gpu_busy_ms = sample.gpu_busy_ms
+        if frame_time_ms is not None:
+            valid_frame_time_count += 1
+            values["frame_time_ms"].append(frame_time_ms)
+            fps = 1000.0 / frame_time_ms
             if math.isfinite(fps):
                 values["fps"].append(fps)
             else:
                 sanitizer.non_finite_values_omitted += 1
-        for name in (
-            "time_seconds",
-            "cpu_busy_percent",
-            "gpu_busy_percent",
-            "cpu_busy_ms",
-            "gpu_busy_ms",
-            "gpu_wait_ms",
+        for name, value in (
+            ("time_seconds", time_seconds),
+            ("cpu_busy_percent", cpu_busy_percent),
+            ("gpu_busy_percent", gpu_busy_percent),
+            ("cpu_busy_ms", cpu_busy_ms),
+            ("gpu_busy_ms", gpu_busy_ms),
+            ("gpu_wait_ms", gpu_wait_ms),
         ):
-            value = getattr(sample, name)
             if value is not None:
                 values[name].append(value)
+        if max_slow_frames <= 0 or frame_time_ms is None:
+            continue
+        key = (frame_time_ms, -position)
+        keep = len(slowest) < max_slow_frames or key > slowest[0][:2]
+        if not keep:
+            continue
+        safe = _SafeSample(
+            position=position,
+            frame_index=sanitizer.integer(sample.frame_index, minimum=0),
+            frame_time_ms=sanitizer.finite_metric(frame_time_ms, positive=True),
+            time_seconds=sanitizer.finite_metric(time_seconds),
+            cpu_busy_percent=sanitizer.finite_metric(cpu_busy_percent, maximum=100.0),
+            gpu_busy_percent=sanitizer.finite_metric(gpu_busy_percent, maximum=100.0),
+            gpu_wait_ms=sanitizer.finite_metric(gpu_wait_ms),
+            cpu_busy_ms=sanitizer.finite_metric(cpu_busy_ms),
+            gpu_busy_ms=sanitizer.finite_metric(gpu_busy_ms),
+        )
+        if len(slowest) < max_slow_frames:
+            heapq.heappush(slowest, (*key, safe))
+        else:
+            heapq.heapreplace(slowest, (*key, safe))
+    ordered = [
+        item[2]
+        for item in sorted(slowest, key=lambda item: (-item[0], -item[1]))
+    ]
+    return _statistics_from_values(values, sanitizer), ordered, valid_frame_time_count
 
+
+def _statistics_from_values(
+    values: dict[str, list[float]], sanitizer: _Sanitizer
+) -> dict[str, dict[str, int | float | None]]:
     units = {
         "frame_time_ms": "ms",
         "fps": "frames_per_second",
@@ -809,14 +833,17 @@ def _stutter_payload(
 
 
 def _slow_frame_section(
-    samples: list[_SafeSample], limit: int, sanitizer: _Sanitizer
+    samples: list[_SafeSample],
+    total_count: int,
+    limit: int,
+    sanitizer: _Sanitizer,
 ) -> dict[str, Any]:
     displayed = samples[:limit]
     return {
         "limit": limit,
-        "total_count": len(samples),
+        "total_count": total_count,
         "displayed_count": len(displayed),
-        "omitted_count": len(samples) - len(displayed),
+        "omitted_count": max(0, total_count - len(displayed)),
         "sort": "frame_time_ms descending, original position ascending",
         "items": [_sample_payload(sample, sanitizer) for sample in displayed],
     }

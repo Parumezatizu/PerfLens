@@ -260,19 +260,44 @@ def build_frame_time_view(manifest: RunManifest, dataset: NormalizedDataset, rep
         if index < 0 or index >= len(dataset.samples):
             raise VisualizationError("stutter eventのframe_indexが範囲外です")
         flags[index] = True
-    points: list[FrameTimePoint] = []
-    for index, sample in enumerate(dataset.samples):
+    total = len(dataset.samples)
+    for sample in dataset.samples:
         value = sample.values.get("frame_time")
         if sample.units.get("frame_time") != "ms" or not isinstance(value, (int, float)) or not math.isfinite(float(value)) or value <= 0:
             raise VisualizationError("frame_timeは有限の正のms値である必要があります")
         quality_flags = tuple(sample.quality_flags)
         if any(not isinstance(flag, str) or not flag for flag in quality_flags):
             raise VisualizationError("sampleのquality_flagsが不正です")
-        points.append(FrameTimePoint(index, sample.timestamp_ns, float(value), quality_flags, flags.get(index, False)))
-    total = len(points)
     downsampled = total > max_points
-    if downsampled:
-        points = [points[(i * (total - 1)) // (max_points - 1)] for i in range(max_points)] if max_points > 1 else [points[0]]
+    if downsampled and max_points <= 1:
+        selected = [0]
+    elif downsampled:
+        indices = {
+            (i * (total - 1)) // (max_points - 1)
+            for i in range(max_points)
+        }
+        # Keep the chart bounded while retaining stutter markers.
+        remaining = max(0, max_points - len(indices))
+        stutters = sorted(index for index in flags if 0 <= index < total)
+        if len(stutters) > remaining:
+            step = max(1, math.ceil(len(stutters) / remaining)) if remaining else 1
+            stutters = stutters[::step][:remaining]
+        indices.update(stutters)
+        selected = sorted(indices)
+    else:
+        selected = range(total)
+    points: list[FrameTimePoint] = []
+    for index in selected:
+        sample = dataset.samples[index]
+        points.append(
+            FrameTimePoint(
+                index,
+                sample.timestamp_ns,
+                float(sample.values["frame_time"]),
+                tuple(sample.quality_flags),
+                flags.get(index, False),
+            )
+        )
     metrics = (
         _metric_value(report, "frame_time_p50_ms"),
         _metric_value(report, "frame_time_p95_ms"),

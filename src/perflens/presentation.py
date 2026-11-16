@@ -379,7 +379,7 @@ def analyze_capture_file(
             f"{MAX_CSV_BYTES // (1024 * 1024)} MiB以下のCSVを使用してください"
         )
     try:
-        capture = (reader or CsvReader()).read(selected)
+        capture = (reader or CsvReader(allow_truncated_final_row=True)).read(selected)
         analysis = (pipeline or AnalysisPipeline()).run(capture)
         diagnostic = (analyzer or BottleneckAnalyzer()).analyze(capture, analysis)
     except PresentationError:

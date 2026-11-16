@@ -42,6 +42,9 @@ CSV解析と履歴・比較を利用します。
 メイン画面の「サンプルで試す」を押すと、合成データで結果画面を確認できます。
 実際のゲーム性能ではありません。
 
+「CSVを解析」で読み込んだ結果は「計測として保存」を押すとRaw Runとして
+履歴・比較へ追加できます（Linuxでも利用可能）。
+
 ### コマンドでCSVを解析する
 
 ```bash
@@ -86,7 +89,7 @@ perflens analyze capture.csv --json result.json --markdown report.md
 | 履歴 | 保存済みRunの再解析、2件比較、JSON書き出し |
 | レポート | 判定・指標・根拠・次に試すことをMarkdownで保存 |
 | AI分析文 | 詳細分析の依頼文をコピー・保存（自動送信なし） |
-| 高詳細計測 | WindowsでWPR/ETWによるスタッター追加調査 |
+| 高詳細計測 | WindowsでWPR/ETLを保存（ETL分類は追加コンポーネント） |
 
 ![使い方](docs/images/help.png)
 
@@ -103,7 +106,8 @@ Windowsのライブ計測には、PerfLensに同梱されたPresentMonを使用�
 ## データの保存とプライバシー
 
 Windowsでは `%LOCALAPPDATA%\PerfLens`、Linuxでは `~/.local/share/PerfLens` に
-セッションとRunを保存します。
+セッションとRunを保存します。旧開発版の `./sessions` / `./platform` が存在し、
+新しい既定ディレクトリがまだ無い場合は、互換のため旧ディレクトリを読みます。
 
 ```text
 sessions/<session-id>/
@@ -112,7 +116,15 @@ sessions/<session-id>/
   capture.csv        # 元データ。残すと再解析できます
   analysis.json
   ai_analysis_prompt.md
+
+platform/
+  runs/<hash>/run.manifest.json
+  artifacts/<sha256>.bin
+  catalog.sqlite     # 履歴検索用。Rawから再構築できます
 ```
+
+CSVを「計測として保存」すると `platform/` にRaw Runとして登録され、
+履歴・比較で開けるようになります。
 
 解析はすべてローカルで行います。自動アップロード、アカウント、APIキーは不要です。
 AI分析文は、利用者が任意のAIへ手動で貼り付けるための文章です。
@@ -123,7 +135,12 @@ AI分析文は、利用者が任意のAIへ手動で貼り付けるための文�
 | --- | --- |
 | 標準（推奨） | 通常の計測。CPU/GPUの内訳も記録 |
 | 互換（古い環境向け） | v2メトリクスに対応しない環境向け |
-| 高詳細（WPR・Windows） | WPR/ETWによるスタッター原因の追加調査 |
+| 高詳細（WPR・Windows） | WPR/ETLを保存。ETLの原因分類は追加コンポーネントが必要 |
+
+配布版のWindowsビルドにはTraceProcessing抽出器を同梱していません。高詳細計測で
+ETLは保存されますが、ETL分類は「抽出器を利用できません」と表示されます。
+抽出器の再配布条件と同梱手順は [ADR-040](docs/DECISIONS.md) と
+[ETL統合文書](docs/ETL_ANALYSIS_INTEGRATION.md) を参照してください。
 
 ## 開発者向け
 
@@ -160,9 +177,13 @@ perflens processes          # ゲーム候補を表示
 perflens processes --all    # 低スコア候補も表示
 perflens capture --pid 1234 # PID指定で計測
 perflens analyze capture.csv
+perflens analyze capture.csv --save-run   # 履歴・比較で開けるRaw Runとして保存
 perflens export --run-id <id> --output run.json
 perflens gui                # GUIを起動
 ```
+
+`perflens` コマンドはソース実行/開発環境向けです。Windowsインストーラー版は
+GUIのみを同梱し、コンソール用コマンドは含みません。
 
 PIDを省略した `capture` は候補から選択します。`--pid` を明示した場合は
 低スコア候補も対象になりますが、プロセス名だけでゲームと断定はしません。

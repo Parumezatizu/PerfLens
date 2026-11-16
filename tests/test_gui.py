@@ -238,32 +238,46 @@ def test_history_manifest_loader_rebuilds_once_then_uses_catalog(monkeypatch, tm
         def __init__(self, root):
             calls["root"] = root
 
-        def list_manifests(self):
+        def list_manifests_lenient(self, limit=1000):
             calls["store_list"] += 1
-            return (manifest,)
+            return (manifest,), 0
+
+        def count_run_directories(self):
+            return 1
 
     class _Catalog:
         def __init__(self, path):
             calls["catalog_path"] = path
+            self.rebuilt = False
 
         def rebuild(self, manifests):
             calls["rebuild"] += 1
+            self.rebuilt = True
             calls["rebuilt"] = tuple(manifests)
 
-        def list_manifests(self):
+        def list_manifests(self, limit=10000):
             calls["catalog_list"] += 1
-            return (manifest,)
+            return (manifest,) if self.rebuilt else ()
+
+        def count_runs(self):
+            return 1 if self.rebuilt else 0
 
     monkeypatch.setattr(gui, "default_platform_root", lambda: tmp_path / "platform")
     monkeypatch.setattr(gui, "FilesystemArtifactStore", _Store)
     monkeypatch.setattr(gui, "SQLiteCatalog", _Catalog)
-    app = SimpleNamespace(_history_catalog=None, _history_catalog_ready=False)
+    app = SimpleNamespace(
+        _history_catalog=None,
+        _history_catalog_ready=False,
+        _history_skipped_count=0,
+        _history_store=None,
+        _platform_store=lambda: _Store(tmp_path / "platform"),
+    )
 
     assert gui.PerfLensApp._load_history_manifests(app) == (manifest,)
     assert gui.PerfLensApp._load_history_manifests(app) == (manifest,)
     assert calls["store_list"] == 1
     assert calls["rebuild"] == 1
-    assert calls["catalog_list"] == 1
+    assert calls["catalog_list"] == 2
 
 
 def test_save_comparison_json_uses_validated_view_and_protects_managed_roots(
@@ -812,7 +826,9 @@ def test_history_comparison_worker_reanalyzes_both_runs_before_comparing(monkeyp
     monkeypatch.setattr(gui, "build_comparison_view", lambda result: view)
 
     gui.PerfLensApp._load_history_comparison(
-        SimpleNamespace(_worker_events=queue), ("run:a", "run:b"), 7
+        SimpleNamespace(_worker_events=queue, _platform_store=lambda: object()),
+        ("run:a", "run:b"),
+        7,
     )
 
     assert queue.events == [("history_comparison_succeeded", (("run:a", "run:b"), 7, view))]
@@ -844,7 +860,9 @@ def test_history_comparison_worker_reports_one_run_failure(monkeypatch) -> None:
     monkeypatch.setattr(gui, "ReanalysisService", _Service)
 
     gui.PerfLensApp._load_history_comparison(
-        SimpleNamespace(_worker_events=queue), ("run:a", "run:b"), 9
+        SimpleNamespace(_worker_events=queue, _platform_store=lambda: object()),
+        ("run:a", "run:b"),
+        9,
     )
 
     event, payload = queue.events[0]
