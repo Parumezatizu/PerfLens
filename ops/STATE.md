@@ -9,7 +9,19 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 DPG scaffold done, Windows green)
+## Latest checkpoint (2026-11-18 QML Phase 0/1 + chart decision done)
+
+Worktree `../PerfLens-qml`, branch `feature/qml-ui` (pushed).
+Phase 0/1 recorded in `docs/ARCHITECTURE_QML.md` (branch).
+Chart decision (`docs/CHART_DECISION.md`, branch): Qt Graphs/Charts are
+GPLv3-only (verified) and excluded; headless benchmark of Shapes/Canvas/
+custom PaintedItem/PyQtGraph done on Windows; custom QQuickPaintedItem
+adopted (LGPL-clean, verified spikes, fastest update path, no plugin
+fragility). LOD + viewmodel tests green (10 passed). Next: Phase 2 app
+scaffold completion (results screen + bridge wiring), then interactive
+GPU check on Windows.
+
+## Previous checkpoint (2026-11-17 DPG scaffold done, Windows green)
 
 DPG frontend scaffold complete (app/results/history/dialogs/viewmodels/
 theme, winutils extraction, `--toolkit dpg` preview flag, ADR-045, MIT
