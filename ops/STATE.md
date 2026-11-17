@@ -25,7 +25,9 @@ is unverified. WPR failure needs no code change (episodes are PresentMon
 observations; ETL absence is a stated limitation).
 
 Validation: 712 passed / 2 skipped; `compileall`; Windows package
-consistency; `git diff --check` passed. Windows re-verification pending.
+consistency; `git diff --check` passed. Windows re-verified 711 passed /
+3 skipped (delta vs Linux is the POSIX-only skip). Independent review
+(DeepSeek) running.
 
 ## Previous checkpoint (2026-11-17 WPR conflict diagnosed on the real machine)
 
