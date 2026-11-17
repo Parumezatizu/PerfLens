@@ -7,31 +7,34 @@ runtime versions are only trustworthy if the build environment is checked.
 ``EXPECTED_BUNDLED_VERSIONS``. A future Python/Tcl-Tk/PyInstaller upgrade
 fails validation loudly instead of silently shipping a wrong SBOM.
 
-Tcl/Tk versions are read from the version resources of the DLLs PyInstaller
-just collected into the dist tree (what is actually shipped), not from a
-live interpreter: Store-edition CPython cannot load tk86t.dll out of its
-sandbox, so ``package require Tk`` is not usable here.
+Tcl/Tk versions are read from the library scripts PyInstaller just collected
+(``_tcl_data/init.tcl`` pins ``package require -exact Tcl x.y.z`` and
+``_tk_data/pkgIndex.tcl`` pins ``package ifneeded Tk x.y.z``): those measure
+what is actually shipped, need no GUI or DLL loading, and work even with the
+Store-edition CPython whose Tk DLL cannot load out of its sandbox (and whose
+DLL version resources are stale at 8.6.2).
 """
 
 from __future__ import annotations
 
 import json
+import re
 import sys
 from pathlib import Path
 
+_TCL_PATTERN = re.compile(r"^package require -exact Tcl (\d+\.\d+\.\d+)\s*$", re.MULTILINE)
+_TK_PATTERN = re.compile(r"package ifneeded Tk (\d+\.\d+\.\d+)")
 
-def _dll_version(path: Path) -> str:
+
+def _pinned_version(path: Path, pattern: "re.Pattern[str]", label: str) -> str:
     try:
-        import pefile
-    except ImportError as exc:
-        raise RuntimeError(f"pefile is required to read {path}: {exc}") from exc
-    try:
-        info = pefile.PE(str(path)).VS_FIXEDFILEINFO[0]
-    except Exception as exc:
-        raise RuntimeError(f"cannot read version resource of {path}: {exc}") from exc
-    ms = int(info.FileVersionMS)
-    ls = int(info.FileVersionLS)
-    return f"{ms >> 16}.{ms & 0xFFFF}.{ls >> 16}"
+        text = path.read_text(encoding="utf-8")
+    except OSError as exc:
+        raise RuntimeError(f"cannot read {label} script {path}: {exc}") from exc
+    match = pattern.search(text)
+    if match is None:
+        raise RuntimeError(f"cannot find a pinned version in {label} script {path}")
+    return match.group(1)
 
 
 def main(argv: list[str]) -> int:
@@ -50,8 +53,8 @@ def main(argv: list[str]) -> int:
     try:
         info = {
             "python_version": sys.version.split()[0],
-            "tcl_version": _dll_version(dist / "tcl86t.dll"),
-            "tk_version": _dll_version(dist / "tk86t.dll"),
+            "tcl_version": _pinned_version(dist / "_tcl_data" / "init.tcl", _TCL_PATTERN, "Tcl"),
+            "tk_version": _pinned_version(dist / "_tk_data" / "pkgIndex.tcl", _TK_PATTERN, "Tk"),
             "pyinstaller_version": str(PyInstaller.__version__),
         }
     except RuntimeError as exc:
