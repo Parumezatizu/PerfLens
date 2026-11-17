@@ -9,7 +9,14 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 external review fixes)
+## Latest checkpoint (2026-11-17 comparison semantics decided)
+
+Human decision applied: missing Environment/Machine snapshots warn instead
+of blocking (own CSVs/legacy Runs usually come from the same PC; confirmed
+differences still block). Spec documents the behavior. Windows re-verified
+697 passed / 3 skipped; Linux 698 passed / 2 skipped.
+
+## Previous checkpoint (2026-11-17 external review fixes)
 
 Applied the GPT-6.1 whole-project review (verdict fix-first, no files touched
 by the reviewer; every finding re-verified against code before fixing).

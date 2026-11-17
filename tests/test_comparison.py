@@ -102,13 +102,17 @@ def test_environment_difference_and_invalid_inputs() -> None:
         )
 
 
-def test_missing_snapshots_do_not_get_inferred() -> None:
+def test_missing_snapshots_warn_but_do_not_block() -> None:
     baseline = _case("run:a", 1)
     target = _case("run:b", 2)
     target = ComparisonInput(target.run, None, None, target.report)
     result = DeterministicComparisonEngine().compare(baseline, target)
-    assert not result.compatible
+    # 2026-11-17 human decision: missing provenance warns instead of
+    # refusing; the numbers are still compared (usually the same machine,
+    # e.g. own imported CSVs).
+    assert result.compatible
     assert {item.code for item in result.warnings} >= {"ENVIRONMENT_MISSING", "MACHINE_MISSING"}
+    assert all(not item.blocking for item in result.warnings)
 
 
 def test_empty_reports_are_not_reported_as_compatible() -> None:

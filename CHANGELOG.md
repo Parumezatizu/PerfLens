@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Comparison semantics (2026-11-17 human decision): missing Environment /
+  Machine snapshots no longer block comparison. Own imported CSVs and
+  legacy Runs carry no snapshots even on the same PC, so the numbers are
+  now compared with an explicit "same machine/conditions unverified"
+  warning instead of refusing. Confirmed-different machines or settings
+  still block. Spec updated.
+
 - External review fixes (GPT-6.1, verdict fix-first; 7 majors + 8 minors):
   - Privacy: session status window titles and artifact stdout/stderr no
     longer reach the manual AI prompt (`_sanitize_status_for_prompt`;

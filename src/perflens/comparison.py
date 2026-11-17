@@ -209,7 +209,15 @@ class DeterministicComparisonEngine:
     @staticmethod
     def _check_snapshots(left: ComparisonInput, right: ComparisonInput, warnings: list[ComparisonWarning]) -> None:
         if left.environment is None or right.environment is None:
-            warnings.append(ComparisonWarning("ENVIRONMENT_MISSING", "both Runs require an Environment snapshot"))
+            # Missing snapshots must not block: CSV imports and legacy Runs
+            # carry no snapshots even when measured on this same machine
+            # (2026-11-17 human decision: compare the numbers, warn about the
+            # unverified provenance instead of refusing).
+            warnings.append(ComparisonWarning(
+                "ENVIRONMENT_MISSING",
+                "Environment情報が無いRunがあるため、同じ条件での計測か確認できません（数値は表示します）",
+                blocking=False,
+            ))
         elif (left.environment.application_name, left.environment.application_version, left.environment.graphics_api,
               left.environment.resolution, _comparable_settings(left.environment)) != (
               right.environment.application_name, right.environment.application_version, right.environment.graphics_api,
@@ -239,7 +247,11 @@ class DeterministicComparisonEngine:
                     blocking=False,
                 ))
         if left.machine is None or right.machine is None:
-            warnings.append(ComparisonWarning("MACHINE_MISSING", "both Runs require a Machine snapshot"))
+            warnings.append(ComparisonWarning(
+                "MACHINE_MISSING",
+                "Machine情報が無いRunがあるため、同じPCでの計測か確認できません（数値は表示します）",
+                blocking=False,
+            ))
         else:
             if left.machine.machine_id != right.machine.machine_id:
                 warnings.append(ComparisonWarning("MACHINE_ID_MISMATCH", "machine_id differs"))
