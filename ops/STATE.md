@@ -9,7 +9,20 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 event-aware diagnosis implemented)
+## Latest checkpoint (2026-11-17 review fixes applied, Windows re-verify next)
+
+Applied the DeepSeek independent review (verdict fix-first; every finding
+re-verified): B1 answers-path fix + regression test; M1 all-excluded
+handling; M2 skipped-vs-no-loading wording; M3 episodes in AI handoffs and
+results-screen summary JSON; M4 history facts moved to the history worker;
+M5 post-save answers persist to the saved Run; M6 extraction-parameter
+tracking with mismatch warnings; CLI pending/missing-file fixes; strict
+answers validation; docs honesty fixes.
+
+Validation: 722 passed / 2 skipped; `compileall`; Windows package
+consistency; `git diff --check` passed. Windows suite + rebuild pending.
+
+## Previous checkpoint (2026-11-17 event-aware diagnosis implemented)
 
 Implemented user-confirmed stall episodes: `src/perflens/events.py`
 (deterministic extraction, max-3 questions, JSON answers, gameplay

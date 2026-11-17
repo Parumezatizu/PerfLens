@@ -128,3 +128,11 @@ def test_analyze_reports_stall_episodes_and_applies_event_answers(tmp_path: Path
     assert "user-confirmed-loading" in answered
 
     assert main(["analyze", str(source), "--json", str(source)]) == 2
+
+
+def test_analyze_missing_event_answers_is_an_error_not_silence(tmp_path: Path) -> None:
+    rows = ["FrameTime,ProcessID"] + ["16.6,1"] * 300 + ["501.6,1"] + ["16.6,1"] * 300
+    source = tmp_path / "capture.csv"
+    source.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    assert main(["analyze", str(source), "--event-answers", str(tmp_path / "nope.json")]) == 2

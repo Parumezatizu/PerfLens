@@ -36,6 +36,7 @@ from .events import (
     frames_from_capture,
     pending_questions,
     read_answers_file,
+    read_extraction_context,
 )
 from .models import CaptureData
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
@@ -247,6 +248,23 @@ def _print_stall_episodes(
         frames_from_capture(capture),
         stall_threshold_ms=analysis.summary.stutter_threshold_ms,
     )
+    answers: tuple = ()
+    if event_answers_path is not None:
+        try:
+            answers = read_answers_file(event_answers_path)
+        except EventAnswersError as exc:
+            raise AutomationError(f"イベント回答を読み込めません: {exc}") from exc
+        context = read_extraction_context(event_answers_path.parent)
+        stored_threshold = context.get("stall_threshold_ms") if context else None
+        if (
+            isinstance(stored_threshold, (int, float))
+            and abs(float(stored_threshold) - analysis.summary.stutter_threshold_ms) > 1e-9
+        ):
+            print(
+                "注意: 回答ファイルの抽出条件が現在の解析と異なるため、回答を無視します。"
+                "GUIで再回答してください。"
+            )
+            return
     if not episodes:
         print("停止イベント候補: ありません")
         return
@@ -257,20 +275,24 @@ def _print_stall_episodes(
             print(f"    {extra}")
     if len(episodes) > 8:
         print(f"  ...他{len(episodes) - 8}件")
-    if pending_questions(episodes, ()):
+    if pending_questions(episodes, answers):
         print(
             "確認の候補が残っています。GUIの結果画面でロードかどうかを確認すると、"
             "通常プレイ性能も表示できます。"
         )
     if event_answers_path is None:
         return
-    try:
-        answers = read_answers_file(event_answers_path)
-    except EventAnswersError as exc:
-        raise AutomationError(f"イベント回答を読み込めません: {exc}") from exc
     gameplay = compute_gameplay_performance(capture, episodes, answers)
     if gameplay is None:
         print("通常プレイ性能: 確認されたロード区間がないため、元の統計がそのまま適用されます")
+        return
+    if gameplay.summary is None:
+        print(f"通常プレイ性能: {gameplay.note}")
+        for interval in gameplay.excluded_intervals:
+            print(
+                f"  除外: {interval.start_seconds:.1f}〜{interval.end_seconds:.1f}秒 "
+                f"({interval.episode_id}、根拠: {interval.basis})"
+            )
         return
     summary = gameplay.summary
     print(

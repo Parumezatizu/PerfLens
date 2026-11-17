@@ -88,6 +88,8 @@ class EventAnswer:
             raise ValueError("labelはloading/gameplay/skippedである必要があります")
         if not isinstance(self.episode_id, str) or not self.episode_id:
             raise ValueError("episode_idが不正です")
+        if not isinstance(self.answered_at, str) or not self.answered_at.strip():
+            raise ValueError("answered_atはISO-8601文字列である必要があります")
         if self.source != "user":
             raise ValueError("sourceはuserである必要があります")
         if self.events_version != EVENTS_VERSION:
@@ -106,12 +108,18 @@ class ExcludedInterval:
 
 @dataclass(frozen=True, slots=True)
 class GameplayPerformance:
-    """Gameplay-only statistics with a full exclusion record."""
+    """Gameplay-only statistics with a full exclusion record.
 
-    summary: AnalysisSummary
+    ``summary`` is None when confirmed loading covers every frame: there is
+    no gameplay left to summarize, and callers must show the note instead
+    of numbers.
+    """
+
+    summary: AnalysisSummary | None
     included_frame_count: int
     excluded_frame_count: int
     excluded_intervals: tuple[ExcludedInterval, ...] = ()
+    stall_threshold_ms: float | None = None
     note: str = ""
 
 
@@ -213,6 +221,9 @@ def _close_episode(
         end_frame_index=last.frame_index,
         start_seconds=first.time_seconds,
         end_seconds=last.time_seconds,
+        # Row-order span, not a measurement: with timestamp regressions the
+        # row distance can exceed the wall duration. Only wall/max/mean
+        # values are exported or used for questions.
         frame_count=last.frame_index - first.frame_index + 1,
         stall_frame_count=len(frames),
         total_stall_ms=total,
@@ -261,10 +272,13 @@ def format_offset(seconds: float) -> str:
 def question_text(episode: StallEpisode, position: int, total: int) -> str:
     """Build the user-facing confirmation question for one episode."""
 
-    wall_ms = (episode.end_seconds - episode.start_seconds) * 1000.0
+    wall_s = max(
+        episode.end_seconds - episode.start_seconds,
+        episode.max_frame_time_ms / 1000.0,
+    )
     return (
         f"計測開始から{format_offset(episode.start_seconds)}の地点で"
-        f"大きな処理停止がありました（約{wall_ms / 1000.0:.1f}秒、"
+        f"大きな処理停止がありました（約{wall_s:.1f}秒、"
         f"最大フレーム{episode.max_frame_time_ms:.1f}ms）。"
         f"この時間帯にロードやエリア移動を行いましたか？（{position}/{total}）"
     )
@@ -286,19 +300,26 @@ def read_answers(directory: str | Path) -> tuple[EventAnswer, ...]:
     path = Path(directory).expanduser()
     if path.is_file() and path.name == ANSWERS_FILENAME:
         return read_answers_file(path)
-    return read_answers_file(answers_path(path))
+    target = answers_path(path)
+    if not target.is_file():
+        return ()
+    return read_answers_file(target)
 
 
 def read_answers_file(path: str | Path) -> tuple[EventAnswer, ...]:
-    """Read stored answers from an explicit file path (CLI --event-answers)."""
+    """Read stored answers from an explicit file path (CLI --event-answers).
+
+    Unlike the directory form, a missing file is an error here: the user
+    named it explicitly, so silence would hide a typo.
+    """
 
     target = Path(path).expanduser()
     try:
         raw = target.read_text(encoding="utf-8")
-    except FileNotFoundError:
-        return ()
+    except FileNotFoundError as exc:
+        raise EventAnswersError(f"回答ファイルがありません: {target}") from exc
     except OSError as exc:
-        raise EventAnswersError(f"回答ファイルを読み込めません: {path}") from exc
+        raise EventAnswersError(f"回答ファイルを読み込めません: {target}") from exc
     try:
         payload = json.loads(raw)
     except (json.JSONDecodeError, UnicodeDecodeError) as exc:
@@ -308,22 +329,125 @@ def read_answers_file(path: str | Path) -> tuple[EventAnswer, ...]:
     if payload.get("version") != EVENTS_VERSION:
         raise EventAnswersError(f"回答ファイルのversionが一致しません: {path}")
     answers: list[EventAnswer] = []
+    seen: set[str] = set()
     for item in payload["answers"]:
         if not isinstance(item, dict):
             raise EventAnswersError(f"回答ファイルの形式が不正です: {path}")
         try:
-            answers.append(
-                EventAnswer(
-                    episode_id=item["episode_id"],
-                    label=item["label"],
-                    answered_at=item["answered_at"],
-                    source=item.get("source", "user"),
-                    events_version=item.get("events_version", EVENTS_VERSION),
-                )
+            answer = EventAnswer(
+                episode_id=item["episode_id"],
+                label=item["label"],
+                answered_at=item["answered_at"],
+                source=item.get("source", "user"),
+                events_version=item.get("events_version", EVENTS_VERSION),
             )
         except (KeyError, TypeError, ValueError) as exc:
             raise EventAnswersError(f"回答ファイルの形式が不正です: {path}") from exc
+        if answer.episode_id in seen:
+            raise EventAnswersError(f"回答ファイルに重複したepisode_idがあります: {path}")
+        seen.add(answer.episode_id)
+        answers.append(answer)
     return tuple(answers)
+
+
+def read_extraction_context(directory: str | Path) -> dict[str, object] | None:
+    """Read the extraction parameters recorded with the answers, if any."""
+
+    path = answers_path(directory)
+    if path.is_file() and path.name != ANSWERS_FILENAME:
+        return None
+    target = path if path.name == ANSWERS_FILENAME else answers_path(path)
+    if not target.is_file():
+        return None
+    try:
+        payload = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError):
+        return None
+    if not isinstance(payload, dict):
+        return None
+    extraction = payload.get("extraction")
+    return dict(extraction) if isinstance(extraction, dict) else None
+
+
+def write_extraction_context(directory: str | Path, stall_threshold_ms: float) -> None:
+    """Record the extraction parameters new answers will be interpreted with.
+
+    Episode identity depends on the grouping inputs (threshold, merge gap).
+    Storing them lets readers warn instead of silently dropping answers that
+    no longer match.
+    """
+
+    if isinstance(stall_threshold_ms, bool) or not isinstance(stall_threshold_ms, (int, float)):
+        raise EventAnswersError("stall_threshold_msは数値である必要があります")
+    threshold = float(stall_threshold_ms)
+    if not math.isfinite(threshold) or threshold <= 0:
+        raise EventAnswersError("stall_threshold_msは有限の正数である必要があります")
+    try:
+        target = answers_path(directory)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if target.is_symlink():
+            raise EventAnswersError("回答ファイルにsymlinkは指定できません")
+        try:
+            existing = read_answers(target.parent)
+        except EventAnswersError:
+            raise
+        try:
+            raw = target.read_text(encoding="utf-8") if target.is_file() else "{}"
+            payload = json.loads(raw)
+            if not isinstance(payload, dict):
+                payload = {}
+        except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+            raise EventAnswersError(f"回答ファイルを読み込めません: {target}") from exc
+        payload["version"] = EVENTS_VERSION
+        payload["extraction"] = {
+            "events_version": EVENTS_VERSION,
+            "stall_threshold_ms": threshold,
+            "merge_gap_s": EPISODE_MERGE_GAP_S,
+        }
+        if "answers" not in payload:
+            payload["answers"] = [
+                {
+                    "episode_id": item.episode_id,
+                    "label": item.label,
+                    "answered_at": item.answered_at,
+                    "source": item.source,
+                    "events_version": item.events_version,
+                }
+                for item in existing
+            ]
+        text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
+        descriptor, temporary = tempfile.mkstemp(
+            prefix=".event_answers.", suffix=".tmp", dir=str(target.parent)
+        )
+        try:
+            with os.fdopen(descriptor, "w", encoding="utf-8", newline="\n") as stream:
+                stream.write(text)
+                stream.flush()
+                os.fsync(stream.fileno())
+            os.replace(temporary, target)
+        except BaseException:
+            try:
+                os.unlink(temporary)
+            except OSError:
+                pass
+            raise
+    except EventAnswersError:
+        raise
+    except (OSError, TypeError, ValueError) as exc:
+        raise EventAnswersError(f"抽出条件を保存できません: {target}") from exc
+
+
+def _answers_payload(answers: Iterable[EventAnswer]) -> list[dict[str, object]]:
+    return [
+        {
+            "episode_id": item.episode_id,
+            "label": item.label,
+            "answered_at": item.answered_at,
+            "source": item.source,
+            "events_version": item.events_version,
+        }
+        for item in answers
+    ]
 
 
 def write_answer(directory: str | Path, answer: EventAnswer) -> EventAnswer:
@@ -336,26 +460,24 @@ def write_answer(directory: str | Path, answer: EventAnswer) -> EventAnswer:
         target.parent.mkdir(parents=True, exist_ok=True)
         if target.is_symlink():
             raise EventAnswersError("回答ファイルにsymlinkは指定できません")
-        try:
-            existing = read_answers(target.parent)
-        except EventAnswersError:
-            existing = ()
+        existing = read_answers(target.parent)
         merged = [item for item in existing if item.episode_id != answer.episode_id]
         merged.append(answer)
         merged.sort(key=lambda item: item.episode_id)
-        payload = {
+        extraction: dict[str, object] | None = None
+        if target.is_file():
+            try:
+                previous = json.loads(target.read_text(encoding="utf-8"))
+                if isinstance(previous, dict) and isinstance(previous.get("extraction"), dict):
+                    extraction = dict(previous["extraction"])
+            except (OSError, json.JSONDecodeError, UnicodeDecodeError, ValueError) as exc:
+                raise EventAnswersError(f"回答ファイルが壊れています: {target}") from exc
+        payload: dict[str, object] = {
             "version": EVENTS_VERSION,
-            "answers": [
-                {
-                    "episode_id": item.episode_id,
-                    "label": item.label,
-                    "answered_at": item.answered_at,
-                    "source": item.source,
-                    "events_version": item.events_version,
-                }
-                for item in merged
-            ],
+            "answers": _answers_payload(merged),
         }
+        if extraction is not None:
+            payload["extraction"] = extraction
         text = json.dumps(payload, ensure_ascii=False, indent=2, sort_keys=True) + "\n"
         descriptor, temporary = tempfile.mkstemp(
             prefix=".event_answers.", suffix=".tmp", dir=str(target.parent)
@@ -449,19 +571,28 @@ def compute_gameplay_performance(
     intervals = gameplay_excluded_intervals(episodes, answers)
     if not intervals:
         return None
+    ordered = tuple(episodes)
     kept = tuple(
         sample
         for sample in capture.samples
+        # Interval ends are inclusive: a sample exactly on the boundary belongs
+        # to the confirmed episode. Episodes never overlap by construction
+        # (a >=1s gap is required between them), so no frame is double-counted.
         if not any(item.start_seconds <= sample.time_seconds <= item.end_seconds for item in intervals)
     )
     excluded_count = len(capture.samples) - len(kept)
     if not kept:
+        threshold = ordered[0].stall_threshold_ms if ordered else None
         return GameplayPerformance(
-            summary=AnalysisPipeline().run(capture).summary,
+            summary=None,
             included_frame_count=0,
             excluded_frame_count=excluded_count,
             excluded_intervals=intervals,
-            note="確認されたロード区間が全フレームを覆うため、通常プレイ性能を計算できません。",
+            stall_threshold_ms=threshold,
+            note=(
+                "確認されたロード区間が全フレームを覆うため、通常プレイ性能を"
+                "計算できません。元の統計を参照してください。"
+            ),
         )
     filtered = CaptureData(
         capture.source_path,
@@ -472,11 +603,13 @@ def compute_gameplay_performance(
         quality=capture.quality,
     )
     summary = AnalysisPipeline().run(filtered).summary
+    threshold = ordered[0].stall_threshold_ms if ordered else None
     return GameplayPerformance(
         summary=summary,
         included_frame_count=len(kept),
         excluded_frame_count=excluded_count,
         excluded_intervals=intervals,
+        stall_threshold_ms=threshold,
         note=(
             f"ユーザー確認のロード{len(intervals)}区間（{excluded_count}フレーム）を除いて再計算しました。"
             "元の統計はそのまま残ります。"
@@ -544,12 +677,13 @@ def _optional_number(value: object) -> float | None:
     return result if math.isfinite(result) else None
 
 
-def episodes_to_json(episodes: Iterable[StallEpisode], *, limit: int = 8) -> list[dict[str, object]]:
+def episodes_to_json(episodes: Iterable[StallEpisode], *, limit: int = 8) -> dict[str, object]:
     """Serialize episodes for AI handoffs and exports (bounded, facts only)."""
 
-    items: list[dict[str, object]] = []
-    for episode in list(episodes)[: max(0, limit)]:
-        items.append(
+    ordered = list(episodes)
+    shown = ordered[: max(0, limit)]
+    return {
+        "episodes": [
             {
                 "episode_id": episode.episode_id,
                 "start_seconds": round(episode.start_seconds, 3),
@@ -564,8 +698,14 @@ def episodes_to_json(episodes: Iterable[StallEpisode], *, limit: int = 8) -> lis
                 "evidence": list(episode.evidence),
                 "cause": "unknown (user confirmation required)",
             }
-        )
-    return items
+            for episode in shown
+        ],
+        "episodes_omitted": max(0, len(ordered) - len(shown)),
+        "extraction": {
+            "events_version": EVENTS_VERSION,
+            "merge_gap_s": EPISODE_MERGE_GAP_S,
+        },
+    }
 
 
 def gameplay_to_json(
@@ -576,12 +716,8 @@ def gameplay_to_json(
 
     if gameplay is None:
         return None
-    summary = gameplay.summary
-    return {
-        "average_fps": summary.average_fps,
-        "one_percent_low_fps": summary.one_percent_low_fps,
-        "zero_one_percent_low_fps": summary.zero_one_percent_low_fps,
-        "frame_time_p95_ms": summary.frame_time_p95_ms,
+    base: dict[str, object] = {
+        "status": "ok" if gameplay.summary is not None else "unavailable",
         "included_frame_count": gameplay.included_frame_count,
         "excluded_frame_count": gameplay.excluded_frame_count,
         "excluded_intervals": [
@@ -594,8 +730,25 @@ def gameplay_to_json(
             for item in gameplay.excluded_intervals
         ],
         "answered_episodes": sorted({answer.episode_id for answer in answers}),
+        "extraction": {
+            "events_version": EVENTS_VERSION,
+            "stall_threshold_ms": gameplay.stall_threshold_ms,
+            "merge_gap_s": EPISODE_MERGE_GAP_S,
+        },
         "note": gameplay.note,
     }
+    summary = gameplay.summary
+    if summary is None:
+        return base
+    base.update(
+        {
+            "average_fps": summary.average_fps,
+            "one_percent_low_fps": summary.one_percent_low_fps,
+            "zero_one_percent_low_fps": summary.zero_one_percent_low_fps,
+            "frame_time_p95_ms": summary.frame_time_p95_ms,
+        }
+    )
+    return base
 
 
 __all__ = [
@@ -603,6 +756,7 @@ __all__ = [
     "EPISODE_MERGE_GAP_S",
     "EVENTS_VERSION",
     "MAX_QUESTIONS_PER_SESSION",
+    "EpisodeFrame",
     "EventAnswer",
     "EventAnswersError",
     "ExcludedInterval",
@@ -623,6 +777,9 @@ __all__ = [
     "pending_questions",
     "question_text",
     "read_answers",
+    "read_answers_file",
+    "read_extraction_context",
     "select_questions",
     "write_answer",
+    "write_extraction_context",
 ]

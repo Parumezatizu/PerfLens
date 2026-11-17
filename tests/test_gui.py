@@ -383,6 +383,7 @@ def test_history_run_json_uses_worker_result_and_protects_managed_roots(
     gui.PerfLensApp._save_history_run_json(app)
 
     assert calls["reanalysis"] is reanalysis
+    assert calls["event_kwargs"] == {"episode_facts": None, "gameplay_facts": None}
     assert calls["write"][0] == str(selected)
     assert tmp_path / "sessions" in calls["write"][2]
     assert "Run JSONを保存しました" in calls["status"]
@@ -418,7 +419,7 @@ def test_history_ai_prompt_uses_retained_reanalysis_without_raw_access(monkeypat
     gui.PerfLensApp._copy_history_ai_prompt(app)
 
     assert calls["input"][0] is reanalysis
-    assert calls["input"][1] == {"gameplay": None}
+    assert calls["input"][1] == {"gameplay": None, "episodes": None}
     assert calls["cleared"] is True
     assert calls["prompt"] == "# prompt"
     assert "AI分析文をクリップボードへコピーしました" in calls["status"]
@@ -1005,3 +1006,91 @@ def test_save_report_markdown_refuses_to_overwrite_its_source(monkeypatch, tmp_p
 
     assert "error" in calls
     assert source.read_text(encoding="utf-8") == "FrameTime,ProcessID\n16,1\n"
+
+
+def test_mirror_answer_writes_a_readable_file_not_a_directory(tmp_path: Path) -> None:
+    from perflens.artifact_store import FilesystemArtifactStore
+    from perflens.events import EventAnswer, current_timestamp, read_answers
+
+    store = FilesystemArtifactStore(tmp_path / "platform")
+    answer = EventAnswer("ep-000001-0001", "loading", current_timestamp())
+    app = SimpleNamespace(
+        _last_result=SimpleNamespace(
+            platform_manifest=SimpleNamespace(run=SimpleNamespace(run_id="run:mirror"))
+        ),
+        _platform_store=lambda: store,
+        _set_status=lambda value: None,
+    )
+
+    gui.PerfLensApp._mirror_answer_to_run_dir(app, answer)
+
+    target = store.answers_path("run:mirror")
+    assert target.is_file()
+    assert read_answers(target.parent) == (answer,)
+
+
+def test_csv_import_save_switches_later_answers_to_the_run(tmp_path: Path) -> None:
+    from perflens import events as events_module
+    from perflens.artifact_store import FilesystemArtifactStore, RunManifest
+    from perflens.domain import Environment, Machine, Run
+
+    from datetime import datetime, timezone
+
+    store = FilesystemArtifactStore(tmp_path / "platform")
+    started = datetime(2026, 11, 17, tzinfo=timezone.utc)
+    run = Run("run:csv", state="analyzed", started_at=started, ended_at=started,
+              environment_id="env:1", machine_id="m:1", collector_id="c",
+              schema_version="1", artifact_ids=())
+    manifest = RunManifest("2", run, (), Environment("env:1", "g", "1"),
+                           Machine("m:1", "windows", "c", "g", 1, "o", "1"))
+
+    saved = {}
+
+    class _Button:
+        def configure(self, **kwargs):
+            saved.update(kwargs)
+
+    app = SimpleNamespace(
+        _csv_import_running=True,
+        _save_as_run_button=_Button(),
+        _history_catalog_ready=False,
+        _set_status=lambda value: None,
+        _platform_store=lambda: store,
+        _carry_event_answers_to_run=lambda run_id: gui.PerfLensApp._carry_event_answers_to_run(app, run_id),
+        _result_output_base_text="",
+        _result_output=SimpleNamespace(configure=lambda **kwargs: None),
+        _history_window=None,
+        _event_state={"episodes": (), "answers": [
+            events_module.EventAnswer("ep-1", "loading", events_module.current_timestamp()),
+        ], "dismissed": False},
+    )
+
+    gui.PerfLensApp._finish_csv_import(app, manifest)
+
+    state = app._event_state
+    assert state["answers_dir"] == store.answers_path("run:csv").parent
+    assert (store.answers_path("run:csv")).is_file()
+
+
+def test_setup_event_state_ignores_answers_from_other_extraction(tmp_path: Path) -> None:
+    from perflens.events import EventAnswer, current_timestamp, write_answer, write_extraction_context
+
+    write_extraction_context(tmp_path, 30.0)
+    write_answer(tmp_path, EventAnswer("ep-1", "loading", current_timestamp()))
+
+    from perflens.models import CaptureData, DetectedColumns, FrameSample
+    samples = tuple(FrameSample(index, 16.6, index * 0.016) for index in range(300))
+    columns = DetectedColumns(frame_time="FrameTime", frame_time_unit="milliseconds")
+    capture = CaptureData(tmp_path / "capture.csv", columns, samples)
+
+    app = SimpleNamespace(
+        _event_state=None,
+        _event_question_frame=None,
+        _event_gameplay_frame=None,
+        _set_status=lambda value: None,
+        _refresh_event_cards=lambda: gui.PerfLensApp._refresh_event_cards(app),
+    )
+    gui.PerfLensApp._setup_event_state(app, capture, 60.0, tmp_path)
+
+    assert app._event_state["answers"] == []
+    assert "再回答" in (app._event_state["load_note"] or "")

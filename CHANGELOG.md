@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Review fixes for event-aware diagnosis (independent review, fix-first):
+  writing answers to the run directory no longer creates a nested
+  `event_answers.json/event_answers.json` directory (B1, with regression
+  test); all-excluded gameplay reports "cannot compute" instead of the
+  original numbers (M1); skipped answers are reported as unverified rather
+  than as "no loading" (M2); results-screen summary JSON and all AI handoffs
+  now include episode facts (M3); history event facts are computed in the
+  existing history worker, never on the Tk thread (M4); answers given after
+  save-as-run persist into the saved Run (M5); extraction parameters are
+  stored with answers and mismatches warn instead of silently dropping
+  labels (M6); CLI reports pending questions against loaded answers and
+  errors on missing `--event-answers` files; corrupt/duplicate answers are
+  rejected, never silently replaced.
+
 - Event-aware performance diagnosis: stall episodes are extracted
   deterministically from frame times alone (observations, never causes);
   the results screen asks up to 3 confirmation questions after capture

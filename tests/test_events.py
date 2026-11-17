@@ -198,8 +198,37 @@ def test_gameplay_stats_exclude_only_confirmed_loading() -> None:
 
     payload = gameplay_to_json(gameplay, loading)
     assert payload is not None
+    assert payload["status"] == "ok"
+    assert payload["average_fps"] == gameplay.summary.average_fps
     assert payload["excluded_frame_count"] == gameplay.excluded_frame_count
     assert payload["answered_episodes"] == sorted(item.episode_id for item in loading)
+    assert payload["extraction"]["events_version"] == 1
+
+
+def test_all_excluded_single_episode_reports_note() -> None:
+    samples = tuple(
+        FrameSample(index, 500.0, index * 0.5, 30.0, 50.0, 400.0) for index in range(10)
+    )
+    columns = DetectedColumns(
+        frame_time="FrameTime",
+        frame_time_unit="milliseconds",
+        time_seconds="TimeInSeconds",
+        cpu_busy_percent="CPU Busy [%]",
+        gpu_busy_percent="GPU Busy [%]",
+        gpu_wait_ms="GPU Wait [ms]",
+    )
+    capture = CaptureData(Path("all-loading.csv"), columns, samples)
+    episodes = extract_stall_episodes(frames_from_capture(capture), stall_threshold_ms=30.0)
+    assert len(episodes) == 1
+    answers = (EventAnswer(episodes[0].episode_id, "loading", current_timestamp()),)
+    gameplay = compute_gameplay_performance(capture, episodes, answers)
+    assert gameplay is not None
+    assert gameplay.summary is None
+    assert gameplay.included_frame_count == 0
+    assert "計算できません" in gameplay.note
+    payload = gameplay_to_json(gameplay, answers)
+    assert payload is not None
+    assert payload["status"] == "unavailable"
 
 
 def test_gameplay_json_is_none_without_loading() -> None:
@@ -209,8 +238,41 @@ def test_gameplay_json_is_none_without_loading() -> None:
     episodes = extract_stall_episodes(frames, stall_threshold_ms=analysis.summary.stutter_threshold_ms)
 
     assert gameplay_to_json(None, ()) is None
-    assert episodes_to_json(()) == []
-    assert episodes_to_json(episodes, limit=1)[0]["cause"] == "unknown (user confirmation required)"
+    assert episodes_to_json(())["episodes"] == []
+    assert episodes_to_json(())["episodes_omitted"] == 0
+    assert episodes_to_json(episodes, limit=1)["episodes"][0]["cause"] == "unknown (user confirmation required)"
+
+
+def test_answers_reject_duplicates_and_bad_timestamps(tmp_path: Path) -> None:
+    answer = EventAnswer("ep-000001-0001", "loading", current_timestamp())
+    write_answer(tmp_path, answer)
+    with pytest.raises(ValueError):
+        EventAnswer("ep-1", "loading", "")
+    with pytest.raises(ValueError):
+        EventAnswer("ep-1", "loading", None)  # type: ignore[arg-type]
+    (tmp_path / "event_answers.json").write_text(
+        '{"version": 1, "answers": ['
+        '{"episode_id": "ep-1", "label": "loading", "answered_at": "t"},'
+        '{"episode_id": "ep-1", "label": "gameplay", "answered_at": "t"}]}',
+        encoding="utf-8",
+    )
+    with pytest.raises(EventAnswersError):
+        read_answers(tmp_path)
+
+
+def test_corrupt_answers_are_not_silently_replaced(tmp_path: Path) -> None:
+    (tmp_path / "event_answers.json").write_text("not json", encoding="utf-8")
+    with pytest.raises(EventAnswersError):
+        write_answer(tmp_path, EventAnswer("ep-1", "loading", current_timestamp()))
+
+
+def test_single_frame_stall_reports_frame_time_not_zero_seconds() -> None:
+    (episode,) = extract_stall_episodes(
+        (EpisodeFrame(0, 61.5, 501.6, 492.4),), stall_threshold_ms=30.0
+    )
+    text = question_text(episode, 1, 1)
+    assert "約0.5秒" in text
+    assert "（1/1）" in text
 
 
 def test_teleport_like_episode_is_questioned_first() -> None:
@@ -274,19 +336,51 @@ def test_history_gameplay_text_from_stored_answers(tmp_path: Path) -> None:
     reanalysis = ReanalysisResult(manifest, dataset, report)
 
     store = FilesystemArtifactStore(tmp_path / "platform")
-    assert gui._history_gameplay_text(store, reanalysis) == ""
 
-    from perflens.events import EventAnswer, current_timestamp, read_answers
-    answers_file = store.answers_path(run_id)
-    from perflens.events import write_answer
-    episodes = __import__("perflens.events", fromlist=["extract_stall_episodes", "frames_from_dataset"]).extract_stall_episodes(
-        __import__("perflens.events", fromlist=["frames_from_dataset"]).frames_from_dataset(dataset),
+    from perflens.events import EventAnswer, current_timestamp, write_answer
+    from perflens.events import extract_stall_episodes, frames_from_dataset
+    episodes = extract_stall_episodes(
+        frames_from_dataset(dataset),
         stall_threshold_ms=30.0,
     )
     assert len(episodes) == 1
-    write_answer(answers_file.parent, EventAnswer(episodes[0].episode_id, "loading", current_timestamp()))
+    # The worker computes facts; the text renderer only formats them.
+    facts = gui._history_event_facts(store, reanalysis)
+    assert gui._history_gameplay_text(None) == ""
+    assert gui._history_gameplay_text((None, None, None)) == ""
+    assert "通常プレイ性能" not in gui._history_gameplay_text(facts)
 
-    text = gui._history_gameplay_text(store, reanalysis)
+    write_answer(store.answers_path(run_id).parent, EventAnswer(episodes[0].episode_id, "loading", current_timestamp()))
+    facts = gui._history_event_facts(store, reanalysis)
+    text = gui._history_gameplay_text(facts)
     assert "通常プレイ性能" in text
     assert "user-confirmed-loading" in text
     assert "約" in text
+
+
+def test_extraction_context_round_trip_and_mismatch(tmp_path: Path) -> None:
+    from perflens.events import read_extraction_context, write_extraction_context
+
+    assert read_extraction_context(tmp_path) is None
+    write_extraction_context(tmp_path, 30.0)
+    context = read_extraction_context(tmp_path)
+    assert context is not None
+    assert context["stall_threshold_ms"] == 30.0
+    assert context["events_version"] == 1
+    # Answers recorded earlier are preserved, not wiped.
+    answer = EventAnswer("ep-1", "loading", current_timestamp())
+    write_answer(tmp_path, answer)
+    assert read_answers(tmp_path) == (answer,)
+    assert read_extraction_context(tmp_path)["stall_threshold_ms"] == 30.0
+    with pytest.raises(EventAnswersError):
+        write_extraction_context(tmp_path, float("nan"))
+
+
+def test_episodes_json_reports_omitted_count() -> None:
+    frames = tuple(EpisodeFrame(index, index * 1.0, 500.0, None) for index in range(10))
+    episodes = extract_stall_episodes(frames, stall_threshold_ms=30.0)
+    assert len(episodes) == 10
+    payload = episodes_to_json(episodes, limit=8)
+    assert len(payload["episodes"]) == 8
+    assert payload["episodes_omitted"] == 2
+    assert payload["extraction"]["merge_gap_s"] == 1.0

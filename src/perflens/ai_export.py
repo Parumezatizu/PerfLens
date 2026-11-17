@@ -95,6 +95,7 @@ class AiAnalysisPromptBuilder:
         artifact: CaptureArtifact | None = None,
         status_values: Mapping[str, Any] | None = None,
         gameplay: Mapping[str, Any] | None = None,
+        episodes: Mapping[str, Any] | None = None,
     ) -> str:
         """Build a strict Markdown prompt without network or API access."""
 
@@ -110,6 +111,7 @@ class AiAnalysisPromptBuilder:
                 pid=pid,
                 status_values=status_values,
                 gameplay=gameplay,
+                episodes=episodes,
             )
         except AiPromptError:
             raise
@@ -256,6 +258,7 @@ def generate_ai_prompt(
     pid: int | None = None,
     process_name: str | None = None,
     gameplay: Mapping[str, Any] | None = None,
+    episodes: Mapping[str, Any] | None = None,
 ) -> str:
     """Return a deterministic Japanese Markdown prompt for manual pasting.
 
@@ -287,6 +290,7 @@ def generate_ai_prompt(
         pid=pid,
         process_name=process_name,
         gameplay=gameplay,
+        episodes=episodes,
     )
     encoded = json.dumps(
         payload,
@@ -302,6 +306,7 @@ def build_reanalysis_ai_payload(
     result: ReanalysisResult,
     *,
     gameplay: Mapping[str, Any] | None = None,
+    episodes: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Build a bounded AI handoff from source-neutral deterministic analysis."""
 
@@ -330,6 +335,7 @@ def build_reanalysis_ai_payload(
         "analysis": summary["analysis"],
         "threshold_rules": summary["threshold_rules"],
         "gameplay_performance": gameplay,
+        "stall_episodes": episodes,
     }
     try:
         sanitizer = _Sanitizer()
@@ -347,6 +353,7 @@ def generate_reanalysis_ai_prompt(
     *,
     options: AiExportOptions | None = None,
     gameplay: Mapping[str, Any] | None = None,
+    episodes: Mapping[str, Any] | None = None,
 ) -> str:
     """Render a deterministic, offline prompt for a historical Run."""
 
@@ -360,7 +367,7 @@ def generate_reanalysis_ai_prompt(
             max_prompt_chars=None,
             include_collector_logs=None,
         )
-        payload = build_reanalysis_ai_payload(result, gameplay=gameplay)
+        payload = build_reanalysis_ai_payload(result, gameplay=gameplay, episodes=episodes)
         encoded = json.dumps(
             payload,
             ensure_ascii=False,
@@ -434,6 +441,7 @@ def build_ai_export_payload(
     pid: int | None = None,
     process_name: str | None = None,
     gameplay: Mapping[str, Any] | None = None,
+    episodes: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Return the JSON-compatible payload used by :func:`generate_ai_prompt`.
 
@@ -503,6 +511,7 @@ def build_ai_export_payload(
             "note": "CaptureData等の入力モデルにない識別情報はnull（未提供）です。",
         },
         "gameplay_performance": gameplay,
+        "stall_episodes": episodes,
         "capture": {
             "frame_count": len(capture.samples),
             "valid_frame_time_count": valid_frame_time_count,
