@@ -66,13 +66,13 @@ PerfLensは複数の外部コンポーネントを含みます。権利関係の
 |---|---|---|---|---|
 | 1 | PresentMon CLI（計測エンジン） | v2.5.1、Intel、GitHub公開 | MIT（`LICENSE.txt`同梱） | 著作権表示とライセンス文を残せば同梱・配布可。現在も配布物に同梱済み |
 | 2 | TraceProcessing（ETL抽出器の土台） | 1.12.10、Microsoft、NuGet | 独自EULA（プロプライエタリ、MITではない） | 条件付きで同梱可（下記）。**現状は開発用ビルドのみ。配布物には未同梱** |
-| 3 | .NETランタイム（抽出器の実行基盤） | 8.0.34 | MIT＋第三者通知（`licenses/dotnet/`に原文保存） | notice一式を同梱物に添付する必要あり |
+| 3 | .NETランタイム（抽出器の実行基盤） | 8.0.34 | MIT＋第三者通知（`C:\Work\PerfLens\licenses\dotnet\` に原文保存） | notice一式を同梱物に添付する必要あり |
 | 4 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | **未解決**（TraceProcessing EULAとWindows SDK EULAの解釈が割れる） | 公開・商用配布前に書面確認が必要 |
 | 5 | PerfLens本体（このアプリのコード） | 0.2.0、開発版 | **未定**（LICENSEファイルなし） | 自分で使う分に支障なし。公開・配布の条件は未決定（下記） |
 
 ### 3.1 TraceProcessingの配布条件（要旨）
 
-EULA原文のスナップショットは `licenses/TraceProcessing/` に保存しています（URL・取得日・SHA-256付き）。要点：
+EULA原文のスナップショットは `C:\Work\PerfLens\licenses\TraceProcessing\` に保存しています（URL・取得日・SHA-256付き）。要点：
 
 - アプリに組み込んで配布すること自体は認められている（「実質的な主要機能」を付けること）。
 - ただし次の4点が必要で、**②〜④は未解決**です：
@@ -85,7 +85,7 @@ EULA原文のスナップショットは `licenses/TraceProcessing/` に保存�
 ### 3.2 PerfLens本体のライセンスが無いとはどういうことか
 
 - 現状、リポジトリにLICENSEファイルがありません。**自分で使って検証する分には問題ありません。**
-- 公開・配布・商用利用の条件は未決定です。決める必要があるのは次の3点です（`ops/ESCALATION.md`に人間判断として記録済み）：
+- 公開・配布・商用利用の条件は未決定です。決める必要があるのは次の3点です（`C:\Work\PerfLens\ops\ESCALATION.md`に人間判断として記録済み）：
   1. プロジェクトのライセンスを選ぶ（例：MIT / Apache-2.0 / GPL系など）
   2. 著作権者を決める（個人名か団体名か）
   3. TraceProcessingの補償条項を受け入れる主体を決める
@@ -99,14 +99,14 @@ EULA原文のスナップショットは `licenses/TraceProcessing/` に保存�
 - [ ] WPTネイティブDLLの扱いを書面で確認する
 - [ ] SBOM（部品表）を生成する
 - [ ] 署名（Authenticode）・DLL依存・クリーン環境での導入/更新/削除を検証する
-- [ ] `licenses/TraceProcessing/*` と `licenses/dotnet/*` を配布物に含める
-- [ ] バージョン表記（`pyproject.toml`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
+- [ ] `C:\Work\PerfLens\licenses\TraceProcessing\*` と `C:\Work\PerfLens\licenses\dotnet\*` を配布物に含める
+- [ ] バージョン表記（`C:\Work\PerfLens\pyproject.toml`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
 
 ## 5. データとプライバシー
 
 - 解析はすべてローカル。外部サーバーへの送信はありません。
 - 保存先：Windowsは `%LOCALAPPDATA%\PerfLens`、Linuxは `~/.local/share/PerfLens`。
-- `sessions/<id>/` に元CSV・解析結果・AI分析文を保存します。元CSVを残せば再解析できます。
+- `%LOCALAPPDATA%\PerfLens\sessions\<セッションID>\` に元CSV・解析結果・AI分析文を保存します。元CSVを残せば再解析できます。（Linuxでは `~/.local/share/PerfLens/sessions/<セッションID>/`）
 - AI分析文は、利用者が任意のAIへ手動で貼り付けるための文章です。自動送信しません。実行ファイルのフルパスなど個人情報になり得る値は既定で含めません。
 - ウィンドウタイトルはローカルのセッションファイルにのみ保存し、プラットフォームの共有領域や外部レポートには出しません。
 
@@ -114,7 +114,7 @@ EULA原文のスナップショットは `licenses/TraceProcessing/` に保存�
 
 - 原因の断定はしません。結果は傾向と確認の手がかりです。
 - FGのper-frame分離はできません（2.3参照）。申告＋自動検出＋比較警告で対応します。
-- 製品GUIのETL再解析は資源上限（約25,000行など）を超えると見送ります。全量解析は `tools/wpr_etl/analyze.py` で行えます（将来のストリーミング化までの暫定）。
+- 製品GUIのETL再解析は資源上限（約25,000行など）を超えると見送ります。全量解析は `C:\Work\PerfLens\tools\wpr_etl\analyze.py` で行えます（将来のストリーミング化までの暫定）。
 - 計測開始前のI/Oは開始時刻不明として扱い、期間の根拠に使いません（偽の長時間候補を作らないため）。
 - ゲームの自動検出はWindowsのみ。プロセス名だけでゲームと断定しません。
 - Windows 10は未検証。署名・クリーン環境検証・アンチチート環境の網羅は未完了です。

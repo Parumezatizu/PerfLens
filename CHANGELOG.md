@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Spec/manual paths are now absolute (Windows full paths with Linux
+  equivalents where both OSes apply).
+
 - Added `docs/SPECIFICATION_JA.md`: a plain-language spec (what PerfLens
   does, how measurement works, bundled components and rights, release
   checklist, local-first data handling, honest limitations). Linked from README.

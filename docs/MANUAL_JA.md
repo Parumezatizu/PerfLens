@@ -165,7 +165,8 @@ CSV解析の結果は保存済みの計測には含まれません。必要な�
 安全のため読み込みを拒否します。
 
 結果画面の「計測として保存」を押すと、CSVがRaw Runとして
-`platform/` に登録され、「保存済みの計測」から再解析・比較できます。
+`%LOCALAPPDATA%\PerfLens\platform\`（Linuxでは `~/.local/share/PerfLens/platform/`）
+に登録され、「保存済みの計測」から再解析・比較できます。
 Linuxではこの方法で履歴を蓄積します。CLIでは
 `perflens analyze capture.csv --save-run` が同じ操作です。
 
