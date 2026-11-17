@@ -9,7 +9,21 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 FG alternation auto-check)
+## Latest checkpoint (2026-11-17 user-facing specification)
+
+Wrote docs/SPECIFICATION_JA.md: a plain-language spec covering what PerfLens
+does, how measurement works (PresentMon v2.5.1 bundled; optional WPR Light
+with CSwitch+ReadyThread; FG declaration + alternation auto-check; no per-frame
+FG separation), bundled components and their rights (PresentMon MIT;
+TraceProcessing proprietary EULA with 4 distribution conditions, 2+ unmet;
+.NET notices; unresolved WPT DLL question; PerfLens itself unlicensed),
+the release checklist, local-first data handling, and honest limitations.
+Linked from README. No code changes.
+
+Validation: full suite 680 passed / 2 skipped (unchanged); packaging
+validator; `git diff --check` passed.
+
+## Previous checkpoint (2026-11-17 FG alternation auto-check)
 
 Implemented the honest FG verification the user asked for: `detect_frame_
 generation_alternation` (lag-1 autocorrelation of per-frame GPU busy, measured

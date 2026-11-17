@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added `docs/SPECIFICATION_JA.md`: a plain-language spec (what PerfLens
+  does, how measurement works, bundled components and rights, release
+  checklist, local-first data handling, honest limitations). Linked from README.
+
 - WPR ETL pipeline unblocked (test machine; release bundling still gated):
   - `StutterLight.wprp` now collects `CSwitch` + `ReadyThread` (the old
     profile yielded zero context switches, making classification impossible).

@@ -9,6 +9,11 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `SPEC-JA-001` **COMPLETE** (2026-11-17) — User-facing specification
+  (`docs/SPECIFICATION_JA.md`): what PerfLens does, how measurement works,
+  bundled components and rights (PresentMon MIT; TraceProcessing EULA terms;
+  .NET notices; unresolved WPT + project license items), release checklist,
+  local-first data handling, honest limitations. No code changes.
 - `WPR-ETL-001` **COMPLETE (test machine)** (2026-11-17) — WPR ETL pipeline
   unblocked: .NET 8 SDK installed, extractor published (non-single-file) and
   detected by the product, StutterLight profile fixed (CSwitch+ReadyThread),

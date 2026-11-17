@@ -14,6 +14,7 @@ CPU/GPUの偏りを、計測後のデータから整理するデスクトップ�
 *画面例。候補のプロセス名は例示用です。*
 
 **使い方の詳細は [ユーザーマニュアル](docs/MANUAL_JA.md) を参照してください。**
+仕組みと権利の全体像は [仕様書](docs/SPECIFICATION_JA.md) にまとめています。
 アプリ内の「使い方 F1」からも主な内容を確認できます。
 Windows実機での検証手順は
 [Windows実機テスト手順](docs/WINDOWS_REAL_TEST.md) にあります。
@@ -197,6 +198,7 @@ PIDを省略した `capture` は候補から選択します。`--pid` を明示�
 ### 設計文書
 
 - [ユーザーマニュアル](docs/MANUAL_JA.md)
+- [仕様書（仕組みと権利）](docs/SPECIFICATION_JA.md)
 - [プロジェクトの現状と仕様](docs/PROJECT_STATUS_JA.md)
 - [アーキテクチャ](docs/ARCHITECTURE.md) / [ロードマップ](docs/ROADMAP.md) /
   [設計判断](docs/DECISIONS.md)
