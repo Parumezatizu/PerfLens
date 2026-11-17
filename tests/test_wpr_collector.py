@@ -852,3 +852,35 @@ def test_process_probe_uses_exit_filetime_even_when_terminated_process_handle_re
 
     assert alive == ProcessProbe("present", 638_950_000_000_000_000)
     assert exited == ProcessProbe("gone", 638_950_000_000_000_000)
+
+
+def test_wpr_start_failure_with_held_kernel_logger_points_at_the_conflict(
+    tmp_path: Path, monkeypatch
+) -> None:
+    executable, profile = _wpr_paths(tmp_path)
+    output = (
+        "Failed to enable the policy to profile system performance. "
+        "Profile Id: StutterLight.Light.Memory Error code: 0xc5585011"
+    )
+
+    def runner(command, **kwargs):
+        return subprocess.CompletedProcess(command, 0xC5585011, "", output)
+
+    monkeypatch.setattr("perflens.wpr_collector.sys.platform", "win32")
+    monkeypatch.setattr("perflens.wpr_collector.query_windows_qpc_anchor", _anchor)
+    monkeypatch.setattr("perflens.wpr_collector.current_process_identity", lambda: ProcessCreationIdentity(9999, 123456789))
+    monkeypatch.setattr("perflens.wpr_collector.current_machine_id", lambda: "test-machine-guid")
+    monkeypatch.setattr("perflens.wpr_collector.current_user_id", lambda: "test-domain\\test-user")
+    _patch_start_state(monkeypatch, "inactive", "inactive")
+    _patch_no_xperf_probe(monkeypatch)
+    collector = WprMemoryCollector(
+        executable_path=executable, profile_path=profile, runner=runner,
+        recovery_root=tmp_path / "sessions", register_exit_cleanup=False,
+    )
+
+    handle = collector.start("session")
+
+    assert handle.started is False
+    assert handle.status == "start_failed"
+    assert "NT Kernel Logger" in (handle.message or "")
+    assert "logman" in (handle.message or "")

@@ -569,6 +569,9 @@ class WprMemoryCollector:
         if result.returncode != 0:
             status = "access_denied" if _is_access_denied(output) else "start_failed"
             message = _summary(output) or f"wpr.exeが終了コード{result.returncode}を返しました"
+            conflict_hint = _kernel_logger_conflict_hint(output)
+            if conflict_hint is not None:
+                message = f"{message} {conflict_hint}"
             if status == "access_denied":
                 self._remove_ownership_record(record_path)
                 return WprCaptureHandle(
@@ -1061,6 +1064,29 @@ def _summary(value: str) -> str | None:
 def _is_access_denied(value: str) -> bool:
     normalized = value.casefold()
     return any(token in normalized for token in ("access is denied", "access denied", "elevat", "administrator privilege"))
+
+
+def _kernel_logger_conflict_hint(value: str) -> str | None:
+    """Return user guidance when another session holds the NT Kernel Logger.
+
+    WPR enables its SystemCollector through the shared kernel logger. When a
+    foreign session (vendor monitor, forgotten logman/xperf command, another
+    recorder) already owns it with incompatible flags, wpr.exe fails with
+    0xc5585011 "Failed to enable the policy to profile system performance".
+    The raw message names no owner, so translate it into an actionable hint.
+    PerfLens never stops the foreign session itself.
+    """
+
+    normalized = value.casefold()
+    if "0xc5585011" not in normalized and "failed to enable the policy" not in normalized:
+        return None
+    return (
+        "NT Kernel Loggerを他の記録セッションが使用中のため、高詳細（WPR）を開始できません。"
+        "心当たりの記録ツール（他社の計測ソフト、logman/xperfの残骸など）を終了するか、"
+        "管理者ターミナルで `logman query -ets` で所有者を確認し、不要なら "
+        "`logman stop \"NT Kernel Logger\" -ets` で停止してから再計測してください。"
+        "PresentMonの通常計測は継続できます。"
+    )
 
 
 def _parse_events_lost(value: str) -> int | None:
