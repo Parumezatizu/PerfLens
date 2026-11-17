@@ -100,9 +100,13 @@ Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15�
 - [x] 同梱ランタイム（Python/Tcl-Tk/PyInstaller）のライセンス原文を保存し配布物に含める
 - [x] SBOM（部品表）を生成する（`C:\Work\PerfLens\packaging\generate_sbom.py` → `packaging\sbom.cdx.json`、一貫性はvalidatorが検査）
 - [ ] リリースごとに `licenses/*` のスナップショットを上流と再照合する（TraceProcessing EULAのaka.msを含む。可変リンクのためハッシュ変化はライセンス再確認の合図）
-- [ ] バージョン更新後にSBOMを再生成してコミットする（`C:\Work\PerfLens\packaging\generate_sbom.py`。ビルド時に配布物へ自動同梱され、validatorが検査）
+- [x] バージョン更新後にSBOMを再生成してコミットする（`C:\Work\PerfLens\packaging\generate_sbom.py`。ビルド時に配布物へ自動同梱され、validatorが検査）
+- [x] PyInstallerビルド＋`--dist`検証（2026-11-17、Windows実機で成功。`dist\windows\PerfLens\PerfLens.exe`、licenses/sbom同梱、DLL構成を確認）
+- [ ] 署名（Authenticode）—— 現状は**無署名**（2026-11-17実機確認）。証明書の取得は人間判断が必要
+- [ ] クリーン環境での導入/更新/削除の検証（インストーラー作成後に実施。Inno Setup 6の導入も人間判断待ち）
 - [ ] WPTネイティブDLLの扱いを書面で確認する（抽出器を配布する場合のみ）
-- [ ] 署名（Authenticode）・DLL依存・クリーン環境での導入/更新/削除を検証する
+- [ ] WPTネイティブDLLの扱いを書面で確認する（抽出器を配布する場合のみ）
+- [ ] クリーン環境での導入/更新/削除の検証（インストーラー作成後に実施。Inno Setup 6の導入も人間判断待ち）
 - [ ] バージョン表記（`C:\Work\PerfLens\pyproject.toml`・`src\perflens\__init__.py`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
 
 ## 5. データとプライバシー
@@ -120,7 +124,7 @@ Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15�
 - 製品GUIのETL再解析は資源上限（約25,000行など）を超えると見送ります。全量解析は `C:\Work\PerfLens\tools\wpr_etl\analyze.py` で行えます（将来のストリーミング化までの暫定）。
 - 計測開始前のI/Oは開始時刻不明として扱い、期間の根拠に使いません（偽の長時間候補を作らないため）。
 - ゲームの自動検出はWindowsのみ。プロセス名だけでゲームと断定しません。
-- Windows 10は未検証。署名・クリーン環境検証・アンチチート環境の網羅は未完了です。
+- Windows 10は未検証。クリーン環境検証・アンチチート環境の網羅は未完了です。署名なし（2026-11-17実機確認）。
 
 ## 7. 用語集（最小限）
 

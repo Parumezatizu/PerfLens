@@ -9,6 +9,12 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `WIN-BUILD-001` **COMPLETE (onedir)** (2026-11-17) — PyInstaller build
+  succeeded on Windows (`dist\windows\PerfLens\PerfLens.exe`) with `--dist`
+  validator OK. Dist contents verified (licenses, SBOM, PresentMon hashes,
+  expected DLL set). Signature: NotSigned. Installer + clean-machine checks
+  await Inno Setup 6 (human decision pending).
+
 - `WIN-SUITE-001` **COMPLETE** (2026-11-17) — Windows suite green with
   test-only fixes (UTF-8 CSV write, POSIX-roots skip on Windows, hermetic
   WPR recovery root, xperf probe disabled in call-count tests; stale test

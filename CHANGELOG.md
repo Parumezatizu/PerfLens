@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Windows build verified: PyInstaller onedir builds on the Windows machine
+  and `--dist` validation passes (licenses, SBOM, PresentMon hashes in the
+  bundle; DLL set is CPython 3.12 + Tcl/Tk 8.6 + VC runtime only).
+  Signature check: NotSigned — a code-signing certificate is still a human
+  decision. Installer compilation awaits Inno Setup 6 (human decision).
+
 - Fixed 12 Windows-only test failures (no product code changes; Linux suite
   was already green): explicit UTF-8 in the full-width-PID CSV test (Windows
   locale encoding otherwise feeds the reader cp932 bytes), skip the POSIX

@@ -9,7 +9,21 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 Windows suite green, build next)
+## Latest checkpoint (2026-11-17 Windows build verified)
+
+PyInstaller build succeeded on the Windows machine
+(`dist\windows\PerfLens\PerfLens.exe`) with `--dist` validator OK.
+Dist contents verified: NOTICE.md, sbom.cdx.json, licenses\PerfLens\LICENSE,
+python/pyinstaller/tcltk snapshots, PresentMon 4 files with hashes; DLL set
+is the expected CPython 3.12 + Tcl/Tk 8.6 + VC runtime only. Signature check:
+NotSigned (no certificate; human decision needed). Installer compilation and
+clean-machine install/uninstall verification still await Inno Setup 6
+installation (human answer pending).
+
+Validation (Linux): 690 passed / 2 skipped; `compileall`; Windows package
+consistency; `git diff --check` passed. Windows suite: 689 passed / 3 skipped.
+
+## Previous checkpoint (2026-11-17 Windows suite green, build next)
 
 Fixed all 12 Windows-only test failures with test-only changes (no product
 code touched): UTF-8 in the full-width-PID CSV test, POSIX-roots test
