@@ -9,7 +9,16 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 build-info verified on Windows)
+## Latest checkpoint (2026-11-17 WPR conflict diagnosed on the real machine)
+
+High-detail start failed with 0xc5585011: a foreign file-mode NT Kernel
+Logger session holds the kernel logger (no autologger/task, ETL at 100 MB
+cap). Normal PresentMon capture was unaffected (session completed). Product
+now explains the conflict with owner-inspection guidance instead of the raw
+code; never stops foreign sessions. Fix committed as 627d869; Windows sync
+pending.
+
+## Previous checkpoint (2026-11-17 build-info verified on Windows)
 
 `build-info.json` stamping + `--dist` validation pass on the real Windows
 machine (Python 3.12.10, Tcl/Tk 8.6.15 read from shipped `_tcl_data` /

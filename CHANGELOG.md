@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Real-machine finding: a foreign file-mode "NT Kernel Logger" session
+  (running since boot, ETL at its 100 MB cap, no autologger/scheduled task)
+  makes WPR start fail with 0xc5585011. No stale PerfLens ownership records.
+  Product now maps that error to guidance (inspect with `logman query -ets`,
+  stop the foreign session at the user's discretion, normal PresentMon
+  capture continues) instead of the raw message. PerfLens still never stops
+  foreign sessions itself.
+
 - `build-info.json` toolchain stamping verified on the real Windows build
   machine (Python 3.12.10, Tcl/Tk 8.6.15 from shipped library scripts,
   PyInstaller 6.22.2); `--dist` validation passes end to end. Tcl/Tk DLL
