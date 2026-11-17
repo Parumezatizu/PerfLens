@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import gzip
 import hashlib
+import os
 import shutil
 from dataclasses import replace
 from types import SimpleNamespace
@@ -753,6 +754,7 @@ def test_wpr_stop_retry_success_is_not_reported_as_unavailable() -> None:
     assert warnings == ()
 
 
+@pytest.mark.skipif(os.name != "posix", reason="POSIX default roots need POSIX pathlib")
 def test_posix_default_roots_use_xdg_data_home(monkeypatch, tmp_path: Path) -> None:
     import perflens.session as session_module
 

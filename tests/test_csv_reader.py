@@ -369,7 +369,10 @@ def test_mixed_swapchains_are_explicit_and_not_trimmed(tmp_path: Path) -> None:
 @pytest.mark.parametrize("pid", ["", "NA", "nan", "-1", "0", "1.5", "９９", "9" * 5000])
 def test_bad_identity_is_rejected(tmp_path: Path, pid: str) -> None:
     path = tmp_path / "identity.csv"
-    path.write_text(f"FrameTime,ProcessID\n16,{pid}\n")
+    # Explicit UTF-8: the default locale encoding differs by platform
+    # (cp932 on Japanese Windows) and must not change what the test feeds
+    # the reader.
+    path.write_text(f"FrameTime,ProcessID\n16,{pid}\n", encoding="utf-8")
     with pytest.raises(CsvReadError, match="ProcessID"):
         CsvReader().read(path)
 

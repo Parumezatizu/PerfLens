@@ -9,6 +9,12 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `WIN-SUITE-001` **COMPLETE** (2026-11-17) — Windows suite green with
+  test-only fixes (UTF-8 CSV write, POSIX-roots skip on Windows, hermetic
+  WPR recovery root, xperf probe disabled in call-count tests; stale test
+  pollution removed from real %LOCALAPPDATA%). Windows: 689 passed /
+  3 skipped. Linux: 690 passed / 2 skipped. No product code changes.
+
 - `RIGHTS-GAP-001` **COMPLETE** (2026-11-17) — Closed distribution-rights
   gaps after human decisions: MIT LICENSE (parumezatizu), installer license
   page switched to the project license, copyright in GUI help/`--version`/

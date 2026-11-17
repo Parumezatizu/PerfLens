@@ -1,9 +1,12 @@
 from __future__ import annotations
 
 import hashlib
+import os
 import subprocess
 from pathlib import Path
 import time
+
+import pytest
 
 from perflens.clock_sync import ClockAnchor
 from perflens.wpr_collector import WprCaptureHandle, WprMemoryCollector, _parse_trace_stat
@@ -29,6 +32,25 @@ def _wpr_paths(tmp_path: Path) -> tuple[Path, Path]:
 
 def _anchor(label: str) -> tuple[ClockAnchor, int]:
     return ClockAnchor(10_000_000 + len(label), 1_800_000_000_000_000_000 + len(label), 100, label), 10_000_000
+
+
+@pytest.fixture(autouse=True)
+def _isolated_default_recovery_root(monkeypatch, tmp_path: Path) -> None:
+    """Keep default-recovery-root tests off the real %LOCALAPPDATA% sessions dir.
+
+    _default_recovery_root() only returns a path on Windows (os.name == "nt"),
+    so this fixture only patches there; on other platforms the default root
+    is already None and tests run exactly as before. On Windows, without this,
+    tests that do not pass an explicit recovery_root would write ownership
+    markers into the user's real sessions directory and pollute/fail on
+    repeat runs.
+    """
+
+    if os.name != "nt":
+        return
+    root = tmp_path / "default-recovery"
+    root.mkdir()
+    monkeypatch.setattr("perflens.wpr_collector._default_recovery_root", lambda: root)
 
 
 def _write_stale_record(
@@ -94,6 +116,18 @@ def _patch_start_state(monkeypatch, *states: str) -> None:
     monkeypatch.setattr(WprMemoryCollector, "_query_instance_state", query)
 
 
+def _patch_no_xperf_probe(monkeypatch) -> None:
+    """Disable the live buffer probe for start/stop call-accounting tests.
+
+    _resolve_xperf_executable() finds the real xperf.exe on Windows machines
+    with Windows Kits installed, which would add runner calls these tests do
+    not count. Buffer probing has dedicated tests; these tests count only
+    start/stop/status calls.
+    """
+
+    monkeypatch.setattr(WprMemoryCollector, "_resolve_xperf_executable", staticmethod(lambda: None))
+
+
 def test_wpr_degrades_on_non_windows_without_running_a_command(tmp_path: Path, monkeypatch) -> None:
     executable, profile = _wpr_paths(tmp_path)
     calls = []
@@ -109,6 +143,7 @@ def test_wpr_degrades_on_non_windows_without_running_a_command(tmp_path: Path, m
 
 
 def test_wpr_start_stop_uses_unique_owned_instance_and_bounded_profile(tmp_path: Path, monkeypatch) -> None:
+    _patch_no_xperf_probe(monkeypatch)
     executable, profile = _wpr_paths(tmp_path)
     calls: list[list[str]] = []
 
@@ -280,6 +315,7 @@ def test_wpr_access_denied_does_not_claim_ownership_or_stop_session(tmp_path: Pa
 
 
 def test_wpr_stop_failure_is_scoped_to_the_owned_instance(tmp_path: Path, monkeypatch) -> None:
+    _patch_no_xperf_probe(monkeypatch)
     executable, profile = _wpr_paths(tmp_path)
     calls = []
 
@@ -462,6 +498,7 @@ def test_wpr_start_timeout_with_unknown_status_does_not_arm_cleanup(
 
 
 def test_wpr_refuses_existing_etl_path_without_touching_session(tmp_path: Path, monkeypatch) -> None:
+    _patch_no_xperf_probe(monkeypatch)
     executable, profile = _wpr_paths(tmp_path)
     calls = []
 
@@ -485,6 +522,7 @@ def test_wpr_refuses_existing_etl_path_without_touching_session(tmp_path: Path, 
 
 
 def test_wpr_success_without_etl_is_reported(tmp_path: Path, monkeypatch) -> None:
+    _patch_no_xperf_probe(monkeypatch)
     executable, profile = _wpr_paths(tmp_path)
     calls = []
 

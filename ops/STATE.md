@@ -9,7 +9,22 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 rights gaps closed)
+## Latest checkpoint (2026-11-17 Windows suite green, build next)
+
+Fixed all 12 Windows-only test failures with test-only changes (no product
+code touched): UTF-8 in the full-width-PID CSV test, POSIX-roots test
+skipped on Windows, hermetic default WPR recovery root on Windows (also
+removed the stale `sessions\session\wpr_recovery.json` test pollution from
+the real %LOCALAPPDATA%), xperf probe disabled in call-counting tests.
+Windows suite 689 passed / 3 skipped; Linux suite 690 passed / 2 skipped.
+PyInstaller build + --dist verification queued on the (currently idle)
+Windows machine. Inno Setup 6 is not installed there; installer compilation
+awaits the human's answer on installing it.
+
+Validation (Linux): 690 passed / 2 skipped; `compileall`; Windows package
+consistency; `git diff --check` passed.
+
+## Previous checkpoint (2026-11-17 rights gaps closed)
 
 Human decisions applied: PerfLens is MIT (LICENSE, copyright holder
 parumezatizu); installer license page switched from PresentMon's MIT to the

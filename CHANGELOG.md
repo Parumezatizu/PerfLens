@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- Fixed 12 Windows-only test failures (no product code changes; Linux suite
+  was already green): explicit UTF-8 in the full-width-PID CSV test (Windows
+  locale encoding otherwise feeds the reader cp932 bytes), skip the POSIX
+  default-roots test on Windows (`pathlib.Path` dispatches on `os.name`),
+  hermetic default WPR recovery root on Windows (tests no longer write
+  ownership markers into the real `%LOCALAPPDATA%` sessions dir), and
+  disabled the live xperf probe in start/stop call-counting tests (real
+  `xperf.exe -loggers` runs on machines with Windows Kits installed).
+  Windows suite: 689 passed / 3 skipped; Linux suite: 690 passed / 2 skipped.
+
 - Independent review fixes (DeepSeek, no blockers): corrected the
   TraceProcessing EULA condition wording (the EULA requires PerfLens's *own*
   copyright notice, not Microsoft's), hardened `validate_windows_package.py`
