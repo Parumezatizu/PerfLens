@@ -2,3 +2,7 @@
 # Windows executable; it is not a cross-compiler.
 PyInstaller==6.22.2
 pytest>=8,<9
+# Dear PyGui 2.3.1 (MIT) for the DPG desktop frontend. Pinned so the bundled
+# GUI toolkit stays reproducible; bump together with licenses/dearpygui/,
+# packaging/PerfLens.spec, and the SBOM inventory.
+dearpygui==2.3.1

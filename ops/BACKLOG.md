@@ -9,6 +9,14 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `DPG-PORT-001` **IN PROGRESS** (2026-11-17) — Dear PyGui frontend
+  (human-approved toolkit switch, ADR-045). Spike verified on Windows
+  (context/theme/Yu Gothic JP font/tables/plots; rendering needs an
+  interactive desktop). Scaffold in place (`dpg_app`, `dpg_theme`,
+  `dpg_viewmodels`, `dpg_results`, `winutils` extracted from Tk code);
+  history + dialogs delegated to subagents. Tk stays until parity, then
+  removed. Remaining: packaging (collect-all + VC pin + SBOM/validator),
+  CLI/launcher switch, MANUAL rewrite, Tk removal, Windows visual check.
 - `EVENT-AWARE-001` **COMPLETE** (2026-11-17) — User-confirmed stall
   episodes: deterministic extraction, max-3 skippable questions on the
   results screen, JSON answers carried into saved Runs, gameplay stats

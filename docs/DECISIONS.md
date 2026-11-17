@@ -720,3 +720,33 @@ MIT/PSF/TCL-licensed material plus NOTICE documentation, the PyInstaller
 bootloader and run-time hooks covered by the upstream bootloader exception,
 and the verbatim third-party notices that ship inside PresentMon's own
 THIRD_PARTY.txt (including the BSD-style CEF notice).
+
+## ADR-045: Desktop GUI moves from Tkinter to Dear PyGui
+
+**Status: accepted (human decision of 2026-11-17).**
+
+The Tkinter UI reads as an analysis-specialist tool and cannot carry the
+softer, game-launcher-like experience the product needs. Dear PyGui 2.3.1
+(MIT, Copyright (c) 2026 Dear PyGui, LLC — snapshot in
+`licenses/dearpygui/`) replaces it: GPU-rendered widgets, built-in plots
+and tables, theming with rounding, and Japanese text via the OS-bundled Yu
+Gothic font (no font files bundled). Verified on the Windows build machine:
+context/theme/viewport setup, Yu Gothic `.ttc` loading, themed widgets,
+tables, and plots all initialize (actual frame rendering needs an
+interactive desktop, so it cannot be validated over headless SSH).
+
+Rules for the port:
+
+- Core layers (collection/analysis/comparison/export/AI) stay untouched;
+  only the presentation layer is rewritten (`src/perflens/dpg_app.py` plus
+  small view-model helpers). Tkinter code stays until the DPG app reaches
+  screen parity, then it is removed — never two supported GUIs.
+- Local-first is unchanged: no browser, no server, no uploads. DPG runs in
+  the same single desktop process.
+- The previously queued Tk improvements (prominent FG status, no
+  game-likeness score, fullscreen-first sorting) are superseded: the DPG
+  design includes them from the start.
+- Packaging: the PyInstaller spec collects dearpygui and pins System32 VC
+  runtime DLLs (upstream issue #2629); tkinter is no longer bundled once
+  the Tk code is removed. SBOM/validator/NOTICE/installer cover dearpygui
+  like the other runtime components.

@@ -140,7 +140,13 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="イベント回答JSON（GUIで保存）を指定すると、確認済みロード区間を除いた通常プレイ性能も表示します",
     )
-    subparsers.add_parser("gui", help="デスクトップ画面を起動します")
+    gui_parser = subparsers.add_parser("gui", help="デスクトップ画面を起動します")
+    gui_parser.add_argument(
+        "--toolkit",
+        choices=("tk", "dpg"),
+        default="tk",
+        help="UI実装の選択（既定: tk。dpgは新しいゲームらしい画面のプレビュー）",
+    )
     return parser
 
 
@@ -157,6 +163,10 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "analyze":
             return _analyze(args.csv, args.demo, args.json, args.markdown, args.save_run, args.event_answers)
         if args.command == "gui":
+            if args.toolkit == "dpg":
+                from .dpg_app import run_dpg_gui
+
+                return run_dpg_gui()
             from .gui import run_gui
 
             return run_gui()

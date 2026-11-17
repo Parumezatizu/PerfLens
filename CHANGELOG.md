@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Started the Dear PyGui desktop frontend (ADR-045, human-approved): new
+  `dpg_*` presentation layer with a game-launcher feel and plain Japanese
+  copy, reusing all core services. Tk stays default (`perflens gui`;
+  preview via `perflens gui --toolkit dpg`) until visual parity is
+  confirmed on Windows, then Tk is removed. Shared Win32 helpers moved to
+  `src/perflens/winutils.py` with no behavior change.
+
 - Review fixes for event-aware diagnosis (independent review, fix-first):
   writing answers to the run directory no longer creates a nested
   `event_answers.json/event_answers.json` directory (B1, with regression

@@ -9,7 +9,17 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 event-aware diagnosis done, all green)
+## Latest checkpoint (2026-11-17 DPG port decided, spike passed)
+
+Human decision: switch the desktop GUI from Tkinter to Dear PyGui 2.3.1
+(MIT; snapshot in licenses/dearpygui/) to shed the analysis-tool feel.
+Spike verified on Windows: context/theme/viewport setup, Yu Gothic JP font,
+tables, plots (rendering itself needs an interactive desktop, untestable
+over SSH). ADR-045 recorded; Tk improvements superseded by the port design.
+Implementation: new src/perflens/dpg_app.py reusing all core services;
+Tk stays until parity, then removed. Packaging/SBOM/validator follow.
+
+## Previous checkpoint (2026-11-17 event-aware diagnosis done, all green)
 
 Feature + review fixes complete. Linux 722 passed / 2 skipped; Windows
 721 passed / 3 skipped (delta is the POSIX-only skip); Windows PyInstaller
