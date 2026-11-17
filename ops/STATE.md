@@ -9,7 +9,15 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 review fixes applied, Windows re-verify next)
+## Latest checkpoint (2026-11-17 event-aware diagnosis done, all green)
+
+Feature + review fixes complete. Linux 722 passed / 2 skipped; Windows
+721 passed / 3 skipped (delta is the POSIX-only skip); Windows PyInstaller
+build + `--dist` validation OK with the new code. Independent reviews
+(GPT-6.1 whole-project, DeepSeek feature) both closed with all findings
+addressed or backlogged with reasons.
+
+## Previous checkpoint (2026-11-17 review fixes applied, Windows re-verify next)
 
 Applied the DeepSeek independent review (verdict fix-first; every finding
 re-verified): B1 answers-path fix + regression test; M1 all-excluded
