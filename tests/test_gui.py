@@ -1094,3 +1094,23 @@ def test_setup_event_state_ignores_answers_from_other_extraction(tmp_path: Path)
 
     assert app._event_state["answers"] == []
     assert "再回答" in (app._event_state["load_note"] or "")
+
+
+def test_count_up_texts_end_on_exact_display() -> None:
+    from perflens.gui import _count_up_texts, _ease_out_cubic, _pulse_dots
+
+    assert _ease_out_cubic(0.0) == 0.0
+    assert _ease_out_cubic(1.0) == 1.0
+    assert 0.0 < _ease_out_cubic(0.5) < 1.0
+
+    frames = _count_up_texts(133)
+    assert frames[-1] == "133"
+    assert all(frame.isdigit() or frame == "0" for frame in frames)
+    assert _count_up_texts(21.02)[-1] == "21.0"
+    assert _count_up_texts(None) == ("--",)
+    assert _count_up_texts(float("nan")) == ("--",)
+    assert _count_up_texts(True) == ("--",)
+
+    assert _pulse_dots(0) == "."
+    assert _pulse_dots(2) == "..."
+    assert _pulse_dots(3) == "."

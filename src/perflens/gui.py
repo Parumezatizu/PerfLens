@@ -67,6 +67,8 @@ from .events import (
     write_answer,
     write_extraction_context,
 )
+
+
 from .models import CaptureData
 from .presentation import (
     AnalysisPresentation,
@@ -94,6 +96,51 @@ from .visualization import (
     build_session_browser,
 )
 
+
+_FADE_START_ALPHA = 0.55
+_FADE_STEPS = 8
+_FADE_INTERVAL_MS = 18
+_COUNT_UP_STEPS = 10
+_COUNT_UP_INTERVAL_MS = 55
+_CHART_REVEAL_STEPS = (0.35, 0.7, 1.0)
+_CHART_REVEAL_INTERVAL_MS = 90
+
+
+def _ease_out_cubic(progress: float) -> float:
+    """Easing for count-up animations: fast start, soft landing."""
+
+    clamped = min(1.0, max(0.0, progress))
+    return 1.0 - (1.0 - clamped) ** 3
+
+
+def _count_up_texts(value: float | int | None, steps: int = _COUNT_UP_STEPS) -> tuple[str, ...]:
+    """Build the displayed strings of a count-up animation.
+
+    The last frame is always the exact static display text so the animation
+    never leaves a rounded-off value on screen. Non-numeric values yield a
+    single "--" frame (no animation).
+    """
+
+    if isinstance(value, bool) or value is None:
+        return ("--",)
+    if isinstance(value, int):
+        if value < 0:
+            return ("--",)
+        return tuple(str(max(0, round(value * _ease_out_cubic((index + 1) / steps)))) for index in range(steps - 1)) + (str(value),)
+    try:
+        target = float(value)
+    except (TypeError, ValueError):
+        return ("--",)
+    if not math.isfinite(target) or target < 0:
+        return ("--",)
+    frames = tuple(f"{max(0.0, target * _ease_out_cubic((index + 1) / steps)):.1f}" for index in range(steps - 1))
+    return frames + (f"{target:.1f}",)
+
+
+def _pulse_dots(tick: int) -> str:
+    """Cycling dots for the measuring indicator (0-based tick)."""
+
+    return ("." * ((tick % 3) + 1)) if tick >= 0 else ""
 
 UiState = Literal["selecting", "preparing", "capturing", "analyzing", "results"]
 
@@ -629,6 +676,10 @@ class PerfLensApp:
         self._worker_poll_after_id: Any = None
         self._analysis_watchdog_after_id: Any = None
         self._chart_redraw_after_id: Any = None
+        self._fade_after_id: Any = None
+        self._metric_animation_after_id: Any = None
+        self._chart_animation_after_id: Any = None
+        self._pulse_tick = 0
         self._csv_import_running = False
         self._capture_pid: int | None = None
         self._pending_candidate: ProcessCandidate | None = None
@@ -1988,6 +2039,8 @@ class PerfLensApp:
 
         try:
             self._capture_started_monotonic = monotonic()
+            self._pulse_tick = 0
+            self._cancel_animation_timers()
             self._capture_state.configure(text="計測中")
             self._capture_message.configure(
                 text="ゲームの操作を続け、再現したい場面を十分に記録してください。"
@@ -2009,6 +2062,11 @@ class PerfLensApp:
         hours, minutes = divmod(minutes, 60)
         value = f"{hours:02d}:{minutes:02d}:{seconds:02d}" if hours else f"{minutes:02d}:{seconds:02d}"
         self._capture_elapsed.configure(text=value)
+        try:
+            self._capture_state.configure(text=f"計測中{_pulse_dots(self._pulse_tick)}")
+        except self._tk.TclError:
+            pass
+        self._pulse_tick += 1
         self._capture_clock_after_id = self.root.after(1000, self._schedule_capture_clock)
 
     def _stop(self) -> None:
@@ -2018,6 +2076,7 @@ class PerfLensApp:
             return
         self._stop_hotkey.stop()
         self._cancel_capture_timers()
+        self._cancel_animation_timers()
         self._stop_button.configure(state="disabled")
         self._capture_state.configure(text="停止して解析中…")
         self._capture_message.configure(
@@ -2258,6 +2317,7 @@ class PerfLensApp:
             )
         )
         self._render_metrics(presentation)
+        self._animate_metrics(presentation)
         recommendations = "\n".join(f"・{item}" for item in presentation.recommendations)
         self._recommendations_label.configure(text=recommendations or "追加の提案はありません。")
         detail_parts: list[str] = []
@@ -2274,11 +2334,8 @@ class PerfLensApp:
         self._result_detail.configure(
             text="\n\n".join(detail_parts) or "追加の根拠はありません。"
         )
-        self._draw_presentation_canvas(
-            self._frame_time_canvas,
-            self._frame_time_summary,
-            presentation,
-        )
+        self._animate_chart(presentation)
+        self._fade_in()
         if session_result is not None:
             prompt_exists = session_result.paths.ai_prompt_path.is_file()
             prompt_text = (
@@ -2540,11 +2597,17 @@ class PerfLensApp:
         canvas: Any,
         summary_label: Any,
         presentation: AnalysisPresentation,
+        *,
+        reveal: float = 1.0,
     ) -> None:
         canvas.delete("all")
         if not presentation.points:
             summary_label.configure(text="グラフに表示できるフレームがありません")
             return
+        visible = presentation.points
+        if reveal < 1.0:
+            shown = max(1, math.ceil(len(presentation.points) * reveal))
+            visible = presentation.points[:shown]
         width = max(int(canvas.winfo_width()), 820)
         height = max(int(canvas.winfo_height()), 170)
         left, top, right, bottom = 48, 14, 16, 24
@@ -2562,7 +2625,7 @@ class PerfLensApp:
             maximum += padding
 
         def point_xy(index: int, value: float) -> tuple[float, float]:
-            x = left + (plot_width * index / max(len(presentation.points) - 1, 1))
+            x = left + (plot_width * index / max(len(visible) - 1, 1))
             ratio = (value - minimum) / max(maximum - minimum, 1e-9)
             return x, top + plot_height * (1.0 - ratio)
 
@@ -2573,17 +2636,17 @@ class PerfLensApp:
         canvas.create_text(left - 8, top + plot_height, anchor="e", text=f"{minimum:.1f}", fill=_COLORS["muted"], font=(_FONT, 8))
         coordinates = [
             coordinate
-            for index, point in enumerate(presentation.points)
+            for index, point in enumerate(visible)
             for coordinate in point_xy(index, point.frame_time_ms)
         ]
         if len(coordinates) >= 4:
             canvas.create_line(*coordinates, fill=_COLORS["accent"], width=2, smooth=False)
-        for index, point in enumerate(presentation.points):
+        for index, point in enumerate(visible):
             if not point.stutter_candidate:
                 continue
             x, y = point_xy(index, point.frame_time_ms)
             canvas.create_oval(x - 3, y - 3, x + 3, y + 3, fill=_COLORS["danger"], outline="")
-        if presentation.frame_time_p95_ms is not None:
+        if reveal >= 1.0 and presentation.frame_time_p95_ms is not None:
             p95_y = point_xy(0, min(maximum, max(minimum, presentation.frame_time_p95_ms)))[1]
             canvas.create_line(
                 left,
@@ -2603,8 +2666,8 @@ class PerfLensApp:
             if presentation.frame_time_p95_ms is not None
             else f"{presentation.total_samples:,} フレーム"
         )
-        first = presentation.points[0].time_seconds
-        last = presentation.points[-1].time_seconds
+        first = visible[0].time_seconds
+        last = visible[-1].time_seconds
         canvas.create_text(
             left,
             height - 8,
@@ -2734,6 +2797,7 @@ class PerfLensApp:
         needs_stop = self._state in {"preparing", "capturing"}
         self._stop_hotkey.stop()
         self._cancel_capture_timers()
+        self._cancel_animation_timers()
         self._restore_window()
         self._set_state("selecting")
         self._set_status("計測または解析に失敗しました")
@@ -4428,6 +4492,137 @@ class PerfLensApp:
                     pass
                 setattr(self, attribute, None)
         self._capture_started_monotonic = None
+
+    def _cancel_animation_timers(self) -> None:
+        """Stop in-flight UI animations (fade, count-up, chart reveal)."""
+
+        for attribute in (
+            "_fade_after_id",
+            "_metric_animation_after_id",
+            "_chart_animation_after_id",
+        ):
+            after_id = getattr(self, attribute, None)
+            if after_id is not None:
+                try:
+                    self.root.after_cancel(after_id)
+                except self._tk.TclError:
+                    pass
+                setattr(self, attribute, None)
+
+    def _fade_in(self) -> None:
+        """Fade the main window in quickly after a screen switch."""
+
+        self._cancel_animation_timers()
+        try:
+            self.root.attributes("-alpha", _FADE_START_ALPHA)
+        except self._tk.TclError:
+            return
+        self._fade_after_id = self.root.after(_FADE_INTERVAL_MS, self._fade_step)
+
+    def _fade_step(self) -> None:
+        self._fade_after_id = None
+        try:
+            current = float(self.root.attributes("-alpha"))
+        except (self._tk.TclError, TypeError, ValueError):
+            return
+        step = (1.0 - _FADE_START_ALPHA) / _FADE_STEPS
+        nxt = min(1.0, current + step)
+        try:
+            self.root.attributes("-alpha", nxt)
+        except self._tk.TclError:
+            return
+        if nxt < 1.0:
+            try:
+                self._fade_after_id = self.root.after(_FADE_INTERVAL_MS, self._fade_step)
+            except self._tk.TclError:
+                self._fade_after_id = None
+
+    def _animate_metrics(self, presentation: AnalysisPresentation) -> None:
+        """Count metric numbers up with an ease-out; ends on exact values."""
+
+        try:
+            if self._metric_animation_after_id is not None:
+                self.root.after_cancel(self._metric_animation_after_id)
+        except self._tk.TclError:
+            pass
+        self._metric_animation_after_id = None
+        jobs: list[tuple[Any, tuple[str, ...]]] = []
+        for metric in presentation.metrics:
+            label = self._result_metric_vars.get(metric.key)
+            if label is None:
+                continue
+            frames = _count_up_texts(metric.value)
+            try:
+                label.configure(text=frames[0])
+            except self._tk.TclError:
+                continue
+            if len(frames) > 1:
+                jobs.append((label, frames))
+        if jobs:
+            self._metric_animation_after_id = self.root.after(
+                _COUNT_UP_INTERVAL_MS, lambda: self._animate_metrics_step(jobs, 1)
+            )
+
+    def _animate_metrics_step(
+        self, jobs: list[tuple[Any, tuple[str, ...]]], step: int
+    ) -> None:
+        self._metric_animation_after_id = None
+        pending = False
+        for label, frames in jobs:
+            if step < len(frames):
+                try:
+                    label.configure(text=frames[step])
+                except self._tk.TclError:
+                    continue
+                pending = True
+        if pending:
+            try:
+                self._metric_animation_after_id = self.root.after(
+                    _COUNT_UP_INTERVAL_MS,
+                    lambda: self._animate_metrics_step(jobs, step + 1),
+                )
+            except self._tk.TclError:
+                self._metric_animation_after_id = None
+
+    def _animate_chart(self, presentation: AnalysisPresentation) -> None:
+        """Reveal the frame-time chart progressively, ending on the full draw."""
+
+        try:
+            if self._chart_animation_after_id is not None:
+                self.root.after_cancel(self._chart_animation_after_id)
+        except self._tk.TclError:
+            pass
+        self._chart_animation_after_id = None
+        self._draw_presentation_canvas(
+            self._frame_time_canvas,
+            self._frame_time_summary,
+            presentation,
+            reveal=_CHART_REVEAL_STEPS[0],
+        )
+        self._chart_animation_after_id = self.root.after(
+            _CHART_REVEAL_INTERVAL_MS,
+            lambda: self._animate_chart_step(presentation, 1),
+        )
+
+    def _animate_chart_step(self, presentation: AnalysisPresentation, step: int) -> None:
+        self._chart_animation_after_id = None
+        try:
+            self._draw_presentation_canvas(
+                self._frame_time_canvas,
+                self._frame_time_summary,
+                presentation,
+                reveal=_CHART_REVEAL_STEPS[step],
+            )
+        except self._tk.TclError:
+            return
+        if step + 1 < len(_CHART_REVEAL_STEPS):
+            try:
+                self._chart_animation_after_id = self.root.after(
+                    _CHART_REVEAL_INTERVAL_MS,
+                    lambda: self._animate_chart_step(presentation, step + 1),
+                )
+            except self._tk.TclError:
+                self._chart_animation_after_id = None
 
     def _schedule_analysis_watchdog(self) -> None:
         self._cancel_analysis_watchdog()
