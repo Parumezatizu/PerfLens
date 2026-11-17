@@ -9,6 +9,18 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `EVENT-AWARE-001` **COMPLETE** (2026-11-17) — User-confirmed stall
+  episodes: deterministic extraction, max-3 skippable questions on the
+  results screen, JSON answers carried into saved Runs, gameplay stats
+  excluding only confirmed loading (same AnalysisPipeline math, full
+  interval+basis traceability), CLI/AI/export/history wired read-only
+  where appropriate. Independent DeepSeek review: fix-first; all findings
+  addressed (answers-path nesting, all-excluded stats, skipped wording,
+  episodes in AI/export, history facts on worker, post-save persistence,
+  extraction-version tracking). Real-data verified on the user's captures;
+  the exact reported teleport case was absent from current sessions.
+  Tests: 722 passed / 2 skipped (Linux).
+
 - `WIN-BUILD-001` **COMPLETE (onedir)** (2026-11-17) — PyInstaller build
   succeeded on Windows (`dist\windows\PerfLens\PerfLens.exe`) with `--dist`
   validator OK. Dist contents verified (licenses, SBOM, PresentMon hashes,
