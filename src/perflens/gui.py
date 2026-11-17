@@ -162,7 +162,7 @@ _COLORS = {
     "danger": "#ff8c8c",
     "blue": "#82b7ff",
 }
-_FONT = "Segoe UI"
+_FONT = "Yu Gothic UI"
 
 _PRESET_LABELS = {
     "standard": "標準（推奨）",
