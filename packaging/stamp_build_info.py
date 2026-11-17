@@ -29,14 +29,24 @@ def main(argv: list[str]) -> int:
         print(f"tkinter is unavailable in the build interpreter: {exc}", file=sys.stderr)
         return 1
     try:
+        interpreter = tkinter.Tcl()
+        # TclVersion/TkVersion only carry major.minor; the patch level needs
+        # a live interpreter query (verified 8.6.15 on the build machine).
+        tcl_version = str(interpreter.eval("info patchlevel"))
+        interpreter.eval("package require Tk")
+        tk_version = str(interpreter.eval("set tk_patchLevel"))
+    except Exception as exc:
+        print(f"cannot determine Tcl/Tk patch levels: {exc}", file=sys.stderr)
+        return 1
+    try:
         import PyInstaller
     except ImportError as exc:
         print(f"PyInstaller is unavailable in the build interpreter: {exc}", file=sys.stderr)
         return 1
     info = {
         "python_version": sys.version.split()[0],
-        "tcl_version": str(tkinter.TclVersion),
-        "tk_version": str(tkinter.TkVersion),
+        "tcl_version": tcl_version,
+        "tk_version": tk_version,
         "pyinstaller_version": str(PyInstaller.__version__),
     }
     (dist / "build-info.json").write_text(
