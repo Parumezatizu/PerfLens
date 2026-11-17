@@ -101,12 +101,13 @@ _CAPTURE_FOCUS_SETTLE_MS = 500
 
 _COLORS = {
     "background": "#0b1220",
-    "surface": "#111c2f",
-    "surface_alt": "#17243a",
-    "surface_hover": "#1d2d47",
-    "border": "#263957",
+    "surface": "#131f36",
+    "surface_alt": "#1a2742",
+    "surface_hover": "#22324f",
+    "stripe": "#16233c",
+    "border": "#2c425f",
     "text": "#edf4ff",
-    "muted": "#8da2c0",
+    "muted": "#93a9c7",
     "accent": "#65d6c4",
     "accent_hover": "#8be8d8",
     "accent_text": "#07151a",
@@ -954,7 +955,13 @@ class PerfLensApp:
             font=(_FONT, 10),
         )
         style.configure("App.TFrame", background=_COLORS["background"])
-        style.configure("Card.TFrame", background=_COLORS["surface"])
+        style.configure(
+            "Card.TFrame",
+            background=_COLORS["surface"],
+            borderwidth=1,
+            bordercolor=_COLORS["border"],
+            relief="flat",
+        )
         style.configure("Inset.TFrame", background=_COLORS["surface_alt"])
         style.configure(
             "Brand.TLabel",
@@ -1054,9 +1061,11 @@ class PerfLensApp:
             "Primary.TButton",
             background=[
                 ("disabled", _COLORS["border"]),
+                ("pressed", _COLORS["accent"]),
                 ("active", _COLORS["accent_hover"]),
             ],
             foreground=[("disabled", _COLORS["muted"])],
+            relief=[("pressed", "sunken")],
         )
         style.configure(
             "Secondary.TButton",
@@ -1070,9 +1079,11 @@ class PerfLensApp:
             "Secondary.TButton",
             background=[
                 ("disabled", _COLORS["surface"]),
+                ("pressed", _COLORS["border"]),
                 ("active", _COLORS["surface_hover"]),
             ],
             foreground=[("disabled", _COLORS["muted"])],
+            relief=[("pressed", "sunken")],
         )
         style.configure(
             "Treeview",
@@ -1083,7 +1094,7 @@ class PerfLensApp:
             bordercolor=_COLORS["surface"],
             lightcolor=_COLORS["surface"],
             darkcolor=_COLORS["surface"],
-            rowheight=34,
+            rowheight=36,
             font=(_FONT, 9),
         )
         style.configure(
@@ -1092,11 +1103,12 @@ class PerfLensApp:
             foreground=_COLORS["muted"],
             borderwidth=0,
             relief="flat",
+            padding=(10, 6),
             font=(_FONT, 9, "bold"),
         )
         style.map(
             "Treeview",
-            background=[("selected", "#245268")],
+            background=[("selected", "#1e4a5c")],
             foreground=[("selected", _COLORS["text"])],
         )
         style.configure(
@@ -1121,6 +1133,12 @@ class PerfLensApp:
             darkcolor=_COLORS["border"],
             padding=(8, 5),
         )
+        style.map(
+            "Search.TEntry",
+            bordercolor=[("focus", _COLORS["accent"])],
+            lightcolor=[("focus", _COLORS["accent"])],
+            darkcolor=[("focus", _COLORS["accent"])],
+        )
         style.configure(
             "Vertical.TScrollbar",
             background=_COLORS["surface_alt"],
@@ -1131,10 +1149,11 @@ class PerfLensApp:
             arrowcolor=_COLORS["muted"],
             borderwidth=0,
             gripcount=0,
+            width=14,
         )
         style.map(
             "Vertical.TScrollbar",
-            background=[("disabled", _COLORS["surface_alt"])],
+            background=[("disabled", _COLORS["surface_alt"]), ("active", _COLORS["border"])],
             troughcolor=[("disabled", _COLORS["background"])],
             arrowcolor=[("disabled", _COLORS["muted"])],
         )
@@ -1153,9 +1172,12 @@ class PerfLensApp:
         )
         style.map(
             "TCombobox",
-            fieldbackground=[("readonly", _COLORS["surface_alt"])],
+            fieldbackground=[("readonly", _COLORS["surface_alt"]), ("focus", _COLORS["surface_alt"])],
             foreground=[("readonly", _COLORS["text"])],
             background=[("readonly", _COLORS["surface_alt"])],
+            bordercolor=[("focus", _COLORS["accent"])],
+            lightcolor=[("focus", _COLORS["accent"])],
+            darkcolor=[("focus", _COLORS["accent"])],
             selectbackground=[("readonly", _COLORS["surface_alt"])],
             selectforeground=[("readonly", _COLORS["text"])],
         )
@@ -1163,6 +1185,8 @@ class PerfLensApp:
         self.root.option_add("*TCombobox*Listbox.foreground", _COLORS["text"])
         self.root.option_add("*TCombobox*Listbox.selectBackground", _COLORS["surface_hover"])
         self.root.option_add("*TCombobox*Listbox.selectForeground", _COLORS["text"])
+        self.root.option_add("*TButton.cursor", "hand2")
+        self.root.option_add("*TCheckbutton.cursor", "hand2")
         style.configure(
             "GuideTitle.TLabel",
             background=_COLORS["surface_alt"],
@@ -2016,10 +2040,13 @@ class PerfLensApp:
             self._tree.delete(item)
         self._candidates.clear()
         self._tree.tag_configure("low-confidence", foreground=_COLORS["warning"])
+        self._tree.tag_configure("stripe", background=_COLORS["stripe"])
         for index, candidate in enumerate(candidates):
             item_id = f"candidate-{index}"
             identity = candidate.identity
-            tags = ("low-confidence",) if candidate.score < 50 else ()
+            tags = ["stripe"] if index % 2 else []
+            if candidate.score < 50:
+                tags.append("low-confidence")
             self._tree.insert(
                 "",
                 "end",
@@ -2034,7 +2061,7 @@ class PerfLensApp:
                         for reason in candidate.reasons
                     ),
                 ),
-                tags=tags,
+                tags=tuple(tags),
             )
             self._candidates[item_id] = candidate
         if query:
@@ -3463,13 +3490,15 @@ class PerfLensApp:
         for item in tree.get_children():
             tree.delete(item)
         self._history_items = {item.run_id: item for item in filtered}
-        for item in filtered:
+        tree.tag_configure("stripe", background=_COLORS["stripe"])
+        for index, item in enumerate(filtered):
             started = item.started_at.astimezone().strftime("%Y-%m-%d %H:%M") if item.started_at else "-"
             tree.insert(
                 "",
                 "end",
                 iid=item.run_id,
                 values=(item.application_name, item.state, started, item.artifact_count, item.run_id),
+                tags=("stripe",) if index % 2 else (),
             )
         self._history_status.configure(
             text=(
@@ -3845,7 +3874,8 @@ class PerfLensApp:
             return
         for item in self._comparison_tree.get_children():
             self._comparison_tree.delete(item)
-        for metric in view.metrics:
+        self._comparison_tree.tag_configure("stripe", background=_COLORS["stripe"])
+        for index, metric in enumerate(view.metrics):
             self._comparison_tree.insert(
                 "",
                 "end",
@@ -3857,6 +3887,7 @@ class PerfLensApp:
                     self._format_comparison_relative(metric.relative_delta),
                     f"{metric.unit} / {metric.definition_version}",
                 ),
+                tags=("stripe",) if index % 2 else (),
             )
         if self._comparison_summary is not None:
             self._comparison_summary.configure(
@@ -4515,6 +4546,9 @@ class PerfLensApp:
             wrap="word",
             background=_COLORS["surface"],
             foreground=_COLORS["text"],
+            selectbackground="#1e4a5c",
+            selectforeground=_COLORS["text"],
+            insertbackground=_COLORS["accent"],
             relief="flat",
             borderwidth=0,
             highlightthickness=0,
