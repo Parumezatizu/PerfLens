@@ -1,6 +1,11 @@
 # Preserve upstream notice files byte-for-byte; the source contains intentional
 # line-ending/trailing-space formatting that is part of the copied notice.
 /src/perflens/components/presentmon/THIRD_PARTY.txt whitespace=-trailing-space
+# The PresentMon component files are hash-verified byte-for-byte against
+# manifest.json (by tests and the Windows package validator). Any line-ending
+# conversion on checkout (e.g. core.autocrlf on Windows runners) breaks the
+# hashes, so keep them immune on every platform.
+/src/perflens/components/presentmon/* -text
 # Retain Windows diagnostic JSON bytes for source hashes; CRLF is intentional.
 /ops/investigations/etw-attribution-20261007/clean-release/*.json -text whitespace=cr-at-eol
 /ops/investigations/etw-attribution-20261007/consumer-counts/*.json -text whitespace=cr-at-eol
