@@ -2,6 +2,41 @@
 
 ## Unreleased
 
+- Independent review fixes (DeepSeek, no blockers): corrected the
+  TraceProcessing EULA condition wording (the EULA requires PerfLens's *own*
+  copyright notice, not Microsoft's), hardened `validate_windows_package.py`
+  with exact per-file snapshot hashes (instead of hash-in-file matching),
+  SBOM component version checks against `EXPECTED_BUNDLED_VERSIONS`,
+  installer-entry checks proving the project LICENSE is actually installed
+  (not just shown on the license page), SBOM presence/license checks for the
+  generated bundle, `pyproject.toml` MIT license metadata, the project
+  LICENSE inside the onedir tree, and byte-stability `.gitattributes` rules
+  for `licenses/**` and the SBOM. All four reviewer mutants now fail
+  validation as they should.
+
+- PerfLens itself is now MIT licensed: added `LICENSE` (MIT, Copyright (c)
+  2026 parumezatizu), pointed the installer license page at it (was
+  PresentMon's MIT), set `AppPublisher`/`AppCopyright`, and added
+  `perflens --version` plus a version/copyright/license line in the GUI help.
+- Added deterministic CycloneDX SBOM generation
+  (`packaging/generate_sbom.py` → `packaging/sbom.cdx.json`); the SBOM ships
+  in the distribution tree and installer, with validator checks: component
+  versions, PresentMon hash vs component manifest, SBOM presence in the
+  generated bundle, and TraceProcessing/.NET marked as excluded (not
+  distributed).
+- Added verbatim license snapshots for PyInstaller-bundled runtimes:
+  CPython 3.12.10 (PSF-2.0), Tcl/Tk 8.6.15 (TCL), PyInstaller 6.22.2
+  (bootloader exception); each with `SOURCE.txt` provenance (URL, date,
+  SHA-256). They ship in the distribution's `licenses\` directory via the
+  PyInstaller spec and the Inno Setup script, verified by the validator.
+- Recorded the 2026-11-17 human decisions: MIT license, copyright holder
+  parumezatizu, TraceProcessing extractor not distributed (opt-in developer
+  build only), WPT DLL written confirmation deferred until a release needs
+  it (`ops/ESCALATION.md`, ADR-044, spec 3.1-3.3).
+- `validate_windows_package.py` now also verifies the project license text,
+  all license snapshot hashes against their provenance, the SBOM, and
+  `perflens.__version__` consistency.
+
 - Spec/manual paths are now absolute (Windows full paths with Linux
   equivalents where both OSes apply).
 

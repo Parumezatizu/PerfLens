@@ -9,7 +9,33 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 user-facing specification)
+## Latest checkpoint (2026-11-17 rights gaps closed)
+
+Human decisions applied: PerfLens is MIT (LICENSE, copyright holder
+parumezatizu); installer license page switched from PresentMon's MIT to the
+project license (AppPublisher/AppCopyright set); TraceProcessing extractor
+stays out of distributions (opt-in developer build only, so the unmet EULA
+conditions and the WPT perf*.dll question are moot for releases and the DLL
+confirmation is deferred); WPT written confirmation deferred until a release
+needs it. Version/copyright/license now displayed via `perflens --version`
+and the GUI help. Added deterministic CycloneDX SBOM
+(packaging/generate_sbom.py -> packaging/sbom.cdx.json) and verbatim license
+snapshots for PyInstaller-bundled runtimes (CPython 3.12.10 PSF-2.0,
+Tcl/Tk 8.6.15 TCL, PyInstaller 6.22.2 bootloader exception) with provenance
+SHA-256s; spec and installer ship them in licenses\; validator checks license
+text, snapshot hashes, SBOM consistency, and __version__ sync. ADR-044;
+ESCALATION pending list updated (only Linux distribution channel remains).
+Independent DeepSeek review returned no blockers; all findings fixed before
+commit (EULA wording corrected to PerfLens's own notice; exact per-file hash
+mapping; SBOM version oracle; installed-LICENSE installer checks; pyproject
+MIT metadata; onedir LICENSE; -text gitattributes). Four reviewer mutants
+verified to fail validation.
+
+Validation: 690 passed / 2 skipped; `compileall` for `src` and `tools`;
+Windows package consistency (incl. new license/SBOM checks); `git diff --check`
+passed.
+
+## Previous checkpoint (2026-11-17 user-facing specification)
 
 Wrote docs/SPECIFICATION_JA.md: a plain-language spec covering what PerfLens
 does, how measurement works (PresentMon v2.5.1 bundled; optional WPR Light

@@ -208,7 +208,13 @@ dist\installer\
 - `WIN-001` のA/Bは逆順でも再現しました。IndependentSessionを先に動かすと、対象DXGI event 42/43がライブcallbackと独立ETL双方で267件ずつ一致しました。両方の記録に含まれるイベントのsource timestamp間隔は最大0.5µs差でした（callbackの実到着時刻の比較ではありません）。ETW損失は0、CSVは265行で、負荷側が報告した意図的な遅延は266.9277 ms、CSV上の最大FrameTimeは266.9095 msでした。標準realtimeを後に動かすと、独立ETLには各269件ある対象イベントがPresentMon callbackには0件で、CSV行もありませんでした。標準modeの損失カウンターは開始時3,962、capture終了時29,845（shutdown後の診断TSVは32,982）まで増えました。この切り分けでは欠落はPresentMonのevent callbackより前で起きており、処理やCSV parserよりETWのsession間EventWrite干渉を強く示します。ただし、特定のpeer session/providerや損失カウンター内のprovider/eventは特定できていません。既存logger/processは停止・再設定していません。保存済みbuild scriptとrun reportを照合し、両ビルドの機能上の差分がIndependentSession flagだけであることと、実行時のlogger modeを確認しました。診断バイナリは製品へ未反映で、package verificationが残っています。
 - `B-004` のWPR異常終了後の復旧処理にはコードと実機試験がありますが、同じWindowsユーザーで動く悪意あるプロセスが所有記録JSONを偽造できるため、記録だけでは所有者をOSの仕組みで証明できません。異なるセッションを絶対に停止しない厳密な保証は未解決です。
 - Windowsのインストーラー、クリーン環境での導入・削除、署名、DLL依存関係、SBOM、同梱ライセンスの確認は残っています。PresentMon v2.5.1は開発用コンポーネントとしてリポジトリにありますが、完成済みのWindowsインストーラーとは区別してください。
-- WPR/ETW用TraceProcessing実行ファイルは既定の配布物に含めません。Microsoftの再配布条件と必要な利用者向け表示のレビューが必要です。
+- WPR/ETW用TraceProcessing実行ファイルは既定の配布物に含めません。2026-11-17に
+  人間判断で「配布しない」と確定しました（開発者ビルドのみ。全量分類は
+  `tools/wpr_etl/analyze.py` で実行）。詳細は
+  [docs/SPECIFICATION_JA.md](SPECIFICATION_JA.md) の3.2と[ops/ESCALATION.md](../ops/ESCALATION.md)を参照。
+- PerfLens本体は2026-11-17にMIT Licenseへ確定しました（[LICENSE](../LICENSE)、
+  著作権者 parumezatizu）。SBOMと同梱ランタイムのライセンス原文
+  （Python/Tcl-Tk/PyInstaller）も `licenses/` にあり、validatorが検査します。
 
 ### 原因調査の最新到達点（10月7日23:21 JST）
 

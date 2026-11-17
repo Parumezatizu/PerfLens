@@ -64,43 +64,46 @@ PerfLensは複数の外部コンポーネントを含みます。権利関係の
 
 | # | 内容 | 版・出所 | ライセンス | 同梱・配布の条件 |
 |---|---|---|---|---|
-| 1 | PresentMon CLI（計測エンジン） | v2.5.1、Intel、GitHub公開 | MIT（`LICENSE.txt`同梱） | 著作権表示とライセンス文を残せば同梱・配布可。現在も配布物に同梱済み |
-| 2 | TraceProcessing（ETL抽出器の土台） | 1.12.10、Microsoft、NuGet | 独自EULA（プロプライエタリ、MITではない） | 条件付きで同梱可（下記）。**現状は開発用ビルドのみ。配布物には未同梱** |
-| 3 | .NETランタイム（抽出器の実行基盤） | 8.0.34 | MIT＋第三者通知（`C:\Work\PerfLens\licenses\dotnet\` に原文保存） | notice一式を同梱物に添付する必要あり |
-| 4 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | **未解決**（TraceProcessing EULAとWindows SDK EULAの解釈が割れる） | 公開・商用配布前に書面確認が必要 |
-| 5 | PerfLens本体（このアプリのコード） | 0.2.0、開発版 | **未定**（LICENSEファイルなし） | 自分で使う分に支障なし。公開・配布の条件は未決定（下記） |
+| 1 | PerfLens本体（このアプリのコード） | 0.2.0 | **MIT**（`C:\Work\PerfLens\LICENSE`、著作権者 parumezatizu） | 著作権表示とライセンス文を残せば同梱・配布可 |
+| 2 | PresentMon CLI（計測エンジン） | v2.5.1、Intel、GitHub公開 | MIT（`LICENSE.txt`同梱） | 著作権表示とライセンス文を残せば同梱・配布可。現在も配布物に同梱済み |
+| 3 | Python（PyInstallerが同梱する実行基盤） | 3.12.10 | PSF-2.0（`C:\Work\PerfLens\licenses\python\` に原文保存） | 著作権表示とライセンス文を配布物に残す（済・自動検査あり） |
+| 4 | Tcl/Tk（GUIの実行基盤） | 8.6.15 | Tcl/Tk License（`C:\Work\PerfLens\licenses\tcltk\` に原文保存） | 著作権表示を原文のまま残す（済・自動検査あり） |
+| 5 | PyInstaller（梱包ツール。ブートローダーとランタイムフックを同梱） | 6.22.2 | GPL-2.0-or-later＋ブートローダー例外（`C:\Work\PerfLens\licenses\pyinstaller\` に原文保存） | 例外条項により、出来上がる実行ファイルをGPLにしなくてよい（原文を残す・済） |
+| 6 | TraceProcessing（ETL抽出器の土台） | 1.12.10、Microsoft、NuGet | 独自EULA（プロプライエタリ、MITではない） | **配布しない決定（2026-11-17）**。抽出器は開発用ビルドのみ。配布物には未同梱 |
+| 7 | .NETランタイム（抽出器が自己完結ビルド時に埋め込む） | 8.0.34 | MIT＋第三者通知（`C:\Work\PerfLens\licenses\dotnet\` に原文保存） | 抽出器を配布しないため通常は不要。配布する時はnotice一式を添付 |
+| 8 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | 解釈が割れる（TraceProcessing EULAとWindows SDK EULA） | 抽出器を配布しないため直接の影響なし。**配布が必要になった時点で書面確認** |
 
-### 3.1 TraceProcessingの配布条件（要旨）
+### 3.1 PerfLens本体のライセンス（2026-11-17決定）
 
-EULA原文のスナップショットは `C:\Work\PerfLens\licenses\TraceProcessing\` に保存しています（URL・取得日・SHA-256付き）。要点：
+- **MIT License**、著作権者は **parumezatizu**。`C:\Work\PerfLens\LICENSE` 参照。
+- できること：利用・改変・再配布・商用利用が自由。ただし著作権表示とライセンス文を残すこと。無保証です。
+- アプリ内の「このヘルプ」画面・`perflens --version`・インストーラーのライセンスページに表示されます。
+
+### 3.2 TraceProcessingの判断（2026-11-17決定）
+
+EULA原文のスナップショットは `C:\Work\PerfLens\licenses\TraceProcessing\` に保存しています（URL・取得日・SHA-256付き）。**配布しない**と決めたため、下記は開発者がソースから使う場合の参考情報です：
 
 - アプリに組み込んで配布すること自体は認められている（「実質的な主要機能」を付けること）。
-- ただし次の4点が必要で、**②〜④は未解決**です：
-  1. 実質的な主要機能を付けること → 充足（ETL解析が該当）
-  2. 配布先に「Microsoftを守る条項」への同意を求めること → **未充足**（自社EULAが無い）
-  3. 自社の有効な著作権表示を出すこと → **未充足**（著作権者が未定）
-  4. Microsoftを補償・防御・免責すること → **判断待ち**
+- 配布する場合は次の4点が必要：①実質的な主要機能、②配布先へ「Microsoftを守る条項」への同意、③自社（PerfLens側）の有効な著作権表示、④Microsoftを補償・防御する条項。②〜④は未充足のため、**配布物への同梱を見送り**（開発用ビルドのみ）。
 - やってはいけないこと：抽出器の単体配布（インストーラ内同梱のみ）、バイナリ改変、noticeの削除、Microsoft製・承認済みと誤認させる表示。
+- この決定により、WPTネイティブDLL（`perf*.dll`）の再配布可否の書面確認も「配布が必要になった時点」へ先送りです。
 
-### 3.2 PerfLens本体のライセンスが無いとはどういうことか
+### 3.3 同梱ランタイムのライセンス（PyInstaller分）
 
-- 現状、リポジトリにLICENSEファイルがありません。**自分で使って検証する分には問題ありません。**
-- 公開・配布・商用利用の条件は未決定です。決める必要があるのは次の3点です（`C:\Work\PerfLens\ops\ESCALATION.md`に人間判断として記録済み）：
-  1. プロジェクトのライセンスを選ぶ（例：MIT / Apache-2.0 / GPL系など）
-  2. 著作権者を決める（個人名か団体名か）
-  3. TraceProcessingの補償条項を受け入れる主体を決める
+Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15が実行ファイル群に含まれます。各ライセンス原文は `C:\Work\PerfLens\licenses\` に保存し、配布物の `licenses\` フォルダにも同梱します（validatorが同梱とハッシュを自動検査します）。PyInstaller自身はGPLですが、ブートローダー例外条項によりPerfLens本体をGPLにする必要はありません。
 
 ## 4. 配布する場合に必要なこと（チェックリスト）
 
-- [ ] プロジェクトのLICENSEを追加する
-- [ ] インストーラーのLicenseページを自社EULAに切り替える（現状はPresentMonのMITを表示）
-- [ ] 著作権者名を明示する（アプリ内・インストーラー）
-- [ ] TraceProcessing EULAの条項変更が無いか再確認する（aka.msは可変リンクのため、リリースごとにハッシュ照合）
-- [ ] WPTネイティブDLLの扱いを書面で確認する
-- [ ] SBOM（部品表）を生成する
+- [x] プロジェクトのLICENSEを追加する（MIT・`C:\Work\PerfLens\LICENSE`）
+- [x] インストーラーのLicenseページをPerfLens本体のMITに切り替える（済）
+- [x] 著作権者名を明示する（アプリ内ヘルプ・`--version`・インストーラー・LICENSE）
+- [x] 同梱ランタイム（Python/Tcl-Tk/PyInstaller）のライセンス原文を保存し配布物に含める
+- [x] SBOM（部品表）を生成する（`C:\Work\PerfLens\packaging\generate_sbom.py` → `packaging\sbom.cdx.json`、一貫性はvalidatorが検査）
+- [ ] リリースごとに `licenses/*` のスナップショットを上流と再照合する（TraceProcessing EULAのaka.msを含む。可変リンクのためハッシュ変化はライセンス再確認の合図）
+- [ ] バージョン更新後にSBOMを再生成してコミットする（`C:\Work\PerfLens\packaging\generate_sbom.py`。ビルド時に配布物へ自動同梱され、validatorが検査）
+- [ ] WPTネイティブDLLの扱いを書面で確認する（抽出器を配布する場合のみ）
 - [ ] 署名（Authenticode）・DLL依存・クリーン環境での導入/更新/削除を検証する
-- [ ] `C:\Work\PerfLens\licenses\TraceProcessing\*` と `C:\Work\PerfLens\licenses\dotnet\*` を配布物に含める
-- [ ] バージョン表記（`C:\Work\PerfLens\pyproject.toml`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
+- [ ] バージョン表記（`C:\Work\PerfLens\pyproject.toml`・`src\perflens\__init__.py`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
 
 ## 5. データとプライバシー
 

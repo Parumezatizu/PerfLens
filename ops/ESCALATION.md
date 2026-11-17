@@ -19,17 +19,24 @@ Before escalating, complete the repository investigation and present concrete
 options, evidence, affected files, and a recommended choice. Do not escalate
 for routine implementation details already covered by `docs/DECISIONS.md`.
 
-## Pending human decisions (2026-11-16 audit)
+## Pending human decisions (2026-11-16 audit; resolved 2026-11-17)
 
-- **Project license.** The repository has no top-level `LICENSE`, while the
-  Inno Setup installer currently uses PresentMon's MIT license file as the
-  installer license page. Choosing a PerfLens license is a legal/product
-  decision; do not invent one. Recommended: choose a license, add `LICENSE`,
-  point `packaging/installer/PerfLens.iss` at it, and keep component notices in
-  `licenses\PresentMon`.
-- **Linux distribution channel.** The README now documents source installation
-  only. Publishing a wheel/AppImage/.deb (and whether the private repository is
-  made public) is an external release decision.
-- **TraceProcessing redistribution.** Shipping the ETL extractor in the
-  installer requires the ADR-040 license/dependency review. Until then the
-  README labels ETL classification as an additional component.
+- **Project license — RESOLVED (2026-11-17).** Human decision: MIT with
+  copyright holder "parumezatizu". Implemented: `LICENSE` added,
+  `packaging/installer/PerfLens.iss` `LicenseFile` now points at the project
+  LICENSE (no longer PresentMon's MIT), `AppPublisher`/`AppCopyright` set,
+  and the version/license/copyright are shown in the GUI help, CLI
+  `--version`, and the SBOM. Validators keep pyproject, `__version__`, the
+  Inno Setup script, and the build script in sync.
+- **TraceProcessing redistribution — RESOLVED (2026-11-17): do not bundle.**
+  The extractor stays an opt-in developer build; releases ship PresentMon
+  measurement only. The unmet EULA conditions (own protective EULA, own
+  copyright notice, Microsoft indemnification) do not apply while the
+  extractor is not distributed. Never distribute the extractor standalone.
+- **WPT native DLL written confirmation — DEFERRED by human decision
+  (2026-11-17): revisit only when a release actually needs to distribute the
+  extractor.** With the extractor not bundled, `perf*.dll` files are not
+  part of any distribution.
+- **Linux distribution channel.** The README now documents source
+  installation only. Publishing a wheel/AppImage/.deb (and whether the
+  private repository is made public) remains an external release decision.

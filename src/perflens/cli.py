@@ -28,6 +28,7 @@ from .presentation import (
 from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
+from . import __copyright__, __license__, __version__
 
 
 _FRAME_GENERATION_LABELS = {"on": "有効", "off": "無効", "unknown": "未設定"}
@@ -37,6 +38,11 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="perflens",
         description="ゲームのフレームタイムを計測し、停止後にボトルネックを解析します。",
+    )
+    parser.add_argument(
+        "--version",
+        action="version",
+        version=f"PerfLens {__version__} / {__copyright__} / {__license__} License",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 

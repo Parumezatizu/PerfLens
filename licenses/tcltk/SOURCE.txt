@@ -1,0 +1,23 @@
+# Tcl/Tk license snapshot (tkinter runtime in the Windows build)
+
+Components: Tcl 8.6.15 and Tk 8.6.15 (linked by the tkinter GUI; bundled
+into the Windows build by PyInstaller 6.22.2; versions verified on the build
+machine 2026-11-17).
+License: Tcl/Tk License (permissive; retain the notice verbatim in
+distributions). SPDX: TCL AND 0BSD-like permissive terms as written in the
+upstream license.terms files.
+
+Upstream files (both fetched 2026-11-17):
+- Tcl: license.terms at tag core-8-6-15
+    https://raw.githubusercontent.com/tcltk/tcl/core-8-6-15/license.terms
+    SHA-256: c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16
+    Size: 2255 bytes -> local copy: tcl-license.terms
+- Tk: license.terms at tag core-8-6-15
+    https://raw.githubusercontent.com/tcltk/tk/core-8-6-15/license.terms
+    SHA-256: 2cde822b93ca16ae535c954b7dfe658b4ad10df2a193628d1b358f1765e8b198
+    Size: 2267 bytes -> local copy: tk-license.terms
+
+Notes:
+- Tcl and Tk have separate license.terms files with slightly different
+  copyright holder lists (Tk adds Apple Inc.); both are shipped verbatim.
+- Re-verify hashes when the build machine's Tcl/Tk version changes.

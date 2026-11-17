@@ -9,6 +9,15 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `RIGHTS-GAP-001` **COMPLETE** (2026-11-17) — Closed distribution-rights
+  gaps after human decisions: MIT LICENSE (parumezatizu), installer license
+  page switched to the project license, copyright in GUI help/`--version`/
+  installer, deterministic CycloneDX SBOM with validator checks, verbatim
+  license snapshots for CPython 3.12.10/Tcl-Tk 8.6.15/PyInstaller 6.22.2
+  shipped via spec and installer, TraceProcessing extractor confirmed
+  not-distributed (WPT DLL confirmation deferred), ADR-044, ESCALATION
+  updated. Independent review: no blockers; all findings fixed. Tests: 690 passed / 2 skipped.
+
 - `SPEC-JA-001` **COMPLETE** (2026-11-17) — User-facing specification
   (`docs/SPECIFICATION_JA.md`): what PerfLens does, how measurement works,
   bundled components and rights (PresentMon MIT; TraceProcessing EULA terms;
@@ -20,8 +29,8 @@ starting point when no human decision is required.
   extractor guard scaled to ETL size, spec bundles wpt/ recursively,
   EULA/.NET notice groundwork recorded, analyzer pre-trace-IO bug fixed and
   verified on the user's 60 s game ETL (1 bogus candidate -> 4 credible ones).
-  Release bundling awaits human license decisions (ops/ESCALATION.md).
-  Tests: 680 passed / 2 skipped.
+  Release bundling of the extractor was declined (2026-11-17 human decision,
+  see RIGHTS-GAP-001 and ops/ESCALATION.md). Tests: 680 passed / 2 skipped.
 
 - `GAME-LABEL-FG-001` **COMPLETE** (2026-11-17) — Game display names and
   frame-generation tracking from live Windows measurements. Install-folder

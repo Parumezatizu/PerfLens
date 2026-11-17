@@ -1,0 +1,233 @@
+{
+  "bomFormat": "CycloneDX",
+  "components": [
+    {
+      "bom-ref": "pkg:generic/cpython@3.12.10",
+      "copyright": "Copyright (c) 2001-2023 Python Software Foundation",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.python.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "PSF-2.0"
+          }
+        }
+      ],
+      "name": "python",
+      "properties": [
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/python/LICENSE.cpython"
+        }
+      ],
+      "publisher": "Python Software Foundation",
+      "type": "framework",
+      "version": "3.12.10"
+    },
+    {
+      "bom-ref": "pkg:generic/tcl@8.6.15",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.tcl-lang.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "TCL"
+          }
+        }
+      ],
+      "name": "tcl",
+      "properties": [
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/tcltk/tcl-license.terms"
+        }
+      ],
+      "type": "library",
+      "version": "8.6.15"
+    },
+    {
+      "bom-ref": "pkg:generic/tk@8.6.15",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.tcl-lang.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "TCL"
+          }
+        }
+      ],
+      "name": "tk",
+      "properties": [
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/tcltk/tk-license.terms"
+        }
+      ],
+      "type": "library",
+      "version": "8.6.15"
+    },
+    {
+      "bom-ref": "pkg:generic/pyinstaller@6.22.2",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://pyinstaller.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "GPL-2.0-or-later WITH Bootloader-exception"
+          }
+        }
+      ],
+      "name": "pyinstaller",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "build tool; only the bootloader and run-time hooks are embedded in PerfLens.exe"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/pyinstaller/COPYING.txt"
+        }
+      ],
+      "publisher": "PyInstaller Development Team",
+      "type": "application",
+      "version": "6.22.2"
+    },
+    {
+      "bom-ref": "pkg:github/GameTechDev/PresentMon@2.5.1",
+      "copyright": "Copyright (C) 2017-2024 Intel Corporation",
+      "externalReferences": [
+        {
+          "type": "distribution",
+          "url": "https://github.com/GameTechDev/PresentMon/releases/download/v2.5.1/PresentMon-2.5.1-x64.exe"
+        }
+      ],
+      "hashes": [
+        {
+          "alg": "SHA-256",
+          "content": "9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "PresentMon",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "bundled CLI (src/perflens/components/presentmon)"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "LICENSE.txt and THIRD_PARTY.txt ship next to the executable"
+        }
+      ],
+      "publisher": "Intel Corporation",
+      "type": "application",
+      "version": "2.5.1"
+    },
+    {
+      "bom-ref": "pkg:generic/microsoft-windows-eventtracing-traceprocessing@1.12.10",
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft TraceProcessing EULA (proprietary)"
+          }
+        }
+      ],
+      "name": "Microsoft.Windows.EventTracing.Processing.All",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "opt-in developer build only; never distributed standalone or bundled by default (see NOTICE.md and ops/ESCALATION.md)"
+        },
+        {
+          "name": "perflens:eula-snapshot",
+          "value": "licenses/TraceProcessing/traceprocessing-eula.rtf (SHA-256 in SOURCE.txt)"
+        }
+      ],
+      "publisher": "Microsoft Corporation",
+      "scope": "excluded",
+      "type": "library",
+      "version": "1.12.10"
+    },
+    {
+      "bom-ref": "pkg:generic/microsoft-netcore-app-runtime-win-x64@8.0.34",
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "Microsoft.NETCore.App.Runtime.win-x64",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "embedded only when the opt-in extractor is self-contained published; notices ship next to the bundle (licenses/dotnet/)"
+        }
+      ],
+      "publisher": ".NET Foundation and Contributors",
+      "scope": "excluded",
+      "type": "framework",
+      "version": "8.0.34"
+    }
+  ],
+  "metadata": {
+    "component": {
+      "bom-ref": "pkg:generic/perflens",
+      "copyright": "Copyright (c) 2026 parumezatizu",
+      "externalReferences": [
+        {
+          "type": "vcs",
+          "url": "https://github.com/Parumezatizu/PerfLens"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "PerfLens",
+      "properties": [
+        {
+          "name": "perflens:local-first",
+          "value": "all analysis runs locally; no telemetry or uploads"
+        }
+      ],
+      "publisher": "parumezatizu",
+      "type": "application",
+      "version": "0.2.0"
+    },
+    "properties": [
+      {
+        "name": "perflens:generator",
+        "value": "packaging/generate_sbom.py (deterministic; no timestamps)"
+      }
+    ]
+  },
+  "serialNumber": "urn:uuid:6b1e0e2a-0000-4000-8000-000000000001",
+  "specVersion": "1.5",
+  "version": 1
+}

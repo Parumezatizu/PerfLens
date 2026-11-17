@@ -59,6 +59,8 @@ def main(argv: list[str] | None = None) -> int:
         validate_pyinstaller_spec(repo_root)
         validate_installer_script(repo_root)
         validate_version_consistency(repo_root)
+        validate_license_groundwork(repo_root)
+        validate_sbom(repo_root)
         if args.dist is not None:
             validate_distribution(args.dist.expanduser().resolve())
     except ValidationError as exc:
@@ -72,7 +74,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 def validate_version_consistency(repo_root: Path) -> None:
-    """Keep pyproject, Inno Setup, and the build output name in sync."""
+    """Keep pyproject, perflens.__version__, Inno Setup, and the build in sync."""
 
     pyproject = repo_root / "pyproject.toml"
     installer = repo_root / "packaging" / "installer" / "PerfLens.iss"
@@ -91,6 +93,17 @@ def validate_version_consistency(repo_root: Path) -> None:
         raise ValidationError(
             "versionが一致しません: "
             f"pyproject={version}, iss={installer_match.group(1)}, build={build_match.group(1)}"
+        )
+    init_match = re.search(
+        r'^__version__\s*=\s*"([^"]+)"',
+        _read_text(repo_root / "src" / "perflens" / "__init__.py"),
+        re.MULTILINE,
+    )
+    if init_match is None:
+        raise ValidationError("src/perflens/__init__.py に __version__ が見つかりません")
+    if init_match.group(1) != version:
+        raise ValidationError(
+            f"versionが一致しません: pyproject={version}, __init__={init_match.group(1)}"
         )
 
 
@@ -126,6 +139,160 @@ def validate_source_tree(repo_root: Path) -> None:
     _validate_wpr_profile(repo_root / "src" / "perflens" / "components" / "wpr" / WPR_PROFILE_NAME)
 
 
+# Verbatim license snapshots that must exist in the repository, mapped to the
+# exact SHA-256 each file must have. The mapping is explicit (not "hash found
+# anywhere in SOURCE.txt") because some provenance files record several
+# hashes (e.g. licenses/tcltk/SOURCE.txt covers both Tcl and Tk terms).
+LICENSE_SNAPSHOT_HASHES = {
+    "licenses/python/LICENSE.cpython": (
+        "3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf"
+    ),
+    "licenses/pyinstaller/COPYING.txt": (
+        "dcf75fdb959db1e3b41c0f8505069d2ece781b5ec6b3d0a4d30975cfc6580245"
+    ),
+    "licenses/tcltk/tcl-license.terms": (
+        "c0a69a2bfd757361ec7e6143973b103c90409316b49e9c88db26ad6388e79f16"
+    ),
+    "licenses/tcltk/tk-license.terms": (
+        "2cde822b93ca16ae535c954b7dfe658b4ad10df2a193628d1b358f1765e8b198"
+    ),
+    "licenses/TraceProcessing/traceprocessing-eula.rtf": (
+        "c48361e15bad453ee90f62fc7755f5e1a4ee98083e6d341a01ce43e6b1747260"
+    ),
+    "licenses/dotnet/LICENSE.txt": (
+        "d7a68596ab69b06f51ca278a6545148e4269a9381c26d597c13df5d88e08cf5b"
+    ),
+    "licenses/dotnet/THIRD-PARTY-NOTICES.txt": (
+        "b60b2912da28eaa6518593c9e2efb5334ee062d3c42e80d8fdfa806b3dc52977"
+    ),
+}
+
+# Component versions the SBOM must report. Kept here (not imported from the
+# generator) so the validator is an independent oracle; bump together with
+# licenses/*/SOURCE.txt and packaging/generate_sbom.py.
+EXPECTED_BUNDLED_VERSIONS = {
+    "python": "3.12.10",
+    "tcl": "8.6.15",
+    "tk": "8.6.15",
+    "pyinstaller": "6.22.2",
+    "PresentMon": "2.5.1",
+}
+
+
+def validate_license_groundwork(repo_root: Path) -> None:
+    """Check the project license, pyproject metadata, and license snapshots."""
+
+    license_path = repo_root / "LICENSE"
+    if not license_path.is_file():
+        raise ValidationError(f"Project license is missing: {license_path}")
+    license_text = _read_text(license_path)
+    if "MIT License" not in license_text or "Copyright (c) 2026 parumezatizu" not in license_text:
+        raise ValidationError(f"Project license is not the expected MIT text: {license_path}")
+
+    try:
+        project = tomllib.loads((repo_root / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
+        raise ValidationError(f"pyproject.toml project table is unreadable: {exc}") from exc
+    project_license = project.get("license")
+    if not isinstance(project_license, dict) or project_license.get("text") != "MIT":
+        raise ValidationError(
+            "pyproject.toml [project] license must declare MIT "
+            f"(got {project_license!r}); keep it in sync with LICENSE"
+        )
+
+    for relative, expected_hash in LICENSE_SNAPSHOT_HASHES.items():
+        snapshot = repo_root / relative
+        if not snapshot.is_file():
+            raise ValidationError(f"License snapshot is missing: {snapshot}")
+        actual = _sha256(snapshot)
+        if actual.casefold() != expected_hash.casefold():
+            raise ValidationError(
+                f"License snapshot hash mismatch for {snapshot}: expected {expected_hash}, "
+                f"actual {actual}"
+            )
+        provenance = snapshot.parent / "SOURCE.txt"
+        if not provenance.is_file():
+            raise ValidationError(f"License snapshot provenance is missing: {provenance}")
+        if expected_hash.casefold() not in _read_text(provenance).casefold():
+            raise ValidationError(
+                f"License snapshot hash is not recorded in provenance: {snapshot} "
+                f"(expected {expected_hash})"
+            )
+
+
+def validate_sbom(repo_root: Path) -> None:
+    """Check the generated CycloneDX SBOM against the repo's component records."""
+
+    sbom_path = repo_root / "packaging" / "sbom.cdx.json"
+    if not sbom_path.is_file():
+        raise ValidationError(f"SBOM is missing (run packaging/generate_sbom.py): {sbom_path}")
+    try:
+        sbom = json.loads(sbom_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValidationError(f"SBOM is not valid JSON: {sbom_path}") from exc
+
+    if sbom.get("bomFormat") != "CycloneDX" or sbom.get("specVersion") != "1.5":
+        raise ValidationError(f"SBOM is not a CycloneDX 1.5 document: {sbom_path}")
+    metadata_component = sbom.get("metadata", {}).get("component", {})
+    pyproject_version = tomllib.loads(
+        (repo_root / "pyproject.toml").read_text(encoding="utf-8")
+    )["project"]["version"]
+    if metadata_component.get("version") != pyproject_version:
+        raise ValidationError(
+            "SBOM metadata component version does not match pyproject.toml: "
+            f"{metadata_component.get('version')!r} != {pyproject_version!r}"
+        )
+    if metadata_component.get("licenses") != [{"license": {"id": "MIT"}}]:
+        raise ValidationError("SBOM metadata component does not declare the MIT license")
+
+    components = {str(c.get("name")): c for c in sbom.get("components", []) if isinstance(c, dict)}
+    for name, expected_version in EXPECTED_BUNDLED_VERSIONS.items():
+        component = components.get(name)
+        if not isinstance(component, dict):
+            raise ValidationError(f"SBOM is missing the bundled {name} component: {sbom_path}")
+        if str(component.get("version")) != expected_version:
+            raise ValidationError(
+                f"SBOM component {name} version {component.get('version')!r} does not match "
+                f"the expected bundled version {expected_version!r} "
+                "(bump EXPECTED_BUNDLED_VERSIONS, licenses/*/SOURCE.txt, and "
+                "packaging/generate_sbom.py together)"
+            )
+        provenance = {
+            "python": "licenses/python/SOURCE.txt",
+            "tcl": "licenses/tcltk/SOURCE.txt",
+            "tk": "licenses/tcltk/SOURCE.txt",
+            "pyinstaller": "licenses/pyinstaller/SOURCE.txt",
+            "PresentMon": "src/perflens/components/presentmon/manifest.json",
+        }[name]
+        if expected_version not in _read_text(repo_root / provenance):
+            raise ValidationError(
+                f"SBOM component {name} version {expected_version!r} is not recorded "
+                f"in provenance: {provenance}"
+            )
+
+    manifest = _read_manifest(repo_root / "src" / "perflens" / "components" / "presentmon" / "manifest.json")
+    presentmon = components.get("PresentMon")
+    if not isinstance(presentmon, dict):
+        raise ValidationError(f"SBOM is missing the PresentMon component: {sbom_path}")
+    sbom_hash = str((presentmon.get("hashes") or [{}])[0].get("content", "")).lower()
+    if sbom_hash != str(manifest["sha256"]).lower():
+        raise ValidationError(
+            "SBOM PresentMon hash does not match the component manifest: "
+            f"{sbom_hash} != {manifest['sha256']}"
+        )
+
+    # The 2026-11-17 human decision keeps the TraceProcessing extractor and the
+    # .NET runtime pack out of distributions; the SBOM must say so explicitly.
+    for name in ("Microsoft.Windows.EventTracing.Processing.All", "Microsoft.NETCore.App.Runtime.win-x64"):
+        component = components.get(name)
+        if not isinstance(component, dict):
+            raise ValidationError(f"SBOM is missing the excluded {name} component: {sbom_path}")
+        if component.get("scope") != "excluded":
+            raise ValidationError(
+                f"SBOM component {name} must declare scope 'excluded' (opt-in, not distributed)"
+            )
+
+
 def validate_pyinstaller_spec(repo_root: Path) -> None:
     spec_path = repo_root / "packaging" / "PerfLens.spec"
     launcher_path = repo_root / "packaging" / "windows_launcher.py"
@@ -149,6 +316,12 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "WprEtlExtractor.exe",
         "rglob",
         "NOTICE.md",
+        "LICENSE.cpython",
+        "COPYING.txt",
+        "tcl-license.terms",
+        "tk-license.terms",
+        "DISTRIBUTED_LICENSE_FILES",
+        "licenses/PerfLens",
         "Analysis(",
         "COLLECT(",
         'console=False',
@@ -194,12 +367,27 @@ def validate_installer_script(repo_root: Path) -> None:
         "dist\\windows\\PerfLens",
         "recursesubdirs",
         "createallsubdirs",
+        '"\\licenses\\*"',
         "PresentMon.exe",
         "LICENSE.txt",
         "THIRD_PARTY.txt",
         "manifest.json",
         "NOTICE.md",
         "LicenseFile=",
+        r"LicenseFile={#RepoRoot}\LICENSE",
+        "AppPublisher=parumezatizu",
+        "AppCopyright=Copyright (c) 2026 parumezatizu",
+        "licenses\\python\\LICENSE.cpython",
+        "licenses\\pyinstaller\\COPYING.txt",
+        "licenses\\tcltk\\tcl-license.terms",
+        "licenses\\tcltk\\tk-license.terms",
+        # The project LICENSE reaches installed users only through the
+        # explicit licenses\PerfLens installer entry; deleting that line
+        # must fail validation.
+        "licenses\\PerfLens",
+        "licenses\\python\\SOURCE.txt",
+        "licenses\\pyinstaller\\SOURCE.txt",
+        "licenses\\tcltk\\SOURCE.txt",
         "PrivilegesRequired=lowest",
         "ArchitecturesAllowed=x64",
     )
@@ -236,6 +424,15 @@ def validate_distribution(distribution_root: Path) -> None:
         path = presentmon_root / filename
         if not path.is_file():
             raise ValidationError(f"Generated bundle is missing: {path}")
+
+    sbom_path = distribution_root / "sbom.cdx.json"
+    if not sbom_path.is_file():
+        raise ValidationError(f"Generated bundle is missing its SBOM: {sbom_path}")
+    project_license = distribution_root / "licenses" / "PerfLens" / "LICENSE"
+    if not project_license.is_file():
+        raise ValidationError(
+            f"Generated bundle is missing the project license: {project_license}"
+        )
 
     for filename, manifest_key in REQUIRED_PRESENTMON_FILES.items():
         if manifest_key is None:

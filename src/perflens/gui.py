@@ -20,6 +20,7 @@ from time import monotonic
 from typing import Any, Literal
 
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore, RunManifest
+from . import __copyright__, __license__, __version__
 from .ai_export import AiPromptError, generate_reanalysis_ai_prompt
 from .catalog import CatalogError, SQLiteCatalog
 from .automation import (
@@ -240,6 +241,11 @@ _HELP_SECTIONS: tuple[tuple[str, str], ...] = (
     (
         "muted",
         "\nF1: このヘルプ  ·  F5: 候補を更新  ·  Ctrl+O: CSVを開く  ·  Esc: 計測停止\n",
+    ),
+    (
+        "muted",
+        f"\nPerfLens {__version__}  ·  {__copyright__}  ·  {__license__} License\n"
+        "同梱コンポーネントの著作権表示は NOTICE.md と licenses/ を参照してください。\n",
     ),
 )
 

@@ -5,3 +5,8 @@
 /ops/investigations/etw-attribution-20261007/clean-release/*.json -text whitespace=cr-at-eol
 /ops/investigations/etw-attribution-20261007/consumer-counts/*.json -text whitespace=cr-at-eol
 /ops/investigations/etw-attribution-20261007/prior-session/*.json -text whitespace=cr-at-eol
+# License snapshots and the generated SBOM are hashed byte-for-byte by
+# packaging/validate_windows_package.py; keep them immune to line-ending
+# conversion on any platform.
+/licenses/** -text
+/packaging/sbom.cdx.json -text

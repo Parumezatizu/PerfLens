@@ -1,0 +1,23 @@
+# PyInstaller license snapshot (build toolchain, bootloader embedded)
+
+Component: PyInstaller 6.22.2 (build tool pinned in
+`packaging/requirements-build.txt`, relative to the repository root). PyInstaller itself is a
+build-time tool; what ends up in the distribution is the bootloader and
+run-time hooks embedded in PerfLens.exe.
+License: GPL-2.0-or-later WITH Bootloader-exception (bootloader/run-time
+hooks may be distributed inside the combined executable without the GPL
+applying to PerfLens itself). Run-time hooks are Apache-2.0.
+SPDX: GPL-2.0-or-later WITH Bootloader-exception
+
+Upstream file: COPYING.txt at tag v6.22.2
+  https://raw.githubusercontent.com/pyinstaller/pyinstaller/v6.22.2/COPYING.txt
+Fetched: 2026-11-17
+SHA-256: dcf75fdb959db1e3b41c0f8505069d2ece781b5ec6b3d0a4d30975cfc6580245
+Size: 32138 bytes
+Local copy: COPYING.txt (this directory)
+
+Notes:
+- The bootloader exception explicitly allows distributing the compiled
+  bootloader embedded in PerfLens.exe without GPL-licensing PerfLens.
+- Keep this verbatim text in the distribution while the PyInstaller-built
+  executable is shipped; bump the tag/SHA when requirements-build.txt moves.

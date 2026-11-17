@@ -689,3 +689,27 @@ uses the same `ReanalysisService` path as a live capture. This keeps the Raw
 file authoritative, avoids a second expensive analysis during import, and gives
 Linux the same history/comparison model as Windows. Duplicate imports create
 new Run IDs rather than mutating an existing Run.
+
+## ADR-044: PerfLens is MIT licensed; TraceProcessing stays out of distributions
+
+**Status: accepted (human decisions of 2026-11-17).**
+
+PerfLens's own code is licensed under the MIT License
+(`C:\Work\PerfLens\LICENSE`, copyright holder: parumezatizu). The installer
+license page shows this license (`AppPublisher`/`AppCopyright` are set), the
+GUI help and `perflens --version` display version/copyright/license, and a
+deterministic CycloneDX SBOM (`packaging/generate_sbom.py` →
+`packaging/sbom.cdx.json`) records the distributed components. Verbatim
+license snapshots for the PyInstaller-bundled runtimes (CPython 3.12.10,
+Tcl/Tk 8.6.15, PyInstaller 6.22.2 bootloader exception) live under
+`licenses/` and ship with the distribution; `validate_windows_package.py`
+verifies presence and hashes.
+
+The TraceProcessing-based ETL extractor remains an opt-in developer build and
+is never distributed: the human decision of 2026-11-17 declines, for now, the
+EULA conditions that distribution would trigger (own protective EULA, own
+copyright notice displayed on the application, and Microsoft indemnification). Consequently the
+WPT native DLL (`perf*.dll`) redistribution question is deferred until a
+release actually needs the extractor. Releases therefore contain only
+MIT/PSF/TCL-licensed material plus NOTICE documentation and the PyInstaller
+bootloader and run-time hooks covered by the upstream bootloader exception.

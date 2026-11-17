@@ -39,6 +39,46 @@ NOTICE_FILE = REPOSITORY_ROOT / "NOTICE.md"
 if not NOTICE_FILE.is_file():
     raise FileNotFoundError(f"Required packaging notice is missing: {NOTICE_FILE}")
 
+# Verbatim license snapshots checked to exist in the repository. The first
+# four ship with the distribution (see below); the TraceProcessing EULA and
+# .NET notices document components that are NOT distributed (the extractor
+# is opt-in and unbundled by human decision), so only their provenance
+# records stay in the repository.
+REQUIRED_SNAPSHOT_FILES = (
+    "licenses/python/LICENSE.cpython",
+    "licenses/pyinstaller/COPYING.txt",
+    "licenses/tcltk/tcl-license.terms",
+    "licenses/tcltk/tk-license.terms",
+    "licenses/TraceProcessing/traceprocessing-eula.rtf",
+    "licenses/TraceProcessing/SOURCE.txt",
+    "licenses/python/SOURCE.txt",
+    "licenses/pyinstaller/SOURCE.txt",
+    "licenses/tcltk/SOURCE.txt",
+    "licenses/dotnet/SOURCE.txt",
+)
+# Third-party licenses that are part of the executable itself and must ship
+# in the distribution's licenses\ directory next to NOTICE.md.
+DISTRIBUTED_LICENSE_FILES = (
+    "licenses/python/LICENSE.cpython",
+    "licenses/pyinstaller/COPYING.txt",
+    "licenses/tcltk/tcl-license.terms",
+    "licenses/tcltk/tk-license.terms",
+    "licenses/python/SOURCE.txt",
+    "licenses/pyinstaller/SOURCE.txt",
+    "licenses/tcltk/SOURCE.txt",
+)
+for relative in REQUIRED_SNAPSHOT_FILES:
+    if not (REPOSITORY_ROOT / relative).is_file():
+        raise FileNotFoundError(f"Required license snapshot is missing: {REPOSITORY_ROOT / relative}")
+LICENSE_FILE = REPOSITORY_ROOT / "LICENSE"
+if not LICENSE_FILE.is_file():
+    raise FileNotFoundError(f"Required project license is missing: {LICENSE_FILE}")
+SBOM_FILE = REPOSITORY_ROOT / "packaging" / "sbom.cdx.json"
+if not SBOM_FILE.is_file():
+    raise FileNotFoundError(
+        f"Required SBOM is missing (run packaging/generate_sbom.py first): {SBOM_FILE}"
+    )
+
 datas = [
     (str(PRESENTMON_ROOT / filename), "perflens/components/presentmon")
     for filename in PRESENTMON_FILES
@@ -69,6 +109,16 @@ if INCLUDE_TRACEPROCESSING:
         if path.is_file() and path.suffix.casefold() != ".pdb"
     )
 datas.append((str(NOTICE_FILE), "."))
+datas.append((str(SBOM_FILE), "."))
+# The project LICENSE ships in the onedir tree (so direct folder
+# distribution still carries the MIT notice) and is re-installed by the
+# Inno Setup script as licenses\PerfLens\LICENSE.txt (the wildcard copy is
+# excluded there to keep the repository the single source of truth).
+datas.append((str(LICENSE_FILE), "licenses/PerfLens"))
+datas.extend(
+    (str(REPOSITORY_ROOT / relative), str(Path(relative).parent).replace("\\", "/"))
+    for relative in DISTRIBUTED_LICENSE_FILES
+)
 
 a = Analysis(
     [str(SPEC_DIRECTORY / "windows_launcher.py")],

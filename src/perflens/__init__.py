@@ -1,5 +1,9 @@
 """PerfLens ingestion and analysis primitives."""
 
+__version__ = "0.2.0"
+__license__ = "MIT"
+__copyright__ = "Copyright (c) 2026 parumezatizu"
+
 from .analysis import AnalysisPipeline, AnalysisResult, AnalysisSummary, StutterCandidate
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore, RunManifest
 from .ai_export import (

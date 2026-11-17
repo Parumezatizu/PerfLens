@@ -1,0 +1,22 @@
+# CPython license snapshot (PyInstaller-bundled runtime)
+
+Component: Python 3.12.10 (CPython; bundled into the Windows build by
+PyInstaller 6.22.2). The GUI uses tkinter, which is part of CPython and
+links Tcl/Tk (see licenses/tcltk/).
+License: PSF License Version 2 (+ historical CWI/BeOpen/CNRI terms and the
+Zero-Clause BSD notice for documentation code, all in the verbatim file).
+SPDX: PSF-2.0
+
+Upstream file: LICENSE at tag v3.12.10
+  https://raw.githubusercontent.com/python/cpython/v3.12.10/LICENSE
+Fetched: 2026-11-17
+SHA-256: 3b2f81fe21d181c499c59a256c8e1968455d6689d269aa85373bfb6af41da3bf
+Size: 13936 bytes
+Local copy: LICENSE.cpython (this directory)
+
+Notes:
+- The PSF license requires retaining the copyright and license notice in
+  copies/derivative works; this directory exists so the verbatim text ships
+  with the distribution.
+- The Windows build machine runs CPython 3.12.10 (verified 2026-11-17).
+  Re-verify this hash when the build Python version changes.

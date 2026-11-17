@@ -243,12 +243,18 @@ statusファイルは既定で8 MiBまでです。
 
 ## 配布とPresentMon
 
+PerfLens本体はMIT License（[LICENSE](LICENSE)、Copyright (c) 2026 parumezatizu）です。
 配布版ではPresentMonを別途インストールさせず、PerfLensの配布物にCLIを含めます。
 現在のコンポーネントは
 [src/perflens/components/presentmon](src/perflens/components/presentmon) にあり、
-起動時にマニフェストのSHA-256と通知ファイルを検証します。配布前には、正確なタグ・
-コミット・ハッシュ、SBOM、Windows上の署名・DLL依存も確認します。詳細は
+起動時にマニフェストのSHA-256と通知ファイルを検証します。同梱ランタイム
+（Python/Tcl-Tk/PyInstallerブートローダー）のライセンス原文は [licenses/](licenses) にあり、
+配布物にも同梱されます。配布前には、正確なタグ・コミット・ハッシュ、
+SBOM（`packaging/generate_sbom.py`が生成し`packaging/sbom.cdx.json`に保存）、
+Windows上の署名・DLL依存も確認します。詳細は
 [NOTICE.md](NOTICE.md) と [docs/DECISIONS.md](docs/DECISIONS.md) を参照してください。
+ETL分類用のTraceProcessing抽出器は配布物に含めません（開発者ビルドのみ・
+[docs/SPECIFICATION_JA.md](docs/SPECIFICATION_JA.md) の3.2参照）。
 
 ### Windows exe / Installer ビルド
 

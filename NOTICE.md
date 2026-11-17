@@ -1,5 +1,11 @@
 # PerfLens Notices
 
+PerfLens is Copyright (c) 2026 parumezatizu and is licensed under the MIT
+License (`LICENSE` in the repository root; `licenses\PerfLens\LICENSE.txt`
+in the installed product). This file lists the third-party
+components it is built and distributed with. It is a packaging checklist,
+not legal advice.
+
 PerfLens currently carries the PresentMon v2.5.1 x64 standalone CLI as an
 internal component. The component directory includes the upstream asset's
 SHA-256 manifest and the exact upstream `LICENSE.txt` and `THIRD_PARTY.txt`.
@@ -41,17 +47,42 @@ eventtracing-processing GitHub repo).
 
 - EULA snapshot: `licenses/TraceProcessing/traceprocessing-eula.rtf`
   (see `licenses/TraceProcessing/SOURCE.txt` for URL, date, SHA-256).
+- 2026-11-17 human decision: the extractor is NOT bundled in distributions.
+  Releases ship PresentMon measurement only; the extractor remains a
+  developer-built extra. The unmet EULA conditions (own EULA, copyright
+  notice, indemnification) therefore do not apply to distributions, and the
+  WPT native DLL question is deferred until a release actually needs it
+  (see `ops/ESCALATION.md`).
 - The EULA allows distributing the object code inside applications you
   develop, subject to conditions that are NOT yet all met: your own EULA
-  with protective terms, your own copyright notice, and indemnification
-  (human decisions, see `ops/ESCALATION.md`). The WPT native DLL question
-  also needs written confirmation. Until then, the extractor stays opt-in
-  (`PERFLENS_INCLUDE_TRACEPROCESSING=1`) and is NEVER distributed standalone.
-- Self-contained publish embeds .NET runtime parts; the verbatim notices
-  live in `licenses/dotnet/` and must ship next to the bundle
-  (see `licenses/dotnet/SOURCE.txt`).
+  with protective terms, your own copyright notice displayed on the
+  application, and indemnification. Until a release actually distributes the
+  extractor, it stays opt-in (`PERFLENS_INCLUDE_TRACEPROCESSING=1`) and is
+  NEVER distributed standalone.
+- A self-contained publish would embed .NET runtime parts; the verbatim
+  notices live in `licenses/dotnet/` (see `licenses/dotnet/SOURCE.txt`) and
+  would have to ship next to the bundle if the extractor were distributed.
 - TraceProcessing, Microsoft, Windows, and .NET names are component or
   trademark names, not an indication that PerfLens is an official or
   endorsed product.
 
 This file is a packaging checklist, not legal advice.
+
+## Runtimes bundled by PyInstaller (always distributed)
+
+The Windows executable is built with PyInstaller 6.22.2, which embeds the
+following runtimes. Verbatim license texts ship in the repository and in the
+distribution's `licenses\` directory; provenance (URL, date, SHA-256) is in
+each directory's `SOURCE.txt`.
+
+- **CPython 3.12.10** — PSF License Version 2
+  (`licenses/python/LICENSE.cpython`, SPDX: PSF-2.0). The PSF license
+  requires retaining the copyright and license notice.
+- **Tcl 8.6.15 / Tk 8.6.15** — Tcl/Tk License (SPDX: TCL), used by the
+  tkinter GUI (`licenses/tcltk/tcl-license.terms`, `tk-license.terms`).
+  Tcl and Tk have separate verbatim terms; both are shipped.
+- **PyInstaller 6.22.2** — GPL-2.0-or-later WITH Bootloader-exception
+  (`licenses/pyinstaller/COPYING.txt`). PyInstaller is a build-time tool;
+  only its bootloader and run-time hooks are embedded in PerfLens.exe, and
+  the upstream bootloader exception explicitly permits distributing that
+  combined executable without applying the GPL to PerfLens itself.
