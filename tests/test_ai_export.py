@@ -158,6 +158,7 @@ def test_public_builder_signature_is_fixed() -> None:
         "pid",
         "artifact",
         "status_values",
+        "gameplay",
     ]
     assert all(
         parameter.kind.name == "KEYWORD_ONLY"

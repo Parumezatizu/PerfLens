@@ -224,6 +224,8 @@ def build_run_export(
     result: ReanalysisResult,
     *,
     rules: Iterable[ThresholdRule] = (),
+    episode_facts: Mapping[str, object] | list[object] | None = None,
+    gameplay_facts: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Build a bounded JSON-safe summary without embedding Raw bytes or paths."""
 
@@ -265,6 +267,8 @@ def build_run_export(
             "limitations_omitted": max(0, len(result.report.limitations) - _MAX_EXPORT_LIMITATIONS),
         },
         "threshold_rules": [_evaluation_json(item) for item in evaluations],
+        "stall_episodes": episode_facts,
+        "gameplay_performance": gameplay_facts,
     }
 
 

@@ -90,3 +90,41 @@ def test_analyze_refuses_to_overwrite_its_source_csv(tmp_path: Path) -> None:
     assert main(["analyze", str(source), "--json", str(source)]) == 2
     # The source CSV must be untouched: still the original two-row input.
     assert source.read_text(encoding="utf-8") == "FrameTime,ProcessID\n16,1\n17,1\n"
+
+
+def test_analyze_reports_stall_episodes_and_applies_event_answers(tmp_path: Path, capsys) -> None:
+    from perflens.analysis import AnalysisPipeline
+    from perflens.csv_reader import CsvReader
+    from perflens.events import (
+        EventAnswer,
+        current_timestamp,
+        extract_stall_episodes,
+        frames_from_capture,
+        write_answer,
+    )
+
+    rows = ["FrameTime,ProcessID"] + ["16.6,1"] * 300 + ["501.6,1"] + ["16.6,1"] * 300
+    source = tmp_path / "capture.csv"
+    source.write_text("\n".join(rows) + "\n", encoding="utf-8")
+
+    assert main(["analyze", str(source)]) == 0
+    output = capsys.readouterr().out
+    assert "停止イベント候補" in output
+    assert "原因の特定ではなく" in output
+
+    capture = CsvReader().read(source)
+    threshold = AnalysisPipeline().run(capture).summary.stutter_threshold_ms
+    episodes = extract_stall_episodes(frames_from_capture(capture), stall_threshold_ms=threshold)
+    assert len(episodes) == 1
+    answers_dir = tmp_path / "answers"
+    write_answer(answers_dir, EventAnswer(episodes[0].episode_id, "loading", current_timestamp()))
+
+    assert (
+        main(["analyze", str(source), "--event-answers", str(answers_dir / "event_answers.json")])
+        == 0
+    )
+    answered = capsys.readouterr().out
+    assert "通常プレイ性能" in answered
+    assert "user-confirmed-loading" in answered
+
+    assert main(["analyze", str(source), "--json", str(source)]) == 2

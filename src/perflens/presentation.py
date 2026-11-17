@@ -366,6 +366,26 @@ def analyze_capture_file(
 ) -> AnalysisPresentation:
     """Analyze one PresentMon-compatible CSV without starting a capture."""
 
+    presentation, _capture, _analysis = analyze_capture_file_with_data(
+        path,
+        reader=reader,
+        pipeline=pipeline,
+        analyzer=analyzer,
+        source_label=source_label,
+    )
+    return presentation
+
+
+def analyze_capture_file_with_data(
+    path: str | Path,
+    *,
+    reader: CsvReader | None = None,
+    pipeline: AnalysisPipeline | None = None,
+    analyzer: BottleneckAnalyzer | None = None,
+    source_label: str | None = None,
+) -> tuple[AnalysisPresentation, CaptureData, AnalysisResult]:
+    """Analyze one CSV and also return the capture/analysis for event checks."""
+
     selected = Path(path).expanduser()
     if not selected.is_file():
         raise PresentationError(f"CSVが見つかりません: {selected}")
@@ -389,14 +409,18 @@ def analyze_capture_file(
     notes = (
         "読み込んだCSVを解析しました。計測条件（ゲーム設定・解像度・時間帯）は、このCSVを作成したときと同じ条件です。",
     )
-    return build_presentation(
+    return (
+        build_presentation(
+            capture,
+            analysis,
+            diagnostic,
+            source_label=source_label or selected.name,
+            notes=notes,
+            path=selected.resolve(),
+            kind="csv",
+        ),
         capture,
         analysis,
-        diagnostic,
-        source_label=source_label or selected.name,
-        notes=notes,
-        path=selected.resolve(),
-        kind="csv",
     )
 
 

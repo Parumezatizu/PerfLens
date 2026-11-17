@@ -111,8 +111,9 @@ def test_save_summary_json_uses_raw_free_export_and_protects_local_roots(monkeyp
         def showinfo(self, title, message):
             calls["info"] = (title, message)
 
-    def fake_build(result):
+    def fake_build(result, **kwargs):
         calls["reanalysis"] = result
+        calls["event_kwargs"] = kwargs
         return {"raw": {"raw_bytes_embedded": False}}
 
     def fake_write(path, payload, *, protected_roots):
@@ -356,8 +357,9 @@ def test_history_run_json_uses_worker_result_and_protects_managed_roots(
 
     reanalysis = object()
 
-    def fake_build(value):
+    def fake_build(value, **kwargs):
         calls["reanalysis"] = value
+        calls["event_kwargs"] = kwargs
         return {"raw": {"raw_bytes_embedded": False}}
 
     def fake_write(path, payload, *, protected_roots):
@@ -404,7 +406,7 @@ def test_history_ai_prompt_uses_retained_reanalysis_without_raw_access(monkeypat
             calls["info"] = (title, message)
 
     reanalysis = object()
-    monkeypatch.setattr(gui, "generate_reanalysis_ai_prompt", lambda value: calls.__setitem__("input", value) or "# prompt")
+    monkeypatch.setattr(gui, "generate_reanalysis_ai_prompt", lambda value, **kwargs: calls.__setitem__("input", (value, kwargs)) or "# prompt")
     app = SimpleNamespace(
         _history_reanalysis=reanalysis,
         root=_Root(),
@@ -415,7 +417,8 @@ def test_history_ai_prompt_uses_retained_reanalysis_without_raw_access(monkeypat
 
     gui.PerfLensApp._copy_history_ai_prompt(app)
 
-    assert calls["input"] is reanalysis
+    assert calls["input"][0] is reanalysis
+    assert calls["input"][1] == {"gameplay": None}
     assert calls["cleared"] is True
     assert calls["prompt"] == "# prompt"
     assert "AI分析文をクリップボードへコピーしました" in calls["status"]
@@ -442,8 +445,9 @@ def test_history_ai_prompt_save_uses_retained_reanalysis_and_text_writer(
 
     reanalysis = object()
 
-    def fake_prompt(value):
+    def fake_prompt(value, **kwargs):
         calls["reanalysis"] = value
+        calls["event_kwargs"] = kwargs
         return "# prompt"
 
     def fake_write(path, text, *, protected_roots):

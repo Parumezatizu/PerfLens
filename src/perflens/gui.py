@@ -21,6 +21,7 @@ from typing import Any, Literal
 
 from .artifact_store import ArtifactStoreError, FilesystemArtifactStore, RunManifest
 from . import __copyright__, __license__, __version__
+from .analysis import AnalysisResult
 from .ai_export import AiPromptError, generate_reanalysis_ai_prompt
 from .catalog import CatalogError, SQLiteCatalog
 from .automation import (
@@ -47,9 +48,29 @@ from .processes import (
     format_process_label,
 )
 from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
+from .events import (
+    EventAnswer,
+    EventAnswersError,
+    compute_gameplay_performance,
+    current_timestamp,
+    engine_stutter_threshold_ms,
+    episodes_to_json,
+    extract_stall_episodes,
+    format_offset,
+    frames_from_capture,
+    frames_from_dataset,
+    gameplay_capture_from_dataset,
+    gameplay_to_json,
+    pending_questions,
+    question_text,
+    read_answers,
+    write_answer,
+)
+from .models import CaptureData
 from .presentation import (
     AnalysisPresentation,
     analyze_capture_file,
+    analyze_capture_file_with_data,
     build_demo_presentation,
     build_presentation,
 )
@@ -261,6 +282,113 @@ def _frame_generation_result_note(attributes: object) -> str | None:
         "フレーム生成（FG）が有効です。平均FPSには生成フレームが含まれます。"
         "1% Lowと95%フレーム時間の落差も確認してください。"
     )
+
+
+def _event_gameplay_json(event_state: dict[str, Any] | None) -> dict[str, object] | None:
+    """Build the gameplay JSON for AI/export handoffs, if answers confirm loading."""
+
+    if not isinstance(event_state, dict) or not event_state.get("answers"):
+        return None
+    try:
+        gameplay = compute_gameplay_performance(
+            event_state["capture"], event_state["episodes"], event_state["answers"]
+        )
+    except (ValueError, KeyError, TypeError):
+        return None
+    if gameplay is None:
+        return None
+    result = gameplay_to_json(gameplay, event_state["answers"])
+    return dict(result) if result is not None else None
+
+
+def _rebuild_session_prompt(
+    session_root: Path, result: SessionResult, gameplay: Mapping[str, object]
+) -> str:
+    """Regenerate the session AI prompt with user-confirmed gameplay stats."""
+
+    from .ai_export import AiAnalysisPromptBuilder
+    from .status_reader import StatusReader
+
+    try:
+        status_values = StatusReader(session_root).read(
+            f"{result.paths.session_id}/status.json"
+        ).values
+    except Exception:
+        status_values = None
+    process = status_values.get("process", {}) if isinstance(status_values, dict) else {}
+    pid = process.get("pid") if isinstance(process, dict) else None
+    name = process.get("name") if isinstance(process, dict) else None
+    return AiAnalysisPromptBuilder().build(
+        result.capture,
+        result.analysis,
+        result.diagnostic,
+        artifact=result.artifact,
+        status_values=status_values,
+        session_id=result.paths.session_id,
+        process_name=name if isinstance(name, str) else None,
+        pid=pid if isinstance(pid, int) else None,
+        gameplay=gameplay,
+    )
+
+
+def _history_event_facts(
+    store: FilesystemArtifactStore | None, reanalysis: ReanalysisResult | None
+) -> tuple[list[dict[str, object]] | None, dict[str, object] | None]:
+    """Episodes + user-confirmed gameplay for a history Run, if answered."""
+
+    if store is None or reanalysis is None:
+        return None, None
+    try:
+        answers = read_answers(store.answers_path(reanalysis.manifest.run.run_id))
+        if not answers:
+            return None, None
+        capture = gameplay_capture_from_dataset(reanalysis.dataset)
+        if capture is None:
+            return None, None
+        threshold = engine_stutter_threshold_ms(reanalysis.report)
+        if threshold is None:
+            return None, None
+        episodes = extract_stall_episodes(
+            frames_from_capture(capture), stall_threshold_ms=threshold
+        )
+        gameplay = compute_gameplay_performance(capture, episodes, answers)
+    except (EventAnswersError, ArtifactStoreError, OSError, ValueError):
+        return None, None
+    facts = episodes_to_json(episodes)
+    stats = gameplay_to_json(gameplay, answers) if gameplay is not None else None
+    return facts, stats
+
+
+def _history_gameplay_text(
+    store: FilesystemArtifactStore | None, reanalysis: ReanalysisResult | None
+) -> str:
+    """Render confirmed-loading gameplay stats for one history Run.
+
+    Read-only: history never asks questions (see the results screen).
+    Answers live next to run.manifest.json so reanalysis stays untouched.
+    """
+
+    facts, stats = _history_event_facts(store, reanalysis)
+    if facts is None:
+        return ""
+    if stats is None:
+        return "通常プレイ性能: ロード区間の申告なし（全体統計が通常プレイ性能です）"
+    excluded: Any = stats["excluded_intervals"]
+    lines = [
+        "通常プレイ性能（確認済みロード"
+        f"{len(excluded)}区間・"
+        f"{stats['excluded_frame_count']}フレームを除く）: "
+        f"平均FPS {stats['average_fps']:.2f} / "
+        f"1% Low {stats['one_percent_low_fps']:.2f} FPS / "
+        f"p95 {stats['frame_time_p95_ms']:.2f} ms",
+    ]
+    for interval in excluded:
+        lines.append(
+            f"・除外: {format_offset(interval['start_seconds'])}〜"
+            f"{format_offset(interval['end_seconds'])} "
+            f"（{interval['episode_id']}、根拠: {interval['basis']}）"
+        )
+    return "\n".join(lines)
 
 
 def _etl_analysis_summary(outcome: EtlAnalysisOutcome | None) -> str:
@@ -682,6 +810,11 @@ class PerfLensApp:
         self._pending_candidate: ProcessCandidate | None = None
         self._frame_generation_touched = False
         self._capture_focus_warning: str | None = None
+        self._event_state: dict[str, Any] | None = None
+        self._event_question_frame: Any = None
+        self._event_question_text: Any = None
+        self._event_gameplay_frame: Any = None
+        self._event_gameplay_text: Any = None
         self._result_output_base_text = ""
         self._save_ai_prompt_button: Any = None
         self._capture_presets: dict[str, CapturePreset] = {
@@ -1468,6 +1601,52 @@ class PerfLensApp:
         )
         self._result_summary.pack(anchor="w", pady=(6, 0))
 
+        event_question = self._ttk.Frame(body, style="Card.TFrame", padding=(14, 12))
+        self._event_question_frame = event_question
+        self._ttk.Label(event_question, text="停止区間の確認（最大3件・スキップ可）", style="CardTitle.TLabel").pack(anchor="w")
+        self._event_question_text = self._ttk.Label(
+            event_question,
+            text="",
+            style="CardBody.TLabel",
+            wraplength=860,
+            justify="left",
+        )
+        self._event_question_text.pack(anchor="w", pady=(6, 0))
+        question_actions = self._ttk.Frame(event_question, style="Card.TFrame")
+        question_actions.pack(fill="x", pady=(8, 0))
+        self._event_answer_buttons: dict[str, Any] = {}
+        for label, text in (
+            ("loading", "ロード・エリア移動だった"),
+            ("gameplay", "プレイ中のカクつき"),
+            ("skipped", "わからない / スキップ"),
+        ):
+            button = self._ttk.Button(
+                question_actions,
+                text=text,
+                style="Secondary.TButton",
+                command=lambda value=label: self._answer_event(value),
+            )
+            button.pack(side="left", padx=(0, 8))
+            self._event_answer_buttons[label] = button
+        self._ttk.Button(
+            question_actions,
+            text="閉じる",
+            style="Secondary.TButton",
+            command=self._dismiss_event_questions,
+        ).pack(side="right")
+
+        event_gameplay = self._ttk.Frame(body, style="Card.TFrame", padding=(14, 12))
+        self._event_gameplay_frame = event_gameplay
+        self._ttk.Label(event_gameplay, text="通常プレイ性能", style="CardTitle.TLabel").pack(anchor="w")
+        self._event_gameplay_text = self._ttk.Label(
+            event_gameplay,
+            text="",
+            style="CardBody.TLabel",
+            wraplength=860,
+            justify="left",
+        )
+        self._event_gameplay_text.pack(anchor="w", pady=(6, 0))
+
         recommend = self._ttk.Frame(body, style="Inset.TFrame", padding=(16, 13))
         recommend.pack(fill="x", pady=(12, 0))
         self._ttk.Label(recommend, text="次に試すこと", style="GuideTitle.TLabel").pack(anchor="w")
@@ -2095,6 +2274,12 @@ class PerfLensApp:
             )
         elif event == "failed" and isinstance(value, BaseException):
             self._finish_failed(value)
+        elif event == "presentation_succeeded" and isinstance(value, tuple) and len(value) == 3:
+            presentation, capture, analysis = value
+            if isinstance(presentation, AnalysisPresentation):
+                self._finish_presentation(presentation, capture, analysis)
+            else:
+                self._finish_failed(RuntimeError("解析結果の形式が不正です"))
         elif event == "presentation_succeeded" and isinstance(value, AnalysisPresentation):
             self._finish_presentation(value)
         elif event == "presentation_failed" and isinstance(value, BaseException):
@@ -2185,6 +2370,11 @@ class PerfLensApp:
             path=result.paths.capture_path,
             kind="session",
         )
+        self._setup_event_state(
+            result.capture,
+            result.analysis.summary.stutter_threshold_ms,
+            result.paths.directory,
+        )
         self._render_presentation(
             presentation,
             session_result=result,
@@ -2199,8 +2389,7 @@ class PerfLensApp:
         self._capture_focus_warning = None
         self._refresh_button.configure(state="normal")
 
-    def _render_presentation(
-        self,
+    def _render_presentation(        self,
         presentation: AnalysisPresentation,
         *,
         session_result: SessionResult | None = None,
@@ -2282,6 +2471,162 @@ class PerfLensApp:
             self.root.after_idle(self._redraw_last_chart)
         except self._tk.TclError:
             pass
+
+    def _setup_event_state(
+        self,
+        capture: CaptureData,
+        threshold_ms: float,
+        answers_dir: Path | None,
+    ) -> None:
+        """Prepare stall episodes and stored answers for the results screen."""
+
+        try:
+            episodes = extract_stall_episodes(
+                frames_from_capture(capture),
+                stall_threshold_ms=threshold_ms,
+            )
+        except ValueError:
+            episodes = ()
+        answers: list[EventAnswer] = []
+        load_note: str | None = None
+        if answers_dir is not None:
+            try:
+                answers = list(read_answers(answers_dir))
+            except EventAnswersError as exc:
+                load_note = f"イベント回答を読み込めませんでした: {exc}"
+        self._event_state = {
+            "episodes": episodes,
+            "answers": answers,
+            "answers_dir": answers_dir,
+            "capture": capture,
+            "load_note": load_note,
+            "dismissed": False,
+        }
+        self._refresh_event_cards()
+
+    def _refresh_event_cards(self) -> None:
+        """Show the pending question and the gameplay card for the results."""
+
+        state = self._event_state
+        if (
+            state is None
+            or self._event_question_frame is None
+            or self._event_gameplay_frame is None
+        ):
+            return
+        episodes = state["episodes"]
+        answers = state["answers"]
+        questions = pending_questions(episodes, answers)
+        if questions and not state["dismissed"]:
+            episode = questions[0]
+            lines = [question_text(episode, 1, len(questions))]
+            lines.extend(episode.evidence)
+            lines.append("回答しなくても解析は完了しています。スキップできます。")
+            if state["load_note"] is not None:
+                lines.append(state["load_note"])
+            self._event_question_text.configure(text="\n".join(lines))
+            self._event_question_frame.pack(fill="x", pady=(12, 0))
+        else:
+            try:
+                self._event_question_frame.pack_forget()
+            except self._tk.TclError:
+                pass
+        gameplay = None
+        if answers:
+            try:
+                gameplay = compute_gameplay_performance(state["capture"], episodes, answers)
+            except ValueError:
+                gameplay = None
+        if gameplay is not None:
+            summary = gameplay.summary
+            lines = [
+                f"平均FPS: {summary.average_fps:.2f}  ·  "
+                f"1% Low: {summary.one_percent_low_fps:.2f} FPS  ·  "
+                f"95%フレーム時間: {summary.frame_time_p95_ms:.2f} ms",
+                f"対象 {gameplay.included_frame_count}フレーム "
+                f"（{gameplay.excluded_frame_count}フレームを除外）",
+            ]
+            for interval in gameplay.excluded_intervals:
+                lines.append(
+                    f"・除外: {format_offset(interval.start_seconds)}〜"
+                    f"{format_offset(interval.end_seconds)} "
+                    f"（根拠: {interval.basis}）"
+                )
+            lines.append(gameplay.note)
+            self._event_gameplay_text.configure(text="\n".join(lines))
+            self._event_gameplay_frame.pack(fill="x", pady=(12, 0))
+        elif answers:
+            self._event_gameplay_text.configure(
+                text="確認済み：ロード区間の申告はありません。全体統計が通常プレイ性能です。"
+            )
+            self._event_gameplay_frame.pack(fill="x", pady=(12, 0))
+        else:
+            try:
+                self._event_gameplay_frame.pack_forget()
+            except self._tk.TclError:
+                pass
+
+    def _answer_event(self, label: str) -> None:
+        """Record one user answer and advance to the next question."""
+
+        state = self._event_state
+        if state is None:
+            return
+        questions = pending_questions(state["episodes"], state["answers"])
+        if not questions:
+            return
+        episode = questions[0]
+        try:
+            answer = EventAnswer(episode.episode_id, label, current_timestamp())
+        except ValueError as exc:
+            self._set_status(f"回答を記録できません: {exc}")
+            return
+        state["answers"].append(answer)
+        answers_dir = state["answers_dir"]
+        if answers_dir is not None:
+            try:
+                write_answer(answers_dir, answer)
+            except EventAnswersError as exc:
+                self._set_status(f"回答の保存に失敗しました: {exc}")
+                state["answers"].pop()
+                return
+        self._mirror_answer_to_run_dir(answer)
+        self._refresh_event_cards()
+        remaining = pending_questions(state["episodes"], state["answers"])
+        if remaining:
+            self._set_status("回答を記録しました。次の確認があります。")
+        else:
+            self._set_status("回答を記録しました。通常プレイ性能を更新しました。")
+
+    def _dismiss_event_questions(self) -> None:
+        """Hide the question card for this results view (answers are kept)."""
+
+        state = self._event_state
+        if state is None:
+            return
+        state["dismissed"] = True
+        try:
+            if self._event_question_frame is not None:
+                self._event_question_frame.pack_forget()
+        except self._tk.TclError:
+            pass
+
+    def _mirror_answer_to_run_dir(self, answer: EventAnswer) -> None:
+        """Also persist answers next to the platform Run, when one exists.
+
+        Live captures become history Runs; history detail reads answers from
+        the run directory, so answers are dual-written while the results
+        screen knows both locations.
+        """
+
+        result = self._last_result
+        manifest = result.platform_manifest if result is not None else None
+        if manifest is None:
+            return
+        try:
+            write_answer(self._platform_store().answers_path(manifest.run.run_id), answer)
+        except (EventAnswersError, ArtifactStoreError, OSError, ValueError) as exc:
+            self._set_status(f"履歴側への回答保存に失敗しました: {exc}")
 
     def _redraw_last_chart(self, _event: Any = None) -> None:
         if self._last_presentation is None:
@@ -3368,6 +3713,12 @@ class PerfLensApp:
         etl_detail = _etl_analysis_summary(etl_analysis)
         if etl_detail:
             detail += "\n\n" + etl_detail
+        store_getter = getattr(self, "_platform_store", None)
+        gameplay_detail = _history_gameplay_text(
+            store_getter() if store_getter is not None else None, reanalysis
+        )
+        if gameplay_detail:
+            detail += "\n\n" + gameplay_detail
         self._history_detail.configure(text=detail)
         if self._history_frame_time_canvas is not None and self._history_frame_time_summary is not None:
             self._draw_frame_time_canvas(
@@ -3512,7 +3863,14 @@ class PerfLensApp:
         if result is None:
             return
         try:
-            prompt = result.paths.ai_prompt_path.read_text(encoding="utf-8")
+            gameplay = _event_gameplay_json(getattr(self, "_event_state", None))
+            if gameplay is not None:
+                try:
+                    prompt = _rebuild_session_prompt(self._session_root, result, gameplay)
+                except (AiPromptError, OSError, UnicodeError, ValueError, self._tk.TclError):
+                    prompt = result.paths.ai_prompt_path.read_text(encoding="utf-8")
+            else:
+                prompt = result.paths.ai_prompt_path.read_text(encoding="utf-8")
             self.root.clipboard_clear()
             self.root.clipboard_append(prompt)
             self._set_status("AI分析文をクリップボードへコピーしました")
@@ -3533,7 +3891,14 @@ class PerfLensApp:
             prompt_path = result.paths.ai_prompt_path
             if prompt_path.is_symlink() or not prompt_path.is_file():
                 raise OSError("AI分析文ファイルが通常のファイルではありません")
-            prompt = prompt_path.read_text(encoding="utf-8")
+            gameplay = _event_gameplay_json(getattr(self, "_event_state", None))
+            if gameplay is not None:
+                try:
+                    prompt = _rebuild_session_prompt(self._session_root, result, gameplay)
+                except (AiPromptError, OSError, UnicodeError, ValueError, self._tk.TclError):
+                    prompt = prompt_path.read_text(encoding="utf-8")
+            else:
+                prompt = prompt_path.read_text(encoding="utf-8")
             selected = self._filedialog.asksaveasfilename(
                 parent=self.root,
                 title="PerfLens AI分析文を保存",
@@ -3626,7 +3991,13 @@ class PerfLensApp:
         if not isinstance(selected, str) or not selected.strip():
             return
         try:
-            payload = build_run_export(reanalysis)
+            store_getter = getattr(self, "_platform_store", None)
+            episode_facts, gameplay_facts = _history_event_facts(
+                store_getter() if store_getter is not None else None, reanalysis
+            )
+            payload = build_run_export(
+                reanalysis, episode_facts=episode_facts, gameplay_facts=gameplay_facts
+            )
             output = write_json_export(
                 selected,
                 payload,
@@ -3651,7 +4022,11 @@ class PerfLensApp:
             )
             return
         try:
-            prompt = generate_reanalysis_ai_prompt(reanalysis)
+            store_getter = getattr(self, "_platform_store", None)
+            _episode_facts, gameplay_facts = _history_event_facts(
+                store_getter() if store_getter is not None else None, reanalysis
+            )
+            prompt = generate_reanalysis_ai_prompt(reanalysis, gameplay=gameplay_facts)
             self.root.clipboard_clear()
             self.root.clipboard_append(prompt)
         except (AiPromptError, OSError, UnicodeError, self._tk.TclError) as exc:
@@ -3687,7 +4062,11 @@ class PerfLensApp:
         if not isinstance(selected, str) or not selected.strip():
             return
         try:
-            prompt = generate_reanalysis_ai_prompt(reanalysis)
+            store_getter = getattr(self, "_platform_store", None)
+            _episode_facts, gameplay_facts = _history_event_facts(
+                store_getter() if store_getter is not None else None, reanalysis
+            )
+            prompt = generate_reanalysis_ai_prompt(reanalysis, gameplay=gameplay_facts)
             output = write_text_export(
                 selected,
                 prompt,
@@ -3804,18 +4183,37 @@ class PerfLensApp:
 
     def _analyze_csv_worker(self, path: Path) -> None:
         try:
-            presentation = analyze_capture_file(path)
+            presentation, capture, analysis = analyze_capture_file_with_data(path)
         except BaseException as exc:
             self._worker_events.put(("presentation_failed", exc))
         else:
-            self._worker_events.put(("presentation_succeeded", presentation))
+            self._worker_events.put(("presentation_succeeded", (presentation, capture, analysis)))
 
-    def _finish_presentation(self, presentation: AnalysisPresentation) -> None:
+    def _finish_presentation(
+        self,
+        presentation: AnalysisPresentation,
+        capture: CaptureData | None = None,
+        analysis: AnalysisResult | None = None,
+    ) -> None:
         self._cancel_analysis_watchdog()
         self._restore_window()
         if self._help_window is not None:
             self._close_help_window()
         self._last_result = None
+        if capture is not None and analysis is not None:
+            self._setup_event_state(
+                capture,
+                analysis.summary.stutter_threshold_ms,
+                None,
+            )
+        else:
+            self._event_state = None
+            for frame in (self._event_question_frame, self._event_gameplay_frame):
+                if frame is not None:
+                    try:
+                        frame.pack_forget()
+                    except self._tk.TclError:
+                        pass
         self._render_presentation(presentation)
         self._set_state("results")
         self._set_status(
@@ -3870,6 +4268,7 @@ class PerfLensApp:
         self._save_as_run_button.configure(state="disabled", text="保存済み")
         self._history_catalog_ready = False
         self._set_status("保存済みの計測に追加しました")
+        self._carry_event_answers_to_run(manifest.run.run_id)
         if self._history_window is not None:
             self._refresh_history_browser()
         self._result_output.configure(
@@ -3884,6 +4283,30 @@ class PerfLensApp:
         self._save_as_run_button.configure(state="normal", text="計測として保存")
         self._set_status("CSVを保存済みの計測へ追加できませんでした")
         self._messagebox.showerror("保存できません", str(error))
+
+    def _carry_event_answers_to_run(self, run_id: str) -> None:
+        """Persist in-memory event answers next to a freshly saved Run.
+
+        CSV results keep answers in memory only (there is no session
+        directory); saving as Run is what makes them durable and visible
+        from history.
+        """
+
+        state = self._event_state
+        if state is None or not state["answers"]:
+            return
+        try:
+            target = self._platform_store().answers_path(run_id)
+        except (ArtifactStoreError, OSError, ValueError) as exc:
+            self._set_status(f"回答の保存に失敗しました: {exc}")
+            return
+        for answer in state["answers"]:
+            try:
+                write_answer(target.parent, answer)
+            except EventAnswersError as exc:
+                self._set_status(f"回答の保存に失敗しました: {exc}")
+                return
+        self._set_status("回答も保存済みの計測へ引き継ぎました")
 
     def _save_report_markdown(self) -> None:
         presentation = self._last_presentation

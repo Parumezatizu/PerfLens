@@ -9,7 +9,25 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 WPR conflict diagnosed on the real machine)
+## Latest checkpoint (2026-11-17 event-aware diagnosis implemented)
+
+Implemented user-confirmed stall episodes: `src/perflens/events.py`
+(deterministic extraction, max-3 questions, JSON answers, gameplay
+recompute via the same AnalysisPipeline math, bounded AI/export
+serialization). GUI results screen asks after capture (live + CSV),
+persists to session dir, carries into saved Runs, shows gameplay card;
+history shows stored answers read-only. CLI prints episodes and honors
+`--event-answers`. Real-data verified on the user's captures (FG 16k and
+18k frames: episodes extracted, questions selected, gameplay recomputed
+with traced exclusions). The exact reported teleport case (43 stutters /
+501.6 ms) was not found in current sessions, so end-to-end on that data
+is unverified. WPR failure needs no code change (episodes are PresentMon
+observations; ETL absence is a stated limitation).
+
+Validation: 712 passed / 2 skipped; `compileall`; Windows package
+consistency; `git diff --check` passed. Windows re-verification pending.
+
+## Previous checkpoint (2026-11-17 WPR conflict diagnosed on the real machine)
 
 High-detail start failed with 0xc5585011: a foreign file-mode NT Kernel
 Logger session holds the kernel logger (no autologger/task, ETL at 100 MB

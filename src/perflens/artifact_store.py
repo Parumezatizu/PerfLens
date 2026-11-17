@@ -134,6 +134,15 @@ class FilesystemArtifactStore:
         # same path/size/mtime within one store instance.
         self._verified_files: dict[tuple[str, int, int], str] = {}
 
+    def answers_path(self, run_id: str) -> Path:
+        """Return the user-answers file for one run (may not exist yet).
+
+        Event answers live next to run.manifest.json, outside the manifest
+        itself, so answering never rewrites Raw provenance or reports.
+        """
+
+        return self._run_dir(run_id) / "event_answers.json"
+
     def _run_dir(self, run_id: str) -> Path:
         if not isinstance(run_id, str) or not run_id:
             raise ArtifactStoreError("run_idが不正です")

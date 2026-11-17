@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Event-aware performance diagnosis: stall episodes are extracted
+  deterministically from frame times alone (observations, never causes);
+  the results screen asks up to 3 confirmation questions after capture
+  ("was this loading/area transition?"), skippable, stored in
+  `event_answers.json` (session dir, carried into saved Runs); gameplay
+  statistics recompute with the same pipeline math excluding only
+  user-confirmed loading intervals, with full interval+basis traceability.
+  Original statistics are untouched. CLI prints episodes and accepts
+  `--event-answers`; AI handoffs and Raw-free JSON exports include episodes
+  and gameplay when available; history shows stored answers read-only.
+  Never auto-excludes; unknown stays unknown.
+
 - Real-machine finding: a foreign file-mode "NT Kernel Logger" session
   (running since boot, ETL at its 100 MB cap, no autologger/scheduled task)
   makes WPR start fail with 0xc5585011. No stale PerfLens ownership records.

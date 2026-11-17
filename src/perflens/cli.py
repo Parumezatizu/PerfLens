@@ -15,17 +15,29 @@ from .automation import (
     write_json_export,
     write_text_export,
 )
-from .artifact_store import FilesystemArtifactStore
+from .artifact_store import ArtifactStoreError, FilesystemArtifactStore
 from .bundle import BundleError, PresentMonBundle, load_presentmon_bundle
 from .collector import CaptureError, PresentMonCliCollector
 from .csv_import import CsvImportError, import_csv_run
+from .reanalysis import ReanalysisResult
 from .presentation import (
     AnalysisPresentation,
     PresentationError,
     analyze_capture_file,
+    analyze_capture_file_with_data,
     build_demo_presentation,
 )
+from .analysis import AnalysisResult
 from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
+from .events import (
+    EventAnswersError,
+    compute_gameplay_performance,
+    extract_stall_episodes,
+    frames_from_capture,
+    pending_questions,
+    read_answers_file,
+)
+from .models import CaptureData
 from .processes import ProcessCandidate, ProcessDiscoveryError, WindowsProcessProvider
 from .session import SessionError, SessionOrchestrator, default_platform_root, default_session_root
 from . import __copyright__, __license__, __version__
@@ -121,6 +133,12 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="CSVをRaw Runとして保存し、履歴・比較で開けるようにします",
     )
+    analyze.add_argument(
+        "--event-answers",
+        type=Path,
+        default=None,
+        help="イベント回答JSON（GUIで保存）を指定すると、確認済みロード区間を除いた通常プレイ性能も表示します",
+    )
     subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     return parser
 
@@ -136,7 +154,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "export":
             return _export(args.run_id, args.output, args.platform_root, args.rules)
         if args.command == "analyze":
-            return _analyze(args.csv, args.demo, args.json, args.markdown, args.save_run)
+            return _analyze(args.csv, args.demo, args.json, args.markdown, args.save_run, args.event_answers)
         if args.command == "gui":
             from .gui import run_gui
 
@@ -176,17 +194,21 @@ def _analyze(
     json_path: Path | None,
     markdown_path: Path | None,
     save_run: bool = False,
+    event_answers_path: Path | None = None,
 ) -> int:
     if demo:
         if csv_path is not None:
             raise AutomationError("CSV指定と--demoは併用できません")
         if save_run:
             raise AutomationError("--save-runはCSV指定時だけ使用できます")
+        if event_answers_path is not None:
+            raise AutomationError("--event-answersはCSV指定時だけ使用できます")
         presentation = build_demo_presentation()
     else:
         if csv_path is None:
             raise AutomationError("解析するCSVを指定するか、--demoを使ってください")
-        presentation = analyze_capture_file(csv_path)
+        presentation, capture, analysis = analyze_capture_file_with_data(csv_path)
+        _print_stall_episodes(capture, analysis, event_answers_path)
     _print_presentation(presentation)
     if save_run and csv_path is not None:
         manifest = import_csv_run(
@@ -208,6 +230,61 @@ def _analyze(
         )
         print(f"レポート: {destination}")
     return 0
+
+
+def _print_stall_episodes(
+    capture: CaptureData,
+    analysis: AnalysisResult,
+    event_answers_path: Path | None,
+) -> None:
+    """Print observed stall episodes and optional user-confirmed gameplay stats.
+
+    Episodes are observations, never causes. Gameplay statistics appear only
+    when the answers file confirms loading intervals; nothing is auto-excluded.
+    """
+
+    episodes = extract_stall_episodes(
+        frames_from_capture(capture),
+        stall_threshold_ms=analysis.summary.stutter_threshold_ms,
+    )
+    if not episodes:
+        print("停止イベント候補: ありません")
+        return
+    print(f"停止イベント候補: {len(episodes)}件（原因の特定ではなく、確認する区間です）")
+    for episode in episodes[:8]:
+        print(f"  {episode.episode_id}: {episode.evidence[0]}")
+        for extra in episode.evidence[1:]:
+            print(f"    {extra}")
+    if len(episodes) > 8:
+        print(f"  ...他{len(episodes) - 8}件")
+    if pending_questions(episodes, ()):
+        print(
+            "確認の候補が残っています。GUIの結果画面でロードかどうかを確認すると、"
+            "通常プレイ性能も表示できます。"
+        )
+    if event_answers_path is None:
+        return
+    try:
+        answers = read_answers_file(event_answers_path)
+    except EventAnswersError as exc:
+        raise AutomationError(f"イベント回答を読み込めません: {exc}") from exc
+    gameplay = compute_gameplay_performance(capture, episodes, answers)
+    if gameplay is None:
+        print("通常プレイ性能: 確認されたロード区間がないため、元の統計がそのまま適用されます")
+        return
+    summary = gameplay.summary
+    print(
+        f"通常プレイ性能（確認済みロード{len(gameplay.excluded_intervals)}区間・"
+        f"{gameplay.excluded_frame_count}フレームを除く）:"
+    )
+    print(f"  平均FPS: {summary.average_fps:.2f}")
+    print(f"  1% Low: {summary.one_percent_low_fps:.2f} FPS")
+    print(f"  95%フレーム時間: {summary.frame_time_p95_ms:.2f} ms")
+    for interval in gameplay.excluded_intervals:
+        print(
+            f"  除外: {interval.start_seconds:.1f}〜{interval.end_seconds:.1f}秒 "
+            f"({interval.episode_id}、根拠: {interval.basis})"
+        )
 
 
 def _print_presentation(presentation: AnalysisPresentation) -> None:
@@ -355,7 +432,10 @@ def _export(
     store = FilesystemArtifactStore(platform_root or default_platform_root())
     result = ReanalysisService(store).analyze(run_id)
     rules = load_threshold_rules(rules_path) if rules_path is not None else ()
-    payload = build_run_export(result, rules=rules)
+    episode_facts, gameplay_facts = _run_event_facts(store, result)
+    payload = build_run_export(
+        result, rules=rules, episode_facts=episode_facts, gameplay_facts=gameplay_facts
+    )
     # Protect the legacy session root too: exports must never land inside a
     # Raw/Platform store, whichever layout the Run came from.
     destination = write_json_export(
@@ -365,6 +445,44 @@ def _export(
     print(f"Run ID: {run_id}")
     print(f"閾値ルール: {len(rules)}件")
     return 0
+
+
+def _run_event_facts(
+    store: FilesystemArtifactStore, result: ReanalysisResult
+) -> tuple[list[dict[str, object]] | None, dict[str, object] | None]:
+    """Episodes + user-confirmed gameplay for one stored Run, if answered."""
+
+    from .events import (
+        engine_stutter_threshold_ms,
+        episodes_to_json,
+        extract_stall_episodes,
+        frames_from_capture,
+        gameplay_capture_from_dataset,
+        gameplay_to_json,
+        read_answers,
+    )
+
+    if not isinstance(result, ReanalysisResult):
+        return None, None
+    try:
+        answers = read_answers(store.answers_path(result.manifest.run.run_id))
+        if not answers:
+            return None, None
+        capture = gameplay_capture_from_dataset(result.dataset)
+        if capture is None:
+            return None, None
+        threshold = engine_stutter_threshold_ms(result.report)
+        if threshold is None:
+            return None, None
+        episodes = extract_stall_episodes(
+            frames_from_capture(capture), stall_threshold_ms=threshold
+        )
+        gameplay = compute_gameplay_performance(capture, episodes, answers)
+    except (EventAnswersError, ArtifactStoreError, OSError, ValueError):
+        return None, None
+    facts = episodes_to_json(episodes)
+    stats = gameplay_to_json(gameplay, answers) if gameplay is not None else None
+    return facts, stats
 
 
 def _select_candidate(
