@@ -9,7 +9,16 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 comparison semantics decided)
+## Latest checkpoint (2026-11-17 build-info verified on Windows)
+
+`build-info.json` stamping + `--dist` validation pass on the real Windows
+machine (Python 3.12.10, Tcl/Tk 8.6.15 read from shipped `_tcl_data` /
+`_tk_data` scripts, PyInstaller 6.22.2). DLL version resources are stale
+(8.6.2) and rejected as a version source. CI Windows failures fixed:
+`core.autocrlf=true` checkouts rewrote presentmon line endings; added the
+`-text` rule with an autocrlf-clone verification.
+
+## Previous checkpoint (2026-11-17 comparison semantics decided)
 
 Human decision applied: missing Environment/Machine snapshots warn instead
 of blocking (own CSVs/legacy Runs usually come from the same PC; confirmed

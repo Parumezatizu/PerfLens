@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- `build-info.json` toolchain stamping verified on the real Windows build
+  machine (Python 3.12.10, Tcl/Tk 8.6.15 from shipped library scripts,
+  PyInstaller 6.22.2); `--dist` validation passes end to end. Tcl/Tk DLL
+  version resources are stale at 8.6.2 and must not be used as the version
+  source.
+- Fixed CI Windows failures: GitHub runners check out with
+  `core.autocrlf=true`, which rewrote PresentMon `LICENSE.txt` line endings
+  and broke manifest hash checks. Added
+  `/src/perflens/components/presentmon/* -text` to `.gitattributes` (same
+  class as the existing `licenses/**` and SBOM rules); verified with an
+  `autocrlf=true` clone.
+
 - Comparison semantics (2026-11-17 human decision): missing Environment /
   Machine snapshots no longer block comparison. Own imported CSVs and
   legacy Runs carry no snapshots even on the same PC, so the numbers are
