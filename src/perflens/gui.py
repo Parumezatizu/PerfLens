@@ -756,6 +756,10 @@ class PerfLensApp:
         # Worker threads only enqueue completed results.  All Tk calls stay in
         # this main event-loop callback, including error handling.
         self._worker_poll_after_id = root.after(50, self._poll_worker_events)
+        try:
+            root.after_idle(self._fade_in)
+        except self._tk.TclError:
+            pass
 
     def _configure_style(self) -> None:
         style = self._ttk.Style(self.root)
@@ -947,6 +951,14 @@ class PerfLensApp:
             lightcolor=_COLORS["border"],
             darkcolor=_COLORS["border"],
             padding=(8, 5),
+        )
+        style.configure(
+            "Scan.Horizontal.TProgressbar",
+            background=_COLORS["accent"],
+            troughcolor=_COLORS["surface_alt"],
+            borderwidth=0,
+            lightcolor=_COLORS["accent"],
+            darkcolor=_COLORS["accent"],
         )
         style.map(
             "Search.TEntry",
@@ -1211,6 +1223,12 @@ class PerfLensApp:
         toolbar.pack(fill="x", pady=(0, 8))
         self._candidate_count = self._ttk.Label(toolbar, text="候補を確認中…", style="Body.TLabel")
         self._candidate_count.pack(side="left")
+        self._scan_progress: Any = self._ttk.Progressbar(
+            toolbar,
+            style="Scan.Horizontal.TProgressbar",
+            mode="indeterminate",
+            length=110,
+        )
         self._candidate_filter_var = self._tk.StringVar(value="")
         self._ttk.Entry(
             toolbar,
@@ -1765,6 +1783,22 @@ class PerfLensApp:
             return
         self._refresh()
 
+    def _set_scanning(self, active: bool) -> None:
+        """Show or hide the indeterminate candidate-scan indicator."""
+
+        progress = getattr(self, "_scan_progress", None)
+        if progress is None:
+            return
+        try:
+            if active:
+                progress.pack(side="left", padx=(10, 0))
+                progress.start(12)
+            else:
+                progress.stop()
+                progress.pack_forget()
+        except self._tk.TclError:
+            pass
+
     def _refresh(self) -> None:
         if self._provider is None or self._handle is not None or self._state != "selecting":
             return
@@ -1778,6 +1812,7 @@ class PerfLensApp:
             self._filter_after_id = None
         self._refresh_button.configure(state="disabled")
         self._candidate_count.configure(text="候補を確認中…")
+        self._set_scanning(True)
         include_low = bool(self._include_low_confidence_var.get())
         worker = threading.Thread(
             target=self._list_candidates_worker,
@@ -1799,6 +1834,7 @@ class PerfLensApp:
         if token != self._process_request_token or self._state != "selecting":
             return
         self._refresh_button.configure(state="normal")
+        self._set_scanning(False)
         self._all_candidates = tuple(
             candidate
             for candidate in candidates
@@ -1826,6 +1862,7 @@ class PerfLensApp:
         if token != self._process_request_token:
             return
         self._refresh_button.configure(state="normal")
+        self._set_scanning(False)
         self._set_status("プロセス一覧を取得できませんでした")
         self._show_selection_error(str(error))
 
@@ -4450,6 +4487,12 @@ class PerfLensApp:
             page.pack_forget()
             if name == page_state:
                 page.pack(fill="both", expand=True)
+        if state in {"selecting", "results"}:
+            # Cosmetic entrance only; navigation must never depend on it.
+            try:
+                self._fade_in()
+            except Exception:
+                pass
 
         order = {
             "selecting": 0,
