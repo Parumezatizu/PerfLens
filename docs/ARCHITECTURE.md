@@ -81,8 +81,10 @@ cause. The verified v2.5.1 option and column names are checked against the
 The `stutter_light` preset starts an owned WPR instance in circular Memory
 mode before PresentMon. Its System Collector uses 256 KiB × 128 buffers
 (32 MiB configured capacity) and records Process/Thread, sampled CPU, Disk I/O,
-Hard Fault, DPC, and Interrupt data without stack walking, CSwitch,
-ReadyThread, or detailed File I/O. PerfLens records the live allocation when
+Hard Fault, DPC, Interrupt, CSwitch, and ReadyThread data without stack
+walking or detailed File I/O. (CSwitch/ReadyThread were added after ADR-038:
+without them the extractor sees zero context switches and classification
+cannot run.) PerfLens records the live allocation when
 `xperf -loggers` can identify its exact WPR instance, and reads final lost
 event/buffer totals from `xperf -a tracestats`. It never stops an instance it
 did not start. If WPR is missing, denied, or cannot start, the PresentMon

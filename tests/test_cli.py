@@ -81,3 +81,12 @@ def test_capture_accepts_frame_generation_flag() -> None:
     parser = build_parser()
     assert parser.parse_args(["capture", "--pid", "1", "--frame-generation", "on"]).frame_generation == "on"
     assert parser.parse_args(["capture", "--pid", "1"]).frame_generation is None
+
+
+def test_analyze_refuses_to_overwrite_its_source_csv(tmp_path: Path) -> None:
+    source = tmp_path / "capture.csv"
+    source.write_text("FrameTime,ProcessID\n16,1\n17,1\n", encoding="utf-8")
+
+    assert main(["analyze", str(source), "--json", str(source)]) == 2
+    # The source CSV must be untouched: still the original two-row input.
+    assert source.read_text(encoding="utf-8") == "FrameTime,ProcessID\n16,1\n17,1\n"

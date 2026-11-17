@@ -71,9 +71,15 @@ def detect_frame_generation_alternation(
     values = [value for value in gpu_busy_ms_values if isinstance(value, (int, float)) and math.isfinite(value) and value >= 0]
     if len(values) < _FG_ALTERNATION_MIN_SAMPLES:
         return False, None
-    mean = math.fsum(values) / len(values)
-    numerator = math.fsum((a - mean) * (b - mean) for a, b in zip(values, values[1:]))
-    denominator = math.fsum((value - mean) ** 2 for value in values)
+    # Correlation is scale-invariant: normalize first so extreme but finite
+    # telemetry (e.g. 1e308) cannot overflow the summation.
+    peak = max(values)
+    if peak <= 0:
+        return False, None
+    scaled = [value / peak for value in values]
+    mean = math.fsum(scaled) / len(scaled)
+    numerator = math.fsum((a - mean) * (b - mean) for a, b in zip(scaled, scaled[1:]))
+    denominator = math.fsum((value - mean) ** 2 for value in scaled)
     if denominator <= 0:
         return False, None
     lag1 = numerator / denominator

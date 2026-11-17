@@ -407,3 +407,40 @@ def test_absolute_paths_with_spaces_and_unc_paths_are_redacted() -> None:
     assert "private folder/capture.csv" not in prompt
     assert r"\\server\Alice Smith\secret\capture.csv" not in prompt
     assert prompt.count("<絶対パス省略>") >= 2
+
+
+def test_status_window_title_never_reaches_the_prompt() -> None:
+    capture, analysis, diagnostic = _inputs()
+    status = {
+        "process": {"pid": 1, "name": "game.exe", "window_title": "秘密のドキュメント"},
+        "state": "completed",
+    }
+
+    for include_logs in (False, True):
+        payload = _json_from_prompt(
+            AiAnalysisPromptBuilder(include_collector_logs=include_logs).build(
+                capture, analysis, diagnostic, status_values=status
+            )
+        )
+        assert "秘密のドキュメント" not in json.dumps(payload, ensure_ascii=False)
+
+
+def test_status_collector_logs_honor_the_log_option() -> None:
+    capture, analysis, diagnostic = _inputs()
+    status = {"artifact": {"stdout": "SECRET-STDOUT", "stderr": "SECRET-STDERR"}}
+
+    excluded = _json_from_prompt(
+        AiAnalysisPromptBuilder().build(
+            capture, analysis, diagnostic, status_values=status
+        )
+    )
+    encoded_excluded = json.dumps(excluded, ensure_ascii=False)
+    assert "SECRET-STDOUT" not in encoded_excluded
+    assert "SECRET-STDERR" not in encoded_excluded
+
+    included = _json_from_prompt(
+        AiAnalysisPromptBuilder(include_collector_logs=True).build(
+            capture, analysis, diagnostic, status_values=status
+        )
+    )
+    assert "SECRET-STDOUT" in json.dumps(included, ensure_ascii=False)

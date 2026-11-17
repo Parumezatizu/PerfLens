@@ -465,7 +465,12 @@ def build_ai_export_payload(
             session_id, limit=_MAX_SOURCE_HEADER_CHARS, redact_paths=True
         ),
         "status_values": _status_payload(
-            status_values, sanitizer, max_chars=resolved_options.max_status_chars
+            _sanitize_status_for_prompt(
+                status_values,
+                include_collector_logs=resolved_options.include_collector_logs,
+            ),
+            sanitizer,
+            max_chars=resolved_options.max_status_chars,
         ),
         "export": {
             "purpose": "PerfLens停止後キャプチャの外部AI向け詳細分析",
@@ -894,6 +899,39 @@ def _invalid_counts(values: object, sanitizer: _Sanitizer) -> dict[str, int | No
         if safe_key is not None:
             result[safe_key] = sanitizer.integer(count, minimum=0)
     return result
+
+
+def _sanitize_status_for_prompt(
+    values: Mapping[str, Any] | None, *, include_collector_logs: bool
+) -> Mapping[str, Any] | None:
+    """Remove prompt-external data from session status values.
+
+    Window titles stay in local session files only (never in the manual AI
+    handoff), and artifact stdout/stderr honor ``include_collector_logs``
+    exactly like the dedicated log payload does. ``status_values`` is an
+    untrusted recursive dump of status.json, so the exclusion applies at any
+    depth rather than trusting the status schema.
+    """
+
+    if values is None:
+        return None
+    if isinstance(values, Mapping):
+        result: dict[str, Any] = {}
+        for key, item in values.items():
+            if key == "window_title":
+                continue
+            if not include_collector_logs and key in ("stdout", "stderr"):
+                continue
+            result[key] = _sanitize_status_for_prompt(
+                item, include_collector_logs=include_collector_logs
+            )
+        return result
+    if isinstance(values, (list, tuple)):
+        return [
+            _sanitize_status_for_prompt(item, include_collector_logs=include_collector_logs)
+            for item in values
+        ]
+    return values
 
 
 def _status_payload(

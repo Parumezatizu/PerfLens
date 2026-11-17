@@ -196,13 +196,15 @@ def _analyze(
         print(f"\n保存済みRun: {manifest.run.run_id}")
     protected = (default_platform_root(), default_session_root())
     if json_path is not None:
-        destination = write_json_export(json_path, presentation.to_dict(), protected_roots=protected)
+        json_protected = protected if csv_path is None else (*protected, csv_path)
+        destination = write_json_export(json_path, presentation.to_dict(), protected_roots=json_protected)
         print(f"\nJSON: {destination}")
     if markdown_path is not None:
+        markdown_protected = protected if csv_path is None else (*protected, csv_path)
         destination = write_text_export(
             markdown_path,
             presentation.to_markdown(),
-            protected_roots=protected,
+            protected_roots=markdown_protected,
         )
         print(f"レポート: {destination}")
     return 0
@@ -322,12 +324,15 @@ def _capture(
     print(f"平均FPS: {summary.average_fps:.2f}")
     print(f"フレームタイム p95: {summary.frame_time_p95_ms:.2f} ms")
     print(f"診断: {result.diagnostic.title}（確信度: {result.diagnostic.confidence}）")
-    alternation_detected, _alternation_lag1 = detect_frame_generation_alternation(
+    alternation_detected, alternation_lag1 = detect_frame_generation_alternation(
         sample.gpu_busy_ms for sample in result.capture.samples
     )
-    consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
-    if consistency is not None:
-        print(f"FG照合: {consistency}")
+    if alternation_lag1 is None:
+        print("FG照合: データ不足のため自動判定を省略しました")
+    else:
+        consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
+        if consistency is not None:
+            print(f"FG照合: {consistency}")
     for limitation in result.diagnostic.limitations:
         print(f"注意: {limitation}")
     for warning in result.warnings:
@@ -351,7 +356,11 @@ def _export(
     result = ReanalysisService(store).analyze(run_id)
     rules = load_threshold_rules(rules_path) if rules_path is not None else ()
     payload = build_run_export(result, rules=rules)
-    destination = write_json_export(output, payload, protected_roots=(store.root,))
+    # Protect the legacy session root too: exports must never land inside a
+    # Raw/Platform store, whichever layout the Run came from.
+    destination = write_json_export(
+        output, payload, protected_roots=(store.root, default_session_root())
+    )
     print(f"JSON export: {destination}")
     print(f"Run ID: {run_id}")
     print(f"閾値ルール: {len(rules)}件")

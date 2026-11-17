@@ -965,3 +965,39 @@ def test_frame_generation_result_note_only_when_on() -> None:
     assert gui._frame_generation_result_note({}) is None
     assert gui._frame_generation_result_note(None) is None
     assert gui._frame_generation_result_note("on") is None
+
+
+def test_save_report_markdown_refuses_to_overwrite_its_source(monkeypatch, tmp_path: Path) -> None:
+    source = tmp_path / "capture.csv"
+    source.write_text("FrameTime,ProcessID\n16,1\n", encoding="utf-8")
+    calls: dict[str, object] = {}
+
+    class _FileDialog:
+        def asksaveasfilename(self, **kwargs):
+            return str(source)
+
+    class _MessageBox:
+        def showerror(self, title, message):
+            calls["error"] = (title, message)
+
+    class _Presentation:
+        path = source
+
+        def to_markdown(self):
+            return "# PerfLens 解析レポート\n"
+
+    app = SimpleNamespace(
+        _last_presentation=_Presentation(),
+        _filedialog=_FileDialog(),
+        _messagebox=_MessageBox(),
+        _tk=SimpleNamespace(TclError=RuntimeError),
+        root=object(),
+        _session_root=tmp_path / "sessions",
+        _set_status=lambda value: calls.__setitem__("status", value),
+    )
+    monkeypatch.setattr(gui, "default_platform_root", lambda: tmp_path / "platform")
+
+    gui.PerfLensApp._save_report_markdown(app)
+
+    assert "error" in calls
+    assert source.read_text(encoding="utf-8") == "FrameTime,ProcessID\n16,1\n"

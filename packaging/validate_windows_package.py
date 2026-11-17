@@ -62,7 +62,7 @@ def main(argv: list[str] | None = None) -> int:
         validate_license_groundwork(repo_root)
         validate_sbom(repo_root)
         if args.dist is not None:
-            validate_distribution(args.dist.expanduser().resolve())
+            validate_distribution(repo_root, args.dist.expanduser().resolve())
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
@@ -330,8 +330,23 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
     for token in required_spec_tokens:
         if token not in spec_text:
             raise ValidationError(f"PyInstaller spec is missing required token {token!r}")
+    for relative in DISTRIBUTED_LICENSE_FILES:
+        filename = relative.rsplit("/", 1)[-1]
+        if filename not in spec_text:
+            raise ValidationError(
+                f"PyInstaller spec does not ship distributed license file {relative}"
+            )
     if "from perflens.gui import run_gui" not in launcher_text:
         raise ValidationError("Windows launcher does not invoke perflens.gui.run_gui")
+    # The build toolchain itself is pinned; a PyInstaller upgrade changes the
+    # embedded bootloader, so it must move together with the SBOM inventory.
+    requirements = _read_text(repo_root / "packaging" / "requirements-build.txt")
+    expected_pin = f"PyInstaller=={EXPECTED_BUNDLED_VERSIONS['pyinstaller']}"
+    if expected_pin not in requirements.replace(" ", ""):
+        raise ValidationError(
+            f"requirements-build.txt must pin {expected_pin} "
+            f"(keep it in sync with EXPECTED_BUNDLED_VERSIONS)"
+        )
     # Redistribution groundwork ships with the repo regardless of opt-in;
     # the .iss bundling itself stays gated behind human license decisions.
     for name in ("traceprocessing-eula.rtf", "SOURCE.txt"):
@@ -411,7 +426,58 @@ def validate_installer_script(repo_root: Path) -> None:
             raise ValidationError(f"Inno Setup script is missing required hash {digest}")
 
 
-def validate_distribution(distribution_root: Path) -> None:
+# Third-party license files that must ship in the distribution's licenses\
+# directory. This is the authority; validate_pyinstaller_spec requires the
+# PyInstaller spec to reference every entry (keep packaging/PerfLens.spec in
+# sync; it duplicates this list as DISTRIBUTED_LICENSE_FILES).
+DISTRIBUTED_LICENSE_FILES = (
+    "licenses/python/LICENSE.cpython",
+    "licenses/pyinstaller/COPYING.txt",
+    "licenses/tcltk/tcl-license.terms",
+    "licenses/tcltk/tk-license.terms",
+    "licenses/python/SOURCE.txt",
+    "licenses/pyinstaller/SOURCE.txt",
+    "licenses/tcltk/SOURCE.txt",
+)
+
+
+def _expected_runtime_dll_names() -> tuple[str, ...]:
+    """Derive the interpreter DLL names from the pinned bundled versions."""
+
+    python_major, python_minor, *_ = EXPECTED_BUNDLED_VERSIONS["python"].split(".")
+    tcl_major, tcl_minor, *_ = EXPECTED_BUNDLED_VERSIONS["tcl"].split(".")
+    tk_major, tk_minor, *_ = EXPECTED_BUNDLED_VERSIONS["tk"].split(".")
+    return (
+        f"python{python_major}{python_minor}.dll",
+        f"tcl{tcl_major}{tcl_minor}t.dll",
+        f"tk{tk_major}{tk_minor}t.dll",
+    )
+
+
+def _verify_dist_copy(
+    distribution_root: Path,
+    repo_root: Path,
+    repo_relative: str,
+    dist_relative: str,
+    *,
+    label: str,
+) -> None:
+    """Require a shipped file to be byte-identical to its repository source.
+
+    Source-tree hash checks alone do not prove dist contents; the PyInstaller
+    spec could drop a file and the installer wildcard could pick up a stale
+    copy. Comparing against the repo file closes both holes at once.
+    """
+
+    source = repo_root / repo_relative
+    path = distribution_root / Path(*dist_relative.split("/"))
+    if not path.is_file():
+        raise ValidationError(f"Generated bundle is missing {label}: {path}")
+    if _sha256(path).casefold() != _sha256(source).casefold():
+        raise ValidationError(f"Generated bundle {label} differs from repository source: {path}")
+
+
+def validate_distribution(repo_root: Path, distribution_root: Path) -> None:
     if not distribution_root.is_dir():
         raise ValidationError(f"Generated distribution directory is missing: {distribution_root}")
     executable = distribution_root / "PerfLens.exe"
@@ -433,6 +499,54 @@ def validate_distribution(distribution_root: Path) -> None:
         raise ValidationError(
             f"Generated bundle is missing the project license: {project_license}"
         )
+    # Shipped legal files must be byte-identical to the verified repository
+    # sources (major: source-tree checks alone do not prove dist contents).
+    _verify_dist_copy(
+        distribution_root, repo_root, "LICENSE", "licenses/PerfLens/LICENSE",
+        label="project license",
+    )
+    _verify_dist_copy(
+        distribution_root, repo_root, "NOTICE.md", "NOTICE.md", label="packaging notice",
+    )
+    _verify_dist_copy(
+        distribution_root, repo_root, "packaging/sbom.cdx.json", "sbom.cdx.json",
+        label="SBOM",
+    )
+    for relative in DISTRIBUTED_LICENSE_FILES:
+        _verify_dist_copy(
+            distribution_root, repo_root, relative, relative, label=f"license file {relative}",
+        )
+    # The interpreter actually bundled must match the pinned SBOM versions
+    # (major: the build accepts any $PythonCommand, so check the dist).
+    for dll_name in _expected_runtime_dll_names():
+        if not (distribution_root / dll_name).is_file():
+            raise ValidationError(
+                f"Generated bundle is missing the expected runtime {dll_name} "
+                f"(bundled interpreter does not match {EXPECTED_BUNDLED_VERSIONS}): "
+                f"{distribution_root / dll_name}"
+            )
+    build_info_path = distribution_root / "build-info.json"
+    if not build_info_path.is_file():
+        raise ValidationError(
+            f"Generated bundle is missing build-info.json "
+            f"(run packaging/stamp_build_info.py after PyInstaller): {build_info_path}"
+        )
+    try:
+        build_info = json.loads(build_info_path.read_text(encoding="utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError) as exc:
+        raise ValidationError(f"Generated build-info.json is not valid JSON: {build_info_path}") from exc
+    for key, expected in (
+        ("python_version", EXPECTED_BUNDLED_VERSIONS["python"]),
+        ("tcl_version", EXPECTED_BUNDLED_VERSIONS["tcl"]),
+        ("tk_version", EXPECTED_BUNDLED_VERSIONS["tk"]),
+        ("pyinstaller_version", EXPECTED_BUNDLED_VERSIONS["pyinstaller"]),
+    ):
+        if build_info.get(key) != expected:
+            raise ValidationError(
+                f"Generated build-info.json {key} is {build_info.get(key)!r}, expected {expected!r}: "
+                f"the build toolchain moved; bump EXPECTED_BUNDLED_VERSIONS, licenses/*/SOURCE.txt, "
+                f"and packaging/generate_sbom.py together"
+            )
 
     for filename, manifest_key in REQUIRED_PRESENTMON_FILES.items():
         if manifest_key is None:

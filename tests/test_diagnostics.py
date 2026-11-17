@@ -212,3 +212,13 @@ def test_fg_alternation_detector_matches_measured_behavior() -> None:
     assert "確認" in (frame_generation_consistency_note("on", False) or "")
     assert "チェック" in (frame_generation_consistency_note("off", True) or "")
     assert "申告" in (frame_generation_consistency_note("unknown", True) or "")
+
+
+def test_fg_alternation_handles_extreme_finite_values() -> None:
+    from perflens.diagnostics import detect_frame_generation_alternation
+
+    detected, lag1 = detect_frame_generation_alternation([1e308, 1.0] * 100)
+    assert detected is True
+    assert lag1 is not None and lag1 <= -0.10
+    # All-constant input carries no alternation information.
+    assert detect_frame_generation_alternation([7.0] * 200) == (False, None)

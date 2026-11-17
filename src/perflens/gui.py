@@ -2162,15 +2162,19 @@ class PerfLensApp:
             recorded = attributes.get("frame_generation")
             if recorded in ("on", "off"):
                 frame_generation = recorded
-        alternation_detected, _alternation_lag1 = detect_frame_generation_alternation(
+        alternation_detected, alternation_lag1 = detect_frame_generation_alternation(
             sample.gpu_busy_ms for sample in result.capture.samples
         )
-        consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
-        if consistency is not None:
-            if frame_generation == "unknown":
-                notes.append(consistency)
-            else:
-                warnings.append(consistency)
+        # lag1 None means the check was unavailable (too few/constant samples),
+        # not a disagreement with the declaration: skip silently instead of
+        # warning.
+        if alternation_lag1 is not None:
+            consistency = frame_generation_consistency_note(frame_generation, alternation_detected)
+            if consistency is not None:
+                if frame_generation == "unknown":
+                    notes.append(consistency)
+                else:
+                    warnings.append(consistency)
         presentation = build_presentation(
             result.capture,
             result.analysis,
@@ -3898,10 +3902,17 @@ class PerfLensApp:
         if not selected:
             return
         try:
+            # Never let the report replace its own source: for CSV imports
+            # presentation.path is the imported file, for sessions it already
+            # sits inside the protected session root.
+            protected = (default_platform_root(), self._session_root)
+            source_path = getattr(presentation, "path", None)
+            if source_path is not None:
+                protected = (*protected, source_path)
             destination = write_text_export(
                 Path(selected),
                 presentation.to_markdown(),
-                protected_roots=(default_platform_root(), self._session_root),
+                protected_roots=protected,
             )
         except Exception as exc:
             self._messagebox.showerror("レポートを保存できません", str(exc))

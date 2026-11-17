@@ -9,7 +9,25 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-17 Windows build verified)
+## Latest checkpoint (2026-11-17 external review fixes)
+
+Applied the GPT-6.1 whole-project review (verdict fix-first, no files touched
+by the reviewer; every finding re-verified against code before fixing).
+Fixed: AI-prompt privacy leak (status window titles + logs; both reproduced
+then closed with regressions), export-overwrite gaps (source CSV, legacy
+session root, GUI source path; regressions), --dist shipped-contents
+verification (byte-identity vs repo, runtime DLL names, build-info.json
+stamping via build_windows.ps1 + new stamp_build_info.py; fake-dist negative
+tests), FG tri-state/overflow, doc overstatements (CSwitch presence, coverage
+wording, CEF notice, opt-in never-release warning). Backlogged: TIME-001
+(QPC + legacy start-time), cross-process locking, catalog freshness,
+ownership-persistence warning. Open human decision: comparison default
+semantics (review major #4).
+
+Validation: 698 passed / 2 skipped; `compileall`; Windows package
+consistency; `git diff --check` passed. Not yet re-run on Windows.
+
+## Previous checkpoint (2026-11-17 Windows build verified)
 
 PyInstaller build succeeded on the Windows machine
 (`dist\windows\PerfLens\PerfLens.exe`) with `--dist` validator OK.

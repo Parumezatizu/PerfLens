@@ -2,6 +2,31 @@
 
 ## Unreleased
 
+- External review fixes (GPT-6.1, verdict fix-first; 7 majors + 8 minors):
+  - Privacy: session status window titles and artifact stdout/stderr no
+    longer reach the manual AI prompt (`_sanitize_status_for_prompt`;
+    titles always excluded, logs honor `include_collector_logs`). Matches
+    the documented "titles stay local" promise. Regressions added.
+  - Export safety: `analyze --json/--markdown` can no longer overwrite its
+    own source CSV; `export` also protects the legacy session root; GUI
+    report save protects the presentation's source path. Regressions added.
+  - `--dist` validation now hash-verifies shipped legal files against repo
+    sources (LICENSE, NOTICE, SBOM, runtime snapshots), requires the
+    interpreter DLL names matching pinned versions, and verifies
+    `build-info.json` (stamped by new `packaging/stamp_build_info.py` in
+    `build_windows.ps1`) against pinned Python/Tcl-Tk/PyInstaller versions.
+    Fake-dist negative tests added (missing/corrupt/drifted files fail).
+  - FG auto-check no longer warns on unavailable data (lag-1 None skips
+    silently in GUI, reports omission in CLI) and survives extreme finite
+    values via scale-invariant computation.
+  - Docs corrected: CSwitch/ReadyThread presence (ARCHITECTURE, ADR-038),
+    circular-buffer coverage-unknown wording (spec), CEF BSD notice in
+    ADR-044, TraceProcessing opt-in never-release build warning.
+  - Backlog: cross-process store locking, catalog freshness fingerprints,
+    WPR ownership-persistence warning, legacy Run start-time folded into
+    TIME-001. Comparison default-metric/machine-provenance semantics left
+    for a human decision (review major #4).
+
 - Windows build verified: PyInstaller onedir builds on the Windows machine
   and `--dist` validation passes (licenses, SBOM, PresentMon hashes in the
   bundle; DLL set is CPython 3.12 + Tcl/Tk 8.6 + VC runtime only).

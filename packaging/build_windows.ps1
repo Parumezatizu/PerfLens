@@ -33,6 +33,9 @@ $InstallerOutput = Join-Path $RepositoryRoot "dist\installer\PerfLens-Setup-0.2.
 if (-not (Test-Path -LiteralPath $SpecFile -PathType Leaf)) {
     throw "PyInstaller spec file was not found: $SpecFile"
 }
+if ($env:PERFLENS_INCLUDE_TRACEPROCESSING -eq "1") {
+    Write-Warning "PERFLENS_INCLUDE_TRACEPROCESSING=1: building a DEVELOPER bundle with the TraceProcessing extractor. This bundle must NEVER be released (ADR-044: the extractor stays undistributed by human decision)."
+}
 if (-not (Test-Path -LiteralPath $BuildRequirements -PathType Leaf)) {
     throw "Build requirements were not found: $BuildRequirements"
 }
@@ -70,6 +73,12 @@ if ($LASTEXITCODE -ne 0) {
 
 if (-not (Test-Path -LiteralPath (Join-Path $ApplicationDistribution "PerfLens.exe") -PathType Leaf)) {
     throw "The expected bundled executable was not created: $ApplicationDistribution\PerfLens.exe"
+}
+
+Write-Host "Stamping the actual build toolchain versions..."
+& $PythonCommand -B (Join-Path $RepositoryRoot "packaging\stamp_build_info.py") $ApplicationDistribution
+if ($LASTEXITCODE -ne 0) {
+    throw "Stamping build-info.json failed."
 }
 
 Write-Host "Verifying the executable bundle and PresentMon notices..."

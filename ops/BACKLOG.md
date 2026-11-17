@@ -508,12 +508,30 @@ starting point when no human decision is required.
   event extent must remain explicitly distinct from complete coverage.
 - `TIME-001` — Preserve QPC frequency and versioned time semantics through
   import, normalization, and history reanalysis so the same Raw CSV produces
-  the same timestamps and Run start time represents capture start.
+  the same timestamps and Run start time represents capture start. Includes
+  the legacy-import `process.started_at` fallback (a game launched yesterday
+  can date today's import), noted 2026-11-17.
 - `QUALITY-001` — Carry capture loss, clock, target, and ETW coverage quality
   through historical analysis, comparison, and Raw-free exports; state when
   ETW evidence was not rebuilt.
 - `STORE-CONCURRENCY-001` — Prevent concurrent writes to the same Run from
   both succeeding while one Artifact reference is lost from the manifest.
+  Scope is currently process-local (threading.RLock); cross-process writers
+  can still interleave read-modify-write on the manifest (2026-11-17
+  external review, minor). Fix with a cross-platform per-Run file lock or an
+  enforced single writer, with a two-process regression test.
+- `CATALOG-FRESHNESS-001` — History trusts the SQLite catalog when
+  catalog/disk Run counts match, so replacing a Run, editing a manifest, or
+  corrupting one goes unnoticed until counts change (2026-11-17 external
+  review, minor). Validate a manifest-ID/fingerprint generation instead, with
+  regressions for equal-count replacement and changed/corrupt manifests.
+- `WPR-OWNERSHIP-PERSIST-001` — A failed ownership-record state transition
+  is swallowed (`_update_ownership_record` returns silently) while start
+  reports success; stop/exit-cleanup then reject the leftover `starting`
+  record without telling the user a manual WPR session may remain
+  (2026-11-17 external review, minor). Surface an explicit ownership-
+  persistence/manual-recovery warning while keeping foreign-session
+  protection fail-closed.
 - `B-004` **PARTIAL / BLOCKED** — Durable owner identity and stale-session
   recovery pass the Windows abrupt-kill test, and a live same-name foreign
   logger with only a `starting` marker remains untouched. The JSON owner record

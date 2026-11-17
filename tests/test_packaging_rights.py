@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import importlib.util
 import json
+import shutil
 import sys
 import tomllib
 from pathlib import Path
+
+import pytest
 
 REPO_ROOT = Path(__file__).resolve().parents[1]
 
@@ -83,7 +86,7 @@ def test_spec_ships_project_license_in_onedir_tree() -> None:
     assert '(str(LICENSE_FILE), "licenses/PerfLens")' in text
 
 
-def test_cli_version_reports_license() -> None:
+def test_cli_version_reports_license(capsys) -> None:
     from perflens import __copyright__, __license__, __version__
     from perflens.cli import build_parser
 
@@ -94,11 +97,96 @@ def test_cli_version_reports_license() -> None:
         assert exc.code == 0
     else:  # pragma: no cover - argparse version action always exits
         raise AssertionError("--version did not exit")
+    # The user-facing output itself must carry version/copyright/license,
+    # not just the interpolated constants.
+    output = capsys.readouterr().out
+    assert __version__ in output
+    assert "parumezatizu" in output
+    assert __license__ in output
     # The version string itself is f-string interpolated from the constants;
     # check the constants carry the decided values (independent of the parser).
     assert __version__ == "0.2.0"
     assert __license__ == "MIT"
     assert __copyright__ == "Copyright (c) 2026 parumezatizu"
+
+
+def _make_minimal_dist(root: Path) -> Path:
+    """Assemble a dist tree from the real repository files (plus placeholders).
+
+    PresentMon files are the real ones so manifest hash checks pass; the
+    executable and runtime DLLs are placeholders because the test asserts
+    presence/identity of legal files and version records, not a real build.
+    """
+
+    dist = root / "dist"
+    dist.mkdir(parents=True, exist_ok=True)
+    (dist / "PerfLens.exe").write_bytes(b"placeholder-executable")
+    presentmon = dist / "perflens" / "components" / "presentmon"
+    presentmon.mkdir(parents=True)
+    for name in ("PresentMon.exe", "LICENSE.txt", "THIRD_PARTY.txt", "manifest.json"):
+        shutil.copy(REPO_ROOT / "src" / "perflens" / "components" / "presentmon" / name, presentmon / name)
+    wpr = dist / "perflens" / "components" / "wpr"
+    wpr.mkdir(parents=True)
+    shutil.copy(
+        REPO_ROOT / "src" / "perflens" / "components" / "wpr" / "StutterLight.wprp",
+        wpr / "StutterLight.wprp",
+    )
+    (dist / "licenses" / "PerfLens").mkdir(parents=True)
+    shutil.copy(REPO_ROOT / "LICENSE", dist / "licenses" / "PerfLens" / "LICENSE")
+    shutil.copy(REPO_ROOT / "NOTICE.md", dist / "NOTICE.md")
+    shutil.copy(REPO_ROOT / "packaging" / "sbom.cdx.json", dist / "sbom.cdx.json")
+    for relative in validate_windows_package.DISTRIBUTED_LICENSE_FILES:
+        target = dist / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(REPO_ROOT / relative, target)
+    for dll in validate_windows_package._expected_runtime_dll_names():
+        (dist / dll).write_bytes(b"placeholder-runtime")
+    dist.joinpath("build-info.json").write_text(
+        json.dumps(
+            {
+                "python_version": "3.12.10",
+                "tcl_version": "8.6.15",
+                "tk_version": "8.6.15",
+                "pyinstaller_version": "6.22.2",
+            },
+            indent=2,
+            sort_keys=True,
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    return dist
+
+
+def test_dist_validation_accepts_a_complete_bundle(tmp_path: Path) -> None:
+    validate_windows_package.validate_distribution(REPO_ROOT, _make_minimal_dist(tmp_path))
+
+
+def test_dist_validation_rejects_missing_or_corrupted_shipped_files(tmp_path: Path) -> None:
+    dist = _make_minimal_dist(tmp_path)
+    (dist / "licenses" / "PerfLens" / "LICENSE").unlink()
+    with pytest.raises(validate_windows_package.ValidationError):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+    dist = _make_minimal_dist(tmp_path / "corrupt")
+    with (dist / "NOTICE.md").open("a", encoding="utf-8") as stream:
+        stream.write("tampered")
+    with pytest.raises(validate_windows_package.ValidationError):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+
+def test_dist_validation_rejects_toolchain_version_drift(tmp_path: Path) -> None:
+    dist = _make_minimal_dist(tmp_path)
+    info = json.loads((dist / "build-info.json").read_text(encoding="utf-8"))
+    info["python_version"] = "3.13.0"
+    (dist / "build-info.json").write_text(json.dumps(info, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    with pytest.raises(validate_windows_package.ValidationError):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+    dist = _make_minimal_dist(tmp_path / "dll")
+    (dist / "python312.dll").unlink()
+    with pytest.raises(validate_windows_package.ValidationError):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
 
 
 def test_sbom_reports_expected_bundled_versions() -> None:

@@ -565,8 +565,10 @@ aggregation runs in the capture hot path.
 
 `stutter_light` starts one PerfLens-named WPR Memory-mode session with a
 bounded 256 KiB × 128 System Collector buffer. It records Process/Thread,
-sampled CPU, Disk I/O, Hard Fault, DPC, and Interrupt evidence without stacks,
-CSwitch, ReadyThread, or detailed File I/O. The adapter stops only its unique
+sampled CPU, Disk I/O, Hard Fault, DPC, Interrupt, CSwitch, and ReadyThread
+evidence without stacks or detailed File I/O (CSwitch/ReadyThread were added
+after this ADR was first written: without them the extractor observes zero
+context switches). The adapter stops only its unique
 instance, after validating a durable Run/session ownership record and the exact
 WPR/xperf logger state. Startup recovery requires a stale owner PID plus
 creation FILETIME, matching machine/user/profile identity, and an exclusive
@@ -710,6 +712,11 @@ is never distributed: the human decision of 2026-11-17 declines, for now, the
 EULA conditions that distribution would trigger (own protective EULA, own
 copyright notice displayed on the application, and Microsoft indemnification). Consequently the
 WPT native DLL (`perf*.dll`) redistribution question is deferred until a
-release actually needs the extractor. Releases therefore contain only
-MIT/PSF/TCL-licensed material plus NOTICE documentation and the PyInstaller
-bootloader and run-time hooks covered by the upstream bootloader exception.
+release actually needs the extractor. The developer opt-in
+(`PERFLENS_INCLUDE_TRACEPROCESSING=1`) stays available for local testing;
+`packaging/build_windows.ps1` prints an explicit never-release warning when
+it is set, and release procedure forbids setting it. Releases therefore contain only
+MIT/PSF/TCL-licensed material plus NOTICE documentation, the PyInstaller
+bootloader and run-time hooks covered by the upstream bootloader exception,
+and the verbatim third-party notices that ship inside PresentMon's own
+THIRD_PARTY.txt (including the BSD-style CEF notice).
