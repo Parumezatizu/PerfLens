@@ -69,12 +69,15 @@ class PerfLensBridge:
 
 
 def _register_chart() -> None:
-    from PySide6.QtCore import QPointF, Qt, Slot
+    from PySide6.QtCore import QPointF, Property, Qt, Slot
     from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
     from PySide6.QtQml import qmlRegisterType
     from PySide6.QtQuick import QQuickPaintedItem
 
     class FrameTimeChart(QQuickPaintedItem):
+        _plot_inset = 8
+        plotInset = Property(int, lambda self: self._plot_inset, constant=True)
+
         def __init__(self, parent=None) -> None:
             super().__init__(parent)
             self._trace = QPainterPath()
@@ -82,10 +85,14 @@ def _register_chart() -> None:
             self._has_data = False
             self._first = QPointF()
             self._line_pen = QPen(QColor("#65d6c4"), 1.5)
-            self._spike_pen = QPen(QColor("#ff747e"), 5)
+            self._grid_pen = QPen(QColor("#20314a"), 1)
+            self._axis_pen = QPen(QColor("#405570"), 1)
+            self._spike_halo_pen = QPen(QColor("#281a2a"), 8)
+            self._spike_pen = QPen(QColor("#ff747e"), 4.5)
             self._line_pen.setCosmetic(True)
-            self._spike_pen.setCosmetic(True)
-            self._spike_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            for pen in (self._spike_halo_pen, self._spike_pen):
+                pen.setCosmetic(True)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
 
         @Slot("QVariantList", "QVariantList", "QVariantList", "QVariantList", float, float, float)
         def set_series(self, xs, ys, spikes_x, spikes_y, start, end, ymax) -> None:
@@ -109,22 +116,32 @@ def _register_chart() -> None:
 
         def paint(self, painter: QPainter) -> None:
             width, height = self.width(), self.height()
-            painter.fillRect(self.contentsBoundingRect(), QColor("#0a1324"))
-            if width <= 1 or height <= 8:
+            inset = self._plot_inset
+            plot_height = height - 2 * inset
+            painter.fillRect(self.contentsBoundingRect(), QColor("#0d182a"))
+            if width <= 1 or plot_height <= 0:
                 return
-            painter.setPen(QPen(QColor("#223450"), 1))
-            for fraction in (0.25, 0.5, 0.75):
-                painter.drawLine(QPointF(0, height * fraction), QPointF(width, height * fraction))
+            painter.setPen(self._grid_pen)
+            for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
+                x = (width - 1) * fraction
+                painter.drawLine(QPointF(x, inset), QPointF(x, height - inset))
+            for fraction in (0.0, 0.25, 0.5, 0.75):
+                y = inset + plot_height * fraction
+                painter.drawLine(QPointF(0, y), QPointF(width - 1, y))
+            painter.setPen(self._axis_pen)
+            painter.drawLine(QPointF(0, height - inset), QPointF(width - 1, height - inset))
             if not self._has_data:
                 return
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.translate(0, 4)
-            painter.scale(width - 1, height - 8)
+            painter.translate(0, inset)
+            painter.scale(width - 1, plot_height)
             painter.setPen(self._line_pen)
             # Cosmetic pens keep width in device units under plot scaling.
             painter.drawPath(self._trace)
             painter.drawPoint(self._first)
             if self._markers:
+                painter.setPen(self._spike_halo_pen)
+                painter.drawPoints(self._markers)
                 painter.setPen(self._spike_pen)
                 painter.drawPoints(self._markers)
 
@@ -199,6 +216,8 @@ def _configure_qml_theme() -> None:
 
 
 def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
+    import os
+
     from PySide6.QtQml import QQmlApplicationEngine
 
     _preload_qt_dlls()
@@ -208,6 +227,10 @@ def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplic
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge.qobject)
     engine.rootContext().setContextProperty("results", results.qobject)
+    # Visual-only opt-out: no change to page switching or chart input timing.
+    engine.setInitialProperties({
+        "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
+    })
     engine.load(_qml_url("main.qml"))
     return engine
 

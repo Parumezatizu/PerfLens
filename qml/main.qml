@@ -12,6 +12,7 @@ ApplicationWindow {
     minimumHeight: 560
     visible: true
     color: palette.window
+    property bool animationsEnabled: true
 
     // The style's default palette can come from the platform rather than the
     // application. Explicitly inherit the app palette for controls and popups.
@@ -57,51 +58,78 @@ ApplicationWindow {
         }
     }
 
-    component HeaderButton: Button {
-        font.pixelSize: 14
-        implicitWidth: Math.max(80, implicitContentWidth + leftPadding + rightPadding)
-        Layout.minimumHeight: 36
-        leftPadding: 12
-        rightPadding: 12
-        opacity: enabled ? 1 : 0.75
+    component NavButton: UiButton {
+        required property string page
+        navigation: true
+        current: bridge.screen === page
+        implicitWidth: Math.max(64, implicitContentWidth + leftPadding + rightPadding)
+        onClicked: bridge.show(page)
     }
 
     header: ToolBar {
-        topPadding: 8
-        bottomPadding: 8
-        leftPadding: 16
-        rightPadding: 16
-        background: Rectangle { color: "#16233b" }
+        topPadding: 12
+        bottomPadding: 12
+        leftPadding: 24
+        rightPadding: 24
+        background: Rectangle {
+            color: "#131f33"
+            Rectangle {
+                anchors.bottom: parent.bottom
+                width: parent.width
+                height: 1
+                color: "#30425e"
+            }
+        }
         contentItem: RowLayout {
-            spacing: 8
-            Label {
-                text: "PerfLens"
-                color: palette.accent
-                font.pixelSize: 22
-                font.bold: true
+            spacing: 6
+            RowLayout {
+                Layout.rightMargin: 14
+                spacing: 8
+                Rectangle {
+                    Layout.preferredWidth: 28
+                    Layout.preferredHeight: 28
+                    radius: 8
+                    color: "#1c393f"
+                    border.color: "#355961"
+                    Row {
+                        anchors.centerIn: parent
+                        spacing: 2
+                        Repeater {
+                            model: [7, 12, 17]
+                            delegate: Rectangle {
+                                required property int modelData
+                                anchors.bottom: parent.bottom
+                                width: 3
+                                height: modelData
+                                radius: 1.5
+                                color: root.palette.accent
+                            }
+                        }
+                    }
+                }
+                Label {
+                    text: "PerfLens"
+                    color: palette.windowText
+                    font.pixelSize: 22
+                    font.weight: Font.DemiBold
+                }
             }
+            Rectangle {
+                Layout.preferredWidth: 1
+                Layout.preferredHeight: 24
+                Layout.rightMargin: 9
+                color: "#344660"
+            }
+            NavButton { text: "ホーム"; page: "home" }
+            NavButton { text: "結果"; page: "results" }
+            NavButton { text: "履歴"; page: "history" }
+            NavButton { text: "使い方"; page: "help" }
             Item { Layout.fillWidth: true }
-            HeaderButton {
-                text: "ホーム"
-                onClicked: bridge.show("home")
-            }
-            HeaderButton {
-                text: "結果"
-                onClicked: bridge.show("results")
-            }
-            HeaderButton {
+            UiButton {
                 text: "CSVを開く"
-                font.bold: true
+                primary: true
                 enabled: !results.busy
                 onClicked: csvDialog.open()
-            }
-            HeaderButton {
-                text: "履歴"
-                onClicked: bridge.show("history")
-            }
-            HeaderButton {
-                text: "使い方"
-                onClicked: bridge.show("help")
             }
         }
     }
@@ -109,15 +137,28 @@ ApplicationWindow {
     footer: ToolBar {
         topPadding: 8
         bottomPadding: 8
-        leftPadding: 16
-        rightPadding: 16
-        background: Rectangle { color: "#16233b" }
-        contentItem: Label {
-            text: results.busy ? "CSVを解析中…" : bridge.status
-            color: "#93a9c7"
-            font.pixelSize: 12
-            textFormat: Text.PlainText
-            elide: Text.ElideRight
+        leftPadding: 24
+        rightPadding: 24
+        background: Rectangle {
+            color: "#131f33"
+            Rectangle { width: parent.width; height: 1; color: "#30425e" }
+        }
+        contentItem: RowLayout {
+            spacing: 8
+            Rectangle {
+                Layout.preferredWidth: 6
+                Layout.preferredHeight: 6
+                radius: 3
+                color: results.busy ? root.palette.accent : root.palette.placeholderText
+            }
+            Label {
+                Layout.fillWidth: true
+                text: results.busy ? "CSVを解析中…" : bridge.status
+                color: palette.placeholderText
+                font.pixelSize: 12
+                textFormat: Text.PlainText
+                elide: Text.ElideRight
+            }
         }
     }
 
