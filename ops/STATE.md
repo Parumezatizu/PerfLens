@@ -9,7 +9,19 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-18 QML Phase 0/1 + chart decision done)
+## Latest checkpoint (2026-11-18 QML Phase 2 results screen done, Astra-reviewed)
+
+Worktree `../PerfLens-qml`, branch `feature/qml-ui` (pushed `ec2ae06`).
+Sol implemented the independent QML results screen: CSV open, headline
+metrics, QQuickPaintedItem frame-time chart, drag pan / wheel zoom / reset
+(8 files, Tk/DPG untouched, no Graphs/Charts). Astra narrow review (3 points
+only, quota-conscious): shutdown waitForDone hang mitigated with a bounded
+5 s wait; 800k-point pan cost (~44 ms, over 16 ms budget) and time-based
+bucketing backlogged — realistic captures are <100k points (measured ~5 ms
+full / ~0.9 ms window). Full suite 756 passed / 3 skipped (this env).
+Next: Windows interactive feel check, history/compare/settings, CLI flag.
+
+## Previous checkpoint (2026-11-18 QML Phase 0/1 + chart decision done)
 
 Worktree `../PerfLens-qml`, branch `feature/qml-ui` (pushed).
 Phase 0/1 recorded in `docs/ARCHITECTURE_QML.md` (branch).
