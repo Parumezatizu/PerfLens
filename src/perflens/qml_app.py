@@ -131,10 +131,37 @@ def _register_chart() -> None:
     qmlRegisterType(FrameTimeChart, "PerfLens", 1, 0, "FrameTimeChart")
 
 
+def _preload_qt_dlls() -> None:
+    """Preload QML-side Qt DLLs so QLibrary can resolve QML plugins.
+
+    Some Qt plugins under PySide6/qml link Qt DLLs that have no Python
+    binding (e.g. Qt6QuickControls2Basic/Fusion styles, Dialogs impl).
+    QLibrary loads plugins with a search path that does not cover the
+    PySide6 directory, so those dependencies fail unless already resident
+    in the process (measured 0.35 s for 52 DLLs on real hardware).
+    Failures are ignored: an unused module simply stays unloaded.
+    """
+
+    import ctypes
+    import os
+
+    from PySide6 import __file__ as _pyside_init
+
+    directory = os.path.dirname(os.path.abspath(_pyside_init))
+    for name in sorted(os.listdir(directory)):
+        if name.startswith(("Qt6Qml", "Qt6Quick")) and name.endswith(".dll"):
+            try:
+                ctypes.WinDLL(os.path.join(directory, name))
+            except OSError:
+                continue
+
+
 def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
     # Import bindings before the Qt Quick Controls/Dialogs QML plugins load.
     from PySide6 import QtQuickControls2  # noqa: F401
+
+    _preload_qt_dlls()
 
     _register_chart()
     engine = QQmlApplicationEngine()
