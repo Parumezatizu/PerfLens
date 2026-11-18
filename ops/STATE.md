@@ -9,7 +9,15 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-18 QML dark theme + DLL fix, Windows-verified loading)
+## Latest checkpoint (2026-11-18 QML stylish restyle, screenshots verified)
+
+Branch `feature/qml-ui` (pushed). Shared QML components (UiButton, UiSurface,
+PageHeading, EmptyState, FrameChartPanel), active-tab underline, metric
+cards, chart legend/axes, 180 ms adornment transitions
+(`PERFLENS_REDUCED_MOTION=1` disables). Offscreen PNGs of all 4 screens
+verified. Next: Windows visual + DPI/GPU check.
+
+## Previous checkpoint (2026-11-18 QML dark theme + DLL fix, Windows-verified loading)
 
 Branch `feature/qml-ui` (pushed `e7e018f`). Fixed QML plugin DLL resolution
 (preload 52 Qt6Qml/Qt6Quick DLLs, ~0.35 s) and unified dark theme (Basic
