@@ -19,6 +19,7 @@ Item {
             text: results.note
             textFormat: Text.PlainText
             color: "#ff929a"
+            font.pixelSize: 14
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -28,12 +29,14 @@ Item {
             visible: !results.ready && !results.busy
             text: "「CSVを開く」で計測ファイルを選んでください。"
             color: "#93a9c7"
+            font.pixelSize: 16
         }
         Label {
             visible: results.ready
             text: results.source + "  /  確信度: " + results.confidence
             textFormat: Text.PlainText
             color: "#93a9c7"
+            font.pixelSize: 12
             elide: Text.ElideRight
             Layout.fillWidth: true
         }
@@ -52,6 +55,7 @@ Item {
             text: results.subtitle
             textFormat: Text.PlainText
             color: "#93a9c7"
+            font.pixelSize: 14
             wrapMode: Text.Wrap
             maximumLineCount: 3
             elide: Text.ElideRight
@@ -75,11 +79,11 @@ Item {
                     radius: 8
                     Column {
                         anchors.centerIn: parent
-                        Label { text: modelData.label; color: "#93a9c7" }
+                        Label { text: modelData.label; color: "#93a9c7"; font.pixelSize: 12 }
                         Label {
                             text: modelData.value
                             color: "#e5edf9"
-                            font.pixelSize: 21
+                            font.pixelSize: 22
                             font.bold: true
                         }
                     }
@@ -92,12 +96,15 @@ Item {
             Label {
                 text: "フレーム時間"
                 color: "#e5edf9"
+                font.pixelSize: 16
                 font.bold: true
             }
-            Label { text: "● スタッター候補"; color: "#ff747e" }
+            Label { text: "● スタッター候補"; color: "#ff747e"; font.pixelSize: 12 }
             Item { Layout.fillWidth: true }
             Button {
                 text: "全体表示"
+                font.pixelSize: 14
+                Layout.minimumHeight: 32
                 onClicked: results.reset_window()
             }
         }
@@ -105,6 +112,7 @@ Item {
             visible: results.ready
             text: results.max_label
             color: "#93a9c7"
+            font.pixelSize: 12
         }
         FrameTimeChart {
             id: chart
@@ -128,6 +136,7 @@ Item {
                 visible: !results.has_points
                 text: "表示範囲にフレームがありません"
                 color: "#93a9c7"
+                font.pixelSize: 14
             }
             MouseArea {
                 id: panArea
@@ -183,14 +192,15 @@ Item {
         RowLayout {
             visible: results.ready
             Layout.fillWidth: true
-            Label { text: results.start_label; color: "#93a9c7" }
+            Label { text: results.start_label; color: "#93a9c7"; font.pixelSize: 12 }
             Item { Layout.fillWidth: true }
-            Label { text: results.end_label; color: "#93a9c7" }
+            Label { text: results.end_label; color: "#93a9c7"; font.pixelSize: 12 }
         }
         Label {
             visible: results.ready
             text: "ドラッグで移動、ホイールで拡大・縮小"
             color: "#93a9c7"
+            font.pixelSize: 12
         }
         Item { visible: !results.ready; Layout.fillHeight: true }
     }

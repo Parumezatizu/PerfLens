@@ -156,12 +156,53 @@ def _preload_qt_dlls() -> None:
                 continue
 
 
+def _configure_qml_theme() -> None:
+    from PySide6.QtGui import QColor, QGuiApplication, QPalette
+    from PySide6.QtQuickControls2 import QQuickStyle
+
+    # Basic consumes the QML palette, including the FileDialog sidebar text
+    # that Fusion leaves black in Qt 6.10.
+    QQuickStyle.setStyle("Basic")
+    palette = QPalette()
+    role = QPalette.ColorRole
+    colors = {
+        role.Window: "#0d1526",
+        role.WindowText: "#e5edf9",
+        role.Base: "#101b2f",
+        role.AlternateBase: "#16233b",
+        role.Text: "#e5edf9",
+        role.Button: "#243753",
+        role.ButtonText: "#e5edf9",
+        role.PlaceholderText: "#93a9c7",
+        role.Highlight: "#2c615b",
+        role.HighlightedText: "#e5edf9",
+        role.Accent: "#65d6c4",
+        role.Light: "#405570",
+        role.Midlight: "#314766",
+        role.Mid: "#405570",
+        role.Dark: "#465d78",
+        role.Shadow: "#080e1b",
+    }
+    for color_role, color in colors.items():
+        palette.setColor(color_role, QColor(color))
+    disabled = QPalette.ColorGroup.Disabled
+    for text_role in (role.WindowText, role.Text, role.ButtonText):
+        palette.setColor(disabled, text_role, QColor("#93a9c7"))
+    palette.setColor(disabled, role.Button, QColor("#1a2941"))
+    QGuiApplication.setPalette(palette)
+
+    font = QGuiApplication.font()
+    if sys.platform == "win32":
+        font.setFamily("Yu Gothic UI")
+    font.setPixelSize(14)
+    QGuiApplication.setFont(font)
+
+
 def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
-    # Import bindings before the Qt Quick Controls/Dialogs QML plugins load.
-    from PySide6 import QtQuickControls2  # noqa: F401
 
     _preload_qt_dlls()
+    _configure_qml_theme()
 
     _register_chart()
     engine = QQmlApplicationEngine()
