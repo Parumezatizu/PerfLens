@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
+from pathlib import Path
 
-def _presentation():
+import pytest
+
+
+def _result(size: int = 300):
     from perflens import AnalysisPipeline, BottleneckAnalyzer, CaptureData
     from perflens.models import DetectedColumns, FrameSample
-    from pathlib import Path
+    from perflens.presentation import build_presentation
 
     samples = tuple(
         FrameSample(index, 16.6 if index % 10 else 120.0, index * 0.016, 30.0, 50.0, 1.0)
-        for index in range(300)
+        for index in range(size)
     )
     columns = DetectedColumns(
         frame_time="FrameTime",
@@ -23,32 +28,79 @@ def _presentation():
     capture = CaptureData(Path("capture.csv"), columns, samples)
     analysis = AnalysisPipeline().run(capture)
     diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
-    from perflens.presentation import build_presentation
-
-    return build_presentation(capture, analysis, diagnostic)
+    return capture, analysis, build_presentation(capture, analysis, diagnostic)
 
 
 def test_results_summary_formats_headlines() -> None:
     from perflens.qml_viewmodels import results_summary
 
-    summary = results_summary(_presentation())
-    assert summary["average_fps"] != "—"
-    assert summary["one_percent_low"] != "—"
-    assert summary["p95_ms"] != "—"
+    _, _, presentation = _result()
+    summary = results_summary(presentation)
+    assert summary == {
+        "average_fps": f"{presentation.metrics[0].display} FPS",
+        "one_percent_low": f"{presentation.metrics[1].display} FPS",
+        "p95_ms": f"{presentation.metrics[2].display} ms",
+    }
+    assert set(results_summary(replace(presentation, metrics=())).values()) == {"—"}
 
 
-def test_verdict_for_maps_kind() -> None:
-    from perflens.qml_viewmodels import verdict_for
+def test_chart_slices_before_lod_and_bounds_markers() -> None:
+    from perflens.qml_viewmodels import ChartSeries
 
-    verdict = verdict_for("GPU", "HIGH")
-    assert verdict["title"]
-    assert verdict["subtitle"]
+    capture, analysis, presentation = _result(10_000)
+    series = ChartSeries(capture, analysis)
+    overview = series.window(*series.bounds())
+    assert len(overview.xs) <= 2000
+    assert max(overview.ys) == max(sample.frame_time_ms for sample in capture.samples)
+    assert 0 < len(overview.spikes_x) <= 500
+    assert set(zip(overview.spikes_x, overview.spikes_y)) <= {
+        (item.time_seconds, item.frame_time_ms) for item in analysis.stutter_candidates
+    }
+
+    zoomed = series.window(10.0, 11.0)
+    assert list(zip(zoomed.xs, zoomed.ys)) == [
+        (sample.time_seconds, sample.frame_time_ms)
+        for sample in capture.samples if 10.0 <= sample.time_seconds <= 11.0
+    ]
+    assert set(zoomed.xs) - {point.time_seconds for point in presentation.points}
+    assert zoomed.spikes_x == [
+        candidate.time_seconds
+        for candidate in analysis.stutter_candidates if 10.0 <= candidate.time_seconds <= 11.0
+    ]
 
 
-def test_chart_series_preserves_order_and_spikes() -> None:
-    from perflens.qml_viewmodels import chart_series
+def test_chart_sorts_timestamps_but_uses_only_analysis_candidates() -> None:
+    from perflens.qml_viewmodels import ChartSeries
 
-    series = chart_series(_presentation())
-    assert len(series["xs"]) == len(series["ys"]) == len(series["stutter"])
-    assert all(b >= a for a, b in zip(series["xs"], series["xs"][1:]))
-    assert any(series["stutter"])
+    capture, analysis, _ = _result()
+    capture = replace(capture, samples=tuple(
+        replace(sample, time_seconds=capture.samples[-1 - index].time_seconds)
+        for index, sample in enumerate(capture.samples)
+    ))
+    series = ChartSeries(capture, replace(analysis, stutter_candidates=()))
+    window = series.window(*series.bounds())
+    assert window.xs == sorted(window.xs)
+    assert max(window.ys) == 120.0
+    assert window.spikes_x == []
+
+
+def test_zoom_keeps_pointer_anchor_and_clamps_at_capture_edges() -> None:
+    from perflens.qml_viewmodels import ChartSeries
+
+    capture, analysis, _ = _result()
+    series = ChartSeries(capture, analysis)
+    assert series.zoom_bounds(1.0, 3.0, 0.25, 0.5) == pytest.approx((1.25, 2.25))
+    assert series.zoom_bounds(0.0, 2.0, 0.0, 2.0) == pytest.approx((0.0, 4.0))
+    assert series.zoom_bounds(1.0, 3.0, 0.5, 100.0) == series.bounds()
+    assert series.zoom_bounds(1.0, 3.0, 0.5, 1e-15) == pytest.approx((1.975, 2.025))
+
+
+def test_lod_includes_last_bucket_and_spans_flat_sections() -> None:
+    from perflens.qml_lod import decimate_min_max
+
+    times = [float(i) for i in range(10_099)]
+    values = [8.0] * len(times)
+    values[-1] = 400.0
+    xs, ys = decimate_min_max(times, values, 2_000, finite=True)
+    assert xs[:2] == [0.0, 9.0]
+    assert (xs[-1], ys[-1]) == (times[-1], 400.0)

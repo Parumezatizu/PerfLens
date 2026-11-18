@@ -9,6 +9,7 @@ no matter how far out the user zooms.
 from __future__ import annotations
 
 import math
+from bisect import bisect_left, bisect_right
 from typing import Iterable, Sequence
 
 
@@ -16,45 +17,49 @@ def decimate_min_max(
     times: Sequence[float],
     values: Sequence[float],
     max_points: int,
+    *,
+    finite: bool = False,
 ) -> tuple[list[float], list[float]]:
     """Downsample to at most max_points while preserving peaks.
 
-    Returns (times, values) with an even count: each bucket contributes its
-    minimum then its maximum (in time order).  Buckets with a single sample
-    contribute it once.  Non-finite values are dropped before bucketing.
+    Returns (times, values), keeping each bucket's extrema in time order.
+    Flat buckets keep their endpoints. By default non-finite values are
+    dropped; pass ``finite=True`` only for prevalidated numeric sequences.
     """
 
     if isinstance(max_points, bool) or not isinstance(max_points, int) or max_points < 2:
         raise ValueError("max_pointsは2以上の整数である必要があります")
-    pairs = [
-        (float(time), float(value))
-        for time, value in zip(times, values)
-        if isinstance(time, (int, float))
-        and isinstance(value, (int, float))
-        and math.isfinite(time)
-        and math.isfinite(value)
-    ]
-    if len(pairs) <= max_points:
-        return [time for time, _ in pairs], [value for _, value in pairs]
+    if not finite:
+        pairs = [
+            (float(time), float(value))
+            for time, value in zip(times, values)
+            if isinstance(time, (int, float))
+            and isinstance(value, (int, float))
+            and math.isfinite(time)
+            and math.isfinite(value)
+        ]
+        times = [time for time, _ in pairs]
+        values = [value for _, value in pairs]
+    count = min(len(times), len(values))
+    if count <= max_points:
+        return list(times[:count]), list(values[:count])
     bucket_count = max(1, max_points // 2)
-    size = len(pairs) / bucket_count
     out_times: list[float] = []
     out_values: list[float] = []
     for index in range(bucket_count):
-        chunk = pairs[math.floor(index * size) : math.floor((index + 1) * size)]
-        if not chunk:
-            continue
-        if len(chunk) == 1:
-            out_times.append(chunk[0][0])
-            out_values.append(chunk[0][1])
-            continue
-        minimum = min(chunk, key=lambda item: item[1])
-        maximum = max(chunk, key=lambda item: item[1])
-        first, second = (
-            (minimum, maximum) if minimum[0] <= maximum[0] else (maximum, minimum)
-        )
-        out_times.extend((first[0], second[0]))
-        out_values.extend((first[1], second[1]))
+        left = index * count // bucket_count
+        chunk = values[left : (index + 1) * count // bucket_count]
+        low, high = min(chunk), max(chunk)
+        if low == high:
+            # Keep both ends of a flat bucket so it spans its time interval.
+            i, j = left, left + len(chunk) - 1
+        else:
+            i, j = sorted((left + chunk.index(low), left + chunk.index(high)))
+        out_times.append(times[i])
+        out_values.append(values[i])
+        if times[j] != times[i] or values[j] != values[i]:
+            out_times.append(times[j])
+            out_values.append(values[j])
     return out_times, out_values
 
 
@@ -71,12 +76,15 @@ def view_window(
         return (0.0, 1.0)
     start, end = min(finite), max(finite)
     if end <= start:
-        return (start, start + 1.0)
-    if center is None or span is None or not math.isfinite(span) or span <= 0:
+        upper = max(start + 1.0, math.nextafter(start, math.inf))
+        return (start, upper) if math.isfinite(upper) else (math.nextafter(start, -math.inf), start)
+    if (
+        center is None or not math.isfinite(center) or span is None
+        or not math.isfinite(span) or span <= 0 or span >= end - start
+    ):
         return (start, end)
-    half = min(span, end - start) / 2.0
-    middle = min(max(center, start + half), end - half)
-    return (middle - half, middle + half)
+    left = min(max(center - span / 2.0, start), end - span)
+    return (left, min(end, left + span))
 
 
 def slice_window(
@@ -87,10 +95,10 @@ def slice_window(
 ) -> tuple[list[float], list[float]]:
     """Return the samples inside [start, end] (inclusive, time-ordered input)."""
 
-    return (
-        [time for time, value in zip(times, values) if start <= time <= end],
-        [value for time, value in zip(times, values) if start <= time <= end],
-    )
+    stop = min(len(times), len(values))
+    left = bisect_left(times, start, 0, stop)
+    right = bisect_right(times, end, left, stop)
+    return list(times[left:right]), list(values[left:right])
 
 
 def iter_bucket_spikes(

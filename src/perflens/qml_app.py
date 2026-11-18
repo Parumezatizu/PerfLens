@@ -1,17 +1,20 @@
 """QML desktop frontend entry point (PySide6 + Qt Quick).
 
-Phase 2 scaffold: launches a dark themed window with navigation and a
-results screen shell.  Heavy features (capture flow, history, compare)
-attach in later steps behind the same bridge interface.
+Runs independently of the Tk/DPG entry points.
 """
 
 from __future__ import annotations
 
-import os
 import sys
 from pathlib import Path
+from typing import TYPE_CHECKING
 
-QML_DIR = Path(__file__).resolve().parent.parent / "qml"
+if TYPE_CHECKING:
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from .qml_bridge import ResultsBridge
+
+QML_DIR = Path(__file__).resolve().parents[2] / "qml"
 
 
 def _qml_url(name: str) -> str:
@@ -65,24 +68,102 @@ class PerfLensBridge:
         return self._impl
 
 
-def run_qml_gui() -> int:
-    """Start the QML desktop UI. Returns the process exit code."""
+def _register_chart() -> None:
+    from PySide6.QtCore import QPointF, Qt, Slot
+    from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+    from PySide6.QtQml import qmlRegisterType
+    from PySide6.QtQuick import QQuickPaintedItem
 
-    os.environ.setdefault("QT_QPA_PLATFORM", "windows")
-    from PySide6.QtGui import QGuiApplication
+    class FrameTimeChart(QQuickPaintedItem):
+        def __init__(self, parent=None) -> None:
+            super().__init__(parent)
+            self._trace = QPainterPath()
+            self._markers: tuple[QPointF, ...] = ()
+            self._has_data = False
+            self._first = QPointF()
+            self._line_pen = QPen(QColor("#65d6c4"), 1.5)
+            self._spike_pen = QPen(QColor("#ff747e"), 5)
+            self._line_pen.setCosmetic(True)
+            self._spike_pen.setCosmetic(True)
+            self._spike_pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+
+        @Slot("QVariantList", "QVariantList", "QVariantList", "QVariantList", float, float, float)
+        def set_series(self, xs, ys, spikes_x, spikes_y, start, end, ymax) -> None:
+            # Build a new normalized snapshot on the GUI thread. paint() only
+            # reads it while Qt Quick synchronizes with the render thread.
+            self._trace = QPainterPath()
+            self._markers = ()
+            self._has_data = bool(xs) and end > start
+            if self._has_data:
+                span = end - start
+
+                def point(x, y):
+                    return QPointF((x - start) / span, 1.0 - y / ymax)
+
+                self._first = point(xs[0], ys[0])
+                self._trace.moveTo(self._first)
+                for i in range(1, len(xs)):
+                    self._trace.lineTo(point(xs[i], ys[i]))
+                self._markers = tuple(point(x, y) for x, y in zip(spikes_x, spikes_y))
+            self.update()
+
+        def paint(self, painter: QPainter) -> None:
+            width, height = self.width(), self.height()
+            painter.fillRect(self.contentsBoundingRect(), QColor("#0a1324"))
+            if width <= 1 or height <= 8:
+                return
+            painter.setPen(QPen(QColor("#223450"), 1))
+            for fraction in (0.25, 0.5, 0.75):
+                painter.drawLine(QPointF(0, height * fraction), QPointF(width, height * fraction))
+            if not self._has_data:
+                return
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.translate(0, 4)
+            painter.scale(width - 1, height - 8)
+            painter.setPen(self._line_pen)
+            # Cosmetic pens keep width in device units under plot scaling.
+            painter.drawPath(self._trace)
+            painter.drawPoint(self._first)
+            if self._markers:
+                painter.setPen(self._spike_pen)
+                painter.drawPoints(self._markers)
+
+    qmlRegisterType(FrameTimeChart, "PerfLens", 1, 0, "FrameTimeChart")
+
+
+def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
+    # Import bindings before the Qt Quick Controls/Dialogs QML plugins load.
+    from PySide6 import QtQuickControls2  # noqa: F401
+
+    _register_chart()
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("bridge", bridge.qobject)
+    engine.rootContext().setContextProperty("results", results.qobject)
+    engine.load(_qml_url("main.qml"))
+    return engine
+
+
+def run_qml_gui() -> int:
+    """Start the independent QML desktop UI and return its exit code."""
+
+    from PySide6.QtGui import QGuiApplication
+
+    from .qml_bridge import ResultsBridge
 
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("PerfLens")
     app.setOrganizationName("parumezatizu")
-    engine = QQmlApplicationEngine()
-    bridge = PerfLensBridge()
-    engine.rootContext().setContextProperty("bridge", bridge.qobject)
-    engine.load(_qml_url("main.qml"))
+    bridge, results = PerfLensBridge(), ResultsBridge()
+    engine = _create_engine(bridge, results)
     if not engine.rootObjects():
         print("QMLの読み込みに失敗しました", file=sys.stderr)
         return 1
-    return app.exec()
+    try:
+        return app.exec()
+    finally:
+        results.wait_for_load()
+        del engine
 
 
 if __name__ == "__main__":
