@@ -9,7 +9,15 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-18 QML Phase 2 results screen done, Astra-reviewed)
+## Latest checkpoint (2026-11-18 QML dark theme + DLL fix, Windows-verified loading)
+
+Branch `feature/qml-ui` (pushed `e7e018f`). Fixed QML plugin DLL resolution
+(preload 52 Qt6Qml/Qt6Quick DLLs, ~0.35 s) and unified dark theme (Basic
+style, Yu Gothic UI, headline/body type scale) after Windows feedback.
+Offscreen PNGs verified headless. Next: Windows visual check of themed UI
++ file dialog.
+
+## Previous checkpoint (2026-11-18 QML Phase 2 results screen done, Astra-reviewed)
 
 Worktree `../PerfLens-qml`, branch `feature/qml-ui` (pushed `ec2ae06`).
 Sol implemented the independent QML results screen: CSV open, headline
