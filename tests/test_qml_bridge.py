@@ -169,7 +169,7 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
 
     caller = get_ident()
     release = Event()
-    windowed = ProcessIdentity(12, "windowed.exe")
+    windowed = ProcessIdentity(12, "windowed.exe", r"C:\Games\Windowed Game\bin\windowed.exe")
     borderless = ProcessIdentity(42, "borderless.exe")
     low = ProcessIdentity(7, "hidden.exe")
     scans = []
@@ -226,18 +226,22 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
         assert status.property("text") == "3件の候補"
         assert refresh.property("enabled")
 
-        assert [obj.data(obj.index(row, 0)) for row in range(3)] == [
-            "borderless.exe  ·  PID 42", "windowed.exe  ·  PID 12", "hidden.exe  ·  PID 7",
-        ]
-        assert "低確信度" in obj.data(obj.index(2, 0), Qt.ItemDataRole.UserRole + 1)["detail"]
+        labels = ["<b>Borderless</b>", "Windowed Game", "hidden"]
+        assert [obj.data(obj.index(row, 0)) for row in range(3)] == labels
+        role = Qt.ItemDataRole.UserRole + 1
+        assert obj.roleNames() == {role: b"gameLabel"}
+        assert [obj.data(obj.index(row, 0), role) for row in range(3)] == labels
         view = root.findChild(QtCore.QObject, "gameList")
         assert QtCore.QMetaObject.invokeMethod(view, "forceLayout")
         # ListView delegates are visual children of its content item.
         content = view.property("contentItem")
-        row = next(child for child in content.childItems() if child.objectName() == "gameRow2")
-        click(row)
+        rows = {child.objectName(): child for child in content.childItems()}
+        for index, label in enumerate(labels):
+            text = rows[f"gameRow{index}"].property("contentItem")
+            assert text.property("text") == label
+        click(rows["gameRow2"])
         assert games.selected_identity == low
-        assert selection.property("text") == "選択中: hidden.exe  ·  PID 7"
+        assert selection.property("text") == "選択中: hidden"
         QTest.keyClick(root, Qt.Key.Key_Up)
         assert games.selected_identity == windowed
         assert not start.property("enabled")

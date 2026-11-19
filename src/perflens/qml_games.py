@@ -6,20 +6,14 @@ import ctypes
 import logging
 import sys
 from ctypes import wintypes
+from pathlib import PureWindowsPath
 from typing import Callable
 
-from .processes import ProcessCandidate, ProcessIdentity, WindowsProcessProvider
+from .processes import (
+    ProcessCandidate, ProcessIdentity, WindowsProcessProvider, display_name_for_executable,
+)
 
 _EXCLUDED_REASONS = {"system process", "PerfLens process", "PresentMon process"}
-_REASON_LABELS = {
-    "foreground window": "最前面",
-    "visible window": "表示中",
-    "window title available": "ウィンドウ名あり",
-    "executable outside Windows system directory": "システム外の実行ファイル",
-    "Windows system directory": "Windowsシステム内",
-    "executable path unavailable": "実行ファイルの場所を取得できません",
-    "resident/background process": "常駐・バックグラウンド",
-}
 
 
 def _monitor_filling_pids(pids: set[int]) -> set[int]:
@@ -81,7 +75,7 @@ def _monitor_filling_pids(pids: set[int]) -> set[int]:
 def _ordered_rows(
     candidates: tuple[ProcessCandidate, ...],
     monitor_filling: Callable[[set[int]], set[int]],
-) -> list[tuple[ProcessIdentity, dict[str, str]]]:
+) -> list[tuple[ProcessIdentity, str]]:
     # Preserve the Tk exclusions and keep its low-confidence fallback visible.
     eligible = [
         candidate for candidate in candidates
@@ -93,21 +87,16 @@ def _ordered_rows(
     rows = []
     for candidate in eligible:
         identity = candidate.identity
-        details = []
-        if candidate.score < 50:
-            details.append("低確信度")
-        if identity.pid in filling:
-            details.append("画面全体を覆うウィンドウ")
-        details.extend(_REASON_LABELS.get(reason, reason) for reason in candidate.reasons)
-        rows.append((identity, {
-            "label": f"{identity.name}  ·  PID {identity.pid}",
-            "title": candidate.window_title or "",
-            "detail": "  ·  ".join(details),
-        }))
+        # Follow Tk's friendly-name preference without appending the executable.
+        product = display_name_for_executable(identity.executable_path)
+        title = " ".join((candidate.window_title or "").split())
+        if title.casefold() == identity.name.casefold():
+            title = ""
+        rows.append((identity, product or title or PureWindowsPath(identity.name).stem))
     return rows
 
 
-def _read_windows_games() -> list[tuple[ProcessIdentity, dict[str, str]]]:
+def _read_windows_games() -> list[tuple[ProcessIdentity, str]]:
     candidates = WindowsProcessProvider().list_candidates(include_low_confidence=True)
 
     def monitor_filling(pids: set[int]) -> set[int]:
@@ -126,7 +115,7 @@ class GamesBridge:
     """Own the game list model and selection, without controlling capture."""
 
     def __init__(
-        self, read: Callable[[], list[tuple[ProcessIdentity, dict[str, str]]]] | None = None
+        self, read: Callable[[], list[tuple[ProcessIdentity, str]]] | None = None
     ) -> None:
         from PySide6.QtCore import (
             QAbstractListModel, QByteArray, QModelIndex, Property, QRunnable, QThreadPool,
@@ -158,25 +147,22 @@ class GamesBridge:
 
             def __init__(self) -> None:
                 super().__init__()
-                self._rows: list[tuple[ProcessIdentity, dict[str, str]]] = []
+                self._rows: list[tuple[ProcessIdentity, str]] = []
                 self._state = "idle" if read is not None else "unsupported"
                 self._selected = -1
                 self._pool = QThreadPool(self)
                 self._scanDone.connect(self._finish_scan, Qt.ConnectionType.QueuedConnection)
 
             def roleNames(self):
-                return {self._row_role: QByteArray(b"game")}
+                return {self._row_role: QByteArray(b"gameLabel")}
 
             def rowCount(self, parent=QModelIndex()) -> int:
                 return 0 if parent.isValid() else len(self._rows)
 
             def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-                if index.isValid() and 0 <= index.row() < len(self._rows):
-                    labels = self._rows[index.row()][1]
-                    if role == self._row_role:
-                        return labels
-                    if role == Qt.ItemDataRole.DisplayRole:
-                        return labels["label"]
+                if (role in (self._row_role, Qt.ItemDataRole.DisplayRole)
+                        and index.isValid() and 0 <= index.row() < len(self._rows)):
+                    return self._rows[index.row()][1]
                 return None
 
             can_refresh = Property(bool, lambda self: self._state not in ("unsupported", "loading"),
@@ -196,7 +182,7 @@ class GamesBridge:
 
             @Property(str, notify=selectionChanged)
             def selected_label(self) -> str:
-                return self._rows[self._selected][1]["label"] if self._selected >= 0 else ""
+                return self._rows[self._selected][1] if self._selected >= 0 else ""
 
             @Slot(int)
             def select(self, row: int) -> None:

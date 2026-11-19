@@ -125,37 +125,13 @@ ApplicationWindow {
         }
         contentItem: RowLayout {
             spacing: 6
-            RowLayout {
+            PerfLensLogo {
                 Layout.rightMargin: 14
-                spacing: 8
-                Rectangle {
-                    Layout.preferredWidth: 28
-                    Layout.preferredHeight: 28
-                    radius: 8
-                    color: uiColors.accentTile
-                    border.color: uiColors.accentTileBorder
-                    Row {
-                        anchors.centerIn: parent
-                        spacing: 2
-                        Repeater {
-                            model: [7, 12, 17]
-                            delegate: Rectangle {
-                                required property int modelData
-                                anchors.bottom: parent.bottom
-                                width: 3
-                                height: modelData
-                                radius: 1.5
-                                color: root.palette.accent
-                            }
-                        }
-                    }
-                }
-                Label {
-                    text: "PerfLens"
-                    color: palette.windowText
-                    font.pixelSize: 22
-                    font.weight: Font.DemiBold
-                }
+                markSize: Math.min(32, 28 + Math.round((root.width - root.minimumWidth) / 64))
+                accentColor: root.palette.accent
+                tileColor: uiColors.accentTile
+                tileBorderColor: uiColors.accentTileBorder
+                textColor: root.palette.windowText
             }
             Rectangle {
                 Layout.preferredWidth: 1

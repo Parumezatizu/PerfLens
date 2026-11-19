@@ -64,42 +64,22 @@ Item {
             ScrollBar.vertical: ScrollBar { id: gameScroll }
 
             delegate: ItemDelegate {
-                required property var game
+                required property string gameLabel
                 required property int index
                 objectName: "gameRow" + index
                 width: gameList.width - gameScroll.width
                 highlighted: games.selected_row === index
-                Accessible.name: game.label
-                Accessible.description: game.detail
+                Accessible.name: gameLabel
                 onClicked: {
                     games.select(index)
                     gameList.forceActiveFocus()
                 }
-                contentItem: Column {
-                    spacing: 3
-                    Label {
-                        width: parent.width
-                        text: game.label
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        font.weight: Font.DemiBold
-                    }
-                    Label {
-                        width: parent.width
-                        text: game.title
-                        textFormat: Text.PlainText
-                        elide: Text.ElideRight
-                        visible: text !== ""
-                    }
-                    Label {
-                        width: parent.width
-                        text: game.detail
-                        textFormat: Text.PlainText
-                        color: palette.placeholderText
-                        font.pixelSize: 12
-                        elide: Text.ElideRight
-                        visible: text !== ""
-                    }
+                contentItem: Label {
+                    text: gameLabel
+                    textFormat: Text.PlainText
+                    elide: Text.ElideRight
+                    verticalAlignment: Text.AlignVCenter
+                    font.weight: Font.DemiBold
                 }
             }
         }
