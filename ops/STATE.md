@@ -9,7 +9,13 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 QML audit quick fixes, Windows check next)
+## Latest checkpoint (2026-11-19 QML bright themes + motion, awaiting pick)
+
+Branch `feature/qml-ui` (pushed). PERFLENS_QML_THEME=light|vivid (+default
+dark), trimmed copy, 180 ms entrance motion (reduced-motion flaggable).
+Offscreen PNGs for both themes verified. Next: Windows pick + GPU/DPI check.
+
+## Previous checkpoint (2026-11-19 QML audit quick fixes, Windows check next)
 
 Branch `feature/qml-ui` (pushed `a253fa6`). Applied 7 small Astra findings:
 stale-result guard, sample mode, honest guide wording, footer status, full
