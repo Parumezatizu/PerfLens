@@ -9,7 +9,13 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 QML game list wired, awaiting Windows)
+## Latest checkpoint (2026-11-19 logo + simple rows, awaiting Windows)
+
+Branch `feature/qml-ui` (pushed). Waveform logo mark (code-drawn, all
+themes), game rows show names only (badges/IDs removed, order kept).
+Full suite 756 passed / 3 skipped (this env). Bundle sent.
+
+## Previous checkpoint (2026-11-19 QML game list wired, awaiting Windows)
 
 Branch `feature/qml-ui` (pushed `4ce2c3b`). Home shows async candidates via
 Tk's list_candidates (searching/empty/failure distinct, fullscreen-first,
