@@ -14,6 +14,28 @@ ApplicationWindow {
     color: palette.window
     property bool animationsEnabled: true
     readonly property bool canOpenCsv: !csvDialog.visible && !results.busy
+    property bool componentReady: false
+    property real startupOpacity: 1
+    readonly property real startupFadeOpacity: animationsEnabled ? startupOpacity : 1
+
+    // Keep the window and its input active; fade only the content and bars.
+    contentItem.opacity: startupFadeOpacity
+
+    Component.onCompleted: {
+        if (animationsEnabled)
+            startupFade.start()
+        componentReady = true
+    }
+
+    NumberAnimation {
+        id: startupFade
+        target: root
+        property: "startupOpacity"
+        from: 0
+        to: 1
+        duration: 500
+        easing.type: Easing.OutCubic
+    }
 
     function openCsvDialog() {
         if (canOpenCsv)
@@ -87,6 +109,7 @@ ApplicationWindow {
     }
 
     header: ToolBar {
+        opacity: root.startupFadeOpacity
         topPadding: 12
         bottomPadding: 12
         leftPadding: 24
@@ -155,6 +178,7 @@ ApplicationWindow {
     }
 
     footer: ToolBar {
+        opacity: root.startupFadeOpacity
         topPadding: 8
         bottomPadding: 8
         leftPadding: 24
@@ -184,8 +208,26 @@ ApplicationWindow {
 
     StackLayout {
         id: pages
+        property real pageOpacity: 1
         anchors.fill: parent
+        opacity: root.animationsEnabled ? pageOpacity : 1
         currentIndex: ["home", "results", "history", "help"].indexOf(bridge.screen)
+        // StackLayout switches immediately; this changes only the incoming page's opacity.
+        onCurrentIndexChanged: {
+            if (root.componentReady && root.animationsEnabled) {
+                pageFade.stop()
+                pageOpacity = 0
+                pageFade.start()
+            }
+        }
+        NumberAnimation {
+            id: pageFade
+            target: pages
+            property: "pageOpacity"
+            to: 1
+            duration: 400
+            easing.type: Easing.OutCubic
+        }
         HomeScreen {
             id: homePage
             onSampleRequested: {

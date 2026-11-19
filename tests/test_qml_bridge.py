@@ -17,6 +17,8 @@ def qt_app():
         env.setenv("QT_QPA_PLATFORM", "offscreen")
         env.setenv("QT_QUICK_BACKEND", "software")
         env.setenv("PERFLENS_QML_THEME", "vivid")
+        # Deterministic pixels: screen/entry fades break mid-fade grabs.
+        env.setenv("PERFLENS_REDUCED_MOTION", "1")
         yield QGuiApplication.instance() or QGuiApplication([])
 
 
