@@ -347,9 +347,29 @@ def _create_engine(
     return engine
 
 
+def _set_windows_app_id() -> None:
+    """Give the taskbar our own identity instead of python.exe's.
+
+    Windows groups taskbar buttons by AppUserModelID; a plain Python launch
+    otherwise keeps the interpreter's ID and icon. No-op off Windows.
+    """
+
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "parumezatizu.PerfLens.qml"
+        )
+    except OSError:
+        pass
+
+
 def run_qml_gui() -> int:
     """Start the independent QML desktop UI and return its exit code."""
 
+    _set_windows_app_id()
     from PySide6.QtGui import QGuiApplication
 
     from .qml_bridge import ResultsBridge
