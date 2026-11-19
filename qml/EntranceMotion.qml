@@ -5,6 +5,7 @@ Translate {
     id: motion
     required property Item target
     property int stagger: 0
+    readonly property int fadeSlideDuration: 480
     readonly property bool enabled: target.ApplicationWindow.window?.animationsEnabled ?? false
 
     function updateEntrance() {
@@ -31,7 +32,7 @@ Translate {
         }
     }
 
-    // Transform only: layout, focus, and input stay available.
+    // Opacity and translation only: layout, focus, and input stay available.
     property SequentialAnimation entrance: SequentialAnimation {
         id: sequence
         PauseAnimation { duration: motion.stagger }
@@ -40,14 +41,14 @@ Translate {
                 target: motion.target
                 property: "opacity"
                 to: 1
-                duration: 180
+                duration: motion.fadeSlideDuration
                 easing.type: Easing.OutCubic
             }
             NumberAnimation {
                 target: motion
                 property: "y"
                 to: 0
-                duration: 180
+                duration: motion.fadeSlideDuration
                 easing.type: Easing.OutCubic
             }
         }

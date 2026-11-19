@@ -16,6 +16,7 @@ def qt_app():
     with pytest.MonkeyPatch.context() as env:
         env.setenv("QT_QPA_PLATFORM", "offscreen")
         env.setenv("QT_QUICK_BACKEND", "software")
+        env.setenv("PERFLENS_QML_THEME", "vivid")
         yield QGuiApplication.instance() or QGuiApplication([])
 
 
@@ -115,6 +116,7 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
         x0, y0 = chart.mapToScene(QPointF()).toTuple()
         width, height = int(chart.width()), int(chart.height())
         # The software-rendered crop must contain both the trace and a marker.
+        # Theme-pinned: vivid trace/spike (PERFLENS_QML_THEME=vivid in qt_app).
         image = root.grabWindow()
         assert not image.isNull()
         colors = {
@@ -122,8 +124,8 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
             for y in range(int(y0), int(y0) + height)
             for x in range(int(x0), int(x0) + width)
         }
-        assert 0x65d6c4 in colors
-        assert 0xff747e in colors
+        assert 0x75fadc in colors
+        assert 0xff90ab in colors
 
         midpoint = QPoint(round(x0 + width / 2), round(y0 + height / 2))
         overview_end = obj.property("window_end")
