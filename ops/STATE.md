@@ -9,7 +9,15 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 screen fade-in added)
+## Latest checkpoint (2026-11-19 QML game list wired, awaiting Windows)
+
+Branch `feature/qml-ui` (pushed `4ce2c3b`). Home shows async candidates via
+Tk's list_candidates (searching/empty/failure distinct, fullscreen-first,
+low-confidence selectable). Added `--toolkit qml`. Capture start is next.
+Full suite 756 passed / 3 skipped (this env; Qt tests skip w/o PySide6).
+Bundle sent.
+
+## Previous checkpoint (2026-11-19 screen fade-in added)
 
 Branch `feature/qml-ui` (pushed). Window fade-in 500 ms + per-screen 400 ms
 (non-blocking, reduced-motion flaggable). Tests pin reduced motion for
