@@ -9,7 +9,14 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 QML bright themes + motion, awaiting pick)
+## Latest checkpoint (2026-11-19 vivid default + 480ms motion)
+
+Branch `feature/qml-ui` (pushed). Vivid is default (slightly brighter,
+contrast ratios recorded), light/dark selectable, 480 ms entrance motion,
+test theme pinned to vivid. Full suite 756 passed / 3 skipped (this env).
+Bundle sent; awaiting Windows check.
+
+## Previous checkpoint (2026-11-19 QML bright themes + motion, awaiting pick)
 
 Branch `feature/qml-ui` (pushed). PERFLENS_QML_THEME=light|vivid (+default
 dark), trimmed copy, 180 ms entrance motion (reduced-motion flaggable).
