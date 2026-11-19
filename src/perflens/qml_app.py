@@ -7,10 +7,12 @@ from __future__ import annotations
 
 import os
 import sys
+from math import degrees, pi
 from pathlib import Path
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
+    from PySide6.QtGui import QIcon
     from PySide6.QtQml import QQmlApplicationEngine
 
     from .qml_bridge import ResultsBridge
@@ -68,6 +70,52 @@ _THEME_COLORS = {
 def _theme_colors(name: str) -> dict[str, str]:
     column = {"dark": 0, "light": 1, "vivid": 2}.get(name.strip().lower(), 2)
     return {key: colors[column] for key, colors in _THEME_COLORS.items()}
+
+
+def _window_icon() -> QIcon:
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap
+
+    # Match the geometry of qml/PerfLensLogo.qml, using heavier strokes
+    # for native icons (the waveform is still 1.5 px wide at 16 px).
+    colors = _theme_colors("vivid")
+    ink = QColor(colors["accent"])
+    rim_ink = QColor(ink)
+    rim_ink.setAlphaF(0.55)
+    pen = QPen(ink, 3)
+    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+    rim_pen = QPen(pen)
+    rim_pen.setColor(rim_ink)
+    rim_pen.setWidthF(1.8)
+    tile_pen = QPen(QColor(colors["accentTileBorder"]), 1)
+    trace = QPainterPath()
+    trace.moveTo(5.5, 18)
+    for x, y in ((10, 18), (12.5, 15.5), (15.5, 18), (19.5, 11), (22, 18), (26.5, 18)):
+        trace.lineTo(x, y)
+
+    icon = QIcon()
+    # Render the 256 px master and common shell sizes directly to avoid
+    # resampling the thin rim for title bars and the taskbar.
+    for size in (256, 64, 48, 32, 24, 20, 16):
+        image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        with QPainter(image) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.scale(size / 32, size / 32)
+            painter.setPen(tile_pen)
+            painter.setBrush(QColor(colors["accentTile"]))
+            painter.drawRoundedRect(QRectF(0.5, 0.5, 31, 31), 8, 8)
+
+            painter.setPen(rim_pen)
+            lens = QRectF(6.5, 6.5, 19, 19)
+            painter.drawArc(lens, round(16 * degrees(0.33)), round(16 * degrees(pi - 0.66)))
+            painter.drawArc(lens, -round(16 * degrees(0.48)), -round(16 * degrees(pi - 0.96)))
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(pen)
+            painter.drawPath(trace)
+        icon.addPixmap(QPixmap.fromImage(image))
+    return icon
 
 
 def _qml_url(name: str) -> str:
@@ -310,6 +358,7 @@ def run_qml_gui() -> int:
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("PerfLens")
     app.setOrganizationName("parumezatizu")
+    app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()
     games = GamesBridge()
     engine = _create_engine(bridge, results, games)
