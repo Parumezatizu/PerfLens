@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from PySide6.QtQml import QQmlApplicationEngine
 
     from .qml_bridge import ResultsBridge
+    from .qml_games import GamesBridge
 
 QML_DIR = Path(__file__).resolve().parents[2] / "qml"
 
@@ -275,7 +276,9 @@ def _configure_qml_theme(colors: dict[str, str]) -> None:
     QGuiApplication.setFont(font)
 
 
-def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
+def _create_engine(
+    bridge: PerfLensBridge, results: ResultsBridge, games: GamesBridge
+) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
 
     _preload_qt_dlls()
@@ -286,6 +289,7 @@ def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplic
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge.qobject)
     engine.rootContext().setContextProperty("results", results.qobject)
+    engine.rootContext().setContextProperty("games", games.qobject)
     engine.rootContext().setContextProperty("uiColors", colors)
     # Visual-only opt-out: no change to page switching or chart input timing.
     engine.setInitialProperties({
@@ -301,18 +305,21 @@ def run_qml_gui() -> int:
     from PySide6.QtGui import QGuiApplication
 
     from .qml_bridge import ResultsBridge
+    from .qml_games import GamesBridge
 
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("PerfLens")
     app.setOrganizationName("parumezatizu")
     bridge, results = PerfLensBridge(), ResultsBridge()
-    engine = _create_engine(bridge, results)
-    if not engine.rootObjects():
-        print("QMLの読み込みに失敗しました", file=sys.stderr)
-        return 1
+    games = GamesBridge()
+    engine = _create_engine(bridge, results, games)
     try:
+        if not engine.rootObjects():
+            print("QMLの読み込みに失敗しました", file=sys.stderr)
+            return 1
         return app.exec()
     finally:
+        games.wait_for_scan()
         results.wait_for_load()
         del engine
 

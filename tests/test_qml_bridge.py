@@ -93,9 +93,11 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
 
     from perflens.qml_app import PerfLensBridge, _create_engine
     from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_games import GamesBridge
 
     bridge, results = PerfLensBridge(), ResultsBridge()
-    engine = _create_engine(bridge, results)
+    games = GamesBridge(read=lambda: [])
+    engine = _create_engine(bridge, results, games)
     try:
         assert engine.rootObjects()
         root = engine.rootObjects()[0]
@@ -149,5 +151,124 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
         assert obj.property("window_end") - obj.property("window_start") == pytest.approx(end - start)
         assert chart_changes.count() == 1
     finally:
+        games.wait_for_scan()
         results.wait_for_load()
         del engine
+
+
+def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
+    from threading import Event, get_ident
+
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    from perflens import qml_games
+    from perflens.processes import ProcessCandidate, ProcessIdentity
+    from perflens.qml_app import PerfLensBridge, _create_engine
+    from perflens.qml_bridge import ResultsBridge
+
+    caller = get_ident()
+    release = Event()
+    windowed = ProcessIdentity(12, "windowed.exe")
+    borderless = ProcessIdentity(42, "borderless.exe")
+    low = ProcessIdentity(7, "hidden.exe")
+    scans = []
+
+    class StubProvider:
+        def list_candidates(self, include_low_confidence=False):
+            scans.append((get_ident(), include_low_confidence))
+            if len(scans) == 1:
+                if not release.wait(5):
+                    raise TimeoutError("test scan was not released")
+                return (
+                    ProcessCandidate(windowed, "Windowed", True, True, 110, ("foreground window",)),
+                    ProcessCandidate(borderless, "<b>Borderless</b>", True, False, 60, ("visible window",)),
+                    ProcessCandidate(low, None, False, False, 10, ()),
+                    ProcessCandidate(ProcessIdentity(9, "system.exe"), None, False, False, 10,
+                                     ("system process",)),
+                    ProcessCandidate(ProcessIdentity(99, "negative.exe"), None, False, False, -1, ()),
+                )
+            if len(scans) == 2:
+                raise OSError("test discovery failure")
+            return ()
+
+    def filling(pids):
+        assert pids == {12, 42}
+        return {42}
+
+    monkeypatch.setattr(qml_games, "WindowsProcessProvider", StubProvider)
+    monkeypatch.setattr(qml_games, "_monitor_filling_pids", filling)
+    games = qml_games.GamesBridge(read=qml_games._read_windows_games)
+    obj = games.qobject
+    bridge, results = PerfLensBridge(), ResultsBridge()
+    engine = _create_engine(bridge, results, games)
+    try:
+        assert engine.rootObjects()
+        root = engine.rootObjects()[0]
+        status = root.findChild(QtCore.QObject, "gamesStatus")
+        refresh = root.findChild(QtCore.QObject, "refreshGamesButton")
+        start = root.findChild(QtCore.QObject, "startCaptureButton")
+        selection = root.findChild(QtCore.QObject, "selectedGameLabel")
+
+        def click(item):
+            point = item.mapToScene(QPointF(item.width() / 2, item.height() / 2)).toPoint()
+            QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+
+        assert "検索中" in status.property("text")
+        assert not refresh.property("enabled")
+        assert not start.property("enabled")
+        obj.refresh()  # A second scan cannot start while the first is blocked.
+        release.set()
+        assert games.wait_for_scan()
+        qt_app.processEvents()
+        assert scans[0][0] != caller
+        assert [include_low for _, include_low in scans] == [True]
+        assert status.property("text") == "3件の候補"
+        assert refresh.property("enabled")
+
+        assert [obj.data(obj.index(row, 0)) for row in range(3)] == [
+            "borderless.exe  ·  PID 42", "windowed.exe  ·  PID 12", "hidden.exe  ·  PID 7",
+        ]
+        assert "低確信度" in obj.data(obj.index(2, 0), Qt.ItemDataRole.UserRole + 1)["detail"]
+        view = root.findChild(QtCore.QObject, "gameList")
+        assert QtCore.QMetaObject.invokeMethod(view, "forceLayout")
+        # ListView delegates are visual children of its content item.
+        content = view.property("contentItem")
+        row = next(child for child in content.childItems() if child.objectName() == "gameRow2")
+        click(row)
+        assert games.selected_identity == low
+        assert selection.property("text") == "選択中: hidden.exe  ·  PID 7"
+        QTest.keyClick(root, Qt.Key.Key_Up)
+        assert games.selected_identity == windowed
+        assert not start.property("enabled")
+
+        click(refresh)
+        assert "検索中" in status.property("text")
+        assert games.selected_identity is None
+        assert obj.rowCount() == 0
+        assert games.wait_for_scan()
+        qt_app.processEvents()
+        assert "取得失敗" in status.property("text")
+        assert refresh.property("enabled")
+        click(refresh)
+        assert games.wait_for_scan()
+        qt_app.processEvents()
+        assert "0件" in status.property("text")
+        assert obj.rowCount() == 0
+        assert not start.property("enabled")
+    finally:
+        release.set()
+        games.wait_for_scan()
+        del engine
+
+
+def test_non_windows_skips_game_enumeration(qt_app, monkeypatch) -> None:
+    from perflens import qml_games
+
+    monkeypatch.setattr(qml_games.sys, "platform", "linux")
+    games = qml_games.GamesBridge()
+    obj = games.qobject
+    assert not obj.can_refresh
+    obj.refresh()
+    assert "Windows のみ" in obj.status
+    assert obj.rowCount() == 0
