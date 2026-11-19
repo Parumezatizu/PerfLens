@@ -7,7 +7,6 @@ from __future__ import annotations
 
 import os
 import sys
-from math import degrees, pi
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -74,29 +73,31 @@ def _theme_colors(name: str) -> dict[str, str]:
 
 def _window_icon() -> QIcon:
     from PySide6.QtCore import QRectF, Qt
-    from PySide6.QtGui import QColor, QIcon, QImage, QPainter, QPainterPath, QPen, QPixmap
+    from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
 
-    # Match the geometry of qml/PerfLensLogo.qml, using heavier strokes
-    # for native icons (the waveform is still 1.5 px wide at 16 px).
+    # Match the 32-unit artwork in qml/PerfLensLogo.qml. The shell uses
+    # the vivid palette regardless of the in-app theme.
     colors = _theme_colors("vivid")
     ink = QColor(colors["accent"])
-    rim_ink = QColor(ink)
-    rim_ink.setAlphaF(0.55)
-    pen = QPen(ink, 3)
-    pen.setCapStyle(Qt.PenCapStyle.RoundCap)
-    pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-    rim_pen = QPen(pen)
-    rim_pen.setColor(rim_ink)
-    rim_pen.setWidthF(1.8)
-    tile_pen = QPen(QColor(colors["accentTileBorder"]), 1)
+    tile_fill = QColor(colors["accentTile"]).darker(160)
+    tile_pen = QPen(QColor(colors["accentTileBorder"]).darker(130), 1)
+
+    gauge = QLinearGradient(5.5, 0, 26.5, 0)
+    for stop, color in ((0, "#4ce5a2"), (0.5, "#ffd268"), (1, "#ff6578")):
+        gauge.setColorAt(stop, QColor(color))
+    gauge_pen = QPen(QBrush(gauge), 3.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    bar_fill = QColor(ink)
+    bar_fill.setAlphaF(0.40)
+    bars = (QRectF(9.5, 19, 3, 6.5), QRectF(14.5, 17.5, 3, 8), QRectF(19.5, 15, 3, 10.5))
+    trace_pen = QPen(QBrush(ink), 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
     trace = QPainterPath()
-    trace.moveTo(5.5, 18)
-    for x, y in ((10, 18), (12.5, 15.5), (15.5, 18), (19.5, 11), (22, 18), (26.5, 18)):
+    trace.moveTo(9.5, 18.5)
+    for x, y in ((11.75, 18.5), (13.5, 15.5), (15.5, 18.5), (18.25, 11.5), (20.75, 18.5), (22.5, 18.5)):
         trace.lineTo(x, y)
 
     icon = QIcon()
     # Render the 256 px master and common shell sizes directly to avoid
-    # resampling the thin rim for title bars and the taskbar.
+    # resampling the logo for title bars and the taskbar.
     for size in (256, 64, 48, 32, 24, 20, 16):
         image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
@@ -104,15 +105,16 @@ def _window_icon() -> QIcon:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.scale(size / 32, size / 32)
             painter.setPen(tile_pen)
-            painter.setBrush(QColor(colors["accentTile"]))
+            painter.setBrush(tile_fill)
             painter.drawRoundedRect(QRectF(0.5, 0.5, 31, 31), 8, 8)
 
-            painter.setPen(rim_pen)
-            lens = QRectF(6.5, 6.5, 19, 19)
-            painter.drawArc(lens, round(16 * degrees(0.33)), round(16 * degrees(pi - 0.66)))
-            painter.drawArc(lens, -round(16 * degrees(0.48)), -round(16 * degrees(pi - 0.96)))
+            painter.setPen(gauge_pen)
+            # QPainter's angles increase counterclockwise, unlike Canvas.
+            painter.drawArc(QRectF(5.5, 6, 21, 21), 215 * 16, -250 * 16)
+            for bar in bars:
+                painter.fillRect(bar, bar_fill)
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(pen)
+            painter.setPen(trace_pen)
             painter.drawPath(trace)
         icon.addPixmap(QPixmap.fromImage(image))
     return icon
