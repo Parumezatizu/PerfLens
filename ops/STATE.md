@@ -9,7 +9,15 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-18 QML stylish restyle, screenshots verified)
+## Latest checkpoint (2026-11-19 QML audit quick fixes, Windows check next)
+
+Branch `feature/qml-ui` (pushed `a253fa6`). Applied 7 small Astra findings:
+stale-result guard, sample mode, honest guide wording, footer status, full
+error text, Ctrl+O/F1, keyboard chart nav. Game list + capture start remain
+open (Windows-only, next). Full suite 756 passed / 3 skipped (this env).
+Bundle sent; awaiting Windows verification.
+
+## Previous checkpoint (2026-11-18 QML stylish restyle, screenshots verified)
 
 Branch `feature/qml-ui` (pushed). Shared QML components (UiButton, UiSurface,
 PageHeading, EmptyState, FrameChartPanel), active-tab underline, metric
