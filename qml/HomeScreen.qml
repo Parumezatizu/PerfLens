@@ -14,13 +14,6 @@ Item {
             section: "HOME"
             title: "CSVから計測結果を見る"
         }
-        Label {
-            text: "右上の「CSVを開く」（Ctrl+O）から計測済みのCSVを選んでください。"
-            color: palette.placeholderText
-            font.pixelSize: 16
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-        }
         UiButton {
             text: "サンプルで試す"
             primary: true
@@ -30,8 +23,8 @@ Item {
         // Game list is attached in a later step (provider bridge).
         EmptyState {
             Layout.fillWidth: true
-            title: "ゲーム一覧"
-            detail: "このプレビューではゲームの選択と計測開始は未接続です。"
+            Layout.topMargin: 12
+            title: "ゲーム一覧（未接続）"
         }
         UiButton {
             text: "計測を開始"

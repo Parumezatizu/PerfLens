@@ -12,18 +12,11 @@ Item {
             section: "GUIDE"
             title: "使い方"
         }
-        Label {
-            text: "計測済みのCSVを開いて解析できます。このプレビューではゲームの選択と計測開始は未接続です。"
-            color: palette.placeholderText
-            font.pixelSize: 14
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-        }
         Repeater {
             model: [
-                { title: "CSVを開く", detail: "右上の「CSVを開く」（Ctrl+O）から、計測済みのCSVを選びます。" },
-                { title: "結果を確認する", detail: "解析が終わると、平均FPSやフレーム時間のグラフが表示されます。" },
-                { title: "CSVが手元にないとき", detail: "ホームまたは結果の空画面で「サンプルで試す」を押します。" }
+                { title: "CSVを開く", detail: "「CSVを開く」（Ctrl+O）で計測済みのCSVを選びます。" },
+                { title: "結果を見る", detail: "グラフはドラッグで移動、ホイールで拡大・縮小。キーボードはTabでグラフを選び、←／→・＋／－で操作します。" },
+                { title: "サンプルで試す", detail: "CSVがないときは、ホームまたは結果で「サンプルで試す」を選びます。" }
             ]
             delegate: UiSurface {
                 id: step
@@ -41,8 +34,8 @@ Item {
                         padding: 8
                         background: Rectangle {
                             radius: 8
-                            color: "#1c393f"
-                            border.color: "#355961"
+                            color: uiColors.accentTile
+                            border.color: uiColors.accentTileBorder
                         }
                     }
                     ColumnLayout {

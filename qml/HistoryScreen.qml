@@ -13,8 +13,7 @@ Item {
         }
         EmptyState {
             Layout.fillWidth: true
-            title: "履歴一覧"
-            detail: "このプレビューでは保存済みの計測は表示されません。"
+            title: "履歴は未接続"
         }
         Item { Layout.fillHeight: true }
     }

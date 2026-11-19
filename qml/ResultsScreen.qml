@@ -31,18 +31,10 @@ Flickable {
             title: "計測結果"
         }
         Label {
-            visible: !results.ready && results.target_name !== ""
-            text: "対象: " + results.target_name
-            textFormat: Text.PlainText
-            wrapMode: Text.Wrap
-            Layout.fillWidth: true
-            Layout.minimumHeight: implicitHeight
-        }
-        Label {
             visible: results.note !== ""
             text: results.note
             textFormat: Text.PlainText
-            color: "#ff929a"
+            color: uiColors.error
             font.pixelSize: 14
             wrapMode: Text.Wrap
             Layout.fillWidth: true
@@ -52,8 +44,6 @@ Flickable {
             visible: !results.ready
             Layout.fillWidth: true
             title: results.busy ? "CSVを解析中…" : "計測データを開く"
-            detail: results.busy ? "解析が終わると結果が表示されます。"
-                                 : "「CSVを開く」で計測ファイルを選んでください。"
             actionText: results.busy ? "" : "サンプルで試す"
             onActionRequested: results.open_sample()
         }
@@ -107,11 +97,13 @@ Flickable {
                 ]
                 delegate: UiSurface {
                     id: metric
+                    required property int index
                     required property var modelData
                     Layout.fillWidth: true
                     Layout.preferredWidth: 1
                     topPadding: 10
                     bottomPadding: 10
+                    transform: EntranceMotion { target: metric; stagger: metric.index * 30 }
                     contentItem: ColumnLayout {
                         spacing: 2
                         Label {

@@ -5,7 +5,6 @@ import QtQuick.Layouts
 UiSurface {
     id: state
     property alias title: titleLabel.text
-    property alias detail: detailLabel.text
     property string actionText: ""
     signal actionRequested()
     padding: 24
@@ -24,13 +23,6 @@ UiSurface {
             Layout.fillWidth: true
             font.pixelSize: 18
             font.weight: Font.DemiBold
-            wrapMode: Text.WordWrap
-        }
-        Label {
-            id: detailLabel
-            Layout.fillWidth: true
-            color: palette.placeholderText
-            font.pixelSize: 14
             wrapMode: Text.WordWrap
         }
         UiButton {

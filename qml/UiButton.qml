@@ -23,6 +23,7 @@ Button {
         textFormat: Text.PlainText
         font: control.font
         color: !control.enabled ? control.palette.placeholderText
+                                : control.primary ? uiColors.primaryText
                                 : control.current ? control.palette.accent : control.palette.buttonText
         horizontalAlignment: Text.AlignHCenter
         verticalAlignment: Text.AlignVCenter
@@ -32,20 +33,21 @@ Button {
         implicitHeight: 38
         radius: 8
         color: {
-            if (!control.enabled) return "#172338"
-            if (control.primary) return control.down ? "#204943" : control.hovered ? "#306260" : "#254e4c"
-            if (control.down) return "#1a3046"
-            if (control.hovered) return "#253c58"
-            if (control.current) return "#1b3244"
+            if (!control.enabled) return uiColors.buttonDisabled
+            if (control.primary) return control.down ? uiColors.primaryDown
+                                        : control.hovered ? uiColors.primaryHover : uiColors.primary
+            if (control.down) return uiColors.buttonDown
+            if (control.hovered) return uiColors.buttonHover
+            if (control.current) return uiColors.selected
             return control.navigation ? "transparent" : control.palette.button
         }
         border.width: control.visualFocus ? 2 : 1
         border.color: {
-            if (control.visualFocus) return control.palette.accent
-            if (!control.enabled) return "#2b3b54"
-            if (control.primary) return "#548c85"
-            if (control.navigation) return control.current ? "#305264" : "transparent"
-            return "#405672"
+            if (control.visualFocus) return control.primary ? uiColors.primaryText : control.palette.accent
+            if (!control.enabled) return uiColors.buttonDisabledBorder
+            if (control.primary) return uiColors.primaryBorder
+            if (control.navigation) return control.current ? uiColors.selectedBorder : "transparent"
+            return uiColors.buttonBorder
         }
         Behavior on color {
             enabled: control.animate && control.enabled && !control.down

@@ -3,10 +3,12 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 RowLayout {
+    id: heading
     property alias title: titleLabel.text
     property alias section: sectionLabel.text
     Layout.fillHeight: false
     spacing: 12
+    transform: EntranceMotion { target: heading }
 
     Rectangle {
         Layout.preferredWidth: 3

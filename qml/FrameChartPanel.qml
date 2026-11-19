@@ -5,8 +5,7 @@ import PerfLens 1.0
 
 UiSurface {
     id: panel
-    readonly property color spikeColor: "#ff747e"
-    bottomColor: "#111d30"
+    bottomColor: uiColors.chartSurfaceBottom
     topPadding: 8
     bottomPadding: 8
     Layout.minimumHeight: chartContent.Layout.minimumHeight + topPadding + bottomPadding
@@ -41,7 +40,7 @@ UiSurface {
             }
             Item { Layout.fillWidth: true }
             LegendKey { text: "フレーム"; swatch: panel.palette.accent }
-            LegendKey { text: "スタッター候補"; swatch: panel.spikeColor; dot: true }
+            LegendKey { text: "スタッター候補"; swatch: uiColors.spike; dot: true }
             UiButton {
                 text: "全体表示"
                 onClicked: results.reset_window()
@@ -63,8 +62,11 @@ UiSurface {
                         id: tick
                         required property int index
                         anchors.right: parent.right
-                        visible: chart.height >= 92 || index % 2 === 0
-                        y: chart.plotInset + (parent.height - 2 * chart.plotInset) * index / 4 - height / 2
+                        visible: (chart?.height ?? 0) >= 92 || index % 2 === 0
+                        y: {
+                            const inset = chart?.plotInset ?? 0
+                            return inset + (parent.height - 2 * inset) * index / 4 - height / 2
+                        }
                         text: index === 0 ? results.max_label
                                          : index === 4 ? "0" : (results.ymax * (4 - index) / 4).toFixed(1)
                         color: palette.placeholderText
@@ -87,7 +89,7 @@ UiSurface {
                 activeFocusOnTab: true
                 Accessible.role: Accessible.Graphic
                 Accessible.name: "フレーム時間グラフ"
-                Accessible.description: chartInstructions.text
+                Accessible.description: "ドラッグ／← → で移動、ホイール／＋ － で拡大・縮小（Tabでグラフにフォーカス）"
 
                 Keys.onPressed: event => {
                     if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
@@ -107,7 +109,10 @@ UiSurface {
                     chart.set_series(results.xs, results.ys, results.spikes_x, results.spikes_y,
                                      results.window_start, results.window_end, results.ymax)
                 }
-                Component.onCompleted: syncSeries()
+                Component.onCompleted: {
+                    chart.set_colors(uiColors)
+                    syncSeries()
+                }
                 Connections {
                     target: results
                     function onChartChanged() { chart.syncSeries() }
@@ -121,7 +126,7 @@ UiSurface {
                 }
                 Rectangle {
                     anchors.fill: parent
-                    visible: chart.activeFocus
+                    visible: chart?.activeFocus ?? false
                     color: "transparent"
                     border.width: 2
                     border.color: panel.palette.accent
@@ -188,15 +193,6 @@ UiSurface {
                 Item { Layout.fillWidth: true }
                 Label { text: results.end_label; color: palette.placeholderText; font.pixelSize: 12 }
             }
-        }
-        Label {
-            id: chartInstructions
-            Layout.topMargin: 2
-            Layout.fillWidth: true
-            text: "ドラッグ／← → で移動、ホイール／＋ － で拡大・縮小（Tabでグラフにフォーカス）"
-            color: palette.placeholderText
-            font.pixelSize: 12
-            wrapMode: Text.Wrap
         }
     }
 }

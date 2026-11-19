@@ -51,7 +51,7 @@ ApplicationWindow {
     palette.accent: appColors.accent
     palette.brightText: appColors.windowText
     palette.link: appColors.accent
-    palette.linkVisited: "#b3b8ef"
+    palette.linkVisited: uiColors.visited
     palette.toolTipBase: appColors.button
     palette.toolTipText: appColors.buttonText
     palette.light: appColors.light
@@ -92,12 +92,12 @@ ApplicationWindow {
         leftPadding: 24
         rightPadding: 24
         background: Rectangle {
-            color: "#131f33"
+            color: uiColors.chrome
             Rectangle {
                 anchors.bottom: parent.bottom
                 width: parent.width
                 height: 1
-                color: "#30425e"
+                color: uiColors.border
             }
         }
         contentItem: RowLayout {
@@ -109,8 +109,8 @@ ApplicationWindow {
                     Layout.preferredWidth: 28
                     Layout.preferredHeight: 28
                     radius: 8
-                    color: "#1c393f"
-                    border.color: "#355961"
+                    color: uiColors.accentTile
+                    border.color: uiColors.accentTileBorder
                     Row {
                         anchors.centerIn: parent
                         spacing: 2
@@ -138,7 +138,7 @@ ApplicationWindow {
                 Layout.preferredWidth: 1
                 Layout.preferredHeight: 24
                 Layout.rightMargin: 9
-                color: "#344660"
+                color: uiColors.divider
             }
             NavButton { text: "ホーム"; page: "home" }
             NavButton { text: "結果"; page: "results" }
@@ -160,8 +160,8 @@ ApplicationWindow {
         leftPadding: 24
         rightPadding: 24
         background: Rectangle {
-            color: "#131f33"
-            Rectangle { width: parent.width; height: 1; color: "#30425e" }
+            color: uiColors.chrome
+            Rectangle { width: parent.width; height: 1; color: uiColors.border }
         }
         contentItem: RowLayout {
             spacing: 8
@@ -173,7 +173,7 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: results.status || bridge.status
+                text: results.status || "待機中"
                 color: palette.placeholderText
                 font.pixelSize: 12
                 textFormat: Text.PlainText

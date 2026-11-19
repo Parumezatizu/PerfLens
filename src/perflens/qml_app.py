@@ -5,6 +5,7 @@ Runs independently of the Tk/DPG entry points.
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
@@ -15,6 +16,57 @@ if TYPE_CHECKING:
     from .qml_bridge import ResultsBridge
 
 QML_DIR = Path(__file__).resolve().parents[2] / "qml"
+
+# Tokens shared by the application palette, custom controls, and chart.
+#                             dark (default), light, vivid
+_THEME_COLORS = {
+    "window":               ("#0d1526", "#f2f5f9", "#0d1526"),
+    "text":                 ("#e5edf9", "#17263a", "#f4f8ff"),
+    "base":                 ("#101b2f", "#ffffff", "#111e34"),
+    "alternateBase":        ("#16233b", "#e9eff6", "#1c2e49"),
+    "muted":                ("#93a9c7", "#4b5e75", "#b9cce7"),
+    "accent":               ("#65d6c4", "#00645d", "#64f5d1"),
+    "selection":            ("#2c615b", "#00645d", "#275b70"),
+    "selectionText":        ("#e5edf9", "#ffffff", "#f4f8ff"),
+    "visited":              ("#b3b8ef", "#574381", "#d6bdff"),
+    "chrome":               ("#131f33", "#ffffff", "#15223a"),
+    "border":               ("#30425e", "#ced9e6", "#415c83"),
+    "divider":              ("#344660", "#ced9e6", "#415c83"),
+    "surfaceTop":           ("#192941", "#ffffff", "#203351"),
+    "surfaceBottom":        ("#142137", "#f8fafc", "#172641"),
+    "chartSurfaceBottom":   ("#111d30", "#f7faff", "#14213a"),
+    "accentTile":           ("#1c393f", "#dcf2ec", "#173f47"),
+    "accentTileBorder":     ("#355961", "#9ccbc2", "#3a8083"),
+    "button":               ("#243753", "#e7edf5", "#294465"),
+    "buttonBorder":         ("#405672", "#879ab1", "#6583ad"),
+    "buttonHover":          ("#253c58", "#e1eaf5", "#35567b"),
+    "buttonDown":           ("#1a3046", "#d2e0ee", "#243d60"),
+    "buttonDisabled":       ("#172338", "#e9eef4", "#1a2a42"),
+    "buttonDisabledBorder": ("#2b3b54", "#ced9e6", "#394e6b"),
+    "paletteDisabledButton": ("#1a2941", "#e9eef4", "#1a2a42"),
+    "primary":              ("#254e4c", "#00645d", "#64f5d1"),
+    "primaryHover":         ("#306260", "#00534e", "#88ffdf"),
+    "primaryDown":          ("#204943", "#004640", "#42dbb8"),
+    "primaryText":          ("#e5edf9", "#ffffff", "#093047"),
+    "primaryBorder":        ("#548c85", "#00564f", "#64f5d1"),
+    "selected":             ("#1b3244", "#dcf2ec", "#20405a"),
+    "selectedBorder":       ("#305264", "#85bdb2", "#447a9a"),
+    "midlight":             ("#314766", "#d8e2ed", "#384f72"),
+    "mid":                  ("#405570", "#a2b2c6", "#566f97"),
+    "dark":                 ("#465d78", "#7489a2", "#708ab2"),
+    "shadow":               ("#080e1b", "#405571", "#080e1b"),
+    "plot":                 ("#0d182a", "#f4f8fc", "#0c172b"),
+    "grid":                 ("#20314a", "#cbd9e8", "#2b4567"),
+    "axis":                 ("#405570", "#7e93ad", "#6886ae"),
+    "spike":                ("#ff747e", "#b52147", "#ff829f"),
+    "spikeHalo":            ("#281a2a", "#f7dce5", "#41243f"),
+    "error":                ("#ff929a", "#9e1838", "#ffa0b5"),
+}
+
+
+def _theme_colors(name: str) -> dict[str, str]:
+    column = {"light": 1, "vivid": 2}.get(name.strip().lower(), 0)
+    return {key: colors[column] for key, colors in _THEME_COLORS.items()}
 
 
 def _qml_url(name: str) -> str:
@@ -84,15 +136,24 @@ def _register_chart() -> None:
             self._markers: tuple[QPointF, ...] = ()
             self._has_data = False
             self._first = QPointF()
-            self._line_pen = QPen(QColor("#65d6c4"), 1.5)
-            self._grid_pen = QPen(QColor("#20314a"), 1)
-            self._axis_pen = QPen(QColor("#405570"), 1)
-            self._spike_halo_pen = QPen(QColor("#281a2a"), 8)
-            self._spike_pen = QPen(QColor("#ff747e"), 4.5)
+            self._set_colors(_theme_colors(""))
+
+        def _set_colors(self, colors) -> None:
+            self._plot_color = QColor(colors["plot"])
+            self._line_pen = QPen(QColor(colors["accent"]), 1.5)
+            self._grid_pen = QPen(QColor(colors["grid"]), 1)
+            self._axis_pen = QPen(QColor(colors["axis"]), 1)
+            self._spike_halo_pen = QPen(QColor(colors["spikeHalo"]), 8)
+            self._spike_pen = QPen(QColor(colors["spike"]), 4.5)
             self._line_pen.setCosmetic(True)
             for pen in (self._spike_halo_pen, self._spike_pen):
                 pen.setCosmetic(True)
                 pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+
+        @Slot("QVariantMap")
+        def set_colors(self, colors) -> None:
+            self._set_colors(colors)
+            self.update()
 
         @Slot("QVariantList", "QVariantList", "QVariantList", "QVariantList", float, float, float)
         def set_series(self, xs, ys, spikes_x, spikes_y, start, end, ymax) -> None:
@@ -118,7 +179,7 @@ def _register_chart() -> None:
             width, height = self.width(), self.height()
             inset = self._plot_inset
             plot_height = height - 2 * inset
-            painter.fillRect(self.contentsBoundingRect(), QColor("#0d182a"))
+            painter.fillRect(self.contentsBoundingRect(), self._plot_color)
             if width <= 1 or plot_height <= 0:
                 return
             painter.setPen(self._grid_pen)
@@ -160,7 +221,6 @@ def _preload_qt_dlls() -> None:
     """
 
     import ctypes
-    import os
 
     from PySide6 import __file__ as _pyside_init
 
@@ -173,7 +233,7 @@ def _preload_qt_dlls() -> None:
                 continue
 
 
-def _configure_qml_theme() -> None:
+def _configure_qml_theme(colors: dict[str, str]) -> None:
     from PySide6.QtGui import QColor, QGuiApplication, QPalette
     from PySide6.QtQuickControls2 import QQuickStyle
 
@@ -182,30 +242,30 @@ def _configure_qml_theme() -> None:
     QQuickStyle.setStyle("Basic")
     palette = QPalette()
     role = QPalette.ColorRole
-    colors = {
-        role.Window: "#0d1526",
-        role.WindowText: "#e5edf9",
-        role.Base: "#101b2f",
-        role.AlternateBase: "#16233b",
-        role.Text: "#e5edf9",
-        role.Button: "#243753",
-        role.ButtonText: "#e5edf9",
-        role.PlaceholderText: "#93a9c7",
-        role.Highlight: "#2c615b",
-        role.HighlightedText: "#e5edf9",
-        role.Accent: "#65d6c4",
-        role.Light: "#405570",
-        role.Midlight: "#314766",
-        role.Mid: "#405570",
-        role.Dark: "#465d78",
-        role.Shadow: "#080e1b",
+    roles = {
+        role.Window: "window",
+        role.WindowText: "text",
+        role.Base: "base",
+        role.AlternateBase: "alternateBase",
+        role.Text: "text",
+        role.Button: "button",
+        role.ButtonText: "text",
+        role.PlaceholderText: "muted",
+        role.Highlight: "selection",
+        role.HighlightedText: "selectionText",
+        role.Accent: "accent",
+        role.Light: "mid",
+        role.Midlight: "midlight",
+        role.Mid: "mid",
+        role.Dark: "dark",
+        role.Shadow: "shadow",
     }
-    for color_role, color in colors.items():
-        palette.setColor(color_role, QColor(color))
+    for color_role, token in roles.items():
+        palette.setColor(color_role, QColor(colors[token]))
     disabled = QPalette.ColorGroup.Disabled
     for text_role in (role.WindowText, role.Text, role.ButtonText):
-        palette.setColor(disabled, text_role, QColor("#93a9c7"))
-    palette.setColor(disabled, role.Button, QColor("#1a2941"))
+        palette.setColor(disabled, text_role, QColor(colors["muted"]))
+    palette.setColor(disabled, role.Button, QColor(colors["paletteDisabledButton"]))
     QGuiApplication.setPalette(palette)
 
     font = QGuiApplication.font()
@@ -216,17 +276,17 @@ def _configure_qml_theme() -> None:
 
 
 def _create_engine(bridge: PerfLensBridge, results: ResultsBridge) -> QQmlApplicationEngine:
-    import os
-
     from PySide6.QtQml import QQmlApplicationEngine
 
     _preload_qt_dlls()
-    _configure_qml_theme()
+    colors = _theme_colors(os.environ.get("PERFLENS_QML_THEME", ""))
+    _configure_qml_theme(colors)
 
     _register_chart()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge.qobject)
     engine.rootContext().setContextProperty("results", results.qobject)
+    engine.rootContext().setContextProperty("uiColors", colors)
     # Visual-only opt-out: no change to page switching or chart input timing.
     engine.setInitialProperties({
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
