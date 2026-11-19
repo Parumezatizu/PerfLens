@@ -9,7 +9,13 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 logo + simple rows, awaiting Windows)
+## Latest checkpoint (2026-11-19 taskbar icon done, Windows offline)
+
+Branch `feature/qml-ui` (pushed). Runtime-drawn window icon (vivid waveform,
+no binary asset). Full suite 756 passed / 3 skipped (this env). Windows is
+powered off; bundle transfer + taskbar check pending its return.
+
+## Previous checkpoint (2026-11-19 logo + simple rows, awaiting Windows)
 
 Branch `feature/qml-ui` (pushed). Waveform logo mark (code-drawn, all
 themes), game rows show names only (badges/IDs removed, order kept).
