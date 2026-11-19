@@ -9,7 +9,13 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 taskbar icon done, Windows offline)
+## Latest checkpoint (2026-11-19 fused gauge logo, awaiting Windows)
+
+Branch `feature/qml-ui` (pushed `0d36fc6`). Logo fuses gauge arc + bars +
+waveform (code-drawn, all themes); taskbar icon matches. Cumulative bundle
+sent (includes AppUserModelID fix); old bundle removed from Desktop.
+
+## Previous checkpoint (2026-11-19 taskbar icon done, Windows offline)
 
 Branch `feature/qml-ui` (pushed). Runtime-drawn window icon (vivid waveform,
 no binary asset). Full suite 756 passed / 3 skipped (this env). Windows is
