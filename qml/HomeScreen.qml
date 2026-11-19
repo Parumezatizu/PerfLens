@@ -3,31 +3,38 @@ import QtQuick.Controls
 import QtQuick.Layouts
 
 Item {
+    signal sampleRequested()
+
     ColumnLayout {
         anchors.fill: parent
         anchors.margins: 24
         spacing: 16
         PageHeading {
             Layout.fillWidth: true
-            section: "CAPTURE"
-            title: "ゲームを選んでください"
+            section: "HOME"
+            title: "CSVから計測結果を見る"
         }
         Label {
-            text: "計測したいゲームを起動したまま、一覧から選んで「計測を開始」を押します。"
+            text: "右上の「CSVを開く」（Ctrl+O）から計測済みのCSVを選んでください。"
             color: palette.placeholderText
             font.pixelSize: 16
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             Layout.fillWidth: true
+        }
+        UiButton {
+            text: "サンプルで試す"
+            primary: true
+            enabled: !results.busy
+            onClicked: sampleRequested()
         }
         // Game list is attached in a later step (provider bridge).
         EmptyState {
             Layout.fillWidth: true
             title: "ゲーム一覧"
-            detail: "このプレビューではゲームを選択できません。計測済みのデータは「CSVを開く」から確認できます。"
+            detail: "このプレビューではゲームの選択と計測開始は未接続です。"
         }
         UiButton {
             text: "計測を開始"
-            primary: true
             enabled: false
             Layout.preferredWidth: 144
         }

@@ -13,17 +13,17 @@ Item {
             title: "使い方"
         }
         Label {
-            text: "このプレビューで結果を見るには、「CSVを開く」から計測ファイルを選んでください。"
+            text: "計測済みのCSVを開いて解析できます。このプレビューではゲームの選択と計測開始は未接続です。"
             color: palette.placeholderText
             font.pixelSize: 14
-            wrapMode: Text.WordWrap
+            wrapMode: Text.Wrap
             Layout.fillWidth: true
         }
         Repeater {
             model: [
-                { title: "ゲームを選ぶ", detail: "ゲームを起動したまま、一覧から選びます。" },
-                { title: "計測する", detail: "「計測を開始」を押してプレイします。" },
-                { title: "結果を確認する", detail: "停止すると結果が出ます。止まった場面はあとで確認できます。" }
+                { title: "CSVを開く", detail: "右上の「CSVを開く」（Ctrl+O）から、計測済みのCSVを選びます。" },
+                { title: "結果を確認する", detail: "解析が終わると、平均FPSやフレーム時間のグラフが表示されます。" },
+                { title: "CSVが手元にないとき", detail: "ホームまたは結果の空画面で「サンプルで試す」を押します。" }
             ]
             delegate: UiSurface {
                 id: step
@@ -58,7 +58,7 @@ Item {
                             text: step.modelData.detail
                             color: palette.placeholderText
                             font.pixelSize: 14
-                            wrapMode: Text.WordWrap
+                            wrapMode: Text.Wrap
                         }
                     }
                 }

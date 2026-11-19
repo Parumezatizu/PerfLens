@@ -34,7 +34,7 @@ class PerfLensBridge:
             def __init__(self) -> None:
                 super().__init__()
                 self._screen = "home"
-                self._status = "準備中"
+                self._status = "CSVを開けます"
 
             def _get_screen(self) -> str:
                 return self._screen

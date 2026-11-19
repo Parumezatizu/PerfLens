@@ -12,6 +12,11 @@ Flickable {
     boundsBehavior: Flickable.StopAtBounds
     ScrollBar.vertical: ScrollBar {}
 
+    Connections {
+        target: results
+        function onBusyChanged() { page.contentY = 0 }
+    }
+
     ColumnLayout {
         id: body
         x: 24
@@ -26,15 +31,22 @@ Flickable {
             title: "計測結果"
         }
         Label {
+            visible: !results.ready && results.target_name !== ""
+            text: "対象: " + results.target_name
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+            Layout.minimumHeight: implicitHeight
+        }
+        Label {
             visible: results.note !== ""
             text: results.note
             textFormat: Text.PlainText
             color: "#ff929a"
             font.pixelSize: 14
             wrapMode: Text.Wrap
-            maximumLineCount: 3
-            elide: Text.ElideRight
             Layout.fillWidth: true
+            Layout.minimumHeight: implicitHeight
         }
         EmptyState {
             visible: !results.ready
@@ -42,6 +54,8 @@ Flickable {
             title: results.busy ? "CSVを解析中…" : "計測データを開く"
             detail: results.busy ? "解析が終わると結果が表示されます。"
                                  : "「CSVを開く」で計測ファイルを選んでください。"
+            actionText: results.busy ? "" : "サンプルで試す"
+            onActionRequested: results.open_sample()
         }
         UiSurface {
             visible: results.ready

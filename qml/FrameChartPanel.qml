@@ -84,6 +84,24 @@ UiSurface {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 Layout.minimumHeight: 72
+                activeFocusOnTab: true
+                Accessible.role: Accessible.Graphic
+                Accessible.name: "フレーム時間グラフ"
+                Accessible.description: chartInstructions.text
+
+                Keys.onPressed: event => {
+                    if (event.modifiers & (Qt.ControlModifier | Qt.AltModifier | Qt.MetaModifier))
+                        return
+                    switch (event.key) {
+                    case Qt.Key_Left: results.pan_by(-0.1); break
+                    case Qt.Key_Right: results.pan_by(0.1); break
+                    case Qt.Key_Plus:
+                    case Qt.Key_Equal: results.zoom_at(0.5, 0.8); break
+                    case Qt.Key_Minus: results.zoom_at(0.5, 1.25); break
+                    default: return
+                    }
+                    event.accepted = true
+                }
 
                 function syncSeries() {
                     chart.set_series(results.xs, results.ys, results.spikes_x, results.spikes_y,
@@ -100,6 +118,13 @@ UiSurface {
                     text: "表示範囲にフレームがありません"
                     color: palette.placeholderText
                     font.pixelSize: 14
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    visible: chart.activeFocus
+                    color: "transparent"
+                    border.width: 2
+                    border.color: panel.palette.accent
                 }
                 MouseArea {
                     id: panArea
@@ -121,7 +146,10 @@ UiSurface {
                         interval: 16
                         onTriggered: panArea.flushPan()
                     }
-                    onPressed: mouse => lastX = mouse.x
+                    onPressed: mouse => {
+                        chart.forceActiveFocus(Qt.MouseFocusReason)
+                        lastX = mouse.x
+                    }
                     onPositionChanged: mouse => {
                         if (pressed && width > 1) {
                             pendingPan += (lastX - mouse.x) / (width - 1)
@@ -162,10 +190,13 @@ UiSurface {
             }
         }
         Label {
+            id: chartInstructions
             Layout.topMargin: 2
-            text: "ドラッグで移動、ホイールで拡大・縮小"
+            Layout.fillWidth: true
+            text: "ドラッグ／← → で移動、ホイール／＋ － で拡大・縮小（Tabでグラフにフォーカス）"
             color: palette.placeholderText
             font.pixelSize: 12
+            wrapMode: Text.Wrap
         }
     }
 }

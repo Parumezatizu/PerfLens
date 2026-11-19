@@ -13,6 +13,26 @@ ApplicationWindow {
     visible: true
     color: palette.window
     property bool animationsEnabled: true
+    readonly property bool canOpenCsv: !csvDialog.visible && !results.busy
+
+    function openCsvDialog() {
+        if (canOpenCsv)
+            csvDialog.open()
+    }
+
+    Shortcut {
+        sequence: "Ctrl+O"
+        enabled: root.canOpenCsv
+        autoRepeat: false
+        onActivated: root.openCsvDialog()
+    }
+
+    Shortcut {
+        sequence: "F1"
+        enabled: !csvDialog.visible && bridge.screen !== "help"
+        autoRepeat: false
+        onActivated: bridge.show("help")
+    }
 
     // The style's default palette can come from the platform rather than the
     // application. Explicitly inherit the app palette for controls and popups.
@@ -53,8 +73,8 @@ ApplicationWindow {
         popupType: Popup.Item
         nameFilters: ["CSV ファイル (*.csv)"]
         onAccepted: {
-            bridge.show("results")
             results.open_csv(selectedFile)
+            bridge.show("results")
         }
     }
 
@@ -128,8 +148,8 @@ ApplicationWindow {
             UiButton {
                 text: "CSVを開く"
                 primary: true
-                enabled: !results.busy
-                onClicked: csvDialog.open()
+                enabled: root.canOpenCsv
+                onClicked: root.openCsvDialog()
             }
         }
     }
@@ -153,7 +173,7 @@ ApplicationWindow {
             }
             Label {
                 Layout.fillWidth: true
-                text: results.busy ? "CSVを解析中…" : bridge.status
+                text: results.status || bridge.status
                 color: palette.placeholderText
                 font.pixelSize: 12
                 textFormat: Text.PlainText
@@ -166,7 +186,13 @@ ApplicationWindow {
         id: pages
         anchors.fill: parent
         currentIndex: ["home", "results", "history", "help"].indexOf(bridge.screen)
-        HomeScreen { id: homePage }
+        HomeScreen {
+            id: homePage
+            onSampleRequested: {
+                results.open_sample()
+                bridge.show("results")
+            }
+        }
         ResultsScreen { id: resultsPage }
         HistoryScreen { id: historyPage }
         HelpScreen { id: helpPage }

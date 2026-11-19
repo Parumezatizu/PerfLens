@@ -6,6 +6,8 @@ UiSurface {
     id: state
     property alias title: titleLabel.text
     property alias detail: detailLabel.text
+    property string actionText: ""
+    signal actionRequested()
     padding: 24
 
     contentItem: ColumnLayout {
@@ -30,6 +32,11 @@ UiSurface {
             color: palette.placeholderText
             font.pixelSize: 14
             wrapMode: Text.WordWrap
+        }
+        UiButton {
+            visible: state.actionText !== ""
+            text: state.actionText
+            onClicked: state.actionRequested()
         }
     }
 }
