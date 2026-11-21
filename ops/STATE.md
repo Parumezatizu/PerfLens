@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-11-17
+Updated: 2026-11-21
 
 ## Current objective
 
@@ -9,7 +9,21 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-19 fused gauge logo, awaiting Windows)
+## Latest checkpoint (2026-11-21 whole-repo read-only review on master)
+
+Independent read-only review of master @ `a1bbcdd` (751 passed / 2 skipped on
+Linux; validator/compileall/CLI smoke OK). Key findings: (major) `feature/qml-ui`
+(`0d36fc6`) diverged before the 2026-11-21 hardening commits, so it lacks the
+cross-process manifest lock, catalog close, CSV import checks, and GUI self
+fix; (major) `a1bbcdd` is not recorded in STATE/BACKLOG/CHANGELOG; (major)
+ADR-045 (Dear PyGui accepted) contradicts actual packaging (Tk shipped, DPG
+uncollected, QML migration in progress) with no replacement ADR. Next 3:
+(1) sync `feature/qml-ui` up to `a1bbcdd` and record the fix in the 3 logs,
+(2) settle the GUI toolkit ADR (QML/PySide6 licensing + packaging rules),
+(3) run the Windows release gates (signing, clean install/uninstall, live
+re-verification) before any distribution. No code changed; review only.
+
+## Previous checkpoint (2026-11-19 fused gauge logo, awaiting Windows)
 
 Branch `feature/qml-ui` (pushed `0d36fc6`). Logo fuses gauge arc + bars +
 waveform (code-drawn, all themes); taskbar icon matches. Cumulative bundle
