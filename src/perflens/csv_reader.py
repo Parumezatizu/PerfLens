@@ -61,6 +61,12 @@ def _find_column(headers: Iterable[str], aliases: tuple[str, ...]) -> str | None
     return None
 
 
+def find_frame_time_column(headers: Iterable[str]) -> str | None:
+    """Return the header used for frame times, or ``None`` if unrecognized."""
+
+    return _find_column(headers, _ALIASES["frame_time"])
+
+
 def _is_explicit_percent(header: str) -> bool:
     normalized = _normalize_header(header)
     return "%" in header or "percent" in normalized or normalized.endswith("pct")

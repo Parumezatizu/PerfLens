@@ -8,6 +8,7 @@ import os
 import re
 import tempfile
 import threading
+import time
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
@@ -23,6 +24,10 @@ class ArtifactStoreError(RuntimeError):
 _MANIFEST_LOCKS: dict[tuple[str, str], threading.RLock] = {}
 _MANIFEST_LOCKS_GUARD = threading.Lock()
 
+_PROCESS_LOCK_TIMEOUT_SECONDS = 30.0
+_PROCESS_LOCK_STALE_SECONDS = 600.0
+_PROCESS_LOCK_RETRY_SECONDS = 0.01
+
 
 def _manifest_lock(root: Path, run_id: str) -> threading.RLock:
     """Serialize read-modify-write operations for one Run manifest."""
@@ -34,6 +39,139 @@ def _manifest_lock(root: Path, run_id: str) -> threading.RLock:
             lock = threading.RLock()
             _MANIFEST_LOCKS[key] = lock
         return lock
+
+
+def _lock_owner_is_alive(pid: int) -> bool:
+    """Best-effort liveness check for stale lock reclamation.
+
+    Windows has no safe ``os.kill(pid, 0)`` equivalent (Python maps most
+    signals to TerminateProcess), so callers there fall back to the file age.
+    """
+
+    if os.name != "posix":
+        return True
+    try:
+        os.kill(pid, 0)
+    except ProcessLookupError:
+        return False
+    except PermissionError:
+        return True
+    except OSError:
+        return True
+    return True
+
+
+class _ManifestFileLock:
+    """Cross-process lock file next to one Run manifest.
+
+    ``os.open(..., O_CREAT | O_EXCL)`` gives an atomic create across
+    processes without extra dependencies. A lock file is reclaimed when its
+    owner is gone (POSIX) or when it is older than the stale threshold, so a
+    crashed writer cannot block later imports forever.
+    """
+
+    def __init__(
+        self,
+        path: Path,
+        *,
+        timeout: float = _PROCESS_LOCK_TIMEOUT_SECONDS,
+        stale_after: float = _PROCESS_LOCK_STALE_SECONDS,
+    ) -> None:
+        self.path = path
+        self._timeout = timeout
+        self._stale_after = stale_after
+        self._fd: int | None = None
+        self._token: str | None = None
+
+    def __enter__(self) -> "_ManifestFileLock":
+        self._acquire()
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self._release()
+
+    def _acquire(self) -> None:
+        deadline = time.monotonic() + self._timeout
+        while True:
+            try:
+                fd = os.open(self.path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+            except FileExistsError:
+                if self._reclaim_stale():
+                    continue
+                if time.monotonic() >= deadline:
+                    raise ArtifactStoreError(
+                        f"manifestロックを取得できません（タイムアウト）: {self.path}"
+                    )
+                time.sleep(_PROCESS_LOCK_RETRY_SECONDS)
+                continue
+            except OSError as exc:
+                raise ArtifactStoreError("manifestロックを準備できません") from exc
+            token = f"{os.getpid()}:{time.time_ns()}"
+            try:
+                os.write(fd, token.encode("ascii"))
+                os.fsync(fd)
+            except OSError as exc:
+                try:
+                    os.close(fd)
+                finally:
+                    self._unlink_own()
+                raise ArtifactStoreError("manifestロックを書き込めません") from exc
+            self._fd = fd
+            self._token = token
+            return
+
+    def _read_pid(self) -> int | None:
+        try:
+            value = self.path.read_text(encoding="ascii", errors="replace")
+            return int(value.split(":", 1)[0])
+        except (OSError, ValueError):
+            return None
+
+    def _reclaim_stale(self) -> bool:
+        try:
+            stat = self.path.stat()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        age = time.time() - stat.st_mtime
+        if age <= self._stale_after:
+            pid = self._read_pid()
+            if pid is None or _lock_owner_is_alive(pid):
+                return False
+        try:
+            self.path.unlink()
+        except FileNotFoundError:
+            return True
+        except OSError:
+            return False
+        return True
+
+    def _unlink_own(self) -> None:
+        if self._token is None:
+            return
+        try:
+            content = self.path.read_text(encoding="ascii", errors="replace").strip()
+        except OSError:
+            return
+        if content != self._token:
+            return
+        try:
+            self.path.unlink()
+        except OSError:
+            pass
+
+    def _release(self) -> None:
+        fd, token = self._fd, self._token
+        self._fd = None
+        if fd is not None:
+            try:
+                os.close(fd)
+            except OSError:
+                pass
+        self._token = token
+        self._unlink_own()
+        self._token = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -151,6 +289,21 @@ class FilesystemArtifactStore:
     def _manifest_path(self, run_id: str) -> Path:
         return self._run_dir(run_id) / "run.manifest.json"
 
+    def _process_lock(self, run_id: str) -> _ManifestFileLock:
+        """Return the adjacent cross-process lock for one Run manifest."""
+
+        directory = self._run_dir(run_id)
+        try:
+            if directory.is_symlink():
+                raise ArtifactStoreError("Runの保存先がsymlinkです")
+            directory.mkdir(parents=True, exist_ok=True)
+        except OSError as exc:
+            raise ArtifactStoreError("manifestロックの保存先を準備できません") from exc
+        lock_path = directory / ".manifest.lock"
+        if lock_path.is_symlink():
+            raise ArtifactStoreError("manifestロックpathがsymlinkです")
+        return _ManifestFileLock(lock_path)
+
     @staticmethod
     def _canonical_uri(uri: object) -> str:
         if not isinstance(uri, str) or _CANONICAL_URI.fullmatch(uri) is None:
@@ -265,7 +418,7 @@ class FilesystemArtifactStore:
     ) -> RunManifest:
         if not isinstance(run, Run):
             raise ArtifactStoreError("Runの型が不正です")
-        with _manifest_lock(self.root, run.run_id):
+        with _manifest_lock(self.root, run.run_id), self._process_lock(run.run_id):
             return self._register_run_unlocked(
                 run, artifacts, environment=environment, machine=machine
             )
@@ -349,6 +502,51 @@ class FilesystemArtifactStore:
         self._write(manifest)
         return manifest
 
+    def unregister_run(self, run_id: str) -> bool:
+        """Remove a Run that was registered but never received an artifact.
+
+        This is the narrow rollback used when an import fails between
+        ``register_run`` and ``put``. A manifest with artifacts is never
+        deleted, so interruption cannot discard Raw data. Returns whether a
+        manifest was removed.
+        """
+
+        if not isinstance(run_id, str) or not run_id:
+            raise ArtifactStoreError("run_idが不正です")
+        with _manifest_lock(self.root, run_id), self._process_lock(run_id):
+            removed = self._unregister_run_unlocked(run_id)
+        if removed:
+            # Drop the now-empty directory after releasing (and unlinking) the
+            # adjacent lock file. A concurrent re-registration keeps it.
+            directory = self._run_dir(run_id)
+            try:
+                if directory.is_dir() and not directory.is_symlink():
+                    directory.rmdir()
+            except OSError:
+                pass
+        return removed
+
+    def _unregister_run_unlocked(self, run_id: str) -> bool:
+        directory = self._run_dir(run_id)
+        manifest_path = self._manifest_path(run_id)
+        if not manifest_path.exists() and not manifest_path.is_symlink():
+            return False
+        manifest = self._read(run_id)
+        if manifest.artifacts or manifest.run.artifact_ids:
+            raise ArtifactStoreError("artifactを持つRunはunregisterできません")
+        try:
+            manifest_path.unlink()
+        except OSError as exc:
+            raise ArtifactStoreError("Run manifestを削除できません") from exc
+        artifacts_directory = directory / "artifacts"
+        try:
+            if artifacts_directory.is_dir() and not artifacts_directory.is_symlink():
+                artifacts_directory.rmdir()
+        except OSError:
+            # Leave unexpected non-empty content for a later inspection.
+            pass
+        return True
+
     def read_manifest(self, run_id: str) -> RunManifest:
         return self._read(run_id)
 
@@ -421,7 +619,7 @@ class FilesystemArtifactStore:
     def put(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         if not isinstance(artifact, Artifact) or not hasattr(source, "read"):
             raise ArtifactStoreError("artifactまたはsourceの型が不正です")
-        with _manifest_lock(self.root, artifact.run_id):
+        with _manifest_lock(self.root, artifact.run_id), self._process_lock(artifact.run_id):
             return self._put_unlocked(artifact, source)
 
     def _put_unlocked(self, artifact: Artifact, source: BinaryIO) -> Artifact:
@@ -501,7 +699,7 @@ class FilesystemArtifactStore:
     def remove_derived_artifact(self, artifact: Artifact) -> None:
         if not isinstance(artifact, Artifact):
             raise ArtifactStoreError("artifactの型が不正です")
-        with _manifest_lock(self.root, artifact.run_id):
+        with _manifest_lock(self.root, artifact.run_id), self._process_lock(artifact.run_id):
             return self._remove_derived_artifact_unlocked(artifact)
 
     def _remove_derived_artifact_unlocked(self, artifact: Artifact) -> None:

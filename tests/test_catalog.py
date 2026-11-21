@@ -143,6 +143,30 @@ def test_catalog_has_no_raw_columns_and_rejects_schema_mismatch(tmp_path: Path) 
         SQLiteCatalog(path)
 
 
+def test_failed_catalog_initialization_closes_connection(tmp_path: Path) -> None:
+    """初期化失敗を繰り返しても接続が残らない（GUIの再試行でfdが漏れない）。"""
+
+    import os
+    import sqlite3
+
+    path = tmp_path / "catalog.sqlite"
+    connection = sqlite3.connect(path)
+    connection.execute("PRAGMA user_version = 1")
+    connection.commit()
+    connection.close()
+
+    fd_dir = "/proc/self/fd"
+    if not os.path.isdir(fd_dir):
+        pytest.skip("/proc/self/fd is unavailable on this platform")
+    before = len(os.listdir(fd_dir))
+
+    for _ in range(10):
+        with pytest.raises(CatalogError, match="再構築"):
+            SQLiteCatalog(path)
+
+    assert len(os.listdir(fd_dir)) <= before + 1
+
+
 def test_list_manifests_returns_newest_runs_first() -> None:
     def variant(run_id: str, hour: int) -> RunManifest:
         base = manifest()

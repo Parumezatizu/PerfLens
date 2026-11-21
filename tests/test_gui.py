@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 import queue
 from datetime import datetime, timezone
 from pathlib import Path
@@ -8,6 +9,17 @@ from types import SimpleNamespace
 import perflens.gui as gui
 from perflens.comparison import ComparisonWarning, MetricComparison
 from perflens.visualization import ComparisonView, FrameTimePoint, FrameTimeView, SessionBrowserItem
+
+
+def test_gui_methods_declare_self() -> None:
+    """Tkinter のメソッドは self を受け取る。self 抜けは呼び出し時に TypeError になる。"""
+
+    for name, member in vars(gui.PerfLensApp).items():
+        if isinstance(member, (staticmethod, classmethod)) or not inspect.isfunction(member):
+            continue
+        parameters = list(inspect.signature(member).parameters)
+        assert parameters, f"PerfLensApp.{name} has no parameters"
+        assert parameters[0] == "self", f"PerfLensApp.{name} is missing self"
 
 
 def test_process_focus_adapter_is_noop_off_windows(monkeypatch) -> None:

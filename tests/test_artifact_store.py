@@ -1,6 +1,7 @@
 from datetime import datetime, timezone
 from io import BytesIO
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -104,6 +105,21 @@ def test_manifest_round_trip_preserves_environment_and_machine(tmp_path: Path) -
 
     assert loaded.environment == environment
     assert loaded.machine == machine
+
+
+def test_stale_manifest_lock_is_reclaimed(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    run = make_run()
+    directory = store._run_dir(run.run_id)
+    directory.mkdir(parents=True)
+    lock_path = directory / ".manifest.lock"
+    lock_path.write_text("999999999:0", encoding="ascii")
+    os.utime(lock_path, (0, 0))
+
+    store.register_run(run)
+
+    assert store.read_manifest(run.run_id).run == run
+    assert not lock_path.exists()
 
 
 def test_register_rejects_conflicting_existing_snapshots(tmp_path: Path) -> None:
@@ -229,6 +245,89 @@ def test_register_does_not_replace_a_corrupt_existing_manifest(tmp_path: Path) -
         store.register_run(run)
 
     assert manifest_path.read_text(encoding="utf-8") == "not-json"
+
+
+def test_unregister_run_only_removes_zero_artifact_runs(tmp_path: Path) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    empty = Run("run:empty")
+    store.register_run(empty)
+
+    assert store.unregister_run(empty.run_id) is True
+    assert store.list_manifests() == ()
+
+    with_artifact = Run("run:materialized")
+    store.register_run(with_artifact)
+    saved = store.put(make_artifact(with_artifact.run_id), BytesIO(b"abc"))
+    with pytest.raises(ArtifactStoreError):
+        store.unregister_run(with_artifact.run_id)
+    assert store.read_manifest(with_artifact.run_id).artifacts == (saved,)
+
+
+def _register_from_process(
+    store_root: str,
+    run: Run,
+    index: int,
+    start: object,
+    results: object,
+) -> None:
+    store = FilesystemArtifactStore(store_root)
+    artifact = Artifact(
+        f"capture:process:{index}",
+        run.run_id,
+        "raw_capture",
+        "test",
+        "placeholder",
+        "text/csv",
+    )
+    try:
+        start.wait(timeout=10)  # type: ignore[attr-defined]
+        store.register_run(run)
+        store.put(artifact, BytesIO(f"payload-{index}".encode()))
+    except BaseException as exc:  # noqa: BLE001 - reported to the parent
+        results.put(repr(exc))  # type: ignore[attr-defined]
+    else:
+        results.put(None)  # type: ignore[attr-defined]
+
+
+@pytest.mark.skipif(os.name != "posix", reason="fork-based multiprocessing test")
+def test_concurrent_register_from_processes_keeps_every_artifact(tmp_path: Path) -> None:
+    import multiprocessing
+    import queue
+
+    context = multiprocessing.get_context("fork")
+    store_root = str(tmp_path / "store")
+    run = Run("run:process-concurrent", started_at=datetime(2026, 9, 8, tzinfo=timezone.utc))
+    start = context.Event()
+    results = context.Queue()
+    processes = [
+        context.Process(
+            target=_register_from_process,
+            args=(store_root, run, index, start, results),
+        )
+        for index in range(16)
+    ]
+    for process in processes:
+        process.start()
+    start.set()
+    for process in processes:
+        process.join(timeout=30)
+
+    failures = []
+    for _ in processes:
+        try:
+            result = results.get(timeout=10)
+        except queue.Empty:
+            result = "result timeout"
+        if result is not None:
+            failures.append(result)
+    assert not [process.exitcode for process in processes if process.exitcode != 0]
+    assert not failures
+
+    manifest = FilesystemArtifactStore(store_root).read_manifest(run.run_id)
+    assert len(manifest.artifacts) == 16
+    assert {artifact.artifact_id for artifact in manifest.artifacts} == {
+        f"capture:process:{index}" for index in range(16)
+    }
 
 
 def test_concurrent_put_keeps_every_artifact_in_the_manifest(tmp_path: Path) -> None:

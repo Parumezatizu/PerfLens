@@ -51,7 +51,15 @@ class SQLiteCatalog:
             self._connection.execute("PRAGMA foreign_keys = ON")
             self._connection.row_factory = sqlite3.Row
             self._initialize()
-        except (OSError, sqlite3.Error, TypeError, ValueError) as exc:
+        except (CatalogError, OSError, sqlite3.Error, TypeError, ValueError) as exc:
+            # 初期化に失敗した接続を保持したままにすると、GUIの再試行で
+            # ファイルディスクリプタが蓄積する。
+            connection = getattr(self, "_connection", None)
+            if connection is not None:
+                connection.close()
+                self._closed = True
+            if isinstance(exc, CatalogError):
+                raise
             raise CatalogError("catalogを初期化できません") from exc
 
     def _initialize(self) -> None:

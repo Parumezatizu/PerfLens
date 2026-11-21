@@ -2338,6 +2338,7 @@ class PerfLensApp:
         self._refresh_button.configure(state="normal")
 
     def _render_presentation(
+        self,
         presentation: AnalysisPresentation,
         *,
         session_result: SessionResult | None = None,
