@@ -9,6 +9,10 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `QML-PREVIEW-001` **IN PROGRESS** (2026-11-22) — QML (Qt/PySide6) preview
+  merged to master (`f2c3d52`, `--toolkit qml`). Tk stays default and
+  packaged. Remaining: toolkit ADR, optional-dependencies + license/SBOM
+  wiring, Windows visual check, QML-specific behavior parity (CSV import).
 - `HARDEN-001` **COMPLETE** (2026-11-21) — GUI/catalog/CSV import/manifest
   hardening (`a1bbcdd`): results-screen `TypeError` fixed (regression from
   2026-11-16), catalog handles closed on replacement, CSV import header

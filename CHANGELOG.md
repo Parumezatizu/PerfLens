@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- QML (Qt/PySide6) preview frontend merged into master from
+  `feature/qml-ui` (`f2c3d52`): `perflens gui --toolkit qml` opens the QML
+  screens. Tk remains the default and packaged UI. The toolkit decision
+  (Tk / DPG / QML) is still open and needs a follow-up ADR; PySide6 is not
+  yet declared as an optional dependency or bundled by the Windows
+  packaging.
+
 - Hardening pass for GUI results, catalog, CSV import, and artifact
   manifests (`a1bbcdd`, 2026-11-21): the results screen no longer crashes
   with `TypeError` (a 2026-11-16 regression that stayed in 48 commits),
