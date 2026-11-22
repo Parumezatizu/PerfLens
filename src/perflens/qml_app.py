@@ -1,0 +1,399 @@
+"""QML desktop frontend entry point (PySide6 + Qt Quick).
+
+Runs independently of the Tk/DPG entry points.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from PySide6.QtGui import QIcon
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    from .qml_bridge import ResultsBridge
+    from .qml_games import GamesBridge
+
+QML_DIR = Path(__file__).resolve().parents[2] / "qml"
+
+# Tokens shared by the application palette, custom controls, and chart.
+#                             dark, light, vivid (default)
+_THEME_COLORS = {
+    "window":               ("#0d1526", "#f2f5f9", "#141e31"),
+    "text":                 ("#e5edf9", "#17263a", "#f8fbff"),
+    "base":                 ("#101b2f", "#ffffff", "#192740"),
+    "alternateBase":        ("#16233b", "#e9eff6", "#253854"),
+    "muted":                ("#93a9c7", "#4b5e75", "#c5d9f2"),
+    "accent":               ("#65d6c4", "#00645d", "#75fadc"),
+    "selection":            ("#2c615b", "#00645d", "#2d6379"),
+    "selectionText":        ("#e5edf9", "#ffffff", "#f8fbff"),
+    "visited":              ("#b3b8ef", "#574381", "#dec8ff"),
+    "chrome":               ("#131f33", "#ffffff", "#1d2c45"),
+    "border":               ("#30425e", "#ced9e6", "#4c6890"),
+    "divider":              ("#344660", "#ced9e6", "#4c6890"),
+    "surfaceTop":           ("#192941", "#ffffff", "#293e5d"),
+    "surfaceBottom":        ("#142137", "#f8fafc", "#1f304c"),
+    "chartSurfaceBottom":   ("#111d30", "#f7faff", "#1c2b46"),
+    "accentTile":           ("#1c393f", "#dcf2ec", "#1d4851"),
+    "accentTileBorder":     ("#355961", "#9ccbc2", "#448d90"),
+    "button":               ("#243753", "#e7edf5", "#314e70"),
+    "buttonBorder":         ("#405672", "#879ab1", "#708fba"),
+    "buttonHover":          ("#253c58", "#e1eaf5", "#3d5e84"),
+    "buttonDown":           ("#1a3046", "#d2e0ee", "#2c476b"),
+    "buttonDisabled":       ("#172338", "#e9eef4", "#22334d"),
+    "buttonDisabledBorder": ("#2b3b54", "#ced9e6", "#425978"),
+    "paletteDisabledButton": ("#1a2941", "#e9eef4", "#22334d"),
+    "primary":              ("#254e4c", "#00645d", "#75fadc"),
+    "primaryHover":         ("#306260", "#00534e", "#95ffe4"),
+    "primaryDown":          ("#204943", "#004640", "#4ce5c2"),
+    "primaryText":          ("#e5edf9", "#ffffff", "#093047"),
+    "primaryBorder":        ("#548c85", "#00564f", "#75fadc"),
+    "selected":             ("#1b3244", "#dcf2ec", "#284a65"),
+    "selectedBorder":       ("#305264", "#85bdb2", "#4e86a7"),
+    "midlight":             ("#314766", "#d8e2ed", "#415b7e"),
+    "mid":                  ("#405570", "#a2b2c6", "#607ba4"),
+    "dark":                 ("#465d78", "#7489a2", "#7a96bf"),
+    "shadow":               ("#080e1b", "#405571", "#080e1b"),
+    "plot":                 ("#0d182a", "#f4f8fc", "#131f34"),
+    "grid":                 ("#20314a", "#cbd9e8", "#344e73"),
+    "axis":                 ("#405570", "#7e93ad", "#7292bc"),
+    "spike":                ("#ff747e", "#b52147", "#ff90ab"),
+    "spikeHalo":            ("#281a2a", "#f7dce5", "#472b48"),
+    "error":                ("#ff929a", "#9e1838", "#ffadc0"),
+}
+
+
+def _theme_colors(name: str) -> dict[str, str]:
+    column = {"dark": 0, "light": 1, "vivid": 2}.get(name.strip().lower(), 2)
+    return {key: colors[column] for key, colors in _THEME_COLORS.items()}
+
+
+def _window_icon() -> QIcon:
+    from PySide6.QtCore import QRectF, Qt
+    from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+
+    # Match the 32-unit artwork in qml/PerfLensLogo.qml. The shell uses
+    # the vivid palette regardless of the in-app theme.
+    colors = _theme_colors("vivid")
+    ink = QColor(colors["accent"])
+    tile_fill = QColor(colors["accentTile"]).darker(160)
+    tile_pen = QPen(QColor(colors["accentTileBorder"]).darker(130), 1)
+
+    gauge = QLinearGradient(5.5, 0, 26.5, 0)
+    for stop, color in ((0, "#4ce5a2"), (0.5, "#ffd268"), (1, "#ff6578")):
+        gauge.setColorAt(stop, QColor(color))
+    gauge_pen = QPen(QBrush(gauge), 3.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+    bar_fill = QColor(ink)
+    bar_fill.setAlphaF(0.40)
+    bars = (QRectF(9.5, 19, 3, 6.5), QRectF(14.5, 17.5, 3, 8), QRectF(19.5, 15, 3, 10.5))
+    trace_pen = QPen(QBrush(ink), 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
+    trace = QPainterPath()
+    trace.moveTo(9.5, 18.5)
+    for x, y in ((11.75, 18.5), (13.5, 15.5), (15.5, 18.5), (18.25, 11.5), (20.75, 18.5), (22.5, 18.5)):
+        trace.lineTo(x, y)
+
+    icon = QIcon()
+    # Render the 256 px master and common shell sizes directly to avoid
+    # resampling the logo for title bars and the taskbar.
+    for size in (256, 64, 48, 32, 24, 20, 16):
+        image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
+        image.fill(Qt.GlobalColor.transparent)
+        with QPainter(image) as painter:
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.scale(size / 32, size / 32)
+            painter.setPen(tile_pen)
+            painter.setBrush(tile_fill)
+            painter.drawRoundedRect(QRectF(0.5, 0.5, 31, 31), 8, 8)
+
+            painter.setPen(gauge_pen)
+            # QPainter's angles increase counterclockwise, unlike Canvas.
+            painter.drawArc(QRectF(5.5, 6, 21, 21), 215 * 16, -250 * 16)
+            for bar in bars:
+                painter.fillRect(bar, bar_fill)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.setPen(trace_pen)
+            painter.drawPath(trace)
+        icon.addPixmap(QPixmap.fromImage(image))
+    return icon
+
+
+def _qml_url(name: str) -> str:
+    return (QML_DIR / name).as_uri()
+
+
+class PerfLensBridge:
+    """Application state exposed to QML (plain data, no analysis logic)."""
+
+    def __init__(self) -> None:
+        from PySide6.QtCore import QObject, Property, Signal, Slot  # noqa: E402
+
+        class _Bridge(QObject):
+            screenChanged = Signal()
+            statusChanged = Signal()
+
+            def __init__(self) -> None:
+                super().__init__()
+                self._screen = "home"
+                self._status = "CSVを開けます"
+
+            def _get_screen(self) -> str:
+                return self._screen
+
+            def _set_screen(self, value: str) -> None:
+                if value != self._screen:
+                    self._screen = value
+                    self.screenChanged.emit()
+
+            @Slot(str)
+            def show(self, name: str) -> None:
+                self._set_screen(name)
+
+            def _get_status(self) -> str:
+                return self._status
+
+            def _set_status(self, value: str) -> None:
+                if value != self._status:
+                    self._status = value
+                    self.statusChanged.emit()
+
+            screen = Property(str, _get_screen, _set_screen, notify=screenChanged)
+            status = Property(str, _get_status, _set_status, notify=statusChanged)
+
+        self._impl = _Bridge()
+
+    @property
+    def qobject(self):
+        """The QObject to expose as the ``bridge`` context property."""
+
+        return self._impl
+
+
+def _register_chart() -> None:
+    from PySide6.QtCore import QPointF, Property, Qt, Slot
+    from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+    from PySide6.QtQml import qmlRegisterType
+    from PySide6.QtQuick import QQuickPaintedItem
+
+    class FrameTimeChart(QQuickPaintedItem):
+        _plot_inset = 8
+        plotInset = Property(int, lambda self: self._plot_inset, constant=True)
+
+        def __init__(self, parent=None) -> None:
+            super().__init__(parent)
+            self._trace = QPainterPath()
+            self._markers: tuple[QPointF, ...] = ()
+            self._has_data = False
+            self._first = QPointF()
+            self._set_colors(_theme_colors(""))
+
+        def _set_colors(self, colors) -> None:
+            self._plot_color = QColor(colors["plot"])
+            self._line_pen = QPen(QColor(colors["accent"]), 1.5)
+            self._grid_pen = QPen(QColor(colors["grid"]), 1)
+            self._axis_pen = QPen(QColor(colors["axis"]), 1)
+            self._spike_halo_pen = QPen(QColor(colors["spikeHalo"]), 8)
+            self._spike_pen = QPen(QColor(colors["spike"]), 4.5)
+            self._line_pen.setCosmetic(True)
+            for pen in (self._spike_halo_pen, self._spike_pen):
+                pen.setCosmetic(True)
+                pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+
+        @Slot("QVariantMap")
+        def set_colors(self, colors) -> None:
+            self._set_colors(colors)
+            self.update()
+
+        @Slot("QVariantList", "QVariantList", "QVariantList", "QVariantList", float, float, float)
+        def set_series(self, xs, ys, spikes_x, spikes_y, start, end, ymax) -> None:
+            # Build a new normalized snapshot on the GUI thread. paint() only
+            # reads it while Qt Quick synchronizes with the render thread.
+            self._trace = QPainterPath()
+            self._markers = ()
+            self._has_data = bool(xs) and end > start
+            if self._has_data:
+                span = end - start
+
+                def point(x, y):
+                    return QPointF((x - start) / span, 1.0 - y / ymax)
+
+                self._first = point(xs[0], ys[0])
+                self._trace.moveTo(self._first)
+                for i in range(1, len(xs)):
+                    self._trace.lineTo(point(xs[i], ys[i]))
+                self._markers = tuple(point(x, y) for x, y in zip(spikes_x, spikes_y))
+            self.update()
+
+        def paint(self, painter: QPainter) -> None:
+            width, height = self.width(), self.height()
+            inset = self._plot_inset
+            plot_height = height - 2 * inset
+            painter.fillRect(self.contentsBoundingRect(), self._plot_color)
+            if width <= 1 or plot_height <= 0:
+                return
+            painter.setPen(self._grid_pen)
+            for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
+                x = (width - 1) * fraction
+                painter.drawLine(QPointF(x, inset), QPointF(x, height - inset))
+            for fraction in (0.0, 0.25, 0.5, 0.75):
+                y = inset + plot_height * fraction
+                painter.drawLine(QPointF(0, y), QPointF(width - 1, y))
+            painter.setPen(self._axis_pen)
+            painter.drawLine(QPointF(0, height - inset), QPointF(width - 1, height - inset))
+            if not self._has_data:
+                return
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            painter.translate(0, inset)
+            painter.scale(width - 1, plot_height)
+            painter.setPen(self._line_pen)
+            # Cosmetic pens keep width in device units under plot scaling.
+            painter.drawPath(self._trace)
+            painter.drawPoint(self._first)
+            if self._markers:
+                painter.setPen(self._spike_halo_pen)
+                painter.drawPoints(self._markers)
+                painter.setPen(self._spike_pen)
+                painter.drawPoints(self._markers)
+
+    qmlRegisterType(FrameTimeChart, "PerfLens", 1, 0, "FrameTimeChart")
+
+
+def _preload_qt_dlls() -> None:
+    """Preload QML-side Qt DLLs so QLibrary can resolve QML plugins.
+
+    Some Qt plugins under PySide6/qml link Qt DLLs that have no Python
+    binding (e.g. Qt6QuickControls2Basic/Fusion styles, Dialogs impl).
+    QLibrary loads plugins with a search path that does not cover the
+    PySide6 directory, so those dependencies fail unless already resident
+    in the process (measured 0.35 s for 52 DLLs on real hardware).
+    Failures are ignored: an unused module simply stays unloaded.
+    """
+
+    import ctypes
+
+    from PySide6 import __file__ as _pyside_init
+
+    directory = os.path.dirname(os.path.abspath(_pyside_init))
+    for name in sorted(os.listdir(directory)):
+        if name.startswith(("Qt6Qml", "Qt6Quick")) and name.endswith(".dll"):
+            try:
+                ctypes.WinDLL(os.path.join(directory, name))
+            except OSError:
+                continue
+
+
+def _configure_qml_theme(colors: dict[str, str]) -> None:
+    from PySide6.QtGui import QColor, QGuiApplication, QPalette
+    from PySide6.QtQuickControls2 import QQuickStyle
+
+    # Basic consumes the QML palette, including the FileDialog sidebar text
+    # that Fusion leaves black in Qt 6.10.
+    QQuickStyle.setStyle("Basic")
+    palette = QPalette()
+    role = QPalette.ColorRole
+    roles = {
+        role.Window: "window",
+        role.WindowText: "text",
+        role.Base: "base",
+        role.AlternateBase: "alternateBase",
+        role.Text: "text",
+        role.Button: "button",
+        role.ButtonText: "text",
+        role.PlaceholderText: "muted",
+        role.Highlight: "selection",
+        role.HighlightedText: "selectionText",
+        role.Accent: "accent",
+        role.Light: "mid",
+        role.Midlight: "midlight",
+        role.Mid: "mid",
+        role.Dark: "dark",
+        role.Shadow: "shadow",
+    }
+    for color_role, token in roles.items():
+        palette.setColor(color_role, QColor(colors[token]))
+    disabled = QPalette.ColorGroup.Disabled
+    for text_role in (role.WindowText, role.Text, role.ButtonText):
+        palette.setColor(disabled, text_role, QColor(colors["muted"]))
+    palette.setColor(disabled, role.Button, QColor(colors["paletteDisabledButton"]))
+    QGuiApplication.setPalette(palette)
+
+    font = QGuiApplication.font()
+    if sys.platform == "win32":
+        font.setFamily("Yu Gothic UI")
+    font.setPixelSize(14)
+    QGuiApplication.setFont(font)
+
+
+def _create_engine(
+    bridge: PerfLensBridge, results: ResultsBridge, games: GamesBridge
+) -> QQmlApplicationEngine:
+    from PySide6.QtQml import QQmlApplicationEngine
+
+    _preload_qt_dlls()
+    colors = _theme_colors(os.environ.get("PERFLENS_QML_THEME", ""))
+    _configure_qml_theme(colors)
+
+    _register_chart()
+    engine = QQmlApplicationEngine()
+    engine.rootContext().setContextProperty("bridge", bridge.qobject)
+    engine.rootContext().setContextProperty("results", results.qobject)
+    engine.rootContext().setContextProperty("games", games.qobject)
+    engine.rootContext().setContextProperty("uiColors", colors)
+    # Visual-only opt-out: no change to page switching or chart input timing.
+    engine.setInitialProperties({
+        "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
+    })
+    engine.load(_qml_url("main.qml"))
+    return engine
+
+
+def _set_windows_app_id() -> None:
+    """Give the taskbar our own identity instead of python.exe's.
+
+    Windows groups taskbar buttons by AppUserModelID; a plain Python launch
+    otherwise keeps the interpreter's ID and icon. No-op off Windows.
+    """
+
+    if sys.platform != "win32":
+        return
+    try:
+        import ctypes
+
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
+            "parumezatizu.PerfLens.qml"
+        )
+    except OSError:
+        pass
+
+
+def run_qml_gui() -> int:
+    """Start the independent QML desktop UI and return its exit code."""
+
+    _set_windows_app_id()
+    from PySide6.QtGui import QGuiApplication
+
+    from .qml_bridge import ResultsBridge
+    from .qml_games import GamesBridge
+
+    app = QGuiApplication(sys.argv[:1])
+    app.setApplicationName("PerfLens")
+    app.setOrganizationName("parumezatizu")
+    app.setWindowIcon(_window_icon())
+    bridge, results = PerfLensBridge(), ResultsBridge()
+    games = GamesBridge()
+    engine = _create_engine(bridge, results, games)
+    try:
+        if not engine.rootObjects():
+            print("QMLの読み込みに失敗しました", file=sys.stderr)
+            return 1
+        return app.exec()
+    finally:
+        games.wait_for_scan()
+        results.wait_for_load()
+        del engine
+
+
+if __name__ == "__main__":
+    raise SystemExit(run_qml_gui())

@@ -143,9 +143,9 @@ def build_parser() -> argparse.ArgumentParser:
     gui_parser = subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     gui_parser.add_argument(
         "--toolkit",
-        choices=("tk", "dpg"),
+        choices=("tk", "dpg", "qml"),
         default="tk",
-        help="UI実装の選択（既定: tk。dpgは新しいゲームらしい画面のプレビュー）",
+        help="UI実装の選択（既定: tk。dpg/qmlはプレビュー）",
     )
     return parser
 
@@ -167,6 +167,10 @@ def main(argv: list[str] | None = None) -> int:
                 from .dpg_app import run_dpg_gui
 
                 return run_dpg_gui()
+            if args.toolkit == "qml":
+                from .qml_app import run_qml_gui
+
+                return run_qml_gui()
             from .gui import run_gui
 
             return run_gui()
