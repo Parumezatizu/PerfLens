@@ -126,7 +126,7 @@ class DpgApp:
         elif self._screen == "measuring" and self._capture is not None and self._handle is not None:
             dpg = _dpg()
             if dpg.does_item_exist("__elapsed__"):
-                elapsed = max(0.0, time.monotonic() - self._capture_started_monotonic())
+                elapsed = max(0.0, time.monotonic() - self._capture_started_monotonic)
                 dpg.set_value("__elapsed__", f"計測中… {int(elapsed // 60)}:{int(elapsed % 60):02d}")
 
     def _abort_pending_capture(self) -> None:
