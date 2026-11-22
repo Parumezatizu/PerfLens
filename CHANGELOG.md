@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Hardening pass for GUI results, catalog, CSV import, and artifact
+  manifests (`a1bbcdd`, 2026-11-21): the results screen no longer crashes
+  with `TypeError` (a 2026-11-16 regression that stayed in 48 commits),
+  catalog handles are closed when replaced, CSV import validates headers
+  instead of importing mismatched files silently, and manifest writes take
+  a cross-process lock with a two-process regression test. Tests: 751
+  passed / 2 skipped (Linux).
+
 - Started the Dear PyGui desktop frontend (ADR-045, human-approved): new
   `dpg_*` presentation layer with a game-launcher feel and plain Japanese
   copy, reusing all core services. Tk stays default (`perflens gui`;

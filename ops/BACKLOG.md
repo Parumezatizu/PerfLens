@@ -9,6 +9,11 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `HARDEN-001` **COMPLETE** (2026-11-21) — GUI/catalog/CSV import/manifest
+  hardening (`a1bbcdd`): results-screen `TypeError` fixed (regression from
+  2026-11-16), catalog handles closed on replacement, CSV import header
+  validation, cross-process manifest lock with a two-process regression
+  test. Tests: 751 passed / 2 skipped (Linux).
 - `DPG-PORT-001` **IN PROGRESS** (2026-11-17) — Dear PyGui frontend
   (human-approved toolkit switch, ADR-045). Spike verified on Windows
   (context/theme/Yu Gothic JP font/tables/plots; rendering needs an
