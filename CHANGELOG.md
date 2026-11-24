@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- iPhone-style "pocket" preview (`perflens gui --toolkit pocket`): a light-only
+  Qt Quick shell with a floating tab bar, capsule buttons, grouped list rows,
+  soft-shadow cards, and a frame-time chart with an optional area fill. The
+  addition is opt-in: Tk stays the default and packaged UI, `--toolkit qml`
+  and its `main.qml` screens are unchanged, and the shared chart item only
+  gains fill/grid tokens that the existing palettes do not set. Rendered
+  offscreen at 1180x820 and 900x660; full suite 776 passed / 2 skipped on
+  Linux with PySide6 installed.
+
 - QML (Qt/PySide6) preview frontend merged into master from
   `feature/qml-ui` (`f2c3d52`): `perflens gui --toolkit qml` opens the QML
   screens. Tk remains the default and packaged UI. The toolkit decision

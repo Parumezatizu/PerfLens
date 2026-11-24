@@ -195,6 +195,20 @@ PIDを省略した `capture` は候補から選択します。`--pid` を明示�
 `%LOCALAPPDATA%\PerfLens\sessions`、その他が
 `~/.local/share/PerfLens/sessions` です。
 
+### プレビューUI（開発者向け）
+
+PySide6を入れた環境では、Tkとは別のQt Quick画面を試せます。いずれもプレビューで、
+配布版の既定UIとインストーラーの内容はTkのままです。
+
+```bash
+python3 -m pip install PySide6
+perflens gui --toolkit qml     # 既存のQMLプレビュー
+perflens gui --toolkit pocket  # 明るいiPhone風プレビュー
+```
+
+`pocket` はCSV解析・サンプル・ゲーム候補・履歴/使い方の表示までを備えます。
+ライブ計測と保存済みRunの履歴・比較はTk画面を利用してください。
+
 ### 設計文書
 
 - [ユーザーマニュアル](docs/MANUAL_JA.md)

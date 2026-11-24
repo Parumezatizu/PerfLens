@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-11-21
+Updated: 2026-11-24
 
 ## Current objective
 
@@ -9,7 +9,24 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-21 whole-repo read-only review on master)
+## Latest checkpoint (2026-11-24 pocket preview shell on master)
+
+Added an opt-in iPhone-style Qt Quick shell: `perflens gui --toolkit pocket`
+loads `qml/Pocket.qml` with a light palette (`POCKET_COLORS` in
+`qml_app.py`), floating tab bar, grouped candidate rows, capsule buttons, and
+an area-filled frame-time chart. Existing surfaces are untouched: Tk remains
+the default and packaged UI, `main.qml`/`--toolkit qml` are unchanged, and the
+chart item only reads new optional tokens (`chartFill`, `chartVerticalGrid`,
+`chartLineWidth`) that other palettes never set. `run_qml_gui(pocket=...)`
+and the CLI `choices` gained the new value; `_preload_qt_dlls()` is now
+Windows-only so the preview can run on Linux. Verified offscreen renders at
+1180x820, 1180x660, and 900x660 plus an error-state grab; full suite 776
+passed / 2 skipped with PySide6 installed (Linux). No subagent was used, per
+the user's instruction, so the review was self-review plus the new tests.
+Remaining: Windows visual/DPI check, optional-dependency + license/SBOM wiring
+for PySide6, and the toolkit ADR (still open since ADR-045).
+
+## Previous checkpoint (2026-11-21 whole-repo read-only review on master)
 
 Independent read-only review of master @ `a1bbcdd` (751 passed / 2 skipped on
 Linux; validator/compileall/CLI smoke OK). Key findings: (major) `feature/qml-ui`

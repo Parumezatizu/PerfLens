@@ -71,6 +71,71 @@ def _theme_colors(name: str) -> dict[str, str]:
     return {key: colors[column] for key, colors in _THEME_COLORS.items()}
 
 
+# Light-only palette for the "pocket" preview: iOS-like surfaces, a system-blue
+# accent, and chart tokens for a soft area fill. Kept separate from
+# _THEME_COLORS so the existing QML themes stay byte-identical.
+POCKET_COLORS: dict[str, str | float] = {
+    "window": "#F2F4F9",
+    "text": "#101828",
+    "base": "#FFFFFF",
+    "alternateBase": "#F4F6FA",
+    "muted": "#8A94A6",
+    "accent": "#2F6BFF",
+    "selection": "#2F6BFF",
+    "selectionText": "#FFFFFF",
+    "visited": "#7C5CFF",
+    "chrome": "#FFFFFF",
+    "border": "#E6EAF2",
+    "divider": "#EDF0F5",
+    "surfaceTop": "#FFFFFF",
+    "surfaceBottom": "#FFFFFF",
+    "chartSurfaceBottom": "#FFFFFF",
+    "accentTile": "#EAF0FF",
+    "accentTileBorder": "#C9D8FF",
+    "button": "#F2F4F8",
+    "buttonBorder": "#E3E8F1",
+    "buttonHover": "#EAEEF6",
+    "buttonDown": "#DEE4EF",
+    "buttonDisabled": "#F2F4F8",
+    "buttonDisabledBorder": "#EAEEF5",
+    "paletteDisabledButton": "#EEF1F6",
+    "primary": "#2F6BFF",
+    "primaryHover": "#2456D6",
+    "primaryDown": "#1E49BF",
+    "primaryText": "#FFFFFF",
+    "primaryBorder": "#2F6BFF",
+    "selected": "#EFF3FF",
+    "selectedBorder": "#C9D8FF",
+    "midlight": "#DDE3EE",
+    "mid": "#C7CFDD",
+    "dark": "#AEB8C9",
+    "shadow": "#DCE1EA",
+    "plot": "#FFFFFF",
+    "grid": "#EEF1F6",
+    "axis": "#D6DCE7",
+    "spike": "#FF4D4F",
+    "spikeHalo": "#FFE4E0",
+    "error": "#D92D20",
+    # Pocket-only tokens read by qml/Pocket*.qml.
+    "accentTint": "#EAF0FF",
+    "accentPressed": "#2456D6",
+    "ink": "#101828",
+    "inkSecondary": "#5B6472",
+    "inkTertiary": "#98A2B3",
+    "hairline": "#140F172A",
+    "rowTint": "#0A2F6BFF",
+    "mint": "#0E9F6E",
+    "mintTint": "#E7F7F0",
+    "coralTint": "#FFF0EF",
+    "pageTop": "#EEF2FB",
+    "pageMid": "#F7F5FA",
+    "pageBottom": "#F0F7F4",
+    "chartFill": "#332F6BFF",
+    "chartLineWidth": 2.0,
+    "chartVerticalGrid": 0,
+}
+
+
 def _window_icon() -> QIcon:
     from PySide6.QtCore import QRectF, Qt
     from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
@@ -173,7 +238,7 @@ class PerfLensBridge:
 
 def _register_chart() -> None:
     from PySide6.QtCore import QPointF, Property, Qt, Slot
-    from PySide6.QtGui import QColor, QPainter, QPainterPath, QPen
+    from PySide6.QtGui import QBrush, QColor, QLinearGradient, QPainter, QPainterPath, QPen
     from PySide6.QtQml import qmlRegisterType
     from PySide6.QtQuick import QQuickPaintedItem
 
@@ -187,13 +252,21 @@ def _register_chart() -> None:
             self._markers: tuple[QPointF, ...] = ()
             self._has_data = False
             self._first = QPointF()
+            self._last = QPointF()
+            self._fill_color = QColor(0, 0, 0, 0)
             self._set_colors(_theme_colors(""))
 
         def _set_colors(self, colors) -> None:
+            # chartFill is optional: without it the painter keeps the original
+            # bare polyline used by main.qml.
             self._plot_color = QColor(colors["plot"])
-            self._line_pen = QPen(QColor(colors["accent"]), 1.5)
+            self._fill_color = QColor(colors.get("chartFill", "#00000000"))
+            self._line_pen = QPen(
+                QColor(colors["accent"]), float(colors.get("chartLineWidth", 1.5))
+            )
             self._grid_pen = QPen(QColor(colors["grid"]), 1)
             self._axis_pen = QPen(QColor(colors["axis"]), 1)
+            self._vertical_grid = bool(int(colors.get("chartVerticalGrid", 1)))
             self._spike_halo_pen = QPen(QColor(colors["spikeHalo"]), 8)
             self._spike_pen = QPen(QColor(colors["spike"]), 4.5)
             self._line_pen.setCosmetic(True)
@@ -220,6 +293,7 @@ def _register_chart() -> None:
                     return QPointF((x - start) / span, 1.0 - y / ymax)
 
                 self._first = point(xs[0], ys[0])
+                self._last = point(xs[-1], ys[-1])
                 self._trace.moveTo(self._first)
                 for i in range(1, len(xs)):
                     self._trace.lineTo(point(xs[i], ys[i]))
@@ -234,9 +308,10 @@ def _register_chart() -> None:
             if width <= 1 or plot_height <= 0:
                 return
             painter.setPen(self._grid_pen)
-            for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
-                x = (width - 1) * fraction
-                painter.drawLine(QPointF(x, inset), QPointF(x, height - inset))
+            if self._vertical_grid:
+                for fraction in (0.0, 0.25, 0.5, 0.75, 1.0):
+                    x = (width - 1) * fraction
+                    painter.drawLine(QPointF(x, inset), QPointF(x, height - inset))
             for fraction in (0.0, 0.25, 0.5, 0.75):
                 y = inset + plot_height * fraction
                 painter.drawLine(QPointF(0, y), QPointF(width - 1, y))
@@ -247,6 +322,17 @@ def _register_chart() -> None:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
             painter.translate(0, inset)
             painter.scale(width - 1, plot_height)
+            if self._fill_color.alpha() > 0:
+                area = QPainterPath(self._trace)
+                area.lineTo(self._last.x(), 1.0)
+                area.lineTo(self._first.x(), 1.0)
+                area.closeSubpath()
+                top, bottom = QColor(self._fill_color), QColor(self._fill_color)
+                bottom.setAlpha(0)
+                gradient = QLinearGradient(QPointF(0, 0), QPointF(0, 1))
+                gradient.setColorAt(0, top)
+                gradient.setColorAt(1, bottom)
+                painter.fillPath(area, QBrush(gradient))
             painter.setPen(self._line_pen)
             # Cosmetic pens keep width in device units under plot scaling.
             painter.drawPath(self._trace)
@@ -327,12 +413,20 @@ def _configure_qml_theme(colors: dict[str, str]) -> None:
 
 
 def _create_engine(
-    bridge: PerfLensBridge, results: ResultsBridge, games: GamesBridge
+    bridge: PerfLensBridge,
+    results: ResultsBridge,
+    games: GamesBridge,
+    *,
+    pocket: bool = False,
 ) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
 
-    _preload_qt_dlls()
-    colors = _theme_colors(os.environ.get("PERFLENS_QML_THEME", ""))
+    if sys.platform == "win32":
+        _preload_qt_dlls()
+    if pocket:
+        colors = dict(POCKET_COLORS)
+    else:
+        colors = _theme_colors(os.environ.get("PERFLENS_QML_THEME", ""))
     _configure_qml_theme(colors)
 
     _register_chart()
@@ -345,11 +439,11 @@ def _create_engine(
     engine.setInitialProperties({
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
     })
-    engine.load(_qml_url("main.qml"))
+    engine.load(_qml_url("Pocket.qml" if pocket else "main.qml"))
     return engine
 
 
-def _set_windows_app_id() -> None:
+def _set_windows_app_id(pocket: bool = False) -> None:
     """Give the taskbar our own identity instead of python.exe's.
 
     Windows groups taskbar buttons by AppUserModelID; a plain Python launch
@@ -361,17 +455,18 @@ def _set_windows_app_id() -> None:
     try:
         import ctypes
 
+        suffix = ".pocket" if pocket else ".qml"
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(
-            "parumezatizu.PerfLens.qml"
+            "parumezatizu.PerfLens" + suffix
         )
     except OSError:
         pass
 
 
-def run_qml_gui() -> int:
+def run_qml_gui(*, pocket: bool = False) -> int:
     """Start the independent QML desktop UI and return its exit code."""
 
-    _set_windows_app_id()
+    _set_windows_app_id(pocket)
     from PySide6.QtGui import QGuiApplication
 
     from .qml_bridge import ResultsBridge
@@ -383,7 +478,7 @@ def run_qml_gui() -> int:
     app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()
     games = GamesBridge()
-    engine = _create_engine(bridge, results, games)
+    engine = _create_engine(bridge, results, games, pocket=pocket)
     try:
         if not engine.rootObjects():
             print("QMLの読み込みに失敗しました", file=sys.stderr)

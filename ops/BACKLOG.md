@@ -9,6 +9,12 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `QML-POCKET-001` **IN PROGRESS** (2026-11-24) — iPhone-style preview shell
+  (`--toolkit pocket`, `qml/Pocket*.qml`, `POCKET_COLORS`). Opt-in only; Tk and
+  `--toolkit qml` unchanged; chart gains optional fill/grid tokens. Tests: 776
+  passed / 2 skipped (Linux, PySide6 installed). Remaining: Windows
+  visual/DPI check, PySide6 optional-dependency + license/SBOM wiring, and the
+  toolkit decision ADR that covers Tk/DPG/QML/Pocket.
 - `QML-PREVIEW-001` **IN PROGRESS** (2026-11-22) — QML (Qt/PySide6) preview
   merged to master (`f2c3d52`, `--toolkit qml`). Tk stays default and
   packaged. Remaining: toolkit ADR, optional-dependencies + license/SBOM
