@@ -165,7 +165,7 @@ def _window_icon() -> QIcon:
     tick_ink = QColor(248, 251, 255, 150)
 
     icon = QIcon()
-    for size in (256, 64, 48, 32, 24, 20, 16):
+    for size in (256, 192, 144, 96, 72, 64, 48, 40, 36, 32, 24, 20, 16):
         image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         with QPainter(image) as painter:

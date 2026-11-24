@@ -10,8 +10,11 @@
   + coral spike dot) for the window/taskbar icon, `qml/PerfLensLogo.qml`, the
   pocket header, and the home watermark; ticks drop below 48 px (icon) and
   30 px (QML). Live capture and saved-run history remain Tk-only and are
-  labelled as such in the pocket shell. Tests: 778 passed / 2 skipped (Linux,
-  PySide6 installed).
+  labelled as such in the pocket shell. The window now sizes to the available
+  desktop (minimum 600x420) so a 1024x768 screen at 150% (683x512 logical)
+  fits, and the icon ships 1.5x/2x sizes (36/40/72/96/144/192). Tests: 778
+  passed / 2 skipped (Linux, PySide6 installed); small layouts verified at
+  640x460 and 683x512.
 
 - iPhone-style "pocket" preview (`perflens gui --toolkit pocket`): a light-only
   Qt Quick shell with a floating tab bar, capsule buttons, grouped list rows,

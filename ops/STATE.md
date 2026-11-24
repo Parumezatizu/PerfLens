@@ -17,7 +17,9 @@ defaults to `--toolkit pocket` and falls back to Tk with a hint when PySide6
 is missing; explicit `--toolkit tk|dpg|qml` remain. The window/taskbar icon
 (`_window_icon`), `qml/PerfLensLogo.qml`, the pocket header, and the pocket
 home watermark all use the same ring + ticks + trace + coral spike geometry
-(ticks drop below 48 px in the icon and 30 px in QML). The Windows bundle
+(ticks drop below 48 px in the icon and 30 px in QML). The window adapts to
+the desktop (minimum 600x420; verified at 640x460/683x512, i.e. 1024x768 at
+150%), and the icon includes 1.5x/2x sizes. The Windows bundle
 still launches Tk because PySide6 is not bundled. Live capture, history, and
 comparison remain Tk-only and are labelled in-app. Tests: 778 passed / 2
 skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen

@@ -2,6 +2,7 @@ import QtQuick
 import QtQuick.Controls
 import QtQuick.Dialogs
 import QtQuick.Layouts
+import QtQuick.Window
 
 // "pocket" preview shell: an iOS-like, light-only front end layered on the
 // same bridges as main.qml. Nothing here replaces the Tk or QML screens; it is
@@ -11,10 +12,16 @@ ApplicationWindow {
 
     objectName: "pocketWindow"
     title: "PerfLens"
-    width: 1180
-    height: 820
-    minimumWidth: 900
-    minimumHeight: 660
+    // Fit small and high-DPI desktops (e.g. 1024x768 at 150% = 683x512).
+    // Headless backends may report 0, so keep a sane fallback.
+    readonly property int availableWidth: Screen.desktopAvailableWidth > 0
+                                         ? Screen.desktopAvailableWidth : 1280
+    readonly property int availableHeight: Screen.desktopAvailableHeight > 0
+                                          ? Screen.desktopAvailableHeight : 800
+    width: Math.max(600, Math.min(1180, availableWidth - 40))
+    height: Math.max(420, Math.min(820, availableHeight - 60))
+    minimumWidth: 600
+    minimumHeight: 420
     visible: true
     color: uiColors.pageTop
 
