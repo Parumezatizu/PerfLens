@@ -7,6 +7,7 @@ Canvas {
 
     property string name: ""
     property color strokeColor: uiColors.ink
+    property color accentColor: glyph.strokeColor
     property real strokeWidth: 1.8
 
     implicitWidth: 22
@@ -14,6 +15,7 @@ Canvas {
 
     onNameChanged: requestPaint()
     onStrokeColorChanged: requestPaint()
+    onAccentColorChanged: requestPaint()
     onStrokeWidthChanged: requestPaint()
     onWidthChanged: requestPaint()
     onHeightChanged: requestPaint()
@@ -199,6 +201,48 @@ Canvas {
             ctx.closePath();
             ctx.fill();
             break;
+        case "oscillo": {
+            const big = glyph.width >= 120;
+            const mid = glyph.width >= 30;
+            const ringWidth = big ? 0.4 : mid ? 0.9 : 2.2;
+            const waveWidth = big ? 0.7 : mid ? 1.5 : 2.4;
+
+            ctx.lineWidth = ringWidth;
+            ctx.beginPath();
+            ctx.arc(12, 12, 9.6, 0, Math.PI * 2);
+            ctx.stroke();
+
+            if (mid) {
+                ctx.lineWidth = ringWidth * 0.68;
+                ctx.globalAlpha = 0.6;
+                for (let i = 0; i < 12; i++) {
+                    const a = i * Math.PI / 6;
+                    ctx.beginPath();
+                    ctx.moveTo(12 + 10.7 * Math.cos(a), 12 + 10.7 * Math.sin(a));
+                    ctx.lineTo(12 + 11.6 * Math.cos(a), 12 + 11.6 * Math.sin(a));
+                    ctx.stroke();
+                }
+                ctx.globalAlpha = 1;
+            }
+
+            ctx.strokeStyle = glyph.accentColor;
+            ctx.lineWidth = waveWidth;
+            ctx.beginPath();
+            ctx.moveTo(5.3, 13);
+            ctx.lineTo(8.2, 13);
+            ctx.lineTo(9.6, 8.2);
+            ctx.lineTo(11.5, 17.3);
+            ctx.lineTo(13.4, 10.6);
+            ctx.lineTo(15.1, 13);
+            ctx.lineTo(18.7, 13);
+            ctx.stroke();
+
+            ctx.fillStyle = uiColors.spike;
+            ctx.beginPath();
+            ctx.arc(11.5, 17.3, big ? 0.4 : mid ? 0.7 : 1.1, 0, Math.PI * 2);
+            ctx.fill();
+            break;
+        }
         case "pulse":
             ctx.beginPath();
             ctx.moveTo(2.4, 12);

@@ -21,7 +21,9 @@ CPU/GPUの偏りを、計測後のデータから整理するデスクトップ�
 - ライブ計測には、PerfLensに同梱されたPresentMonを使用します。利用者が別途
   PresentMonをインストールする必要はありません。
 - Linuxでは、Windows側で保存したPresentMon形式のCSVを読み込んで解析できます。
-- GUIはPythonのTkinterで動作します。Linuxでは `python3-tk` が必要です。
+- GUIは、ソースから実行した場合はQt Quick版（pocket）が既定です。PySide6が無い
+  環境と配布版ではTkinter版で起動します。ライブ計測・履歴・比較はTkinter版で
+  利用します。
 
 ## 2. インストール
 
@@ -40,10 +42,13 @@ git clone git@github.com:Parumezatizu/PerfLens.git
 cd PerfLens
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
+.venv/bin/python -m pip install PySide6
 .venv/bin/perflens gui
 ```
 
-Tkinterが無い環境では、先に `sudo apt install python3-tk` などを実行してください。
+既定はpocket画面です。PySide6が無い場合はTkinter版へ自動で切り替わります。
+ライブ計測・履歴・比較を使う場合は `perflens gui --toolkit tk` で起動します。
+Tkinter版を使う環境では、先に `sudo apt install python3-tk` などを実行してください。
 
 コマンドだけでCSVを解析する場合:
 

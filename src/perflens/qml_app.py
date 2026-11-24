@@ -137,50 +137,91 @@ POCKET_COLORS: dict[str, str | float] = {
 
 
 def _window_icon() -> QIcon:
-    from PySide6.QtCore import QRectF, Qt
-    from PySide6.QtGui import QBrush, QColor, QIcon, QImage, QLinearGradient, QPainter, QPainterPath, QPen, QPixmap
+    """Oscilloscope mark used for the window and taskbar icon.
 
-    # Match the 32-unit artwork in qml/PerfLensLogo.qml. The shell uses
-    # the vivid palette regardless of the in-app theme.
-    colors = _theme_colors("vivid")
-    ink = QColor(colors["accent"])
-    tile_fill = QColor(colors["accentTile"]).darker(160)
-    tile_pen = QPen(QColor(colors["accentTileBorder"]).darker(130), 1)
+    Geometry matches the 100-unit proposal (ring, optional ticks, frame-time
+    trace, spike dot). Ticks are dropped below 48 px so the mark stays a clean
+    ring and trace in the taskbar.
+    """
 
-    gauge = QLinearGradient(5.5, 0, 26.5, 0)
-    for stop, color in ((0, "#4ce5a2"), (0.5, "#ffd268"), (1, "#ff6578")):
-        gauge.setColorAt(stop, QColor(color))
-    gauge_pen = QPen(QBrush(gauge), 3.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
-    bar_fill = QColor(ink)
-    bar_fill.setAlphaF(0.40)
-    bars = (QRectF(9.5, 19, 3, 6.5), QRectF(14.5, 17.5, 3, 8), QRectF(19.5, 15, 3, 10.5))
-    trace_pen = QPen(QBrush(ink), 2.6, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin)
-    trace = QPainterPath()
-    trace.moveTo(9.5, 18.5)
-    for x, y in ((11.75, 18.5), (13.5, 15.5), (15.5, 18.5), (18.25, 11.5), (20.75, 18.5), (22.5, 18.5)):
-        trace.lineTo(x, y)
+    import math
+
+    from PySide6.QtCore import QPointF, QRectF, Qt
+    from PySide6.QtGui import (
+        QBrush,
+        QColor,
+        QIcon,
+        QImage,
+        QLinearGradient,
+        QPainter,
+        QPainterPath,
+        QPen,
+        QPixmap,
+    )
+
+    ink = QColor("#F8FBFF")
+    accent = QColor("#75FADC")
+    coral = QColor("#FF90AB")
+    tick_ink = QColor(248, 251, 255, 150)
 
     icon = QIcon()
-    # Render the 256 px master and common shell sizes directly to avoid
-    # resampling the logo for title bars and the taskbar.
     for size in (256, 64, 48, 32, 24, 20, 16):
         image = QImage(size, size, QImage.Format.Format_ARGB32_Premultiplied)
         image.fill(Qt.GlobalColor.transparent)
         with QPainter(image) as painter:
             painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-            painter.scale(size / 32, size / 32)
-            painter.setPen(tile_pen)
-            painter.setBrush(tile_fill)
-            painter.drawRoundedRect(QRectF(0.5, 0.5, 31, 31), 8, 8)
+            painter.scale(size / 100.0, size / 100.0)
 
-            painter.setPen(gauge_pen)
-            # QPainter's angles increase counterclockwise, unlike Canvas.
-            painter.drawArc(QRectF(5.5, 6, 21, 21), 215 * 16, -250 * 16)
-            for bar in bars:
-                painter.fillRect(bar, bar_fill)
+            tile = QLinearGradient(0, 0, 0, 100)
+            tile.setColorAt(0.0, QColor("#1B2C46"))
+            tile.setColorAt(1.0, QColor("#0B1422"))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QBrush(tile))
+            painter.drawRoundedRect(QRectF(0, 0, 100, 100), 23, 23)
+
+            if size >= 48:
+                painter.setPen(
+                    QPen(tick_ink, 2.4, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap)
+                )
+                for i in range(12):
+                    angle = math.radians(i * 30)
+                    painter.drawLine(
+                        QPointF(50 + 44.5 * math.cos(angle), 50 + 44.5 * math.sin(angle)),
+                        QPointF(50 + 48.5 * math.cos(angle), 50 + 48.5 * math.sin(angle)),
+                    )
+
             painter.setBrush(Qt.BrushStyle.NoBrush)
-            painter.setPen(trace_pen)
+            painter.setPen(
+                QPen(
+                    ink,
+                    3.6 if size >= 48 else 7.0,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
+            painter.drawEllipse(QPointF(50, 50), 40, 40)
+
+            trace = QPainterPath()
+            points = ((22, 54), (34, 54), (40, 34), (48, 72), (56, 44), (63, 54), (78, 54))
+            trace.moveTo(*points[0])
+            for point in points[1:]:
+                trace.lineTo(*point)
+            painter.setPen(
+                QPen(
+                    accent,
+                    6.0 if size >= 48 else 7.5,
+                    Qt.PenStyle.SolidLine,
+                    Qt.PenCapStyle.RoundCap,
+                    Qt.PenJoinStyle.RoundJoin,
+                )
+            )
             painter.drawPath(trace)
+
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(coral)
+            radius = 2.8 if size >= 48 else 4.0
+            painter.drawEllipse(QPointF(48, 72), radius, radius)
         icon.addPixmap(QPixmap.fromImage(image))
     return icon
 

@@ -187,10 +187,42 @@ def test_default_qml_shell_still_loads(qt_app) -> None:
         _close(games, results, engine)
 
 
-def test_cli_accepts_pocket_toolkit() -> None:
+def test_cli_defaults_to_pocket() -> None:
     from perflens.cli import build_parser
 
     args = build_parser().parse_args(["gui", "--toolkit", "pocket"])
     assert args.toolkit == "pocket"
     default = build_parser().parse_args(["gui"])
-    assert default.toolkit == "tk"
+    assert default.toolkit == "pocket"
+    explicit_tk = build_parser().parse_args(["gui", "--toolkit", "tk"])
+    assert explicit_tk.toolkit == "tk"
+
+
+def test_effective_toolkit_falls_back_without_qt(monkeypatch) -> None:
+    from perflens import cli
+
+    monkeypatch.setattr(cli, "_qt_available", lambda: False)
+    assert cli._effective_toolkit("pocket") == "tk"
+    assert cli._effective_toolkit("qml") == "qml"
+
+    monkeypatch.setattr(cli, "_qt_available", lambda: True)
+    assert cli._effective_toolkit("pocket") == "pocket"
+    assert cli._effective_toolkit("tk") == "tk"
+
+
+def test_window_icon_uses_oscilloscope_mark(qt_app) -> None:
+    from perflens.qml_app import _window_icon
+
+    icon = _window_icon()
+    assert not icon.isNull()
+    assert icon.pixmap(16).size().width() == 16
+    image = icon.pixmap(256).toImage()
+    assert not image.isNull()
+    colors = {
+        image.pixel(x, y) & 0xffffff
+        for y in range(0, 256, 2)
+        for x in range(0, 256, 2)
+    }
+    # Trace and spike dot colours from the adopted proposal.
+    assert 0x75FADC in colors
+    assert 0xFF90AB in colors

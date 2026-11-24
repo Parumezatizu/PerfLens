@@ -80,11 +80,11 @@ ApplicationWindow {
 
                 PocketGlyph {
                     anchors.centerIn: parent
-                    name: "pulse"
-                    width: 22
-                    height: 22
-                    strokeWidth: 2.2
+                    name: "oscillo"
+                    width: 23
+                    height: 23
                     strokeColor: "#FFFFFF"
+                    accentColor: "#75FADC"
                 }
             }
 

@@ -77,12 +77,12 @@ Item {
                         anchors.right: parent.right
                         anchors.rightMargin: 12
                         anchors.verticalCenter: parent.verticalCenter
-                        name: "pulse"
+                        name: "oscillo"
                         width: 220
                         height: 220
-                        strokeWidth: 0.26
                         strokeColor: "#FFFFFF"
-                        opacity: 0.16
+                        accentColor: "#FFFFFF"
+                        opacity: 0.13
                     }
                     Rectangle {
                         anchors.fill: parent
@@ -283,7 +283,7 @@ Item {
                     }
                     Text {
                         Layout.fillWidth: true
-                        text: "このプレビューでは未接続です。計測はTk画面から利用できます。"
+                        text: "この画面では未接続です。計測はTk画面（--toolkit tk）から利用できます。"
                         color: uiColors.inkTertiary
                         font.pixelSize: 11
                         wrapMode: Text.Wrap

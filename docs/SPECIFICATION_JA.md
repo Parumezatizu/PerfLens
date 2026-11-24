@@ -82,6 +82,8 @@ PerfLensは複数の外部コンポーネントを含みます。権利関係の
 | 7 | .NETランタイム（抽出器が自己完結ビルド時に埋め込む） | 8.0.34 | MIT＋第三者通知（`C:\Work\PerfLens\licenses\dotnet\` に原文保存） | 抽出器を配布しないため通常は不要。配布する時はnotice一式を添付 |
 | 8 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | 解釈が割れる（TraceProcessing EULAとWindows SDK EULA） | 抽出器を配布しないため直接の影響なし。**配布が必要になった時点で書面確認** |
 
+配布版のGUIはTk（Tcl/Tk）です。Qt Quick版（pocket）は開発環境のPySide6を使う暫定の既定UIで、`perflens gui` はPySide6が無い場合にTkへフォールバックします。PySide6（LGPL）はまだ配布物へ同梱しておらず、SBOM・NOTICE・インストーラー・validatorの対象外です。同梱する場合は配布条件の確認と記載の更新が必要です。
+
 ### 3.1 PerfLens本体のライセンス（2026-11-17決定）
 
 - **MIT License**、著作権者は **parumezatizu**。`C:\Work\PerfLens\LICENSE` 参照。

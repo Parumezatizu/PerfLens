@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- The pocket (Qt Quick) shell is now the provisional default desktop UI:
+  `perflens gui` opens it and falls back to Tk with a hint when PySide6 is
+  missing; `--toolkit tk|dpg|qml|pocket` still selects explicitly. The
+  Windows bundle keeps launching Tk until PySide6 packaging and licensing are
+  verified. Adopted the oscilloscope mark (ring + 12 ticks + frame-time trace
+  + coral spike dot) for the window/taskbar icon, `qml/PerfLensLogo.qml`, the
+  pocket header, and the home watermark; ticks drop below 48 px (icon) and
+  30 px (QML). Live capture and saved-run history remain Tk-only and are
+  labelled as such in the pocket shell. Tests: 778 passed / 2 skipped (Linux,
+  PySide6 installed).
+
 - iPhone-style "pocket" preview (`perflens gui --toolkit pocket`): a light-only
   Qt Quick shell with a floating tab bar, capsule buttons, grouped list rows,
   soft-shadow cards, and a frame-time chart with an optional area fill. The

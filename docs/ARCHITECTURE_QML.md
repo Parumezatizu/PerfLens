@@ -1,7 +1,11 @@
 # PerfLens QML移行計画（初版）
 
 対象ブランチ: `feature/qml-ui`（worktree `../PerfLens-qml`）。
-Tkinter版・Dear PyGui版は master に残し、QML が同等になるまで既定は変えない。
+
+> 2026-11-24 追記: ADR-046 により、pocket（Qt Quick）がソース実行時の暫定既定に
+> なった。以下の「既定は変えない」はこの計画の初版時点の前提で、現在は
+> `perflens gui` の既定が pocket、PySide6不在時はTkへフォールバックする。
+> 配布版はPySide6同梱・ライセンス確認までTkのまま。
 
 ## Phase 0 調査結果（事実と仮説の区別）
 

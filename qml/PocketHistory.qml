@@ -78,7 +78,7 @@ Item {
                         Layout.maximumWidth: 480
                         Layout.alignment: Qt.AlignHCenter
                         horizontalAlignment: Text.AlignHCenter
-                        text: "このプレビューでは、保存済みRunの一覧・比較画面はまだ移植されていません。Tk画面の「履歴」からは利用できます。"
+                        text: "この画面では、保存済みRunの一覧・比較はまだ移植されていません。Tk画面（--toolkit tk）の「履歴」から利用できます。"
                         color: uiColors.inkSecondary
                         font.pixelSize: 14
                         wrapMode: Text.Wrap
@@ -119,7 +119,7 @@ Item {
                             anchors.left: parent.left
                             anchors.leftMargin: 18
                             anchors.verticalCenter: parent.verticalCenter
-                            text: "このプレビューで使えるもの"
+                            text: "この画面で使えるもの"
                             color: uiColors.ink
                             font.pixelSize: 15
                             font.weight: Font.DemiBold

@@ -34,11 +34,16 @@ Python、PowerShell、PresentMonを別途インストールする必要はあり
 ```bash
 python3 -m venv .venv
 .venv/bin/python -m pip install -e .
+.venv/bin/python -m pip install PySide6   # 既定のpocket画面
 .venv/bin/perflens gui
 ```
 
-Linuxでは `python3-tk` が必要です。ライブ計測はWindows専用のため、Linuxでは
-CSV解析と履歴・比較を利用します。
+既定のGUIはQt Quick版（pocket）です。PySide6が無い場合はTk画面へ自動で
+切り替わります。ライブ計測と履歴・比較はTk画面
+（`.venv/bin/perflens gui --toolkit tk`）で利用します。
+
+Tk画面（フォールバック）には `python3-tk` が必要です。ライブ計測はWindows専用の
+ため、LinuxではCSV解析と履歴・比較を利用します。
 
 ### ゲームなしで試す
 
@@ -104,7 +109,8 @@ perflens analyze capture.csv --json result.json --markdown report.md
 | Linux (x64) | 非対応 | 対応 | 対応 |
 
 Windowsのライブ計測には、PerfLensに同梱されたPresentMonを使用します。
-利用者が別途PresentMonをインストールする必要はありません。
+利用者が別途PresentMonをインストールする必要はありません。既定のpocket画面は
+CSV解析・サンプル・表示に対応し、ライブ計測と履歴・比較はTk画面で行います。
 
 ## データの保存とプライバシー
 
@@ -147,8 +153,9 @@ ETLは保存されますが、ETL分類は「抽出器を利用できません�
 
 ## 開発者向け
 
-Python 3.12以上が必要です。ランタイム依存は標準ライブラリのみで、テストに
-pytestを使用します。
+Python 3.12以上が必要です。ランタイム依存は標準ライブラリのみですが、既定の
+pocket画面だけは任意のPySide6を使用します（無い場合はTkへフォールバック）。
+テストにはpytestを使用します。
 
 ```bash
 python3 -m pip install -e '.[dev]'
@@ -195,19 +202,22 @@ PIDを省略した `capture` は候補から選択します。`--pid` を明示�
 `%LOCALAPPDATA%\PerfLens\sessions`、その他が
 `~/.local/share/PerfLens/sessions` です。
 
-### プレビューUI（開発者向け）
+### UI実装（開発者向け）
 
-PySide6を入れた環境では、Tkとは別のQt Quick画面を試せます。いずれもプレビューで、
-配布版の既定UIとインストーラーの内容はTkのままです。
+既定はQt Quick版（pocket）です。PySide6が無い環境ではTk画面へ自動で切り替わります。
+Windows配布版は、PySide6の同梱・ライセンス確認が済むまでTk画面を起動します。
 
 ```bash
 python3 -m pip install PySide6
-perflens gui --toolkit qml     # 既存のQMLプレビュー
-perflens gui --toolkit pocket  # 明るいiPhone風プレビュー
+perflens gui                  # 既定: pocket（PySide6必須、無ければtk）
+perflens gui --toolkit tk     # ライブ計測・履歴・比較
+perflens gui --toolkit qml    # 既存のQMLプレビュー
 ```
 
-`pocket` はCSV解析・サンプル・ゲーム候補・履歴/使い方の表示までを備えます。
+`pocket` はCSV解析・サンプル・ゲーム候補・履歴/使い方の表示に対応します。
 ライブ計測と保存済みRunの履歴・比較はTk画面を利用してください。
+
+![pocket画面](docs/images/pocket-home.png)
 
 ### 設計文書
 

@@ -750,3 +750,24 @@ Rules for the port:
   runtime DLLs (upstream issue #2629); tkinter is no longer bundled once
   the Tk code is removed. SBOM/validator/NOTICE/installer cover dearpygui
   like the other runtime components.
+
+## ADR-046: pocket (Qt Quick) is the provisional default UI
+
+**Status: provisional (human decision of 2026-11-24).**
+
+The iPhone-style "pocket" Qt Quick shell is the default for `perflens gui`:
+light-only surfaces, floating tab bar, grouped lists, and the oscilloscope
+mark (ring + ticks + frame-time trace + spike dot) used for the window icon
+and both QML headers. Tk remains selectable with `--toolkit tk`, and the
+Windows bundle keeps launching Tk because PySide6 is not bundled yet.
+
+- `perflens gui` falls back to Tk with a short hint when PySide6 is missing,
+  so a stdlib-only source install still starts a window.
+- ADR-045 (Dear PyGui) is not the selected direction for this adoption; the
+  DPG packaging rules remain unimplemented and the release toolkit decision
+  is still open.
+- Live capture, saved-run history, and comparison remain Tk-only. The pocket
+  shell labels those features as Tk-only instead of hiding them.
+- Before the installer can default to pocket, PySide6 (LGPL) must be
+  reviewed for redistribution and added to the SBOM, NOTICE, installer, and
+  package validator.

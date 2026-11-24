@@ -185,7 +185,7 @@ Pipeline ports
 Adapters
   PresentMon | HWiNFO | ETW | Linux collectors
   Filesystem | SQLite | future remote ArtifactStore
-  Tkinter | CLI | future HTTP/Web UI
+  Tkinter (fallback) | Qt Quick pocket | CLI | future HTTP/Web UI
 ```
 
 ### Collection
@@ -398,7 +398,7 @@ each facade gets a mapping test before the next layer is changed.
 | Choice | Recommendation | Reason | Alternative and tradeoff |
 | --- | --- | --- | --- |
 | Core language | Python 3.12+ | Existing code, fast iteration, Windows/Linux support, low runtime dependency | Rust improves hot-path performance but requires a rewrite; Go is attractive for services but less natural for the current desktop/Windows code |
-| Desktop UI | Keep Tkinter for v0.x | Already integrated and dependency-light | Qt gives a richer UI but adds packaging/licensing and migration cost; web UI waits for stable read APIs |
+| Desktop UI | Tkinter stays packaged; Qt Quick (pocket) is the provisional default for source runs (ADR-046) | pocket is implemented and defaults to it; Tk remains the dependency-light fallback and Windows bundle UI | PySide6 adds LGPL/packaging/SBOM work before it can ship; DPG (ADR-045) is not the selected path; web UI waits for stable read APIs |
 | Local raw store | Filesystem artifacts | Simple, inspectable, preserves exact source files, large-file friendly | Object storage is for the later server deployment |
 | Local catalog | SQLite metadata read cache | Built into Python, transactional, portable, supports Run/Artifact indexes, and rebuilds from manifests | PostgreSQL is appropriate for a server; DuckDB is stronger for analytical scans but is not the first metadata transaction store |
 | Large normalized data | Evaluate Parquet + DuckDB in the data-volume phase | Columnar scans and cross-run analysis without putting every Sample in metadata tables | JSONL is simpler but less efficient; SQLite samples are easy but can grow too large |

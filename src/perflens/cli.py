@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import importlib.util
 import sys
 from pathlib import Path
 
@@ -144,10 +145,32 @@ def build_parser() -> argparse.ArgumentParser:
     gui_parser.add_argument(
         "--toolkit",
         choices=("tk", "dpg", "qml", "pocket"),
-        default="tk",
-        help="UI実装の選択（既定: tk。dpg/qml/pocketはプレビュー）",
+        default="pocket",
+        help="UI実装の選択（既定: pocket。PySide6未導入時はtkへフォールバック）",
     )
     return parser
+
+
+def _qt_available() -> bool:
+    """Whether the optional Qt Quick runtime can be imported.
+
+    The pocket shell is the provisional default UI, but it stays optional so
+    source installs and the Tk-based Windows bundle keep working without
+    PySide6.
+    """
+
+    try:
+        return importlib.util.find_spec("PySide6") is not None
+    except (ImportError, ValueError):
+        return False
+
+
+def _effective_toolkit(toolkit: str) -> str:
+    """Fall back to Tk when the default Qt Quick runtime is unavailable."""
+
+    if toolkit == "pocket" and not _qt_available():
+        return "tk"
+    return toolkit
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -163,15 +186,28 @@ def main(argv: list[str] | None = None) -> int:
         if args.command == "analyze":
             return _analyze(args.csv, args.demo, args.json, args.markdown, args.save_run, args.event_answers)
         if args.command == "gui":
-            if args.toolkit == "dpg":
+            toolkit = _effective_toolkit(args.toolkit)
+            if toolkit != args.toolkit:
+                print(
+                    "PySide6が見つからないためTk画面で起動します"
+                    "（python -m pip install PySide6 で既定のpocket画面が使えます）。",
+                    file=sys.stderr,
+                )
+            if args.toolkit == "qml" and not _qt_available():
+                print(
+                    "QML画面にはPySide6が必要です: python -m pip install PySide6",
+                    file=sys.stderr,
+                )
+                return 1
+            if toolkit == "dpg":
                 from .dpg_app import run_dpg_gui
 
                 return run_dpg_gui()
-            if args.toolkit == "qml":
+            if toolkit == "qml":
                 from .qml_app import run_qml_gui
 
                 return run_qml_gui()
-            if args.toolkit == "pocket":
+            if toolkit == "pocket":
                 from .qml_app import run_qml_gui
 
                 return run_qml_gui(pocket=True)
