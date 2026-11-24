@@ -7,6 +7,8 @@ affected by ``PERFLENS_QML_THEME``, and that main.qml still loads unchanged.
 
 from __future__ import annotations
 
+import os
+import sys
 from pathlib import Path
 
 import pytest
@@ -116,6 +118,7 @@ def test_pocket_shell_navigates(qt_app) -> None:
 
 def test_pocket_renders_csv_with_trace_colors(qt_app, tmp_path: Path) -> None:
     from PySide6.QtCore import QObject, QPointF, QUrl
+    from PySide6.QtTest import QTest
 
     engine, bridge, results, games = _engine()
     try:
@@ -125,6 +128,10 @@ def test_pocket_renders_csv_with_trace_colors(qt_app, tmp_path: Path) -> None:
         _settle(results, qt_app)
         assert results.qobject.property("ready") is True, results.qobject.property("note")
         assert results.qobject.property("spikes_x"), "spike candidates were not detected"
+        # The painted chart updates on the next frame; grab after it paints.
+        for _ in range(20):
+            qt_app.processEvents()
+            QTest.qWait(5)
 
         chart = root.findChild(QObject, "pocketFrameTimeChart")
         assert chart is not None and chart.isVisible()
@@ -160,6 +167,9 @@ def test_pocket_csv_button_opens_dialog(qt_app) -> None:
     from PySide6.QtCore import QObject, QPointF, Qt
     from PySide6.QtTest import QTest
 
+    if sys.platform == "win32" and os.environ.get("QT_QPA_PLATFORM") == "offscreen":
+        pytest.skip("QML FileDialog stays hidden under the Windows offscreen plugin")
+
     engine, bridge, results, games = _engine()
     try:
         root = engine.rootObjects()[0]
@@ -167,9 +177,14 @@ def test_pocket_csv_button_opens_dialog(qt_app) -> None:
         assert button is not None
         point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
         QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
-        qt_app.processEvents()
         dialog = root.findChild(QObject, "pocketCsvDialog")
-        assert dialog is not None and dialog.property("visible") is True
+        assert dialog is not None
+        for _ in range(40):
+            qt_app.processEvents()
+            QTest.qWait(5)
+            if dialog.property("visible"):
+                break
+        assert dialog.property("visible") is True
         dialog.setProperty("visible", False)
     finally:
         _close(games, results, engine)

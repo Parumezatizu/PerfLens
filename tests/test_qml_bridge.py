@@ -114,6 +114,10 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
             QTest.qWait(5)
         assert obj.property("busy") is False
         assert obj.property("ready") is True, obj.property("note")
+        # Let the chart repaint before grabbing: the paint is a queued update.
+        for _ in range(20):
+            qt_app.processEvents()
+            QTest.qWait(5)
 
         chart = root.findChild(QtCore.QObject, "frameTimeChart")
         assert chart.isVisible()

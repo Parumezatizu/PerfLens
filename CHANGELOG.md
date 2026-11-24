@@ -13,8 +13,8 @@
   labelled as such in the pocket shell. The window now sizes to the available
   desktop (minimum 600x420) so a 1024x768 screen at 150% (683x512 logical)
   fits, and the icon ships 1.5x/2x sizes (36/40/72/96/144/192). Tests: 778
-  passed / 2 skipped (Linux, PySide6 installed); small layouts verified at
-  640x460 and 683x512.
+  passed / 2 skipped (Linux, PySide6 installed) and 774 passed / 6 skipped on
+  Windows headless (PySide6); small layouts verified at 640x460 and 683x512.
 
 - iPhone-style "pocket" preview (`perflens gui --toolkit pocket`): a light-only
   Qt Quick shell with a floating tab bar, capsule buttons, grouped list rows,
