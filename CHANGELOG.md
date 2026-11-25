@@ -9,10 +9,12 @@
   one stop action. Delivered as three candidate compositions (選択/計測/結果
   each), sharing one token file: A 紙面 (`pattern-a.html`), B コマンドパレット
   (`pattern-b.html`), C 2ペイン (`pattern-c.html`), with `index.html` as the
-  chooser and the first mock archived under `design/mockup/previous/`. All
-  tokens are CSS variables and the chart is inline SVG. Pages were rendered
-  and inspected at 1200/900/640px. QML application waits for the tower's
-  choice; Tk and existing tests are unchanged.
+  chooser and the first mock archived under `design/mockup/previous/`. Pattern
+  B is the chosen base and now has a 計測/設定 tab bar plus a settings screen
+  (preset, frame generation, hotkey enable, auto-open results, session folder,
+  version) with working controls. All tokens are CSS variables and the chart
+  is inline SVG. Pages were rendered and inspected at 1200/900/640px. QML
+  application waits for the tower's OK; Tk and existing tests are unchanged.
 
 - pocket now supports live capture, saved-Run history, and deterministic
   two-Run comparison: Home starts/stops PresentMon with an elapsed timer, a

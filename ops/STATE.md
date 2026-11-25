@@ -9,7 +9,28 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI patterns A/B/C for review)
+## Latest checkpoint (2026-11-25 UI refresh: B chosen, settings tab added)
+
+Pattern B (コマンドパレット) was chosen as the base. B now has a tab bar
+(計測 / 設定) and a fourth screen, the settings tab (B4):
+
+- 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし) as
+  radio groups.
+- 操作: stop-hotkey enable and "open results automatically" as switches.
+- データ: session folder (`%LOCALAPPDATA%\PerfLens\sessions`, the real
+  default from `session.default_session_root`) with an open action, and the
+  real version (0.2.0).
+
+The controls are real HTML inputs (radio groups and checkboxes) styled with
+`:checked`, so they actually toggle in the browser; tabs link to the shots.
+Verified with Playwright/Chromium: preset 標準→互換, FG 不明→あり, hotkey
+switch on→off, no console errors, no horizontal overflow at 1200/640px.
+Structural QA passes. What is real vs new: preset/FG, the hotkey itself, the
+session path and the version already exist; persisting these as defaults,
+the hotkey enable flag and auto-open results are new behavior that the QML
+port must implement. QML is still untouched; awaiting the tower's OK.
+
+## Previous checkpoint (2026-11-25 UI patterns A/B/C for review)
 
 The single three-screen mock was rejected as not good. Rendering it with
 Playwright/Chromium showed why: four equal stacked cards, an oversized empty

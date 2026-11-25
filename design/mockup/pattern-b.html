@@ -11,7 +11,7 @@
 <header class="doc-head">
   <p class="doc-kicker">PerfLens UI — PATTERN B</p>
   <h1>コマンドパレット</h1>
-  <p class="doc-lead">中央に1枚のパネル。検索して選び、Enterか1つのボタンで開始。画面に置く要素を極限まで減らしたツール的な構成。</p>
+  <p class="doc-lead">中央に1枚のパネル。検索して選び、Enterか1つのボタンで開始。画面に置く要素を極限まで減らしたツール的な構成。設定はタブから開き、その場で変更できます。</p>
   <nav class="doc-nav"><a href="index.html">← 3案の比較へ</a></nav>
 </header>
 
@@ -24,7 +24,10 @@
 
         <header class="b-top">
           <span class="b-brand">PerfLens</span>
-          <button class="link" type="button">設定</button>
+          <nav class="b-tabs" aria-label="画面">
+            <a class="is-on" href="#screen-select">計測</a>
+            <a href="#screen-settings">設定</a>
+          </nav>
         </header>
 
         <main class="b-main">
@@ -66,31 +69,14 @@
 
           <p class="b-hint">停止は Ctrl + Shift + F12</p>
 
-          <details class="b-more">
-            <summary>計測設定 <span class="b-more-value">標準</span><span class="chev" aria-hidden="true"></span></summary>
-            <div class="b-more-body">
-              <div class="b-field">
-                <span class="field-label">プリセット</span>
-                <div class="seg" role="group" aria-label="プリセット">
-                  <button class="is-on" type="button">標準</button>
-                  <button type="button">互換</button>
-                  <button type="button">WPR診断</button>
-                </div>
-              </div>
-              <div class="b-field">
-                <span class="field-label">フレーム生成</span>
-                <div class="seg" role="group" aria-label="フレーム生成">
-                  <button class="is-on" type="button">不明</button>
-                  <button type="button">あり</button>
-                  <button type="button">なし</button>
-                </div>
-              </div>
-              <div class="b-links">
-                <a class="link" href="#">CSVを開く…</a>
-                <a class="link" href="#">サンプルで試す</a>
-              </div>
-            </div>
-          </details>
+          <div class="b-under">
+            <span>既定: 標準 · フレーム生成 不明</span>
+            <span class="b-under-links">
+              <a class="link" href="#">CSVを開く…</a>
+              <a class="link" href="#">サンプルで試す</a>
+              <a class="link" href="#screen-settings">設定</a>
+            </span>
+          </div>
         </main>
 
       </div>
@@ -127,6 +113,14 @@
   <div class="frame">
     <div class="app app-light">
       <div class="b-wrap b-wrap-report">
+
+        <header class="b-top">
+          <span class="b-brand">PerfLens</span>
+          <nav class="b-tabs" aria-label="画面">
+            <a class="is-on" href="#screen-select">計測</a>
+            <a href="#screen-settings">設定</a>
+          </nav>
+        </header>
 
         <div class="b-panel b-report">
           <div class="b-report-head">
@@ -208,6 +202,96 @@
             </section>
           </div>
         </details>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= B4 設定 ================= -->
+<section class="shot" id="screen-settings">
+  <p class="shot-label"><b>B4</b>設定 — タブで切り替え。変更はその場で反映し、自動保存。</p>
+  <div class="frame">
+    <div class="app app-light">
+      <div class="b-wrap b-wrap-settings">
+
+        <header class="b-top">
+          <span class="b-brand">PerfLens</span>
+          <nav class="b-tabs" aria-label="画面">
+            <a href="#screen-select">計測</a>
+            <a class="is-on" href="#screen-settings">設定</a>
+          </nav>
+        </header>
+
+        <main class="b-main">
+          <h2 class="b-settings-title">設定</h2>
+          <p class="b-settings-sub">変更は自動で保存されます。</p>
+
+          <div class="b-panel b-settings">
+            <section class="b-group">
+              <h3 class="b-group-title">計測</h3>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label">プリセット</span>
+                  <span class="b-setting-desc">ETWセッションの種類。迷ったら標準。</span>
+                </div>
+                <div class="seg seg-radio" role="radiogroup" aria-label="プリセット">
+                  <label><input type="radio" name="preset" checked><span>標準</span></label>
+                  <label><input type="radio" name="preset"><span>互換</span></label>
+                  <label><input type="radio" name="preset"><span>WPR診断</span></label>
+                </div>
+              </div>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label">フレーム生成</span>
+                  <span class="b-setting-desc">解析時の補正に使います。</span>
+                </div>
+                <div class="seg seg-radio" role="radiogroup" aria-label="フレーム生成">
+                  <label><input type="radio" name="fg" checked><span>不明</span></label>
+                  <label><input type="radio" name="fg"><span>あり</span></label>
+                  <label><input type="radio" name="fg"><span>なし</span></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="b-group">
+              <h3 class="b-group-title">操作</h3>
+              <label class="b-setting b-setting-switch">
+                <span class="b-setting-main">
+                  <span class="b-setting-label">停止ホットキー</span>
+                  <span class="b-setting-desc">Ctrl + Shift + F12 で計測を停止します。</span>
+                </span>
+                <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
+              </label>
+              <label class="b-setting b-setting-switch">
+                <span class="b-setting-main">
+                  <span class="b-setting-label">計測後に結果を自動で開く</span>
+                  <span class="b-setting-desc">解析が終わったら結果画面へ移動します。</span>
+                </span>
+                <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
+              </label>
+            </section>
+
+            <section class="b-group">
+              <h3 class="b-group-title">データ</h3>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label">保存先</span>
+                  <span class="b-setting-desc">%LOCALAPPDATA%\PerfLens\sessions</span>
+                </div>
+                <a class="link" href="#">開く</a>
+              </div>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label">バージョン</span>
+                  <span class="b-setting-desc">0.2.0</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <p class="b-settings-foot"><a class="link" href="#">既定に戻す</a></p>
+        </main>
 
       </div>
     </div>
