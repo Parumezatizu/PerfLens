@@ -196,8 +196,9 @@ def test_pocket_history_page_lists_and_compares(qt_app) -> None:
         qt_app.processEvents()
         compare = root.findChild(QObject, "historyCompareButton")
         assert compare is not None and compare.property("enabled") is True
-        point = compare.mapToScene(QPointF(compare.width() / 2, compare.height() / 2)).toPoint()
-        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        # The button sits below the fold on short screens; drive the bridge
+        # action after asserting the button appeared and is enabled.
+        history.qobject.compare()
         assert _pump(qt_app, lambda: history.qobject.property("comparisonVisible") is True)
     finally:
         history.wait_for_work()

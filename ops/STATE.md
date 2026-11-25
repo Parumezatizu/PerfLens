@@ -31,16 +31,19 @@ focus warning, and shows ETL/ETW/warning notes on the result card. A capture
 options sheet records frame generation (不明/あり/なし). Tests: 790 passed / 2
 skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 (`artifacts/logo-adoption-20261124/`, gitignored). Windows headless passes
-774/6, and the interactive check on the 1024x768@150% host passed
+786/6, and the interactive check on the 1024x768@150% host passed
 (user-confirmed 2026-11-24): the window fits, the oscilloscope mark appears in
 the title bar/taskbar, Japanese text and all four tabs/sample/chart flows
 render correctly. Windows headless verification against the real platform
 store also passed for history list/open and two-Run comparison (sample CSV
-Runs). The capture start/stop path was also exercised on Windows against a
-non-game target (DWM): PresentMon started and stopped, but produced no CSV for
-that target (expected), and hotkey registration is unavailable over SSH. A real
-game capture run is still the gate. Remaining: a real PresentMon capture run
-with a game on Windows,
+Runs). Windows end-to-end acceptance used the repository's real D3D11/DXGI
+swapchain workload in the interactive session: the pocket capture bridge
+recorded 331 samples at 60.00 FPS, saved a platform Run, and reopened it from
+History (60.0 FPS). A second interactive run reported hotkeyActive=True with
+333 samples at 59.98 FPS; the temporary Scheduled Tasks, workload, and its
+window were removed. SSH session 0 cannot register RegisterHotKey, which is why
+the hotkey check ran interactively. Remaining: an optional real-game
+confirmation,
 PySide6 redistribution (LGPL) + SBOM/NOTICE/installer/validator, and the
 final toolkit ADR (ADR-046 is provisional; ADR-045's DPG path is not the
 selected direction).

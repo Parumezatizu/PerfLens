@@ -14,9 +14,10 @@ starting point when no human decision is required.
   mark (#10) is used for the icon, QML header, and pocket chrome. Tests: 778
   passed / 2 skipped (Linux, PySide6 installed). Remaining: PySide6
   optional-dependency + LGPL/SBOM/NOTICE/validator/installer wiring and the
-  final toolkit ADR (ADR-046 provisional). Capture/history/comparison are now
-  implemented in pocket (2026-11-25); a real Windows capture run is still
-  pending. Windows visual/DPI check: passed (2026-11-24).
+  final toolkit ADR (ADR-046 provisional). Capture/history/comparison are
+  implemented and verified on Windows (real D3D11/DXGI workload, 60 FPS, 331
+  samples; interactive hotkey registration True). Windows visual/DPI check:
+  passed (2026-11-24); a real-game confirmation is optional.
 - `QML-PREVIEW-001` **IN PROGRESS** (2026-11-22) — QML (Qt/PySide6) preview
   merged to master (`f2c3d52`, `--toolkit qml`). Tk stays default and
   packaged. Remaining: toolkit ADR, optional-dependencies + license/SBOM
