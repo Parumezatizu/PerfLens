@@ -348,6 +348,31 @@ Item {
                 }
             }
 
+            PocketCard {
+                width: parent.width
+                visible: results.sessionNote !== ""
+                topPadding: 14
+                bottomPadding: 14
+
+                contentItem: ColumnLayout {
+                    spacing: 4
+                    Text {
+                        text: "計測メモ"
+                        color: uiColors.inkSecondary
+                        font.pixelSize: 13
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        text: results.sessionNote
+                        textFormat: Text.PlainText
+                        color: uiColors.inkTertiary
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                }
+            }
+
             RowLayout {
                 width: parent.width
                 visible: results.ready

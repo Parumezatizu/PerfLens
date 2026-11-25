@@ -270,3 +270,42 @@ def test_results_bridge_saves_csv_as_run(qt_app, tmp_path: Path) -> None:
     assert results.qobject.property("savedRun") is True
     assert results.qobject.property("canSaveRun") is False
     assert FilesystemArtifactStore(tmp_path).count_run_directories() == 1
+
+
+def test_results_bridge_surfaces_session_notes(qt_app) -> None:
+    from types import SimpleNamespace
+
+    from perflens.analysis import AnalysisPipeline
+    from perflens.diagnostics import BottleneckAnalyzer
+    from perflens.presentation import build_demo_capture
+    from perflens.qml_bridge import ResultsBridge
+
+    capture = build_demo_capture()
+    analysis = AnalysisPipeline().run(capture)
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    result = SimpleNamespace(
+        capture=capture,
+        analysis=analysis,
+        diagnostic=diagnostic,
+        warnings=("計測開始直前にフォーカスを確認できませんでした。",),
+        etl_analysis=SimpleNamespace(
+            status="unavailable", reason_code="extractor_unavailable", candidates=(),
+        ),
+        etw_correlation=None,
+        platform_manifest=None,
+        paths=SimpleNamespace(session_id="s1", capture_path=Path("demo.csv")),
+    )
+    results = ResultsBridge()
+    results.load_session(result)
+    from PySide6.QtCore import QElapsedTimer
+    from PySide6.QtTest import QTest
+
+    timer = QElapsedTimer()
+    timer.start()
+    while results.qobject.property("busy") and timer.elapsed() < 5000:
+        qt_app.processEvents()
+        QTest.qWait(5)
+    note = results.qobject.property("sessionNote")
+    assert "ETL詳細解析" in note
+    assert "抽出器" in note
+    assert "注意" in note

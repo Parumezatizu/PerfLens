@@ -25,7 +25,10 @@ implements live capture (worker thread, Ctrl+Shift+F12 stop hotkey,
 auto-minimize), saved-Run history (open by re-analyzing the Raw CSV), and
 two-Run comparison with metric deltas and warnings; Linux shows the capture
 card as Windows-only. Capture presets (標準/互換/WPR診断) mirror Tk, and CSV
-results expose「計測として保存」so History picks them up. Tests: 789 passed / 2
+results expose「計測として保存」so History picks them up. Capture now minimizes
+before PresentMon starts (Tk's focus order), restores on failure, records a
+focus warning, and shows ETL/ETW/warning notes on the result card. Tests: 790
+passed / 2
 skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 (`artifacts/logo-adoption-20261124/`, gitignored). Windows headless passes
 774/6, and the interactive check on the 1024x768@150% host passed

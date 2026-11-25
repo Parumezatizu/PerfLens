@@ -221,10 +221,15 @@ ApplicationWindow {
     Connections {
         target: capture
         function onStateChanged() {
-            if (capture.state === "capturing" && capture.hotkeyActive)
+            if (capture.state === "starting")
                 root.showMinimized();
             else if (capture.state === "error" || capture.state === "done")
                 root.showNormal();
+        }
+        function onRestoreRequested() {
+            root.showNormal();
+            root.raise();
+            root.requestActivate();
         }
         function onCompleted() {
             root.showNormal();

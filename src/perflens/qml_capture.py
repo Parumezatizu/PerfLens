@@ -109,6 +109,7 @@ class CaptureBridge:
         results: Any,
         *,
         controller_factory: Callable[[], CaptureController] | None = None,
+        prepare_delay_ms: int = 700,
     ) -> None:
         from PySide6.QtCore import (
             QObject,
@@ -133,6 +134,7 @@ class CaptureBridge:
         factory = self._factory
         identity_lookup = self._identity_provider
         results_sink = self._results
+        prepare_delay = max(0, int(prepare_delay_ms))
 
         class _StartJob(QRunnable):
             def __init__(
@@ -175,6 +177,7 @@ class CaptureBridge:
             messageChanged = Signal()
             elapsedChanged = Signal()
             completed = Signal()
+            restoreRequested = Signal()
             _startDone = Signal(object, object)
             _stopDone = Signal(object, object)
             _stopRequested = Signal()
@@ -186,6 +189,8 @@ class CaptureBridge:
                 self._elapsed = 0
                 self._target = ""
                 self._preset_id = "standard"
+                self._pending_identity: ProcessIdentity | None = None
+                self._focus_warning = ""
                 self._controller: CaptureController | None = None
                 self._handle: Any = None
                 self._hotkey: Any = None
@@ -295,6 +300,27 @@ class CaptureBridge:
                     self._controller, identity, self._preset_id, self._startDone
                 ))
 
+            def _begin_start(self) -> None:
+                if self._state != "starting" or self._pending_identity is None or factory is None:
+                    return
+                identity = self._pending_identity
+                if sys.platform == "win32":
+                    try:
+                        from .winutils import is_process_foreground
+
+                        if not is_process_foreground(identity.pid):
+                            self._focus_warning = (
+                                "計測開始時にゲームが前面にありませんでした。"
+                                "結果は前面遷移の影響を含む可能性があります。"
+                            )
+                    except Exception:
+                        LOGGER.exception("Foreground check failed")
+                self._set_message("PresentMonを起動しています…")
+                self._controller = factory()
+                self._pool.start(_StartJob(
+                    self._controller, identity, self._preset_id, self._startDone
+                ))
+
             @Slot(object, object)
             def _finish_start(self, handle: object, error: object) -> None:
                 if error is not None:
@@ -310,6 +336,7 @@ class CaptureBridge:
                 message = "計測中です。ゲームを操作し、停止はボタンかホットキーで行います。"
                 if sys.platform == "win32" and not self._hotkey_active:
                     message += "（ホットキーを登録できませんでした。ボタンで停止してください）"
+                    self.restoreRequested.emit()
                 self._set_message(message)
                 self._timer.start()
 
@@ -350,6 +377,7 @@ class CaptureBridge:
             def _finish_stop(self, result: object, error: object) -> None:
                 self._controller = None
                 self._handle = None
+                self._pending_identity = None
                 if error is not None:
                     self._set_state("error")
                     self._set_message(f"計測結果を取得できません: {error}")
@@ -357,7 +385,7 @@ class CaptureBridge:
                 self._set_state("done")
                 self._set_message("解析が完了しました。")
                 try:
-                    results_sink.load_session(result)
+                    results_sink.load_session(result, self._focus_warning)
                 except Exception as exc:
                     LOGGER.exception("Could not hand the session to the results bridge")
                     self._set_message(f"計測は完了しましたが表示できません: {exc}")

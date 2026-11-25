@@ -69,7 +69,7 @@ class _FakeResults:
     def __init__(self):
         self.sessions = []
 
-    def load_session(self, result):
+    def load_session(self, result, note=""):
         self.sessions.append(result)
 
 
@@ -92,7 +92,7 @@ def test_capture_bridge_transitions(qt_app) -> None:
 
     controller = _FakeController()
     results = _FakeResults()
-    bridge = CaptureBridge(_identity, results, controller_factory=lambda: controller)
+    bridge = CaptureBridge(_identity, results, controller_factory=lambda: controller, prepare_delay_ms=0)
     obj = bridge.qobject
 
     assert obj.property("supported") is True
@@ -142,7 +142,7 @@ def test_capture_bridge_requires_selection(qt_app) -> None:
     from perflens.qml_capture import CaptureBridge
 
     controller = _FakeController()
-    bridge = CaptureBridge(lambda: None, _FakeResults(), controller_factory=lambda: controller)
+    bridge = CaptureBridge(lambda: None, _FakeResults(), controller_factory=lambda: controller, prepare_delay_ms=0)
     obj = bridge.qobject
     obj.start()
     assert obj.property("state") == "error"
@@ -154,14 +154,14 @@ def test_capture_bridge_reports_start_and_stop_errors(qt_app) -> None:
     from perflens.qml_capture import CaptureBridge
 
     failing_start = _FakeController(start_error=RuntimeError("bundle missing"))
-    bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_start)
+    bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_start, prepare_delay_ms=0)
     obj = bridge.qobject
     obj.start()
     assert _pump(qt_app, lambda: obj.property("state") == "error")
     assert "bundle missing" in obj.property("message")
 
     failing_stop = _FakeController(stop_error=RuntimeError("collector stuck"))
-    bridge2 = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_stop)
+    bridge2 = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_stop, prepare_delay_ms=0)
     obj2 = bridge2.qobject
     obj2.start()
     assert _pump(qt_app, lambda: obj2.property("state") == "capturing")
@@ -204,7 +204,7 @@ def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
     try:
         bridge, results = PerfLensBridge(), ResultsBridge()
         games = qml_games.GamesBridge(read=qml_games._read_windows_games)
-        capture = CaptureBridge(lambda: games.selected_identity, results, controller_factory=lambda: controller)
+        capture = CaptureBridge(lambda: games.selected_identity, results, controller_factory=lambda: controller, prepare_delay_ms=0)
         engine = _create_engine(bridge, results, games, pocket=True, capture=capture)
         try:
             root = engine.rootObjects()[0]

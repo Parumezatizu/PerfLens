@@ -78,7 +78,54 @@ def _session_label(result: Any) -> str:
     return session_id if isinstance(session_id, str) and session_id else "計測"
 
 
-def _read_session(result: Any) -> _LoadedResults:
+_ETL_STATUS_LABELS = {
+    "analyzed": "解析済み",
+    "reused": "保存済み結果を再利用",
+    "skipped": "スキップ",
+    "unavailable": "利用不可",
+    "resource_rejected": "資源上限により見送り",
+    "failed": "解析失敗",
+}
+
+_ETL_REASON_LABELS = {
+    "extractor_unavailable": "TraceProcessing抽出器を利用できません",
+    "extractor_platform_unavailable": "ETL再抽出はWindowsでのみ利用できます",
+    "source_etl_unavailable": "Runに利用可能なETL Artifactがありません",
+    "source_etl_ambiguous": "Runに複数のETL Artifactがあり選択できません",
+    "etl_size_limit": "ETLが製品解析のサイズ上限を超えています",
+    "extractor_resource_limit": "安全なメモリ余裕がないため抽出を見送りました",
+    "extractor_timeout": "ETL抽出が時間上限に達しました",
+    "extractor_failed": "ETLを再抽出できませんでした",
+    "analysis_failed": "ETL分類を作成できませんでした",
+}
+
+
+def _session_note(result: Any) -> str:
+    """Bounded session-level facts the pocket result card should surface."""
+
+    lines: list[str] = []
+    warnings = tuple(getattr(result, "warnings", ()) or ())
+    if warnings:
+        lines.append("注意: " + " / ".join(str(item) for item in warnings[:3]))
+    etl = getattr(result, "etl_analysis", None)
+    if etl is not None:
+        status = str(getattr(etl, "status", ""))
+        label = _ETL_STATUS_LABELS.get(status, status or "利用不可")
+        if status in {"analyzed", "reused"}:
+            candidates = len(getattr(etl, "candidates", ()) or ())
+            lines.append(f"ETL詳細解析: {label} · 候補{candidates}件")
+        else:
+            reason = _ETL_REASON_LABELS.get(str(getattr(etl, "reason_code", "")), "")
+            lines.append(f"ETL詳細解析: {label}" + (f"（{reason}）" if reason else ""))
+    correlation = getattr(result, "etw_correlation", None)
+    if correlation is not None:
+        status = str(getattr(correlation, "status", ""))
+        if status and status != "ok":
+            lines.append(f"ETW相関: {status}")
+    return "\n".join(lines)
+
+
+def _read_session(result: Any, note: str = "") -> _LoadedResults:
     presentation = build_presentation(
         result.capture,
         result.analysis,
@@ -88,7 +135,11 @@ def _read_session(result: Any) -> _LoadedResults:
         path=getattr(getattr(result, "paths", None), "capture_path", None),
         kind="session",
     )
-    return _map_results(presentation, result.capture, result.analysis)
+    loaded = _map_results(presentation, result.capture, result.analysis)
+    parts = [item for item in (note, _session_note(result)) if item]
+    if parts:
+        loaded[0]["session_note"] = "\n".join(parts)
+    return loaded
 
 
 def _map_results(presentation, capture, analysis) -> _LoadedResults:
@@ -188,6 +239,7 @@ class ResultsBridge:
             )
             savedRun = Property(bool, lambda self: self._saved, notify=changed)
             saveNote = Property(str, lambda self: self._save_error, notify=changed)
+            sessionNote = Property(str, lambda self: self._summary.get("session_note", ""), notify=changed)
             ready = Property(bool, lambda self: self._series is not None, notify=changed)
             busy = Property(bool, lambda self: self._busy, notify=busyChanged)
             target_name = Property(str, lambda self: self._target_name, notify=changed)
@@ -238,11 +290,11 @@ class ResultsBridge:
                 if not self._busy:
                     self._start_load(_SAMPLE_LABEL, _read_sample)
 
-            @Slot(object)
-            def load_session(self, result: object) -> None:
+            @Slot(object, str)
+            def load_session(self, result: object, note: str = "") -> None:
                 if self._busy or result is None:
                     return
-                self._start_load(_session_label(result), lambda: _read_session(result))
+                self._start_load(_session_label(result), lambda: _read_session(result, note))
 
             @Slot(object)
             def load_run(self, manifest: object) -> None:
@@ -363,8 +415,8 @@ class ResultsBridge:
     def load_csv(self, path: str) -> bool:
         return self._impl.load_csv(path)
 
-    def load_session(self, result: object) -> None:
-        self._impl.load_session(result)
+    def load_session(self, result: object, note: str = "") -> None:
+        self._impl.load_session(result, note)
 
     def load_run(self, manifest: object) -> None:
         self._impl.load_run(manifest)
