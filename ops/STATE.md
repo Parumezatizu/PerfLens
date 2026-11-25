@@ -30,9 +30,10 @@ skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 774/6, and the interactive check on the 1024x768@150% host passed
 (user-confirmed 2026-11-24): the window fits, the oscilloscope mark appears in
 the title bar/taskbar, Japanese text and all four tabs/sample/chart flows
-render correctly. Remaining: PySide6
-redistribution (LGPL) + SBOM/NOTICE/installer/validator, Windows visual and
-DPI check, capture/history parity or an explicit in-app handoff, and the
+render correctly. Windows headless verification against the real platform
+store also passed for history list/open and two-Run comparison (sample CSV
+Runs). Remaining: a real PresentMon capture run with a game on Windows,
+PySide6 redistribution (LGPL) + SBOM/NOTICE/installer/validator, and the
 final toolkit ADR (ADR-046 is provisional; ADR-045's DPG path is not the
 selected direction).
 
