@@ -23,6 +23,26 @@
   --accent-soft: #E7F1F2;
   --accent-ink: #FFFFFF;
 
+  /* 設定タブで選べるアクセント（既定は青緑） */
+  --accent-teal: #0E7C86;
+  --accent-teal-hover: #0B6A72;
+  --accent-teal-soft: #E7F1F2;
+  --accent-blue: #2563EB;
+  --accent-blue-hover: #1D4ED8;
+  --accent-blue-soft: #E8EFFE;
+  --accent-indigo: #4F46E5;
+  --accent-indigo-hover: #4338CA;
+  --accent-indigo-soft: #ECEBFF;
+  --accent-purple: #7C3AED;
+  --accent-purple-hover: #6D28D9;
+  --accent-purple-soft: #F3EAFE;
+  --accent-orange: #C2410C;
+  --accent-orange-hover: #9A3412;
+  --accent-orange-soft: #FBEAE1;
+  --accent-rose: #BE123C;
+  --accent-rose-hover: #9F1239;
+  --accent-rose-soft: #FCE8ED;
+
   /* 状態色（この3色のみ追加） */
   --ok: #1B7A3E;
   --warn: #B45309;
@@ -56,6 +76,23 @@
   --radius-card: 12px;
   --radius-btn: 8px;
   --motion: 150ms ease-out;
+}
+
+/* 設定タブの配色プリセット（CSSのみで全画面に適用） */
+html:has(#accent-blue:checked) {
+  --accent: var(--accent-blue); --accent-hover: var(--accent-blue-hover); --accent-soft: var(--accent-blue-soft);
+}
+html:has(#accent-indigo:checked) {
+  --accent: var(--accent-indigo); --accent-hover: var(--accent-indigo-hover); --accent-soft: var(--accent-indigo-soft);
+}
+html:has(#accent-purple:checked) {
+  --accent: var(--accent-purple); --accent-hover: var(--accent-purple-hover); --accent-soft: var(--accent-purple-soft);
+}
+html:has(#accent-orange:checked) {
+  --accent: var(--accent-orange); --accent-hover: var(--accent-orange-hover); --accent-soft: var(--accent-orange-soft);
+}
+html:has(#accent-rose:checked) {
+  --accent: var(--accent-rose); --accent-hover: var(--accent-rose-hover); --accent-soft: var(--accent-rose-soft);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -299,6 +336,28 @@ ul.list { list-style: disc; }
 .b-switch input:checked + .b-switch-track::after { transform: translateX(16px); }
 .b-switch input:focus-visible + .b-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
 .b-settings-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
+.b-setting-stack { flex-direction: column; align-items: flex-start; }
+.b-swatches { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
+.b-swatch {
+  position: relative; display: flex; flex-direction: column; align-items: center;
+  gap: var(--sp-1); cursor: pointer;
+}
+.b-swatch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.b-swatch-dot {
+  width: 28px; height: 28px; border-radius: 50%;
+  background: var(--swatch); border: 1px solid var(--border);
+  transition: outline-color var(--motion);
+}
+.b-swatch input:checked + .b-swatch-dot { outline: 2px solid var(--text); outline-offset: 2px; }
+.b-swatch input:focus-visible + .b-swatch-dot { outline: 2px solid var(--accent); outline-offset: 2px; }
+.b-swatch-name { font-size: var(--fs-caption); color: var(--text-sub); }
+.b-swatch input:checked ~ .b-swatch-name { color: var(--text); font-weight: 600; }
+.sw-teal { --swatch: var(--accent-teal); }
+.sw-blue { --swatch: var(--accent-blue); }
+.sw-indigo { --swatch: var(--accent-indigo); }
+.sw-purple { --swatch: var(--accent-purple); }
+.sw-orange { --swatch: var(--accent-orange); }
+.sw-rose { --swatch: var(--accent-rose); }
 .b-main { display: flex; flex-direction: column; }
 .b-list { display: flex; flex-direction: column; }
 .b-panel { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-card); overflow: hidden; }

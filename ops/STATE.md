@@ -12,7 +12,11 @@ first-class path.
 ## Latest checkpoint (2026-11-25 UI refresh: B chosen, settings tab added)
 
 Pattern B (コマンドパレット) was chosen as the base. B now has a tab bar
-(計測 / 設定) and a fourth screen, the settings tab (B4):
+(計測 / 設定) and a fourth screen, the settings tab (B4). The settings now
+include accent-colour presets (青緑 default / 青 / 藍 / 紫 / 橙 / 桃) switched
+with CSS (`html:has(#accent-*:checked)` re-points --accent/--accent-hover/
+--accent-soft, so buttons, selection tints, chart lines and links recolour).
+The paper base and the semantic colours stay fixed. The rest of the settings:
 
 - 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし) as
   radio groups.
@@ -24,7 +28,8 @@ Pattern B (コマンドパレット) was chosen as the base. B now has a tab bar
 The controls are real HTML inputs (radio groups and checkboxes) styled with
 `:checked`, so they actually toggle in the browser; tabs link to the shots.
 Verified with Playwright/Chromium: preset 標準→互換, FG 不明→あり, hotkey
-switch on→off, no console errors, no horizontal overflow at 1200/640px.
+switch on→off, accent 青緑→紫 (CTA and chart line become rgb(124,58,237)),
+no console errors, no horizontal overflow at 1200/640px.
 Structural QA passes. What is real vs new: preset/FG, the hotkey itself, the
 session path and the version already exist; persisting these as defaults,
 the hotkey enable flag and auto-open results are new behavior that the QML
