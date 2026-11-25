@@ -27,6 +27,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "historyScroll"
         anchors.fill: parent
         contentWidth: width
         contentHeight: content.height + 132
