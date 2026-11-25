@@ -13,9 +13,9 @@ starting point when no human decision is required.
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope
   mark (#10) is used for the icon, QML header, and pocket chrome. Tests: 778
   passed / 2 skipped (Linux, PySide6 installed). Remaining: PySide6
-  optional-dependency + LGPL/SBOM/NOTICE/validator/installer wiring, Windows
-  visual/DPI check, capture/history parity or explicit in-app handoff, and the
-  final toolkit ADR (ADR-046 provisional).
+  optional-dependency + LGPL/SBOM/NOTICE/validator/installer wiring,
+  capture/history parity or explicit in-app handoff, and the final toolkit ADR
+  (ADR-046 provisional). Windows visual/DPI check: passed (2026-11-24).
 - `QML-PREVIEW-001` **IN PROGRESS** (2026-11-22) — QML (Qt/PySide6) preview
   merged to master (`f2c3d52`, `--toolkit qml`). Tk stays default and
   packaged. Remaining: toolkit ADR, optional-dependencies + license/SBOM

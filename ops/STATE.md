@@ -24,8 +24,10 @@ still launches Tk because PySide6 is not bundled. Live capture, history, and
 comparison remain Tk-only and are labelled in-app. Tests: 778 passed / 2
 skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 (`artifacts/logo-adoption-20261124/`, gitignored). Windows headless passes
-774/6 on a 1024x768@150% host from a bundle clone at `0d6315f`; interactive
-DPI/taskbar verification is the next step. Remaining: PySide6
+774/6, and the interactive check on the 1024x768@150% host passed
+(user-confirmed 2026-11-24): the window fits, the oscilloscope mark appears in
+the title bar/taskbar, Japanese text and all four tabs/sample/chart flows
+render correctly. Remaining: PySide6
 redistribution (LGPL) + SBOM/NOTICE/installer/validator, Windows visual and
 DPI check, capture/history parity or an explicit in-app handoff, and the
 final toolkit ADR (ADR-046 is provisional; ADR-045's DPG path is not the
