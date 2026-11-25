@@ -127,9 +127,13 @@ def test_capture_bridge_exposes_and_applies_presets(qt_app) -> None:
     assert [item["label"] for item in obj.property("presets")] == ["標準", "互換", "WPR診断"]
     assert obj.property("presetIndex") == 0
     obj.setPreset(2)
+    obj.setFrameGeneration(1)
     assert obj.property("presetIndex") == 2
+    assert obj.property("frameGenerationIndex") == 1
+    assert obj.property("frameGenerationLabel") == "あり"
     obj.start()
     assert _pump(qt_app, lambda: obj.property("state") == "capturing")
+    assert controller.started[0][1] == "on"
     assert controller.started[0][2] == "stutter_light"
     obj.setPreset(0)  # ignored while capturing
     assert obj.property("presetIndex") == 2

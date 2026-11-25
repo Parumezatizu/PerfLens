@@ -27,6 +27,12 @@ CAPTURE_PRESETS: tuple[tuple[str, str], ...] = (
     ("stutter_light", "WPR診断"),
 )
 
+FRAME_GENERATION_LABELS: tuple[tuple[str, str], ...] = (
+    ("unknown", "不明"),
+    ("on", "あり"),
+    ("off", "なし"),
+)
+
 
 class CaptureController(Protocol):
     """Minimal surface the bridge needs; the Windows controller implements it."""
@@ -139,17 +145,22 @@ class CaptureBridge:
         class _StartJob(QRunnable):
             def __init__(
                 self, controller: CaptureController, identity: ProcessIdentity,
-                preset_id: str, done,
+                preset_id: str, frame_generation: str, done,
             ) -> None:
                 super().__init__()
                 self.controller = controller
                 self.identity = identity
                 self.preset_id = preset_id
+                self.frame_generation = frame_generation
                 self.done = done
 
             def run(self) -> None:
                 try:
-                    handle = self.controller.start(self.identity, preset_id=self.preset_id)
+                    handle = self.controller.start(
+                        self.identity,
+                        preset_id=self.preset_id,
+                        frame_generation=self.frame_generation,
+                    )
                 except Exception as exc:
                     LOGGER.exception("Capture start failed")
                     self.done.emit(None, exc)
@@ -189,6 +200,7 @@ class CaptureBridge:
                 self._elapsed = 0
                 self._target = ""
                 self._preset_id = "standard"
+                self._frame_generation = "unknown"
                 self._pending_identity: ProcessIdentity | None = None
                 self._focus_warning = ""
                 self._controller: CaptureController | None = None
@@ -256,6 +268,26 @@ class CaptureBridge:
                 ids = [preset_id for preset_id, _ in CAPTURE_PRESETS]
                 return ids.index(self._preset_id) if self._preset_id in ids else 0
 
+            @Property(int, notify=stateChanged)
+            def frameGenerationIndex(self) -> int:
+                ids = [value for value, _ in FRAME_GENERATION_LABELS]
+                return ids.index(self._frame_generation) if self._frame_generation in ids else 0
+
+            @Property(str, notify=stateChanged)
+            def frameGenerationLabel(self) -> str:
+                for value, label in FRAME_GENERATION_LABELS:
+                    if value == self._frame_generation:
+                        return label
+                return "不明"
+
+            @Slot(int)
+            def setFrameGeneration(self, index: int) -> None:
+                if self._state in {"starting", "capturing", "stopping"}:
+                    return
+                if 0 <= index < len(FRAME_GENERATION_LABELS):
+                    self._frame_generation = FRAME_GENERATION_LABELS[index][0]
+                    self.stateChanged.emit()
+
             @Slot(int)
             def setPreset(self, index: int) -> None:
                 if self._state in {"starting", "capturing", "stopping"}:
@@ -297,7 +329,8 @@ class CaptureBridge:
                 self._set_message("PresentMonを起動しています…")
                 self._controller = factory()
                 self._pool.start(_StartJob(
-                    self._controller, identity, self._preset_id, self._startDone
+                    self._controller, identity, self._preset_id,
+                    self._frame_generation, self._startDone,
                 ))
 
             def _begin_start(self) -> None:
@@ -318,7 +351,8 @@ class CaptureBridge:
                 self._set_message("PresentMonを起動しています…")
                 self._controller = factory()
                 self._pool.start(_StartJob(
-                    self._controller, identity, self._preset_id, self._startDone
+                    self._controller, identity, self._preset_id,
+                    self._frame_generation, self._startDone,
                 ))
 
             @Slot(object, object)

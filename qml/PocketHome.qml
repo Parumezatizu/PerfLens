@@ -26,6 +26,65 @@ Item {
         }
     }
 
+    Popup {
+        id: captureOptions
+        objectName: "captureOptionsPopup"
+        anchors.centerIn: parent
+        modal: true
+        padding: 20
+        width: 420
+        Overlay.modal: Rectangle { color: "#330F172A" }
+
+        background: Rectangle {
+            radius: 24
+            color: "#FFFFFF"
+            border.width: 1
+            border.color: uiColors.hairline
+        }
+
+        contentItem: ColumnLayout {
+            spacing: 12
+
+            Text {
+                text: "計測オプション"
+                color: uiColors.ink
+                font.pixelSize: 18
+                font.weight: Font.Bold
+            }
+            Text {
+                Layout.fillWidth: true
+                text: "ゲーム側のフレーム生成（FG）設定に合わせてください。不明のままでも計測できます。"
+                color: uiColors.inkTertiary
+                font.pixelSize: 12
+                wrapMode: Text.Wrap
+            }
+            RowLayout {
+                spacing: 6
+                Repeater {
+                    model: ["不明", "あり", "なし"]
+                    delegate: PocketButton {
+                        required property int index
+                        required property string modelData
+                        implicitHeight: 34
+                        text: modelData
+                        variant: capture.frameGenerationIndex === index ? "tinted" : "quiet"
+                        onClicked: {
+                            capture.setFrameGeneration(index);
+                            captureOptions.close();
+                        }
+                    }
+                }
+                Item { Layout.fillWidth: true }
+            }
+            PocketButton {
+                Layout.alignment: Qt.AlignRight
+                variant: "plain"
+                text: "閉じる"
+                onClicked: captureOptions.close()
+            }
+        }
+    }
+
     Flickable {
         id: scroll
         objectName: "homeScroll"
@@ -125,6 +184,13 @@ Item {
                             }
                         }
                         Item { Layout.fillWidth: true }
+                        PocketButton {
+                            objectName: "captureOptionsButton"
+                            implicitHeight: 32
+                            variant: "quiet"
+                            text: "FG: " + capture.frameGenerationLabel
+                            onClicked: captureOptions.open()
+                        }
                     }
 
                     PocketButton {

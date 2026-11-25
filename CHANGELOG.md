@@ -12,7 +12,9 @@
   results can be saved as a Raw Run so History lists them. Capture minimizes
   before PresentMon starts and restores on failure, records a focus warning
   when the game was not foreground, and surfaces ETL/ETW plus capture warnings
-  on the results card. Tests: 790 passed / 2 skipped (Linux, PySide6).
+  on the results card. A capture-options sheet records frame generation
+  (不明/あり/なし) for the analysis notes. Tests: 790 passed / 2 skipped
+  (Linux, PySide6).
 
 - The pocket (Qt Quick) shell is now the provisional default desktop UI:
   `perflens gui` opens it and falls back to Tk with a hint when PySide6 is
