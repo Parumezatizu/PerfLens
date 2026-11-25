@@ -29,7 +29,10 @@ ApplicationWindow {
     property bool componentReady: false
 
     readonly property bool canOpenCsv: !csvDialog.visible && !results.busy
-    readonly property string statusText: results.busy ? "解析中…"
+    readonly property string statusText: capture.state === "capturing" ? "計測中 " + capture.elapsed_text
+                                        : capture.state === "starting" ? "準備中…"
+                                        : capture.state === "stopping" ? "解析中…"
+                                        : results.busy ? "解析中…"
                                         : results.ready ? "解析完了" : "待機中"
 
     function openCsvDialog() {
@@ -139,8 +142,10 @@ ApplicationWindow {
                         width: 7
                         height: 7
                         radius: 3.5
-                        color: results.busy ? uiColors.accent
-                                            : (results.ready ? uiColors.mint : uiColors.inkTertiary)
+                        color: capture.state === "capturing" || capture.state === "starting"
+                               || capture.state === "stopping" ? uiColors.coral
+                             : results.busy ? uiColors.accent
+                             : results.ready ? uiColors.mint : uiColors.inkTertiary
                     }
                     Text {
                         text: root.statusText
@@ -211,6 +216,22 @@ ApplicationWindow {
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 20
         width: Math.min(root.width - 48, 470)
+    }
+
+    Connections {
+        target: capture
+        function onStateChanged() {
+            if (capture.state === "capturing" && capture.hotkeyActive)
+                root.showMinimized();
+            else if (capture.state === "error" || capture.state === "done")
+                root.showNormal();
+        }
+        function onCompleted() {
+            root.showNormal();
+            root.raise();
+            root.requestActivate();
+            bridge.show("results");
+        }
     }
 
     FileDialog {

@@ -8,16 +8,19 @@ Item {
     signal csvRequested()
 
     component Chip: Rectangle {
+        id: chip
         property string label: ""
+        property color fg: uiColors.inkSecondary
+        property color bg: "#0F0F172A"
         height: 24
         radius: 12
-        color: "#0F0F172A"
+        color: bg
         implicitWidth: chipLabel.implicitWidth + 20
         Text {
             id: chipLabel
             anchors.centerIn: parent
-            text: parent.label
-            color: uiColors.inkSecondary
+            text: chip.label
+            color: chip.fg
             font.pixelSize: 11
             font.weight: Font.DemiBold
         }
@@ -25,6 +28,7 @@ Item {
 
     Flickable {
         id: scroll
+        objectName: "homeScroll"
         anchors.fill: parent
         contentWidth: width
         contentHeight: content.height + 132
@@ -54,6 +58,166 @@ Item {
                     text: "計測の準備をしましょう。"
                     color: uiColors.inkSecondary
                     font.pixelSize: 15
+                }
+            }
+
+            PocketCard {
+                width: parent.width
+
+                contentItem: ColumnLayout {
+                    spacing: 12
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 12
+
+                        ColumnLayout {
+                            Layout.fillWidth: true
+                            spacing: 2
+                            Text {
+                                text: "計測"
+                                color: uiColors.ink
+                                font.pixelSize: 17
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: !capture.supported
+                                      ? "ライブ計測はWindows専用です。CSV解析は利用できます。"
+                                      : capture.state === "capturing"
+                                        ? "計測中: " + capture.target_label
+                                        : games.selected_label !== ""
+                                          ? "選択中: " + games.selected_label
+                                          : "ゲーム候補を選ぶと開始できます。"
+                                color: uiColors.inkTertiary
+                                font.pixelSize: 12
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        Chip {
+                            visible: capture.state === "capturing"
+                            label: capture.elapsed_text
+                            fg: uiColors.coral
+                            bg: uiColors.coralTint
+                        }
+                    }
+
+                    PocketButton {
+                        objectName: "pocketCaptureButton"
+                        Layout.fillWidth: true
+                        variant: "filled"
+                        glyph: capture.state === "capturing" ? "stop" : "play"
+                        text: capture.state === "capturing" ? "計測を停止"
+                            : capture.state === "starting" ? "準備中…"
+                            : capture.state === "stopping" ? "解析中…"
+                            : "計測を開始"
+                        enabled: capture.supported
+                                 && (capture.can_stop
+                                     || (capture.can_start && games.selected_label !== ""))
+                        onClicked: capture.state === "capturing"
+                                   ? capture.stop()
+                                   : capture.start()
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: capture.message !== ""
+                        text: capture.message
+                        color: capture.state === "error" ? uiColors.error : uiColors.inkTertiary
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        visible: capture.supported && capture.state !== "capturing"
+                        text: "停止は " + capture.hotkey_label + "。計測中は自動で最小化します。"
+                        color: uiColors.inkTertiary
+                        font.pixelSize: 11
+                    }
+                }
+            }
+            RowLayout {
+                width: parent.width
+                spacing: 12
+
+                ColumnLayout {
+                    spacing: 2
+                    Text {
+                        text: "ゲーム候補"
+                        color: uiColors.ink
+                        font.pixelSize: 20
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        visible: text !== ""
+                        text: games.status
+                        color: uiColors.inkTertiary
+                        font.pixelSize: 12
+                    }
+                }
+                Item { Layout.fillWidth: true }
+                PocketButton {
+                    objectName: "pocketRefresh"
+                    variant: "tinted"
+                    glyph: "refresh"
+                    text: "更新"
+                    enabled: games.can_refresh
+                    onClicked: games.refresh()
+                }
+            }
+
+            PocketCard {
+                width: parent.width
+                topPadding: 6
+                bottomPadding: 6
+                leftPadding: 0
+                rightPadding: 0
+
+                contentItem: Column {
+                    width: parent.width
+
+                    Repeater {
+                        id: gameRows
+                        model: games
+
+                        delegate: PocketRow {
+                            required property int index
+                            required property string gameLabel
+
+                            width: parent.width
+                            title: gameLabel
+                            glyph: "pad"
+                            selected: games.selected_row === index
+                            divider: index > 0
+                            onClicked: games.select(index)
+                        }
+                    }
+
+                    Item {
+                        width: parent.width
+                        height: 104
+                        visible: gameRows.count === 0
+
+                        Column {
+                            anchors.centerIn: parent
+                            spacing: 5
+
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: games.status === "" ? "候補が見つかりません" : games.status
+                                color: uiColors.ink
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                anchors.horizontalCenter: parent.horizontalCenter
+                                text: games.can_refresh
+                                      ? "ゲームを起動してから「更新」を押してください。"
+                                      : "ライブ計測はWindows専用です。CSV解析は利用できます。"
+                                color: uiColors.inkTertiary
+                                font.pixelSize: 12
+                            }
+                        }
+                    }
                 }
             }
 
@@ -158,138 +322,6 @@ Item {
                 }
             }
 
-            RowLayout {
-                width: parent.width
-                spacing: 12
-
-                ColumnLayout {
-                    spacing: 2
-                    Text {
-                        text: "ゲーム候補"
-                        color: uiColors.ink
-                        font.pixelSize: 20
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        visible: text !== ""
-                        text: games.status
-                        color: uiColors.inkTertiary
-                        font.pixelSize: 12
-                    }
-                }
-                Item { Layout.fillWidth: true }
-                PocketButton {
-                    objectName: "pocketRefresh"
-                    variant: "tinted"
-                    glyph: "refresh"
-                    text: "更新"
-                    enabled: games.can_refresh
-                    onClicked: games.refresh()
-                }
-            }
-
-            PocketCard {
-                width: parent.width
-                topPadding: 6
-                bottomPadding: 6
-                leftPadding: 0
-                rightPadding: 0
-
-                contentItem: Column {
-                    width: parent.width
-
-                    Repeater {
-                        id: gameRows
-                        model: games
-
-                        delegate: PocketRow {
-                            required property int index
-                            required property string gameLabel
-
-                            width: parent.width
-                            title: gameLabel
-                            glyph: "pad"
-                            selected: games.selected_row === index
-                            divider: index > 0
-                            onClicked: games.select(index)
-                        }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: 104
-                        visible: gameRows.count === 0
-
-                        Column {
-                            anchors.centerIn: parent
-                            spacing: 5
-
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: games.status === "" ? "候補が見つかりません" : games.status
-                                color: uiColors.ink
-                                font.pixelSize: 14
-                                font.weight: Font.DemiBold
-                            }
-                            Text {
-                                anchors.horizontalCenter: parent.horizontalCenter
-                                text: games.can_refresh
-                                      ? "ゲームを起動してから「更新」を押してください。"
-                                      : "ライブ計測はWindows専用です。CSV解析は利用できます。"
-                                color: uiColors.inkTertiary
-                                font.pixelSize: 12
-                            }
-                        }
-                    }
-                }
-            }
-
-            PocketCard {
-                width: parent.width
-
-                contentItem: ColumnLayout {
-                    spacing: 12
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-
-                        ColumnLayout {
-                            Layout.fillWidth: true
-                            spacing: 2
-                            Text {
-                                text: "計測を開始"
-                                color: uiColors.ink
-                                font.pixelSize: 17
-                                font.weight: Font.DemiBold
-                            }
-                            Text {
-                                Layout.fillWidth: true
-                                text: "Windowsでは同梱のPresentMonで自動計測します。"
-                                color: uiColors.inkTertiary
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        Chip { label: "Windows"; }
-                    }
-
-                    PocketButton {
-                        Layout.fillWidth: true
-                        variant: "filled"
-                        glyph: "play"
-                        text: "計測を開始"
-                        enabled: false
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: "この画面では未接続です。計測はTk画面（--toolkit tk）から利用できます。"
-                        color: uiColors.inkTertiary
-                        font.pixelSize: 11
-                        wrapMode: Text.Wrap
-                    }
-                }
-            }
         }
     }
 }

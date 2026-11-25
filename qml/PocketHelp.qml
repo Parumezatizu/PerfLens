@@ -134,20 +134,20 @@ Item {
                     StepRow {
                         width: parent.width
                         number: 1
-                        title: "CSVを開く"
-                        detail: "「CSVを開く」（Ctrl+O）で、計測済みのCSVを選びます。"
+                        title: "ゲームを計測する"
+                        detail: "ホームでゲーム候補を選び「計測を開始」。停止はボタンか Ctrl+Shift+F12 です。"
                     }
                     StepRow {
                         width: parent.width
                         number: 2
-                        title: "結果を見る"
-                        detail: "平均FPS・1% Low・95%フレーム時間と、スタッター候補のグラフを確認します。"
+                        title: "CSVを開く"
+                        detail: "計測済みのCSVは「CSVを開く」（Ctrl+O）から解析できます。"
                     }
                     StepRow {
                         width: parent.width
                         number: 3
-                        title: "サンプルで試す"
-                        detail: "CSVがないときは、ホームまたは結果の「サンプルで試す」から開始できます。"
+                        title: "結果と履歴を見る"
+                        detail: "結果の指標とグラフを確認し、履歴では保存済みRunを開いたり2件を比較できます。"
                     }
                 }
             }
@@ -176,6 +176,14 @@ Item {
                         }
                     }
 
+                    PocketRow {
+                        width: parent.width
+                        title: "計測を停止"
+                        glyph: "stop"
+                        trailing: "Ctrl+Shift+F12"
+                        interactive: false
+                        divider: true
+                    }
                     PocketRow {
                         width: parent.width
                         title: "CSVを開く"

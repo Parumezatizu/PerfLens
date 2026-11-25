@@ -1,0 +1,343 @@
+"""Live capture orchestration for the Qt Quick (pocket) shell.
+
+The Windows-specific pieces are imported lazily inside the worker controller so
+Linux test runs never touch PresentMon or Win32 APIs. State changes and the
+final ``SessionResult`` are delivered on the Qt main thread.
+"""
+
+from __future__ import annotations
+
+import logging
+import sys
+from typing import Any, Callable, Protocol
+
+from .processes import ProcessIdentity
+
+LOGGER = logging.getLogger(__name__)
+
+
+class CaptureBridgeError(RuntimeError):
+    """A capture could not be started or stopped through the bridge."""
+
+
+class CaptureController(Protocol):
+    """Minimal surface the bridge needs; the Windows controller implements it."""
+
+    def start(self, identity: ProcessIdentity, *, frame_generation: str = "unknown") -> Any: ...
+
+    def stop(self, handle: Any, *, timeout_seconds: float = 10.0) -> Any: ...
+
+
+class WindowsCaptureController:
+    """Build the PresentMon orchestrator lazily on the worker thread."""
+
+    def __init__(self) -> None:
+        self._orchestrator: Any = None
+        self._handle: Any = None
+
+    def start(self, identity: ProcessIdentity, *, frame_generation: str = "unknown") -> Any:
+        from .artifact_store import FilesystemArtifactStore
+        from .automation import get_capture_preset
+        from .cli import _find_bundled_presentmon
+        from .collector import PresentMonCliCollector
+        from .processes import WindowsProcessProvider
+        from .session import (
+            SessionOrchestrator,
+            default_platform_root,
+            default_session_root,
+        )
+
+        bundle = _find_bundled_presentmon()
+        collector = PresentMonCliCollector(
+            bundle.executable_path,
+            expected_sha256=bundle.sha256,
+            component_version=bundle.version,
+            upstream_tag=bundle.upstream_tag,
+            upstream_commit=bundle.commit,
+        )
+        self._orchestrator = SessionOrchestrator(
+            default_session_root(),
+            WindowsProcessProvider(),
+            collector,
+            platform_store=FilesystemArtifactStore(default_platform_root()),
+            capture_preset=get_capture_preset("standard"),
+        )
+        self._handle = self._orchestrator.start(identity, frame_generation=frame_generation)
+        return self._handle
+
+    def stop(self, handle: Any, *, timeout_seconds: float = 10.0) -> Any:
+        if self._orchestrator is None or self._handle is not handle:
+            raise CaptureBridgeError("有効な計測セッションがありません")
+        return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
+
+
+class CaptureBridge:
+    """Expose capture state and actions to QML.
+
+    ``identity_provider`` returns the currently selected game candidate, and
+    ``results`` receives the completed ``SessionResult`` through
+    ``load_session`` so the result screen can render it.
+    """
+
+    def __init__(
+        self,
+        identity_provider: Callable[[], ProcessIdentity | None],
+        results: Any,
+        *,
+        controller_factory: Callable[[], CaptureController] | None = None,
+    ) -> None:
+        from PySide6.QtCore import (
+            QObject,
+            Property,
+            QRunnable,
+            QThreadPool,
+            QTimer,
+            Qt,
+            Signal,
+            Slot,
+        )
+
+        self._identity_provider = identity_provider
+        self._results = results
+        if controller_factory is not None:
+            self._factory: Callable[[], CaptureController] | None = controller_factory
+        elif sys.platform == "win32":
+            self._factory = WindowsCaptureController
+        else:
+            self._factory = None
+
+        factory = self._factory
+        identity_lookup = self._identity_provider
+        results_sink = self._results
+
+        class _StartJob(QRunnable):
+            def __init__(self, controller: CaptureController, identity: ProcessIdentity, done) -> None:
+                super().__init__()
+                self.controller = controller
+                self.identity = identity
+                self.done = done
+
+            def run(self) -> None:
+                try:
+                    handle = self.controller.start(self.identity)
+                except Exception as exc:
+                    LOGGER.exception("Capture start failed")
+                    self.done.emit(None, exc)
+                else:
+                    self.done.emit(handle, None)
+
+        class _StopJob(QRunnable):
+            def __init__(self, controller: CaptureController, handle: Any, done) -> None:
+                super().__init__()
+                self.controller = controller
+                self.handle = handle
+                self.done = done
+
+            def run(self) -> None:
+                try:
+                    result = self.controller.stop(self.handle)
+                except Exception as exc:
+                    LOGGER.exception("Capture stop failed")
+                    self.done.emit(None, exc)
+                else:
+                    self.done.emit(result, None)
+
+        class _Bridge(QObject):
+            stateChanged = Signal()
+            messageChanged = Signal()
+            elapsedChanged = Signal()
+            completed = Signal()
+            _startDone = Signal(object, object)
+            _stopDone = Signal(object, object)
+            _stopRequested = Signal()
+
+            def __init__(self) -> None:
+                super().__init__()
+                self._state = "idle"
+                self._message = ""
+                self._elapsed = 0
+                self._target = ""
+                self._controller: CaptureController | None = None
+                self._handle: Any = None
+                self._hotkey: Any = None
+                self._hotkey_active = False
+                self._pool = QThreadPool(self)
+                self._timer = QTimer(self)
+                self._timer.setInterval(1000)
+                self._timer.timeout.connect(self._tick)
+                self._startDone.connect(self._finish_start, Qt.ConnectionType.QueuedConnection)
+                self._stopDone.connect(self._finish_stop, Qt.ConnectionType.QueuedConnection)
+                self._stopRequested.connect(self.stop, Qt.ConnectionType.QueuedConnection)
+
+            @Property(str, notify=stateChanged)
+            def state(self) -> str:
+                return self._state
+
+            @Property(str, notify=messageChanged)
+            def message(self) -> str:
+                return self._message
+
+            @Property(int, notify=elapsedChanged)
+            def elapsed_seconds(self) -> int:
+                return self._elapsed
+
+            @Property(str, notify=elapsedChanged)
+            def elapsed_text(self) -> str:
+                minutes, seconds = divmod(self._elapsed, 60)
+                hours, minutes = divmod(minutes, 60)
+                if hours:
+                    return f"{hours:02d}:{minutes:02d}:{seconds:02d}"
+                return f"{minutes:02d}:{seconds:02d}"
+
+            @Property(bool, notify=stateChanged)
+            def supported(self) -> bool:
+                return factory is not None
+
+            @Property(bool, notify=stateChanged)
+            def can_start(self) -> bool:
+                return self._state in {"idle", "done", "error"} and self.supported
+
+            @Property(bool, notify=stateChanged)
+            def can_stop(self) -> bool:
+                return self._state == "capturing"
+
+            @Property(bool, notify=stateChanged)
+            def hotkeyActive(self) -> bool:
+                return self._hotkey_active
+
+            @Property(str, notify=stateChanged)
+            def target_label(self) -> str:
+                return self._target
+
+            @Property(str, constant=True)
+            def hotkey_label(self) -> str:
+                return "Ctrl+Shift+F12"
+
+            def _set_state(self, state: str) -> None:
+                if state != self._state:
+                    self._state = state
+                    self.stateChanged.emit()
+
+            def _set_message(self, message: str) -> None:
+                if message != self._message:
+                    self._message = message
+                    self.messageChanged.emit()
+
+            def _tick(self) -> None:
+                self._elapsed += 1
+                self.elapsedChanged.emit()
+
+            @Slot()
+            def start(self) -> None:
+                if not self.can_start:
+                    return
+                identity = identity_lookup()
+                if identity is None:
+                    self._set_state("error")
+                    self._set_message("計測するゲーム候補を選択してください。")
+                    return
+                if factory is None:
+                    self._set_state("error")
+                    self._set_message("ライブ計測はWindows専用です。")
+                    return
+                self._target = identity.name
+                self._elapsed = 0
+                self._set_state("starting")
+                self._set_message("PresentMonを起動しています…")
+                self._controller = factory()
+                self._pool.start(_StartJob(self._controller, identity, self._startDone))
+
+            @Slot(object, object)
+            def _finish_start(self, handle: object, error: object) -> None:
+                if error is not None:
+                    self._controller = None
+                    self._set_state("error")
+                    self._set_message(f"計測を開始できません: {error}")
+                    return
+                self._handle = handle
+                self._elapsed = 0
+                self.elapsedChanged.emit()
+                self._start_hotkey()
+                self._set_state("capturing")
+                self._set_message("計測中です。ゲームを操作し、停止はボタンかホットキーで行います。")
+                self._timer.start()
+
+            def _start_hotkey(self) -> None:
+                if sys.platform != "win32":
+                    return
+                try:
+                    from .winutils import WindowsStopHotkey
+
+                    self._hotkey = WindowsStopHotkey(lambda: self._stopRequested.emit())
+                    self._hotkey_active = bool(self._hotkey.start())
+                    if not self._hotkey_active:
+                        self._hotkey = None
+                        self._set_message(
+                            self._message + "（ホットキーを登録できませんでした。ボタンで停止してください）"
+                        )
+                except Exception:
+                    LOGGER.exception("Stop hotkey could not be registered")
+                    self._hotkey = None
+                    self._hotkey_active = False
+
+            def _stop_hotkey(self) -> None:
+                self._hotkey_active = False
+                if self._hotkey is not None:
+                    try:
+                        self._hotkey.stop()
+                    finally:
+                        self._hotkey = None
+
+            @Slot()
+            def stop(self) -> None:
+                if self._state != "capturing" or self._controller is None:
+                    return
+                self._timer.stop()
+                self._stop_hotkey()
+                self._set_state("stopping")
+                self._set_message("PresentMonを停止し、CSVを解析しています…")
+                self._pool.start(_StopJob(self._controller, self._handle, self._stopDone))
+
+            @Slot(object, object)
+            def _finish_stop(self, result: object, error: object) -> None:
+                self._controller = None
+                self._handle = None
+                if error is not None:
+                    self._set_state("error")
+                    self._set_message(f"計測結果を取得できません: {error}")
+                    return
+                self._set_state("done")
+                self._set_message("解析が完了しました。")
+                try:
+                    results_sink.load_session(result)
+                except Exception as exc:
+                    LOGGER.exception("Could not hand the session to the results bridge")
+                    self._set_message(f"計測は完了しましたが表示できません: {exc}")
+                    return
+                self.completed.emit()
+
+            def wait_for_work(self, timeout_ms: int = 15000) -> bool:
+                return self._pool.waitForDone(timeout_ms)
+
+            def shutdown(self) -> None:
+                self._timer.stop()
+                self._stop_hotkey()
+                if self._state == "capturing" and self._controller is not None and self._handle is not None:
+                    try:
+                        self._controller.stop(self._handle, timeout_seconds=5.0)
+                    except Exception:
+                        LOGGER.exception("Could not stop the capture during shutdown")
+                self._controller = None
+                self._handle = None
+
+        self._impl = _Bridge()
+
+    @property
+    def qobject(self) -> Any:
+        return self._impl
+
+    def wait_for_work(self, timeout_ms: int = 15000) -> bool:
+        return self._impl.wait_for_work(timeout_ms)
+
+    def shutdown(self) -> None:
+        self._impl.shutdown()

@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- pocket now supports live capture, saved-Run history, and deterministic
+  two-Run comparison: Home starts/stops PresentMon with an elapsed timer, a
+  global Ctrl+Shift+F12 stop hotkey, and auto-minimize; Results renders the
+  completed session; History lists stored Runs, opens one (re-analyzing its
+  Raw CSV), and compares two with metric deltas, verdicts, and warnings.
+  Windows-only work runs in worker threads and is disabled with an explicit
+  message on Linux. Tests: 787 passed / 2 skipped (Linux, PySide6).
+
 - The pocket (Qt Quick) shell is now the provisional default desktop UI:
   `perflens gui` opens it and falls back to Tk with a hint when PySide6 is
   missing; `--toolkit tk|dpg|qml|pocket` still selects explicitly. The

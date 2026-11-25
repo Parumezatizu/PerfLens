@@ -175,6 +175,13 @@ def test_pocket_csv_button_opens_dialog(qt_app) -> None:
         root = engine.rootObjects()[0]
         button = root.findChild(QObject, "pocketOpenCsv")
         assert button is not None
+        # The CSV hero now sits below the capture card and candidates.
+        scroll = root.findChild(QObject, "homeScroll")
+        assert scroll is not None
+        scroll.setProperty("contentY", scroll.property("contentHeight"))
+        for _ in range(10):
+            qt_app.processEvents()
+            QTest.qWait(5)
         point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
         QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
         dialog = root.findChild(QObject, "pocketCsvDialog")

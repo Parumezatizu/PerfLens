@@ -1,0 +1,217 @@
+"""Pocket capture bridge: state machine, hotkey gating, and QML wiring."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from types import SimpleNamespace
+
+import pytest
+
+
+@pytest.fixture(scope="module")
+def qt_app():
+    pytest.importorskip("PySide6.QtCore")
+    from PySide6.QtGui import QGuiApplication
+
+    with pytest.MonkeyPatch.context() as env:
+        env.setenv("QT_QPA_PLATFORM", "offscreen")
+        env.setenv("QT_QUICK_BACKEND", "software")
+        env.setenv("PERFLENS_REDUCED_MOTION", "1")
+        yield QGuiApplication.instance() or QGuiApplication([])
+
+
+def _identity():
+    from perflens.processes import ProcessIdentity
+
+    return ProcessIdentity(4242, "demo.exe", r"C:\Games\demo.exe")
+
+
+def _demo_result():
+    from perflens.analysis import AnalysisPipeline
+    from perflens.diagnostics import BottleneckAnalyzer
+    from perflens.presentation import build_demo_capture
+
+    capture = build_demo_capture()
+    analysis = AnalysisPipeline().run(capture)
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    return SimpleNamespace(
+        capture=capture,
+        analysis=analysis,
+        diagnostic=diagnostic,
+        warnings=(),
+        platform_manifest=None,
+        paths=SimpleNamespace(session_id="session-1", capture_path=Path("demo.csv")),
+    )
+
+
+class _FakeController:
+    def __init__(self, *, result=None, start_error=None, stop_error=None):
+        self.result = result or _demo_result()
+        self.start_error = start_error
+        self.stop_error = stop_error
+        self.started = []
+        self.stopped = []
+
+    def start(self, identity, *, frame_generation="unknown"):
+        self.started.append((identity, frame_generation))
+        if self.start_error is not None:
+            raise self.start_error
+        return "handle-1"
+
+    def stop(self, handle, *, timeout_seconds=10.0):
+        self.stopped.append(handle)
+        if self.stop_error is not None:
+            raise self.stop_error
+        return self.result
+
+
+class _FakeResults:
+    def __init__(self):
+        self.sessions = []
+
+    def load_session(self, result):
+        self.sessions.append(result)
+
+
+def _pump(app, predicate, timeout_ms: int = 5000) -> bool:
+    from PySide6.QtCore import QElapsedTimer
+    from PySide6.QtTest import QTest
+
+    timer = QElapsedTimer()
+    timer.start()
+    while timer.elapsed() < timeout_ms:
+        app.processEvents()
+        if predicate():
+            return True
+        QTest.qWait(5)
+    return predicate()
+
+
+def test_capture_bridge_transitions(qt_app) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    controller = _FakeController()
+    results = _FakeResults()
+    bridge = CaptureBridge(_identity, results, controller_factory=lambda: controller)
+    obj = bridge.qobject
+
+    assert obj.property("supported") is True
+    assert obj.property("state") == "idle"
+    assert obj.property("can_start") is True
+    assert obj.property("hotkeyActive") is False
+
+    obj.start()
+    assert _pump(qt_app, lambda: obj.property("state") == "capturing")
+    assert controller.started[0][0].pid == 4242
+    assert obj.property("target_label") == "demo.exe"
+    assert obj.property("can_stop") is True
+    assert obj.property("elapsed_text") == "00:00"
+
+    obj.stop()
+    assert _pump(qt_app, lambda: obj.property("state") == "done")
+    assert controller.stopped == ["handle-1"]
+    assert results.sessions == [controller.result]
+    assert obj.property("can_start") is True
+
+    bridge.wait_for_work()
+    bridge.shutdown()
+
+
+def test_capture_bridge_requires_selection(qt_app) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    controller = _FakeController()
+    bridge = CaptureBridge(lambda: None, _FakeResults(), controller_factory=lambda: controller)
+    obj = bridge.qobject
+    obj.start()
+    assert obj.property("state") == "error"
+    assert "選択" in obj.property("message")
+    assert controller.started == []
+
+
+def test_capture_bridge_reports_start_and_stop_errors(qt_app) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    failing_start = _FakeController(start_error=RuntimeError("bundle missing"))
+    bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_start)
+    obj = bridge.qobject
+    obj.start()
+    assert _pump(qt_app, lambda: obj.property("state") == "error")
+    assert "bundle missing" in obj.property("message")
+
+    failing_stop = _FakeController(stop_error=RuntimeError("collector stuck"))
+    bridge2 = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: failing_stop)
+    obj2 = bridge2.qobject
+    obj2.start()
+    assert _pump(qt_app, lambda: obj2.property("state") == "capturing")
+    obj2.stop()
+    assert _pump(qt_app, lambda: obj2.property("state") == "error")
+    assert "collector stuck" in obj2.property("message")
+
+
+def test_results_bridge_loads_session(qt_app) -> None:
+    from perflens.qml_bridge import ResultsBridge
+
+    results = ResultsBridge()
+    results.load_session(_demo_result())
+    assert _pump(qt_app, lambda: results.qobject.property("busy") is False)
+    assert results.qobject.property("ready") is True
+    assert results.qobject.property("title") != ""
+    assert results.qobject.property("source") == "session-1"
+
+
+def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    from perflens import qml_games
+    from perflens.processes import ProcessCandidate
+    from perflens.qml_app import PerfLensBridge, _create_engine
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_capture import CaptureBridge
+
+    controller = _FakeController()
+    candidate = ProcessCandidate(_identity(), "Demo Game", True, True, 90, ("visible window",))
+
+    class Provider:
+        def list_candidates(self, include_low_confidence=False):
+            return (candidate,)
+
+    monkeypatch = pytest.MonkeyPatch()
+    monkeypatch.setattr(qml_games, "WindowsProcessProvider", Provider)
+    monkeypatch.setattr(qml_games, "_monitor_filling_pids", lambda pids: set())
+    try:
+        bridge, results = PerfLensBridge(), ResultsBridge()
+        games = qml_games.GamesBridge(read=qml_games._read_windows_games)
+        capture = CaptureBridge(lambda: games.selected_identity, results, controller_factory=lambda: controller)
+        engine = _create_engine(bridge, results, games, pocket=True, capture=capture)
+        try:
+            root = engine.rootObjects()[0]
+            # HomeScreen refreshes on load; refresh again and wait before selecting.
+            games.qobject.refresh()
+            assert games.wait_for_scan()
+            assert _pump(qt_app, lambda: games.qobject.rowCount() > 0)
+            games.qobject.select(0)
+            qt_app.processEvents()
+            assert games.selected_identity is not None
+            button = root.findChild(QObject, "pocketCaptureButton")
+            assert button is not None
+            assert button.property("enabled") is True
+
+            point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
+            QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+            assert _pump(qt_app, lambda: capture.qobject.property("state") == "capturing")
+
+            capture.qobject.stop()
+            assert _pump(qt_app, lambda: capture.qobject.property("state") == "done")
+            assert _pump(qt_app, lambda: results.qobject.property("busy") is False)
+            assert results.qobject.property("ready") is True
+            assert bridge.qobject.property("screen") == "results"
+        finally:
+            capture.shutdown()
+            capture.wait_for_work()
+            games.wait_for_scan()
+            results.wait_for_load()
+            del engine
+    finally:
+        monkeypatch.undo()

@@ -126,6 +126,7 @@ POCKET_COLORS: dict[str, str | float] = {
     "rowTint": "#0A2F6BFF",
     "mint": "#0E9F6E",
     "mintTint": "#E7F7F0",
+    "coral": "#D6455D",
     "coralTint": "#FFF0EF",
     "pageTop": "#EEF2FB",
     "pageMid": "#F7F5FA",
@@ -459,8 +460,13 @@ def _create_engine(
     games: GamesBridge,
     *,
     pocket: bool = False,
+    capture: CaptureBridge | None = None,
+    history: HistoryBridge | None = None,
 ) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
+
+    from .qml_capture import CaptureBridge
+    from .qml_history import HistoryBridge
 
     if sys.platform == "win32":
         _preload_qt_dlls()
@@ -475,6 +481,12 @@ def _create_engine(
     engine.rootContext().setContextProperty("bridge", bridge.qobject)
     engine.rootContext().setContextProperty("results", results.qobject)
     engine.rootContext().setContextProperty("games", games.qobject)
+    if capture is None:
+        capture = CaptureBridge(lambda: games.selected_identity, results)
+    if history is None:
+        history = HistoryBridge(results)
+    engine.rootContext().setContextProperty("capture", capture.qobject)
+    engine.rootContext().setContextProperty("history", history.qobject)
     engine.rootContext().setContextProperty("uiColors", colors)
     # Visual-only opt-out: no change to page switching or chart input timing.
     engine.setInitialProperties({
@@ -511,7 +523,9 @@ def run_qml_gui(*, pocket: bool = False) -> int:
     from PySide6.QtGui import QGuiApplication
 
     from .qml_bridge import ResultsBridge
+    from .qml_capture import CaptureBridge
     from .qml_games import GamesBridge
+    from .qml_history import HistoryBridge
 
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("PerfLens")
@@ -519,13 +533,20 @@ def run_qml_gui(*, pocket: bool = False) -> int:
     app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()
     games = GamesBridge()
-    engine = _create_engine(bridge, results, games, pocket=pocket)
+    capture = CaptureBridge(lambda: games.selected_identity, results)
+    history = HistoryBridge(results)
+    engine = _create_engine(
+        bridge, results, games, pocket=pocket, capture=capture, history=history
+    )
     try:
         if not engine.rootObjects():
             print("QMLの読み込みに失敗しました", file=sys.stderr)
             return 1
         return app.exec()
     finally:
+        capture.shutdown()
+        capture.wait_for_work()
+        history.wait_for_work()
         games.wait_for_scan()
         results.wait_for_load()
         del engine

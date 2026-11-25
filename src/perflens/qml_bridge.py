@@ -3,6 +3,9 @@
 from __future__ import annotations
 
 import math
+import os
+import shutil
+import tempfile
 from pathlib import Path
 from typing import Any, Callable
 
@@ -27,6 +30,65 @@ def _read_sample() -> _LoadedResults:
         capture, analysis, diagnostic, source_label=_SAMPLE_LABEL, kind="sample"
     )
     return _map_results(presentation, capture, analysis)
+
+
+def _manifest_label(manifest: Any) -> str:
+    environment = getattr(manifest, "environment", None)
+    name = getattr(environment, "application_name", None) if environment is not None else None
+    if isinstance(name, str) and name.strip():
+        return name
+    run = getattr(manifest, "run", None)
+    run_id = getattr(run, "run_id", None)
+    return run_id if isinstance(run_id, str) and run_id else "保存済みRun"
+
+
+def _read_manifest_run(manifest: Any) -> _LoadedResults:
+    """Re-analyze a stored Run by materializing its Raw CSV."""
+
+    from .artifact_store import FilesystemArtifactStore
+    from .session import default_platform_root
+
+    artifacts = getattr(manifest, "artifacts", ())
+    artifact = next((item for item in artifacts if getattr(item, "role", "") == "raw_capture"), None)
+    if artifact is None:
+        raise ValueError("Rawデータが見つかりません")
+    store = FilesystemArtifactStore(default_platform_root())
+    handle, name = tempfile.mkstemp(suffix=".csv", prefix="perflens-run-")
+    try:
+        with os.fdopen(handle, "wb") as target, store.open(artifact) as source:
+            shutil.copyfileobj(source, target)
+        presentation, capture, analysis = analyze_capture_file_with_data(
+            name, source_label=_manifest_label(manifest)
+        )
+        return _map_results(presentation, capture, analysis)
+    finally:
+        try:
+            os.unlink(name)
+        except OSError:
+            pass
+
+
+def _session_label(result: Any) -> str:
+    manifest = getattr(result, "platform_manifest", None)
+    environment = getattr(manifest, "environment", None) if manifest is not None else None
+    name = getattr(environment, "application_name", None) if environment is not None else None
+    if isinstance(name, str) and name.strip():
+        return name
+    session_id = getattr(getattr(result, "paths", None), "session_id", None)
+    return session_id if isinstance(session_id, str) and session_id else "計測"
+
+
+def _read_session(result: Any) -> _LoadedResults:
+    presentation = build_presentation(
+        result.capture,
+        result.analysis,
+        result.diagnostic,
+        source_label=_session_label(result),
+        warnings=tuple(getattr(result, "warnings", ())),
+        path=getattr(getattr(result, "paths", None), "capture_path", None),
+        kind="session",
+    )
+    return _map_results(presentation, result.capture, result.analysis)
 
 
 def _map_results(presentation, capture, analysis) -> _LoadedResults:
@@ -133,6 +195,18 @@ class ResultsBridge:
                 if not self._busy:
                     self._start_load(_SAMPLE_LABEL, _read_sample)
 
+            @Slot(object)
+            def load_session(self, result: object) -> None:
+                if self._busy or result is None:
+                    return
+                self._start_load(_session_label(result), lambda: _read_session(result))
+
+            @Slot(object)
+            def load_run(self, manifest: object) -> None:
+                if self._busy or manifest is None:
+                    return
+                self._start_load(_manifest_label(manifest), lambda: _read_manifest_run(manifest))
+
             def _prepare_load(self, target_name: str) -> None:
                 self._target_name = target_name
                 self._summary = {}
@@ -213,6 +287,12 @@ class ResultsBridge:
 
     def load_csv(self, path: str) -> bool:
         return self._impl.load_csv(path)
+
+    def load_session(self, result: object) -> None:
+        self._impl.load_session(result)
+
+    def load_run(self, manifest: object) -> None:
+        self._impl.load_run(manifest)
 
     def wait_for_load(self, timeout_ms: int = 5000) -> None:
         """Wait briefly for a worker read; never block shutdown indefinitely.

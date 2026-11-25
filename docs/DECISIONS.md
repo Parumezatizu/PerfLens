@@ -766,8 +766,9 @@ Windows bundle keeps launching Tk because PySide6 is not bundled yet.
 - ADR-045 (Dear PyGui) is not the selected direction for this adoption; the
   DPG packaging rules remain unimplemented and the release toolkit decision
   is still open.
-- Live capture, saved-run history, and comparison remain Tk-only. The pocket
-  shell labels those features as Tk-only instead of hiding them.
+- Live capture (Windows), saved-run history, and two-run comparison are now
+  implemented in the pocket shell as well. Tk remains the fallback and the
+  packaged UI until PySide6 ships.
 - Before the installer can default to pocket, PySide6 (LGPL) must be
   reviewed for redistribution and added to the SBOM, NOTICE, installer, and
   package validator.

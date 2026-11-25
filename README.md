@@ -39,8 +39,8 @@ python3 -m venv .venv
 ```
 
 既定のGUIはQt Quick版（pocket）です。PySide6が無い場合はTk画面へ自動で
-切り替わります。ライブ計測と履歴・比較はTk画面
-（`.venv/bin/perflens gui --toolkit tk`）で利用します。
+切り替わります。pocketでもライブ計測・履歴・比較を利用できます（計測は
+Windowsのみ）。
 
 Tk画面（フォールバック）には `python3-tk` が必要です。ライブ計測はWindows専用の
 ため、LinuxではCSV解析と履歴・比較を利用します。
@@ -110,7 +110,7 @@ perflens analyze capture.csv --json result.json --markdown report.md
 
 Windowsのライブ計測には、PerfLensに同梱されたPresentMonを使用します。
 利用者が別途PresentMonをインストールする必要はありません。既定のpocket画面は
-CSV解析・サンプル・表示に対応し、ライブ計測と履歴・比較はTk画面で行います。
+ライブ計測（Windows）・CSV解析・履歴・比較に対応します。
 
 ## データの保存とプライバシー
 
@@ -214,8 +214,8 @@ perflens gui --toolkit tk     # ライブ計測・履歴・比較
 perflens gui --toolkit qml    # 既存のQMLプレビュー
 ```
 
-`pocket` はCSV解析・サンプル・ゲーム候補・履歴/使い方の表示に対応します。
-ライブ計測と保存済みRunの履歴・比較はTk画面を利用してください。
+`pocket` はライブ計測（Windows）、CSV解析、サンプル、履歴、2件比較に対応します。
+計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
 
 ![pocket画面](docs/images/pocket-home.png)
 

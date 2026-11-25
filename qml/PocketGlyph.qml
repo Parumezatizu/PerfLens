@@ -193,6 +193,10 @@ Canvas {
             ctx.arc(17.6, 13.2, 1.1, 0, Math.PI * 2);
             ctx.fill();
             break;
+        case "stop":
+            roundRect(7.2, 7.2, 9.6, 9.6, 2.2);
+            ctx.fill();
+            break;
         case "play":
             ctx.beginPath();
             ctx.moveTo(9.2, 6.4);

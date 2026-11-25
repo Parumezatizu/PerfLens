@@ -20,8 +20,11 @@ home watermark all use the same ring + ticks + trace + coral spike geometry
 (ticks drop below 48 px in the icon and 30 px in QML). The window adapts to
 the desktop (minimum 600x420; verified at 640x460/683x512, i.e. 1024x768 at
 150%), and the icon includes 1.5x/2x sizes. The Windows bundle
-still launches Tk because PySide6 is not bundled. Live capture, history, and
-comparison remain Tk-only and are labelled in-app. Tests: 778 passed / 2
+still launches Tk because PySide6 is not bundled. The pocket shell now also
+implements live capture (worker thread, Ctrl+Shift+F12 stop hotkey,
+auto-minimize), saved-Run history (open by re-analyzing the Raw CSV), and
+two-Run comparison with metric deltas and warnings; Linux shows the capture
+card as Windows-only. Tests: 787 passed / 2
 skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 (`artifacts/logo-adoption-20261124/`, gitignored). Windows headless passes
 774/6, and the interactive check on the 1024x768@150% host passed
