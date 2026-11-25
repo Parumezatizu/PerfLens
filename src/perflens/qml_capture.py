@@ -307,7 +307,10 @@ class CaptureBridge:
                 self.elapsedChanged.emit()
                 self._start_hotkey()
                 self._set_state("capturing")
-                self._set_message("計測中です。ゲームを操作し、停止はボタンかホットキーで行います。")
+                message = "計測中です。ゲームを操作し、停止はボタンかホットキーで行います。"
+                if sys.platform == "win32" and not self._hotkey_active:
+                    message += "（ホットキーを登録できませんでした。ボタンで停止してください）"
+                self._set_message(message)
                 self._timer.start()
 
             def _start_hotkey(self) -> None:
@@ -320,9 +323,6 @@ class CaptureBridge:
                     self._hotkey_active = bool(self._hotkey.start())
                     if not self._hotkey_active:
                         self._hotkey = None
-                        self._set_message(
-                            self._message + "（ホットキーを登録できませんでした。ボタンで停止してください）"
-                        )
                 except Exception:
                     LOGGER.exception("Stop hotkey could not be registered")
                     self._hotkey = None

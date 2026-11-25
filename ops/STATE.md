@@ -33,7 +33,11 @@ skipped with PySide6 (Linux); icon sizes 16-256 were checked offscreen
 the title bar/taskbar, Japanese text and all four tabs/sample/chart flows
 render correctly. Windows headless verification against the real platform
 store also passed for history list/open and two-Run comparison (sample CSV
-Runs). Remaining: a real PresentMon capture run with a game on Windows,
+Runs). The capture start/stop path was also exercised on Windows against a
+non-game target (DWM): PresentMon started and stopped, but produced no CSV for
+that target (expected), and hotkey registration is unavailable over SSH. A real
+game capture run is still the gate. Remaining: a real PresentMon capture run
+with a game on Windows,
 PySide6 redistribution (LGPL) + SBOM/NOTICE/installer/validator, and the
 final toolkit ADR (ADR-046 is provisional; ADR-045's DPG path is not the
 selected direction).
