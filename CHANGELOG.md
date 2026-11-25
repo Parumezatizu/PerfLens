@@ -6,10 +6,13 @@
   single #0E7C86 accent, Yu Gothic UI / Noto Sans JP with tabular numerals,
   an 8px spacing scale (48px screen margins), card-12 / button-8 radii, no
   shadows, 150ms ease-out motion, and a dark #0B0D10 measurement screen with
-  one stop action. Delivered as a static three-screen mockup
-  (`design/mockup/index.html` + `style.css`; every token is a CSS variable;
-  no images — the chart is inline SVG). QML application waits for mock
-  approval; Tk and existing tests are unchanged.
+  one stop action. Delivered as three candidate compositions (選択/計測/結果
+  each), sharing one token file: A 紙面 (`pattern-a.html`), B コマンドパレット
+  (`pattern-b.html`), C 2ペイン (`pattern-c.html`), with `index.html` as the
+  chooser and the first mock archived under `design/mockup/previous/`. All
+  tokens are CSS variables and the chart is inline SVG. Pages were rendered
+  and inspected at 1200/900/640px. QML application waits for the tower's
+  choice; Tk and existing tests are unchanged.
 
 - pocket now supports live capture, saved-Run history, and deterministic
   two-Run comparison: Home starts/stops PresentMon with an elapsed timer, a

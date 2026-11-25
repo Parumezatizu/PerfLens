@@ -1,0 +1,266 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PerfLens UIモック — 選択 / 計測 / 結果</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="mock-wrap">
+
+  <header class="mock-top">
+    <h1>PerfLens — UI方向モック（3画面）</h1>
+    <p>
+      明るい紙面 / アクセント1色（#0E7C86）/ Yu Gothic UI（Windows）→ Noto Sans JP
+      （このLinux環境では Noto Sans JP で表示されます）/ 余白8px基準・画面外周48 /
+      角丸 カード12・ボタン8 / 影なし / モーション150ms ease-out（計測中は0）
+    </p>
+    <nav class="mock-nav">
+      <a href="#screen-select">1 選択</a>
+      <a href="#screen-measure">2 計測中</a>
+      <a href="#screen-results">3 結果</a>
+    </nav>
+  </header>
+
+  <!-- ================================================================
+       1 — 選択（ライト）
+       主操作は「計測を開始」1つ。計測設定・FG・CSV入口は折りたたみの中。
+       ================================================================ -->
+  <section class="mock-block" id="screen-select">
+    <p class="mock-label">1 — 選択（ライト）· 主操作「計測を開始」のみ。設定とその他の入口は折りたたみ。</p>
+    <div class="mock-frame">
+      <div class="app">
+
+        <header class="app-header">
+          <div class="brand">PerfLens</div>
+          <div class="header-meta"><span class="dot" aria-hidden="true"></span>準備完了</div>
+        </header>
+
+        <main class="page">
+          <div class="page-head">
+            <h2 class="page-title">計測するゲームを選ぶ</h2>
+            <p class="page-sub">起動中のゲームが候補として表示されます。選んだらすぐに計測を開始できます。</p>
+          </div>
+
+          <div class="card">
+            <div class="list-head">
+              <span class="list-title">候補 4件</span>
+              <button class="btn-quiet" type="button">更新</button>
+            </div>
+            <ul class="game-list">
+              <li class="game-row is-selected">
+                <div class="game-main">
+                  <div class="game-name">ELDEN RING</div>
+                  <div class="game-sub">eldenring.exe · フルスクリーン · フォアグラウンド</div>
+                </div>
+                <span class="radio" aria-hidden="true"></span>
+              </li>
+              <li class="game-row">
+                <div class="game-main">
+                  <div class="game-name">Cyberpunk 2077</div>
+                  <div class="game-sub">Cyberpunk2077.exe · フルスクリーン</div>
+                </div>
+                <span class="radio" aria-hidden="true"></span>
+              </li>
+              <li class="game-row">
+                <div class="game-main">
+                  <div class="game-name">Baldur&rsquo;s Gate 3</div>
+                  <div class="game-sub">bg3_dx12.exe · ボーダーレス</div>
+                </div>
+                <span class="radio" aria-hidden="true"></span>
+              </li>
+              <li class="game-row">
+                <div class="game-main">
+                  <div class="game-name">Skyrim Special Edition</div>
+                  <div class="game-sub">SkyrimSE.exe · ウィンドウ</div>
+                </div>
+                <span class="radio" aria-hidden="true"></span>
+              </li>
+            </ul>
+          </div>
+
+          <details class="drawer">
+            <summary>詳細設定とその他の入口<span class="chev" aria-hidden="true"></span></summary>
+            <div class="drawer-body">
+              <div class="field">
+                <div class="field-label">計測設定</div>
+                <div class="segment" role="group" aria-label="計測設定">
+                  <button class="is-on" type="button">標準</button>
+                  <button type="button">互換</button>
+                  <button type="button">WPR診断</button>
+                </div>
+              </div>
+              <div class="field">
+                <div class="field-label">フレーム生成（FG）</div>
+                <div class="segment" role="group" aria-label="フレーム生成">
+                  <button class="is-on" type="button">不明</button>
+                  <button type="button">あり</button>
+                  <button type="button">なし</button>
+                </div>
+              </div>
+              <div class="drawer-links">
+                <a class="btn-quiet" href="#">CSVを開く…</a>
+                <span class="sep" aria-hidden="true">·</span>
+                <a class="btn-quiet" href="#">サンプルで試す</a>
+              </div>
+            </div>
+          </details>
+
+          <div class="action-bar">
+            <button class="btn-primary" type="button">計測を開始</button>
+            <span class="action-note">ELDEN RING を計測します · 停止は Ctrl + Shift + F12</span>
+          </div>
+        </main>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       2 — 計測中（暗転 #0B0D10）
+       数字を大きく。主操作は「停止」1つ。モーションは一切使わない。
+       ================================================================ -->
+  <section class="mock-block" id="screen-measure">
+    <p class="mock-label">2 — 計測中（暗転 #0B0D10）· 数字を大きく、主操作は「停止」1つ、モーション0。</p>
+    <div class="mock-frame">
+      <div class="app screen-dark">
+
+        <header class="app-header">
+          <div class="brand">PerfLens</div>
+          <div class="header-meta"><span class="dot dot-accent" aria-hidden="true"></span>計測中 · 標準設定</div>
+        </header>
+
+        <main class="measure-body">
+          <div class="measure-target">ELDEN RING</div>
+          <div class="measure-clock num">02:41</div>
+          <p class="measure-caption">経過時間 — フレーム時間を記録しています</p>
+        </main>
+
+        <footer class="measure-foot">
+          <button class="btn-primary btn-stop" type="button">停止して解析する</button>
+          <p class="measure-hint">Ctrl + Shift + F12 でも停止できます</p>
+        </footer>
+
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================
+       3 — 結果（ライト）
+       判定と指標を大きく。根拠・注意点・次に試すことは折りたたみ。
+       主操作は「履歴に保存」（ラベルは要確認）。
+       ================================================================ -->
+  <section class="mock-block" id="screen-results">
+    <p class="mock-label">3 — 結果（ライト）· 判定と指標を大きく、根拠は折りたたみ。主操作「履歴に保存」。</p>
+    <div class="mock-frame">
+      <div class="app">
+
+        <header class="app-header">
+          <div class="brand">PerfLens</div>
+          <div class="header-meta"><span class="dot" aria-hidden="true"></span>解析完了</div>
+        </header>
+
+        <main class="page">
+          <div class="page-head">
+            <h2 class="page-title">解析結果</h2>
+            <p class="page-sub">ELDEN RING · 60.0秒 · 3,584フレーム · 標準設定 · 11/25 21:40</p>
+          </div>
+
+          <div class="verdict-card">
+            <div class="verdict-head">
+              <h3 class="verdict-title">GPU側の負荷が高い可能性</h3>
+              <span class="chip">確信度 中</span>
+            </div>
+            <p class="verdict-note">
+              GPUの処理待ちがフレーム生成の律速になっている可能性があります。
+              平均FPSは十分ですが、1% Low との差が大きく、一定の引っかかりが含まれています。
+            </p>
+          </div>
+
+          <div class="metric-row">
+            <div class="metric">
+              <div class="metric-num num">87.3</div>
+              <div class="metric-label">平均FPS</div>
+            </div>
+            <div class="metric">
+              <div class="metric-num num">61.8</div>
+              <div class="metric-label">1% Low</div>
+            </div>
+            <div class="metric">
+              <div class="metric-num num">18.4<span class="metric-unit">ms</span></div>
+              <div class="metric-label">95%フレーム時間</div>
+            </div>
+          </div>
+
+          <div class="chart-card">
+            <div class="chart-head">
+              <span class="chart-title">フレーム時間</span>
+              <span class="legend">
+                <span><i class="key-line" aria-hidden="true"></i>フレーム</span>
+                <span><i class="key-dot" aria-hidden="true"></i>スタッター候補</span>
+                <span>最大 121.7 ms</span>
+              </span>
+            </div>
+            <svg class="chart" viewBox="0 0 640 200" role="img"
+                 aria-label="フレーム時間のチャート。16〜20msの推移に3回の突出があります。">
+              <g stroke="var(--border)" stroke-width="1">
+                <line x1="8" y1="44"  x2="632" y2="44"/>
+                <line x1="8" y1="88"  x2="632" y2="88"/>
+                <line x1="8" y1="132" x2="632" y2="132"/>
+                <line x1="8" y1="168" x2="632" y2="168"/>
+              </g>
+              <polyline fill="none" stroke="var(--accent)" stroke-width="2"
+                        stroke-linejoin="round" stroke-linecap="round"
+                        points="0,150 20,152 40,149 60,151 80,148 100,152 120,150 140,153 160,150 180,151 200,149 220,152 240,150 260,151 280,32 300,150 320,152 340,149 360,151 380,118 400,150 420,152 440,149 460,151 480,150 500,152 520,126 540,150 560,151 580,149 600,152 620,150 640,151"/>
+              <circle cx="280" cy="32"  r="4.5" fill="var(--error)"/>
+              <circle cx="380" cy="118" r="4"   fill="var(--error)"/>
+              <circle cx="520" cy="126" r="4"   fill="var(--error)"/>
+            </svg>
+            <div class="chart-axis">
+              <span>0.0秒</span><span>30.0秒</span><span>60.0秒</span>
+            </div>
+          </div>
+
+          <div class="action-bar">
+            <button class="btn-primary" type="button">履歴に保存する</button>
+            <span class="action-note">保存した計測は履歴から再表示し、2件の比較に使えます</span>
+          </div>
+
+          <details class="drawer">
+            <summary>根拠・注意点・次に試すこと<span class="chev" aria-hidden="true"></span></summary>
+            <div class="drawer-body">
+              <div>
+                <h3>次に試すこと</h3>
+                <ol>
+                  <li>グラフィック設定を1段階下げて、同じ場所をもう一度計測する</li>
+                  <li>バックグラウンドのブラウザや更新を閉じてから再計測する</li>
+                  <li>この結果を保存し、次の計測と履歴で比較する</li>
+                </ol>
+              </div>
+              <div>
+                <h3>根拠</h3>
+                <ul>
+                  <li>平均FPS 87.3 に対して 1% Low 61.8 と差が大きい</li>
+                  <li>95%フレーム時間 18.4ms に対し、最大 121.7ms の突出が3回</li>
+                  <li>突出のタイミングで GPU Busy が 92% まで上昇</li>
+                </ul>
+              </div>
+              <div>
+                <h3>注意点</h3>
+                <ul>
+                  <li>スタッター候補は突出の検出であり、原因の確定ではありません</li>
+                  <li>シーンや負荷により結果は変わります。比較は同条件で行ってください</li>
+                </ul>
+              </div>
+            </div>
+          </details>
+        </main>
+
+      </div>
+    </div>
+  </section>
+
+</div>
+</body>
+</html>

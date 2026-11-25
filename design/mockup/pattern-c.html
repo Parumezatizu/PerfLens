@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>案C 2ペイン — PerfLens UI</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header class="doc-head">
+  <p class="doc-kicker">PerfLens UI — PATTERN C</p>
+  <h1>2ペイン</h1>
+  <p class="doc-lead">左に候補、右に選択中の詳細。結果も左右に分ける。デスクトップツールらしい構造で、今どのゲームを扱っているかが常に見える。</p>
+  <nav class="doc-nav"><a href="index.html">← 3案の比較へ</a></nav>
+</header>
+
+<!-- ================= C1 選択 ================= -->
+<section class="shot" id="screen-select">
+  <p class="shot-label"><b>C1</b>選択 — 左レールに候補、右に選択中のゲームと開始。</p>
+  <div class="frame">
+    <div class="app app-light">
+      <div class="c-app">
+
+        <aside class="c-rail">
+          <span class="c-brand">PerfLens</span>
+          <div class="c-rail-head">候補 4件 <button class="link" type="button">更新</button></div>
+          <ul class="c-list">
+            <li class="c-row is-on"><span class="c-name">ELDEN RING</span><span class="c-exe">eldenring.exe</span></li>
+            <li class="c-row"><span class="c-name">Cyberpunk 2077</span><span class="c-exe">Cyberpunk2077.exe</span></li>
+            <li class="c-row"><span class="c-name">Baldur&rsquo;s Gate 3</span><span class="c-exe">bg3_dx12.exe</span></li>
+            <li class="c-row"><span class="c-name">Skyrim Special Edition</span><span class="c-exe">SkyrimSE.exe</span></li>
+          </ul>
+        </aside>
+
+        <section class="c-detail">
+          <p class="eyebrow">SELECTED</p>
+          <h2 class="c-title">ELDEN RING</h2>
+          <p class="c-meta">eldenring.exe · フルスクリーン · フォアグラウンド</p>
+
+          <dl class="c-facts">
+            <div class="c-fact"><dt>前回の計測</dt><dd>11/24 21:40</dd></div>
+            <div class="c-fact"><dt>保存済みRun</dt><dd class="num">12</dd></div>
+            <div class="c-fact"><dt>フレーム生成</dt><dd>不明</dd></div>
+          </dl>
+
+          <details class="c-more">
+            <summary>計測設定 <span class="c-more-value">標準</span><span class="chev" aria-hidden="true"></span></summary>
+            <div class="c-more-body">
+              <div class="c-field">
+                <span class="field-label">プリセット</span>
+                <div class="seg" role="group" aria-label="プリセット">
+                  <button class="is-on" type="button">標準</button>
+                  <button type="button">互換</button>
+                  <button type="button">WPR診断</button>
+                </div>
+              </div>
+              <div class="c-field">
+                <span class="field-label">フレーム生成</span>
+                <div class="seg" role="group" aria-label="フレーム生成">
+                  <button class="is-on" type="button">不明</button>
+                  <button type="button">あり</button>
+                  <button type="button">なし</button>
+                </div>
+              </div>
+              <div class="c-links">
+                <a class="link" href="#">CSVを開く…</a>
+                <a class="link" href="#">サンプルで試す</a>
+              </div>
+            </div>
+          </details>
+
+          <figure class="c-preview">
+            <figcaption><span>前回のフレーム時間</span><span>平均 89.2 FPS · 11/24</span></figcaption>
+            <svg class="chart-svg" viewBox="0 0 900 180" role="img" aria-label="前回のフレーム時間。16ms前後の推移に3回の突出。">
+            <g stroke="var(--border)" stroke-width="1">
+              <line x1="0" y1="30" x2="900" y2="30"/>
+              <line x1="0" y1="90" x2="900" y2="90"/>
+              <line x1="0" y1="150" x2="900" y2="150"/>
+              <line x1="0" y1="168" x2="900" y2="168"/>
+            </g>
+            <polygon fill="var(--accent-soft)" opacity=".45"
+              points="0,168 0,152 18,154 36,150 54,153 72,151 90,154 108,150 126,153 144,151 162,154 180,150 198,153 216,151 234,154 252,150 270,153 288,151 306,154 324,150 342,153 360,24 378,152 396,150 414,153 432,151 450,154 468,150 486,153 504,151 522,154 540,106 558,152 576,150 594,153 612,151 630,154 648,150 666,153 684,151 702,99 720,153 738,150 756,153 774,151 792,154 810,150 828,153 846,151 864,154 882,150 900,152 900,168"/>
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+              points="0,152 18,154 36,150 54,153 72,151 90,154 108,150 126,153 144,151 162,154 180,150 198,153 216,151 234,154 252,150 270,153 288,151 306,154 324,150 342,153 360,24 378,152 396,150 414,153 432,151 450,154 468,150 486,153 504,151 522,154 540,106 558,152 576,150 594,153 612,151 630,154 648,150 666,153 684,151 702,99 720,153 738,150 756,153 774,151 792,154 810,150 828,153 846,151 864,154 882,150 900,152"/>
+            <circle cx="360" cy="24" r="4.5" fill="var(--error)"/>
+            <circle cx="540" cy="106" r="4" fill="var(--error)"/>
+            <circle cx="702" cy="99" r="4" fill="var(--error)"/>
+          </svg>
+          </figure>
+
+          <div class="c-actions">
+            <button class="cta" type="button">計測を開始</button>
+            <span class="c-note">停止は Ctrl + Shift + F12</span>
+          </div>
+        </section>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= C2 計測中 ================= -->
+<section class="shot" id="screen-measure">
+  <p class="shot-label"><b>C2</b>計測中 — 対象は左上、数字は中央、停止は右下。動きなし。</p>
+  <div class="frame frame-dark">
+    <div class="app app-dark">
+      <div class="c-measure">
+
+        <header class="c-measure-top">
+          <span class="c-brand c-brand-dark">PerfLens</span>
+          <span class="c-status"><span class="dot dot-accent" aria-hidden="true"></span>計測中 · 標準</span>
+        </header>
+
+        <main class="c-measure-main">
+          <p class="c-target">ELDEN RING</p>
+          <p class="c-clock num">02:41</p>
+          <p class="c-note c-note-dark">フレーム時間を記録しています</p>
+        </main>
+
+        <footer class="c-measure-foot">
+          <span class="c-note c-note-dark">Ctrl + Shift + F12 でも停止できます</span>
+          <button class="cta" type="button">停止して解析する</button>
+        </footer>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ================= C3 結果 ================= -->
+<section class="shot" id="screen-results">
+  <p class="shot-label"><b>C3</b>結果 — 上段は判定と指標の2列、下段にチャートを全幅で。</p>
+  <div class="frame">
+    <div class="app app-light">
+      <div class="c-results">
+
+        <div class="c-results-top">
+          <section class="c-verdict-col">
+            <p class="eyebrow">RESULT</p>
+            <h2 class="c-verdict">GPU側の負荷が高い可能性</h2>
+            <span class="chip">確信度 中</span>
+            <p class="c-meta">ELDEN RING · 60.0秒 · 3,584フレーム · 標準設定</p>
+          </section>
+
+          <section class="c-metrics-col">
+            <div class="c-metric"><span class="c-metric-label">平均FPS</span><span class="c-metric-num num">87.3</span></div>
+            <div class="c-metric"><span class="c-metric-label">1% Low</span><span class="c-metric-num num">61.8</span></div>
+            <div class="c-metric"><span class="c-metric-label">95%フレーム時間</span><span class="c-metric-num num">18.4<i>ms</i></span></div>
+          </section>
+        </div>
+
+        <figure class="c-chart">
+          <figcaption>
+            <span class="c-chart-title">フレーム時間</span>
+            <span class="legend"><i class="key-line" aria-hidden="true"></i>フレーム<i class="key-dot" aria-hidden="true"></i>スタッター候補<span>最大 121.7 ms</span></span>
+          </figcaption>
+          <svg class="chart-svg" viewBox="0 0 900 180" role="img" aria-label="フレーム時間。16ms前後の推移に3回の突出。">
+            <g stroke="var(--border)" stroke-width="1">
+              <line x1="0" y1="30" x2="900" y2="30"/>
+              <line x1="0" y1="90" x2="900" y2="90"/>
+              <line x1="0" y1="150" x2="900" y2="150"/>
+              <line x1="0" y1="168" x2="900" y2="168"/>
+            </g>
+            <polygon fill="var(--accent-soft)" opacity=".45"
+              points="0,168 0,152 18,154 36,150 54,153 72,151 90,154 108,150 126,153 144,151 162,154 180,150 198,153 216,151 234,154 252,150 270,153 288,151 306,154 324,150 342,153 360,24 378,152 396,150 414,153 432,151 450,154 468,150 486,153 504,151 522,154 540,106 558,152 576,150 594,153 612,151 630,154 648,150 666,153 684,151 702,99 720,153 738,150 756,153 774,151 792,154 810,150 828,153 846,151 864,154 882,150 900,152 900,168"/>
+            <polyline fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"
+              points="0,152 18,154 36,150 54,153 72,151 90,154 108,150 126,153 144,151 162,154 180,150 198,153 216,151 234,154 252,150 270,153 288,151 306,154 324,150 342,153 360,24 378,152 396,150 414,153 432,151 450,154 468,150 486,153 504,151 522,154 540,106 558,152 576,150 594,153 612,151 630,154 648,150 666,153 684,151 702,99 720,153 738,150 756,153 774,151 792,154 810,150 828,153 846,151 864,154 882,150 900,152"/>
+            <circle cx="360" cy="24" r="4.5" fill="var(--error)"/>
+            <circle cx="540" cy="106" r="4" fill="var(--error)"/>
+            <circle cx="702" cy="99" r="4" fill="var(--error)"/>
+          </svg>
+          <div class="axis"><span>0.0秒</span><span>30.0秒</span><span>60.0秒</span></div>
+        </figure>
+
+        <details class="c-more">
+          <summary>根拠・注意点・次に試すこと<span class="chev" aria-hidden="true"></span></summary>
+          <div class="c-more-body c-more-body-list">
+            <section>
+              <h3>次に試すこと</h3>
+              <ol class="list">
+                <li>グラフィック設定を1段階下げて、同じ場所をもう一度計測する</li>
+                <li>バックグラウンドのブラウザや更新を閉じてから再計測する</li>
+                <li>この結果を保存し、次の計測と履歴で比較する</li>
+              </ol>
+            </section>
+            <section>
+              <h3>根拠</h3>
+              <ul class="list">
+                <li>平均FPS 87.3 に対して 1% Low 61.8 と差が大きい</li>
+                <li>95%フレーム時間 18.4ms に対し、最大 121.7ms の突出が3回</li>
+                <li>突出のタイミングで GPU Busy が 92% まで上昇</li>
+              </ul>
+            </section>
+            <section>
+              <h3>注意点</h3>
+              <ul class="list">
+                <li>スタッター候補は突出の検出であり、原因の確定ではありません</li>
+                <li>シーンや負荷により結果は変わります。比較は同条件で行ってください</li>
+              </ul>
+            </section>
+          </div>
+        </details>
+
+        <footer class="c-results-foot">
+          <span class="c-foot-note">保存した計測は履歴・比較で使えます</span>
+          <button class="cta" type="button">履歴に保存する</button>
+        </footer>
+
+      </div>
+    </div>
+  </div>
+</section>
+
+</body>
+</html>

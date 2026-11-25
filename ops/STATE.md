@@ -9,7 +9,30 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI refresh direction mockup)
+## Latest checkpoint (2026-11-25 UI patterns A/B/C for review)
+
+The single three-screen mock was rejected as not good. Rendering it with
+Playwright/Chromium showed why: four equal stacked cards, an oversized empty
+chart card, and the dark screen letterboxed inside a light frame. Reworked
+the mock into three compositions on the same tokens, each with 選択 /
+計測中 / 結果:
+
+- A 紙面: no cards; ruled list with indices, metrics as a bordered table,
+  cardless chart, left-aligned clock with a rule, one CTA bottom-right.
+- B コマンドパレット: one centered panel with search and keyboard hints,
+  single-button start, a single report sheet for results, full-width stop.
+- C 2ペイン: candidate rail plus detail pane with last-run preview; results
+  are a two-column top (verdict / metrics) and a full-width chart.
+
+The previous mock is archived at `design/mockup/previous/`. All pages were
+rendered and inspected at 1200px and re-checked at 900/640px: no console
+errors, no horizontal overflow; a 640px grid bug (the selected mark fell into
+a zero-width column) was fixed. Structural QA passes (balanced tags, every
+HTML class styled, colors/font sizes/radii/spacing tokens only; spacing
+normalized to the 8/16/24/32/48 scale). Waiting for the tower to choose one
+pattern; QML is untouched and `docs/UI_DESIGN.md` stays as-is until then.
+
+## Previous checkpoint (2026-11-25 UI refresh direction mockup)
 
 The command tower fixed a new UI direction: light paper base (#F6F7F9 /
 #FFFFFF / #E3E6EA), one accent #0E7C86 plus success/warn/error, Yu Gothic UI
