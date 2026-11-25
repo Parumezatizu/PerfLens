@@ -102,6 +102,31 @@ Item {
                         }
                     }
 
+                    RowLayout {
+                        Layout.fillWidth: true
+                        visible: capture.supported && capture.state !== "capturing"
+                        spacing: 6
+
+                        Text {
+                            text: "設定"
+                            color: uiColors.inkTertiary
+                            font.pixelSize: 11
+                        }
+                        Repeater {
+                            model: capture.presets
+                            delegate: PocketButton {
+                                required property int index
+                                required property var modelData
+                                implicitHeight: 32
+                                text: modelData.label
+                                variant: capture.presetIndex === index ? "tinted" : "quiet"
+                                enabled: capture.state !== "starting" && capture.state !== "stopping"
+                                onClicked: capture.setPreset(index)
+                            }
+                        }
+                        Item { Layout.fillWidth: true }
+                    }
+
                     PocketButton {
                         objectName: "pocketCaptureButton"
                         Layout.fillWidth: true

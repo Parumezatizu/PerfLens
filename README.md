@@ -215,7 +215,8 @@ perflens gui --toolkit qml    # 既存のQMLプレビュー
 ```
 
 `pocket` はライブ計測（Windows）、CSV解析、サンプル、履歴、2件比較に対応します。
-計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
+計測設定は標準／互換／WPR診断から選べ、CSV結果は「計測として保存」で履歴へ
+追加できます。計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
 
 ![pocket画面](docs/images/pocket-home.png)
 

@@ -193,6 +193,17 @@ Canvas {
             ctx.arc(17.6, 13.2, 1.1, 0, Math.PI * 2);
             ctx.fill();
             break;
+        case "save":
+            roundRect(5.5, 10.6, 13, 8.4, 2.2);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(12, 4.8);
+            ctx.lineTo(12, 12.2);
+            ctx.moveTo(9.4, 9.7);
+            ctx.lineTo(12, 12.3);
+            ctx.lineTo(14.6, 9.7);
+            ctx.stroke();
+            break;
         case "stop":
             roundRect(7.2, 7.2, 9.6, 9.6, 2.2);
             ctx.fill();

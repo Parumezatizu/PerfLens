@@ -106,7 +106,7 @@ def _map_results(presentation, capture, analysis) -> _LoadedResults:
 class ResultsBridge:
     """Own the QObject exposed as the ``results`` QML context property."""
 
-    def __init__(self) -> None:
+    def __init__(self, *, platform_root: Path | None = None) -> None:
         from PySide6.QtCore import (
             QObject, Property, QRunnable, QThreadPool, Qt, QUrl, Signal, Slot,
         )
@@ -125,11 +125,35 @@ class ResultsBridge:
                 else:
                     self.done.emit(loaded, "")
 
+        root_directory = platform_root
+
+        class _SaveJob(QRunnable):
+            def __init__(self, path: Path, label: str, done) -> None:
+                super().__init__()
+                self.path = path
+                self.label = label
+                self.done = done
+
+            def run(self) -> None:
+                try:
+                    from .artifact_store import FilesystemArtifactStore
+                    from .csv_import import import_csv_run
+                    from .session import default_platform_root
+
+                    store = FilesystemArtifactStore(root_directory or default_platform_root())
+                    manifest = import_csv_run(store, self.path, application_name=self.label)
+                except Exception as exc:
+                    self.done.emit(None, exc)
+                else:
+                    self.done.emit(manifest, None)
+
         class _Bridge(QObject):
             changed = Signal()
             chartChanged = Signal()
             busyChanged = Signal()
+            runSaved = Signal()
             _readDone = Signal(object, str)
+            _saveDone = Signal(object, object)
 
             def __init__(self) -> None:
                 super().__init__()
@@ -139,8 +163,14 @@ class ResultsBridge:
                 self._note = ""
                 self._busy = False
                 self._target_name = ""
+                self._save_path: Path | None = None
+                self._save_label = ""
+                self._saved = False
+                self._saving = False
+                self._save_error = ""
                 self._pool = QThreadPool(self)
                 self._readDone.connect(self._finish_load, Qt.ConnectionType.QueuedConnection)
+                self._saveDone.connect(self._finish_save, Qt.ConnectionType.QueuedConnection)
 
             title = Property(str, lambda self: self._summary.get("title", ""), notify=changed)
             subtitle = Property(str, lambda self: self._summary.get("subtitle", ""), notify=changed)
@@ -150,6 +180,14 @@ class ResultsBridge:
             low1_fps = Property(str, lambda self: self._summary.get("one_percent_low", "—"), notify=changed)
             p95_ms = Property(str, lambda self: self._summary.get("p95_ms", "—"), notify=changed)
             note = Property(str, lambda self: self._note, notify=changed)
+            canSaveRun = Property(
+                bool,
+                lambda self: self._save_path is not None and not self._saved
+                and not self._saving and not self._busy,
+                notify=changed,
+            )
+            savedRun = Property(bool, lambda self: self._saved, notify=changed)
+            saveNote = Property(str, lambda self: self._save_error, notify=changed)
             ready = Property(bool, lambda self: self._series is not None, notify=changed)
             busy = Property(bool, lambda self: self._busy, notify=busyChanged)
             target_name = Property(str, lambda self: self._target_name, notify=changed)
@@ -188,7 +226,12 @@ class ResultsBridge:
                     self._clear_chart()
                     self._finish_load(None, "ローカルのCSVファイルを選んでください")
                     return
-                self._start_load(Path(path).name or "CSV", lambda: _read_results(path))
+                self._start_load(
+                    Path(path).name or "CSV",
+                    lambda: _read_results(path),
+                    save_path=Path(path),
+                    save_label=Path(path).stem,
+                )
 
             @Slot()
             def open_sample(self) -> None:
@@ -207,18 +250,28 @@ class ResultsBridge:
                     return
                 self._start_load(_manifest_label(manifest), lambda: _read_manifest_run(manifest))
 
-            def _prepare_load(self, target_name: str) -> None:
+            def _prepare_load(
+                self, target_name: str, *, save_path: Path | None = None,
+                save_label: str = "",
+            ) -> None:
                 self._target_name = target_name
                 self._summary = {}
                 self._series = None
                 self._note = ""
+                self._save_path = save_path
+                self._save_label = save_label
+                self._saved = False
+                self._save_error = ""
 
             def _clear_chart(self) -> None:
                 self._window = ChartWindow(0.0, 1.0, [], [], [], [])
                 self.chartChanged.emit()
 
-            def _start_load(self, target_name: str, read: Callable[[], _LoadedResults]) -> None:
-                self._prepare_load(target_name)
+            def _start_load(
+                self, target_name: str, read: Callable[[], _LoadedResults],
+                *, save_path: Path | None = None, save_label: str = "",
+            ) -> None:
+                self._prepare_load(target_name, save_path=save_path, save_label=save_label)
                 self._busy = True
                 self.changed.emit()
                 self.busyChanged.emit()
@@ -229,7 +282,9 @@ class ResultsBridge:
                 """Synchronous entry for callers outside QML."""
                 if self._busy:
                     return False
-                self._prepare_load(Path(path).name or "CSV")
+                self._prepare_load(
+                    Path(path).name or "CSV", save_path=Path(path), save_label=Path(path).stem
+                )
                 try:
                     loaded = _read_results(path)
                 except Exception as exc:
@@ -238,6 +293,26 @@ class ResultsBridge:
                     return False
                 self._finish_load(loaded, "")
                 return True
+
+            @Slot()
+            def save_run(self) -> None:
+                if not self.canSaveRun or self._save_path is None:
+                    return
+                self._saving = True
+                self._save_error = ""
+                self.changed.emit()
+                self._pool.start(_SaveJob(self._save_path, self._save_label, self._saveDone))
+
+            @Slot(object, object)
+            def _finish_save(self, manifest: object, error: object) -> None:
+                self._saving = False
+                if error is not None:
+                    self._save_error = f"保存できません: {error}"
+                else:
+                    self._saved = True
+                self.changed.emit()
+                if error is None:
+                    self.runSaved.emit()
 
             @Slot(object, str)
             def _finish_load(self, loaded, note: str) -> None:
@@ -293,6 +368,9 @@ class ResultsBridge:
 
     def load_run(self, manifest: object) -> None:
         self._impl.load_run(manifest)
+
+    def save_run(self) -> None:
+        self._impl.save_run()
 
     def wait_for_load(self, timeout_ms: int = 5000) -> None:
         """Wait briefly for a worker read; never block shutdown indefinitely.

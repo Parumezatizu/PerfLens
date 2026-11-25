@@ -141,7 +141,7 @@ Item {
                         width: parent.width
                         number: 2
                         title: "CSVを開く"
-                        detail: "計測済みのCSVは「CSVを開く」（Ctrl+O）から解析できます。"
+                        detail: "計測済みのCSVは「CSVを開く」（Ctrl+O）から解析できます。解析後は「計測として保存」で履歴に追加できます。"
                     }
                     StepRow {
                         width: parent.width

@@ -248,3 +248,25 @@ def test_window_icon_uses_oscilloscope_mark(qt_app) -> None:
     # Trace and spike dot colours from the adopted proposal.
     assert 0x75FADC in colors
     assert 0xFF90AB in colors
+
+
+def test_results_bridge_saves_csv_as_run(qt_app, tmp_path: Path) -> None:
+    from perflens.artifact_store import FilesystemArtifactStore
+    from perflens.qml_bridge import ResultsBridge
+
+    results = ResultsBridge(platform_root=tmp_path)
+    assert results.load_csv(str(_csv(tmp_path))) is True
+    assert results.qobject.property("canSaveRun") is True
+
+    from PySide6.QtCore import QElapsedTimer
+    from PySide6.QtTest import QTest
+
+    results.save_run()
+    timer = QElapsedTimer()
+    timer.start()
+    while not results.qobject.property("savedRun") and timer.elapsed() < 5000:
+        qt_app.processEvents()
+        QTest.qWait(5)
+    assert results.qobject.property("savedRun") is True
+    assert results.qobject.property("canSaveRun") is False
+    assert FilesystemArtifactStore(tmp_path).count_run_directories() == 1

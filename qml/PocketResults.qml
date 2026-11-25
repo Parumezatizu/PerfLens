@@ -7,6 +7,11 @@ Item {
 
     signal csvRequested()
 
+    Connections {
+        target: results
+        function onRunSaved() { history.refresh() }
+    }
+
     component Chip: Rectangle {
         id: chip
 
@@ -315,6 +320,29 @@ Item {
                         }
                         Chip {
                             label: results.source
+                        }
+                    }
+                    RowLayout {
+                        Layout.fillWidth: true
+                        Layout.topMargin: 4
+                        spacing: 10
+                        visible: results.canSaveRun || results.savedRun || results.saveNote !== ""
+
+                        PocketButton {
+                            objectName: "pocketSaveRun"
+                            variant: "tinted"
+                            glyph: "save"
+                            text: results.savedRun ? "保存済み" : "計測として保存"
+                            enabled: results.canSaveRun
+                            onClicked: results.save_run()
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            visible: text !== ""
+                            text: results.saveNote
+                            color: uiColors.error
+                            font.pixelSize: 11
+                            wrapMode: Text.Wrap
                         }
                     }
                 }

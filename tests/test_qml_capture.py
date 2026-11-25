@@ -52,8 +52,8 @@ class _FakeController:
         self.started = []
         self.stopped = []
 
-    def start(self, identity, *, frame_generation="unknown"):
-        self.started.append((identity, frame_generation))
+    def start(self, identity, *, frame_generation="unknown", preset_id="standard"):
+        self.started.append((identity, frame_generation, preset_id))
         if self.start_error is not None:
             raise self.start_error
         return "handle-1"
@@ -103,6 +103,7 @@ def test_capture_bridge_transitions(qt_app) -> None:
     obj.start()
     assert _pump(qt_app, lambda: obj.property("state") == "capturing")
     assert controller.started[0][0].pid == 4242
+    assert controller.started[0][2] == "standard"
     assert obj.property("target_label") == "demo.exe"
     assert obj.property("can_stop") is True
     assert obj.property("elapsed_text") == "00:00"
@@ -115,6 +116,26 @@ def test_capture_bridge_transitions(qt_app) -> None:
 
     bridge.wait_for_work()
     bridge.shutdown()
+
+
+def test_capture_bridge_exposes_and_applies_presets(qt_app) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    controller = _FakeController()
+    bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: controller)
+    obj = bridge.qobject
+    assert [item["label"] for item in obj.property("presets")] == ["標準", "互換", "WPR診断"]
+    assert obj.property("presetIndex") == 0
+    obj.setPreset(2)
+    assert obj.property("presetIndex") == 2
+    obj.start()
+    assert _pump(qt_app, lambda: obj.property("state") == "capturing")
+    assert controller.started[0][2] == "stutter_light"
+    obj.setPreset(0)  # ignored while capturing
+    assert obj.property("presetIndex") == 2
+    obj.stop()
+    assert _pump(qt_app, lambda: obj.property("state") == "done")
+    bridge.wait_for_work()
 
 
 def test_capture_bridge_requires_selection(qt_app) -> None:

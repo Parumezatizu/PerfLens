@@ -20,10 +20,24 @@ class CaptureBridgeError(RuntimeError):
     """A capture could not be started or stopped through the bridge."""
 
 
+# Mirrors the Tk presets; labels stay short for the capsule row.
+CAPTURE_PRESETS: tuple[tuple[str, str], ...] = (
+    ("standard", "標準"),
+    ("compatibility", "互換"),
+    ("stutter_light", "WPR診断"),
+)
+
+
 class CaptureController(Protocol):
     """Minimal surface the bridge needs; the Windows controller implements it."""
 
-    def start(self, identity: ProcessIdentity, *, frame_generation: str = "unknown") -> Any: ...
+    def start(
+        self,
+        identity: ProcessIdentity,
+        *,
+        frame_generation: str = "unknown",
+        preset_id: str = "standard",
+    ) -> Any: ...
 
     def stop(self, handle: Any, *, timeout_seconds: float = 10.0) -> Any: ...
 
@@ -35,7 +49,13 @@ class WindowsCaptureController:
         self._orchestrator: Any = None
         self._handle: Any = None
 
-    def start(self, identity: ProcessIdentity, *, frame_generation: str = "unknown") -> Any:
+    def start(
+        self,
+        identity: ProcessIdentity,
+        *,
+        frame_generation: str = "unknown",
+        preset_id: str = "standard",
+    ) -> Any:
         from .artifact_store import FilesystemArtifactStore
         from .automation import get_capture_preset
         from .cli import _find_bundled_presentmon
@@ -55,12 +75,16 @@ class WindowsCaptureController:
             upstream_tag=bundle.upstream_tag,
             upstream_commit=bundle.commit,
         )
+        try:
+            preset = get_capture_preset(preset_id)
+        except Exception:
+            preset = get_capture_preset("standard")
         self._orchestrator = SessionOrchestrator(
             default_session_root(),
             WindowsProcessProvider(),
             collector,
             platform_store=FilesystemArtifactStore(default_platform_root()),
-            capture_preset=get_capture_preset("standard"),
+            capture_preset=preset,
         )
         self._handle = self._orchestrator.start(identity, frame_generation=frame_generation)
         return self._handle
@@ -111,15 +135,19 @@ class CaptureBridge:
         results_sink = self._results
 
         class _StartJob(QRunnable):
-            def __init__(self, controller: CaptureController, identity: ProcessIdentity, done) -> None:
+            def __init__(
+                self, controller: CaptureController, identity: ProcessIdentity,
+                preset_id: str, done,
+            ) -> None:
                 super().__init__()
                 self.controller = controller
                 self.identity = identity
+                self.preset_id = preset_id
                 self.done = done
 
             def run(self) -> None:
                 try:
-                    handle = self.controller.start(self.identity)
+                    handle = self.controller.start(self.identity, preset_id=self.preset_id)
                 except Exception as exc:
                     LOGGER.exception("Capture start failed")
                     self.done.emit(None, exc)
@@ -157,6 +185,7 @@ class CaptureBridge:
                 self._message = ""
                 self._elapsed = 0
                 self._target = ""
+                self._preset_id = "standard"
                 self._controller: CaptureController | None = None
                 self._handle: Any = None
                 self._hotkey: Any = None
@@ -213,6 +242,23 @@ class CaptureBridge:
             def hotkey_label(self) -> str:
                 return "Ctrl+Shift+F12"
 
+            @Property("QVariantList", constant=True)
+            def presets(self):
+                return [{"id": preset_id, "label": label} for preset_id, label in CAPTURE_PRESETS]
+
+            @Property(int, notify=stateChanged)
+            def presetIndex(self) -> int:
+                ids = [preset_id for preset_id, _ in CAPTURE_PRESETS]
+                return ids.index(self._preset_id) if self._preset_id in ids else 0
+
+            @Slot(int)
+            def setPreset(self, index: int) -> None:
+                if self._state in {"starting", "capturing", "stopping"}:
+                    return
+                if 0 <= index < len(CAPTURE_PRESETS):
+                    self._preset_id = CAPTURE_PRESETS[index][0]
+                    self.stateChanged.emit()
+
             def _set_state(self, state: str) -> None:
                 if state != self._state:
                     self._state = state
@@ -245,7 +291,9 @@ class CaptureBridge:
                 self._set_state("starting")
                 self._set_message("PresentMonを起動しています…")
                 self._controller = factory()
-                self._pool.start(_StartJob(self._controller, identity, self._startDone))
+                self._pool.start(_StartJob(
+                    self._controller, identity, self._preset_id, self._startDone
+                ))
 
             @Slot(object, object)
             def _finish_start(self, handle: object, error: object) -> None:
