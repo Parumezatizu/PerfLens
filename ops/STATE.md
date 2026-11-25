@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-11-24
+Updated: 2026-11-25
 
 ## Current objective
 
@@ -9,7 +9,27 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-24 pocket default + oscilloscope mark)
+## Latest checkpoint (2026-11-25 UI refresh direction mockup)
+
+The command tower fixed a new UI direction: light paper base (#F6F7F9 /
+#FFFFFF / #E3E6EA), one accent #0E7C86 plus success/warn/error, Yu Gothic UI
+with Noto Sans JP fallback and tabular numerals (12/14/20/32, line-height 1.7),
+an 8px spacing scale with 48px screen margins, card-12 / button-8 radii, no
+shadows, 150ms ease-out motion, and a dark #0B0D10 measurement screen whose
+only action is Stop. Step 1 is delivered as a static, browser-openable
+mockup: `design/mockup/index.html` + `style.css` (選択 / 計測中 / 結果, every
+token in CSS variables, no images; the chart is inline SVG). Structural QA
+passed (balanced tags/braces, all values tokenized, all classes styled); this
+sandbox cannot run snap Firefox, so the visual review happens in the tower's
+browser. Per the plan no QML was touched; the port waits for approval.
+Flagged for that decision: the port target (current source default is the
+pocket QML shell from this session; the plan says `--toolkit qml` with Tk
+staying default), the success/warn/error hex values (chosen #1B7A3E /
+#B45309 / #C42B1C), the measurement-screen text colors (#F2F4F7 / #9AA3AB),
+the 88px clock token, and the results screen's primary action
+(「履歴に保存」 as a placeholder). Records only; code and tests unchanged.
+
+## Previous checkpoint (2026-11-24 pocket default + oscilloscope mark)
 
 Adopted the pocket shell as the provisional default desktop UI and replaced
 the mark with the chosen oscilloscope proposal (#10). `perflens gui` now

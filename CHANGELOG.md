@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- UI refresh direction (command tower, 2026-11-25): light paper base with a
+  single #0E7C86 accent, Yu Gothic UI / Noto Sans JP with tabular numerals,
+  an 8px spacing scale (48px screen margins), card-12 / button-8 radii, no
+  shadows, 150ms ease-out motion, and a dark #0B0D10 measurement screen with
+  one stop action. Delivered as a static three-screen mockup
+  (`design/mockup/index.html` + `style.css`; every token is a CSS variable;
+  no images — the chart is inline SVG). QML application waits for mock
+  approval; Tk and existing tests are unchanged.
+
 - pocket now supports live capture, saved-Run history, and deterministic
   two-Run comparison: Home starts/stops PresentMon with an elapsed timer, a
   global Ctrl+Shift+F12 stop hotkey, and auto-minimize; Results renders the

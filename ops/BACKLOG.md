@@ -9,6 +9,13 @@ starting point when no human decision is required.
 
 ## Recently completed
 
+- `UI-REFRESH-001` **IN PROGRESS** (2026-11-25) — command-tower UI refresh:
+  light paper tokens + Yu Gothic UI. Static 3-screen mock at
+  `design/mockup/index.html` (+ `style.css`, tokens as CSS variables, no
+  images; structural QA passed). Awaiting tower OK; then port to QML (target
+  to confirm: pocket shell vs `--toolkit qml`), keep Tk packaged, and update
+  `docs/UI_DESIGN.md` with the new palette and tokens.
+
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope
   mark (#10) is used for the icon, QML header, and pocket chrome. Tests: 778
