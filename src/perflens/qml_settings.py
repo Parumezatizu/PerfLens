@@ -234,6 +234,8 @@ STRINGS["ja"].update({
     "settings.trimEdges": "前後5秒を除外",
     "settings.trimEdgesDesc": "計測の最初と最後の5秒を解析対象から外します。",
     "measure.trimNote": "最初と最後の5秒は計測対象外です",
+    "env.title": "環境チェック",
+    "env.none": "目立った環境要因は見つかりませんでした。",
 })
 STRINGS["en"].update({
     "confidence.prefix": "Confidence: ",
@@ -244,6 +246,8 @@ STRINGS["en"].update({
     "settings.trimEdges": "Exclude first/last 5 s",
     "settings.trimEdgesDesc": "Leave the first and last five seconds out of the analysis.",
     "measure.trimNote": "First and last 5 s are excluded",
+    "env.title": "Environment check",
+    "env.none": "No notable environment issues were found.",
 })
 
 ACCENT_COLORS: dict[str, tuple[str, str]] = {

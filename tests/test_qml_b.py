@@ -153,3 +153,59 @@ def test_start_hotkey_capture_from_the_settings_page(qt_app, tmp_path) -> None:
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def test_session_environment_findings_are_exposed(qt_app, tmp_path) -> None:
+    from types import SimpleNamespace
+
+    from PySide6.QtTest import QTest
+
+    from perflens.analysis import AnalysisPipeline
+    from perflens.diagnostics import BottleneckAnalyzer
+    from perflens.environment import (
+        EnvironmentFinding,
+        EnvironmentReport,
+        EnvironmentSnapshot,
+    )
+    from perflens.presentation import build_demo_capture
+    from perflens.qml_bridge import ResultsBridge
+
+    capture = build_demo_capture()
+    analysis = AnalysisPipeline().run(capture)
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    report = EnvironmentReport(
+        (
+            EnvironmentFinding(
+                "ON_BATTERY", "error", "バッテリー駆動", "AC電源に接続されていません。",
+                "電源に接続して再計測してください。", {"battery_percent": 40},
+            ),
+        ),
+        "test",
+        "2026-11-26T00:00:00Z",
+        EnvironmentSnapshot(platform="test"),
+    )
+    result = SimpleNamespace(
+        paths=SimpleNamespace(session_id="env-test", capture_path=tmp_path / "capture.csv"),
+        capture=capture,
+        analysis=analysis,
+        diagnostic=diagnostic,
+        warnings=(),
+        environment=report,
+        platform_manifest=None,
+        etl_analysis=None,
+        etw_correlation=None,
+        frame_time_view=None,
+    )
+    bridge = ResultsBridge()
+    bridge.load_session(result)
+    for _ in range(40):
+        QTest.qWait(40)
+        if bridge.qobject.property("ready"):
+            break
+    assert bridge.qobject.property("ready") is True
+    assert bridge.qobject.property("environmentChecked") is True
+    findings = bridge.qobject.property("environmentFindings")
+    assert len(findings) == 1
+    assert findings[0]["code"] == "ON_BATTERY"
+    assert findings[0]["severity"] == "error"
+    bridge.wait_for_load()

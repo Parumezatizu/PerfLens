@@ -11,6 +11,14 @@ Item {
     readonly property var t: settings.strings
     property bool aiCopied: false
 
+    function severityColor(severity) {
+        if (severity === "error")
+            return page.c.error;
+        if (severity === "warn")
+            return "#B26A00";
+        return page.c.sub;
+    }
+
     Timer {
         id: aiTimer
         interval: 2000
@@ -209,6 +217,76 @@ Item {
                             text: results.end_label
                             color: page.c.sub
                             font.pixelSize: 12
+                        }
+                    }
+
+                    Rectangle {
+                        width: parent.width
+                        height: 1
+                        color: page.c.border
+                    }
+
+                    // ---- Environment report -----------------------------------
+                    Column {
+                        width: parent.width
+                        spacing: 8
+                        visible: results.environmentChecked
+
+                        Text {
+                            text: page.t["env.title"]
+                            color: page.c.text
+                            font.pixelSize: 15
+                            font.weight: Font.DemiBold
+                        }
+                        Text {
+                            visible: results.environmentFindings.length === 0
+                            text: page.t["env.none"]
+                            color: page.c.sub
+                            font.pixelSize: 12
+                            width: parent.width
+                            wrapMode: Text.Wrap
+                        }
+                        Repeater {
+                            model: results.environmentFindings
+                            delegate: Rectangle {
+                                width: parent.width
+                                height: envText.height + 24
+                                radius: 6
+                                color: page.c.surface
+                                border.width: 1
+                                border.color: page.c.border
+
+                                Column {
+                                    id: envText
+                                    x: 12
+                                    y: 12
+                                    width: parent.width - 24
+                                    spacing: 4
+
+                                    Text {
+                                        text: modelData.title
+                                        color: page.severityColor(modelData.severity)
+                                        font.pixelSize: 13
+                                        font.weight: Font.DemiBold
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Text {
+                                        text: modelData.detail
+                                        color: page.c.text
+                                        font.pixelSize: 12
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
+                                    }
+                                    Text {
+                                        text: modelData.recommendation
+                                        color: page.c.sub
+                                        font.pixelSize: 12
+                                        width: parent.width
+                                        wrapMode: Text.Wrap
+                                    }
+                                }
+                            }
                         }
                     }
 

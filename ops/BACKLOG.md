@@ -25,7 +25,10 @@ starting point when no human decision is required.
   `StartHotkeyBridge` (4 tests). B is now the default pocket UI; the old
   pocket QML and its visual tests are archived, Tk/DPG snapshots live under
   `archive/legacy-ui/`, and `docs/UI_DESIGN.md` describes the B design.
-  Remaining: Windows verification and PySide6 packaging.
+  Diagnosis prefers busy time and scales confidence by the busy gap;
+  environment screening reports memory/disk/HDD/power/thermal/clock/
+  background causes together in the results. Remaining: Windows verification
+  and PySide6 packaging.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope

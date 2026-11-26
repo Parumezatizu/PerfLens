@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Added environment screening for non-CPU/GPU causes: memory/pagefile
+  pressure, disk free space, HDD game installs, battery power, power-saver
+  mode, CPU temperature, clock limits and background processes. Multiple
+  findings are reported together in the B results screen as an
+  "環境チェック" report, written to `environment.json` and included in the AI
+  prompt. The game path falls back to the session drive with an explicit note.
 - Busy-time diagnosis now scales confidence with the gap between CPU and GPU
   busy time: the longer side is the candidate, ≥30% relative gap keeps full
   confidence, 15-30% caps at medium, <15% caps at low, and two high busy times

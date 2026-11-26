@@ -258,6 +258,8 @@ class ResultsBridge:
                 self._saving = False
                 self._save_error = ""
                 self._ai_prompt = ""
+                self._environment = None
+                self._environment_checked = False
                 self._pool = QThreadPool(self)
                 self._readDone.connect(self._finish_load, Qt.ConnectionType.QueuedConnection)
                 self._saveDone.connect(self._finish_save, Qt.ConnectionType.QueuedConnection)
@@ -280,6 +282,19 @@ class ResultsBridge:
             saveNote = Property(str, lambda self: self._save_error, notify=changed)
             sessionNote = Property(str, lambda self: self._summary.get("session_note", ""), notify=changed)
             canCopyAiPrompt = Property(bool, lambda self: bool(self._ai_prompt), notify=changed)
+            environmentChecked = Property(
+                bool, lambda self: self._environment_checked, notify=changed
+            )
+            environmentFindings = Property(
+                "QVariantList",
+                lambda self: [
+                    finding.to_payload()
+                    for finding in (
+                        self._environment.findings if self._environment is not None else ()
+                    )
+                ],
+                notify=changed,
+            )
             ready = Property(bool, lambda self: self._series is not None, notify=changed)
             busy = Property(bool, lambda self: self._busy, notify=busyChanged)
             target_name = Property(str, lambda self: self._target_name, notify=changed)
@@ -334,7 +349,11 @@ class ResultsBridge:
             def load_session(self, result: object, note: str = "") -> None:
                 if self._busy or result is None:
                     return
-                self._start_load(_session_label(result), lambda: _read_session(result, note))
+                self._start_load(
+                    _session_label(result),
+                    lambda: _read_session(result, note),
+                    environment=getattr(result, "environment", None),
+                )
 
             @Slot(object)
             def load_run(self, manifest: object) -> None:
@@ -344,7 +363,7 @@ class ResultsBridge:
 
             def _prepare_load(
                 self, target_name: str, *, save_path: Path | None = None,
-                save_label: str = "",
+                save_label: str = "", environment=None,
             ) -> None:
                 self._target_name = target_name
                 self._summary = {}
@@ -355,6 +374,8 @@ class ResultsBridge:
                 self._saved = False
                 self._save_error = ""
                 self._ai_prompt = ""
+                self._environment = environment
+                self._environment_checked = environment is not None
 
             def _clear_chart(self) -> None:
                 self._window = ChartWindow(0.0, 1.0, [], [], [], [])
@@ -363,8 +384,12 @@ class ResultsBridge:
             def _start_load(
                 self, target_name: str, read: Callable[[], _LoadedResults],
                 *, save_path: Path | None = None, save_label: str = "",
+                environment=None,
             ) -> None:
-                self._prepare_load(target_name, save_path=save_path, save_label=save_label)
+                self._prepare_load(
+                    target_name, save_path=save_path, save_label=save_label,
+                    environment=environment,
+                )
                 self._busy = True
                 self.changed.emit()
                 self.busyChanged.emit()

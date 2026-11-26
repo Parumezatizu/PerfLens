@@ -9,7 +9,27 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 diagnosis: busy gap scales confidence)
+## Latest checkpoint (2026-11-26 environment screening)
+
+Added `perflens/environment.py`: an environment screener that reports
+non-CPU/GPU causes alongside the existing diagnosis. It collects memory and
+pagefile headroom, disk free space, game/session drive rotational type, AC vs
+battery, power scheme/platform profile, CPU temperature, current/max CPU
+clock, and the top background processes (PowerShell/WMI on Windows;
+/proc + /sys on Linux). Findings are emitted together (error/warn/info, no
+first-match), the game path falls back to the session drive with an explicit
+info finding, and probes are best effort (unavailable values never create a
+finding). The session collects the report at stop, writes
+`environment.json`, stores it in `SessionResult.environment`, and adds it to
+the analysis JSON and the AI prompt's status values (no signature change).
+`ResultsBridge` exposes `environmentChecked`/`environmentFindings`; the B
+results screen shows a report-style "環境チェック" section with multiple
+cards. Tests: classification (multiple causes, healthy, fallback, payload),
+Windows probe JSON parser, Linux probe smoke, bridge exposure. 798 / 23
+plain; 834 / 2 with PySide6. Windows probes are not yet verified on a real
+Windows host (offline); ctypes handle prototypes are explicit.
+
+## Previous checkpoint (2026-11-26 diagnosis: busy gap scales confidence)
 
 The busy-time diagnosis now scores clarity from the gap between the two busy
 times. The longer busy ratio is the bottleneck candidate; the relative gap

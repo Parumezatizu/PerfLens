@@ -28,6 +28,7 @@ from .clock_sync import ClockAlignment, fit_qpc_utc_alignment
 from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .derived_artifacts import DerivedArtifactService
+from .environment import EnvironmentReport, collect_environment
 from .etl_analysis import EtlAnalysisOutcome, EtlAnalysisService, skipped_outcome
 from .etl_analysis_history import trace_processing_version
 from .legacy_import import LegacySessionImporter
@@ -171,6 +172,7 @@ class SessionResult:
     etw_normalization_quality: EtwNormalizationQuality | None = None
     etw_extraction_result: EtwExtractionResult | None = None
     etl_analysis: EtlAnalysisOutcome | None = None
+    environment: EnvironmentReport | None = None
 
 
 class SessionStore:
@@ -657,6 +659,29 @@ class SessionOrchestrator:
             )
             if trim_note:
                 warnings = warnings + (trim_note,)
+            environment: EnvironmentReport | None = None
+            try:
+                environment = collect_environment(
+                    identity=handle.request.process_identity,
+                    session_root=handle.paths.directory,
+                    cpu_busy_percent=analysis.summary.cpu_busy_average_percent,
+                )
+            except Exception as exc:
+                warnings = warnings + (
+                    f"環境チェックを実行できませんでした（{type(exc).__name__}）。",
+                )
+            if environment is not None:
+                try:
+                    self.store.write_text(
+                        handle.paths.directory / "environment.json",
+                        json.dumps(environment.to_payload(), ensure_ascii=False, indent=2),
+                    )
+                except Exception as exc:
+                    warnings = warnings + (
+                        f"環境チェックの結果を保存できませんでした（{type(exc).__name__}）。",
+                    )
+                status_values = dict(status_values or {})
+                status_values["environment"] = environment.to_payload()
             # Keep the local diagnosis durable before the optional manual-AI
             # handoff. A prompt formatting or disk error must not erase the
             # result that PerfLens itself already computed, so warnings gain a
@@ -720,6 +745,7 @@ class SessionOrchestrator:
                     "etw_correlation": asdict(handle.etw_correlation) if handle.etw_correlation else None,
                     "missing_telemetry": list(analysis.missing_telemetry),
                     "diagnostic": asdict(diagnostic),
+                    "environment": environment.to_payload() if environment is not None else None,
                 },
             )
             handle.state = "completed"
@@ -855,6 +881,7 @@ class SessionOrchestrator:
                 handle.etw_normalization_quality,
                 handle.etw_extraction_result,
                 etl_analysis,
+                environment=environment,
             )
         except Exception as exc:
             handle.state = "failed"
