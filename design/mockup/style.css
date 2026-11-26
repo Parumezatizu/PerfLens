@@ -20,34 +20,35 @@
   /* アクセント1色と同色相の派生トーン */
   --accent: #0E7C86;
   --accent-hover: #0B6A72;
-  --accent-soft: #E7F1F2;
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --accent-ink: #FFFFFF;
+  --accent-text: var(--accent);
+  --accent-text-hover: var(--accent-hover);
+  --mix-light: #FFFFFF;
 
   /* 設定タブで選べる背景（既定は紙） */
   --bg-paper: #F6F7F9; --surface-paper: #FFFFFF; --border-paper: #E3E6EA; --hover-paper: #F1F3F5;
   --bg-white: #FFFFFF; --surface-white: #FFFFFF; --border-white: #E6E8EB; --hover-white: #F5F6F8;
   --bg-warm: #F7F2E9; --surface-warm: #FFFDF8; --border-warm: #E9DFD2; --hover-warm: #F3ECE1;
   --bg-cool: #EDF3F8; --surface-cool: #FFFFFF; --border-cool: #DCE5EC; --hover-cool: #E7EFF5;
+  --bg-ink: #17191C; --surface-ink: #1F2226; --border-ink: #2E3238;
+  --text-ink: #F3F4F6; --text-sub-ink: #A0A6AF; --hover-ink: #262A30;
+  --bg-night: #0E131A; --surface-night: #151C25; --border-night: #232C38;
+  --text-night: #EEF2F7; --text-sub-night: #96A0AE; --hover-night: #1A222C;
 
   /* 設定タブで選べるアクセント（既定は青緑） */
   --accent-teal: #0E7C86;
   --accent-teal-hover: #0B6A72;
-  --accent-teal-soft: #E7F1F2;
   --accent-blue: #2563EB;
   --accent-blue-hover: #1D4ED8;
-  --accent-blue-soft: #E8EFFE;
   --accent-indigo: #4F46E5;
   --accent-indigo-hover: #4338CA;
-  --accent-indigo-soft: #ECEBFF;
   --accent-purple: #7C3AED;
   --accent-purple-hover: #6D28D9;
-  --accent-purple-soft: #F3EAFE;
   --accent-orange: #C2410C;
   --accent-orange-hover: #9A3412;
-  --accent-orange-soft: #FBEAE1;
   --accent-rose: #DB2777;
   --accent-rose-hover: #BE185D;
-  --accent-rose-soft: #FCE7F3;
 
   /* 状態色（この3色のみ追加） */
   --ok: #1B7A3E;
@@ -99,21 +100,35 @@ html:has(#bg-cool:checked) {
   --border: var(--border-cool); --hover: var(--hover-cool);
 }
 
+/* 設定タブのダーク背景（文字色とアクセント文字色も切り替える） */
+html:has(#bg-ink:checked) {
+  --bg: var(--bg-ink); --surface: var(--surface-ink); --border: var(--border-ink);
+  --text: var(--text-ink); --text-sub: var(--text-sub-ink); --hover: var(--hover-ink);
+  --accent-text: color-mix(in srgb, var(--accent) 60%, var(--mix-light));
+  --accent-text-hover: color-mix(in srgb, var(--accent) 45%, var(--mix-light));
+}
+html:has(#bg-night:checked) {
+  --bg: var(--bg-night); --surface: var(--surface-night); --border: var(--border-night);
+  --text: var(--text-night); --text-sub: var(--text-sub-night); --hover: var(--hover-night);
+  --accent-text: color-mix(in srgb, var(--accent) 65%, var(--mix-light));
+  --accent-text-hover: color-mix(in srgb, var(--accent) 50%, var(--mix-light));
+}
+
 /* 設定タブの配色プリセット（CSSのみで全画面に適用） */
 html:has(#accent-blue:checked) {
-  --accent: var(--accent-blue); --accent-hover: var(--accent-blue-hover); --accent-soft: var(--accent-blue-soft);
+  --accent: var(--accent-blue); --accent-hover: var(--accent-blue-hover);
 }
 html:has(#accent-indigo:checked) {
-  --accent: var(--accent-indigo); --accent-hover: var(--accent-indigo-hover); --accent-soft: var(--accent-indigo-soft);
+  --accent: var(--accent-indigo); --accent-hover: var(--accent-indigo-hover);
 }
 html:has(#accent-purple:checked) {
-  --accent: var(--accent-purple); --accent-hover: var(--accent-purple-hover); --accent-soft: var(--accent-purple-soft);
+  --accent: var(--accent-purple); --accent-hover: var(--accent-purple-hover);
 }
 html:has(#accent-orange:checked) {
-  --accent: var(--accent-orange); --accent-hover: var(--accent-orange-hover); --accent-soft: var(--accent-orange-soft);
+  --accent: var(--accent-orange); --accent-hover: var(--accent-orange-hover);
 }
 html:has(#accent-rose:checked) {
-  --accent: var(--accent-rose); --accent-hover: var(--accent-rose-hover); --accent-soft: var(--accent-rose-soft);
+  --accent: var(--accent-rose); --accent-hover: var(--accent-rose-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -136,7 +151,7 @@ body {
 h1, h2, h3, p, ul, ol, dl, dd { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
 button { font: inherit; color: inherit; background: none; border: none; cursor: pointer; }
-a { color: var(--accent); text-decoration: none; }
+a { color: var(--accent-text); text-decoration: none; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .num { font-variant-numeric: tabular-nums; }
 
@@ -161,8 +176,8 @@ a { color: var(--accent); text-decoration: none; }
 }
 
 /* ----- 共有パーツ ----- */
-.link { font-size: var(--fs-caption); color: var(--accent); transition: color var(--motion); }
-.link:hover { color: var(--accent-hover); text-decoration: underline; text-underline-offset: 3px; }
+.link { font-size: var(--fs-caption); color: var(--accent-text); transition: color var(--motion); }
+.link:hover { color: var(--accent-text-hover); text-decoration: underline; text-underline-offset: 3px; }
 .cta {
   display: inline-flex; align-items: center; justify-content: center;
   height: 48px; padding: 0 var(--sp-3);
@@ -173,8 +188,8 @@ a { color: var(--accent); text-decoration: none; }
 }
 .cta:hover { background: var(--accent-hover); }
 .chip {
-  display: inline-block; display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-1); border-radius: 999px;
-  background: var(--accent-soft); color: var(--accent);
+  display: inline-flex; align-items: center; height: 24px; padding: 0 var(--sp-1); border-radius: 999px;
+  background: var(--accent-soft); color: var(--accent-text);
   font-size: var(--fs-caption); font-weight: 600;
   white-space: nowrap;
 }
@@ -192,7 +207,7 @@ details[open] .chev { transform: rotate(225deg); }
 }
 .seg > button + button { border-left: 1px solid var(--border); }
 .seg > button:hover { background: var(--hover); }
-.seg > button.is-on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg > button.is-on { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .field-label { display: block; margin-bottom: var(--sp-1); font-size: var(--fs-caption); color: var(--text-sub); font-weight: 600; }
 .dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: var(--ok); }
 .dot-accent { background: var(--accent); }
@@ -232,10 +247,10 @@ ul.list { list-style: disc; }
   width: 2px; height: 28px; background: var(--accent);
 }
 .a-idx { font-size: var(--fs-caption); color: var(--text-sub); letter-spacing: .08em; }
-.a-row.is-on .a-idx { color: var(--accent); font-weight: 600; }
+.a-row.is-on .a-idx { color: var(--accent-text); font-weight: 600; }
 .a-name { font-weight: 600; }
 .a-exe { font-size: var(--fs-caption); color: var(--text-sub); text-align: right; }
-.a-mark { font-size: var(--fs-caption); color: var(--accent); font-weight: 600; text-align: right; white-space: nowrap; }
+.a-mark { font-size: var(--fs-caption); color: var(--accent-text); font-weight: 600; text-align: right; white-space: nowrap; }
 .a-more { margin-top: var(--sp-4); border-top: 1px solid var(--border); }
 .a-main .a-more { margin-top: var(--sp-3); }
 .a-more summary {
@@ -339,7 +354,7 @@ ul.list { list-style: disc; }
 }
 .seg-radio label + label span { border-left: 1px solid var(--border); }
 .seg-radio label:hover span { background: var(--hover); }
-.seg-radio input:checked + span { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+.seg-radio input:checked + span { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
 .seg-radio input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: -2px; }
 .b-switch { position: relative; flex: none; width: 40px; height: 24px; }
 .b-switch input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
@@ -365,8 +380,8 @@ ul.list { list-style: disc; }
   font-size: var(--fs-body); font-weight: 600;
   transition: border-color var(--motion), color var(--motion);
 }
-.b-secondary:hover { border-color: var(--accent); color: var(--accent); }
-.b-secondary.is-copied { border-color: var(--accent); color: var(--accent); }
+.b-secondary:hover { border-color: var(--accent); color: var(--accent-text); }
+.b-secondary.is-copied { border-color: var(--accent); color: var(--accent-text); }
 .b-ai-note { font-size: var(--fs-caption); color: var(--text-sub); }
 .b-settings-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
 .b-setting-stack { flex-direction: column; align-items: flex-start; }
@@ -402,6 +417,8 @@ ul.list { list-style: disc; }
 .tile-white { --swatch-bg: var(--bg-white); --swatch-surface: var(--surface-white); }
 .tile-warm { --swatch-bg: var(--bg-warm); --swatch-surface: var(--surface-warm); }
 .tile-cool { --swatch-bg: var(--bg-cool); --swatch-surface: var(--surface-cool); }
+.tile-ink { --swatch-bg: var(--bg-ink); --swatch-surface: var(--surface-ink); }
+.tile-night { --swatch-bg: var(--bg-night); --swatch-surface: var(--surface-night); }
 .sw-teal { --swatch: var(--accent-teal); }
 .sw-blue { --swatch: var(--accent-blue); }
 .sw-indigo { --swatch: var(--accent-indigo); }
@@ -433,7 +450,7 @@ ul.list { list-style: disc; }
 .b-row.is-on { background: var(--accent-soft); }
 .b-name { font-weight: 600; }
 .b-exe { font-size: var(--fs-caption); color: var(--text-sub); text-align: right; }
-.b-enter { font-size: var(--fs-caption); color: var(--accent); text-align: right; opacity: 0; }
+.b-enter { font-size: var(--fs-caption); color: var(--accent-text); text-align: right; opacity: 0; }
 .b-row.is-on .b-enter { opacity: 1; }
 .b-panel-foot {
   display: flex; align-items: center; justify-content: space-between; gap: var(--sp-2);
@@ -556,7 +573,7 @@ ul.list { list-style: disc; }
 .choose-kicker { font-size: var(--fs-caption); letter-spacing: .14em; color: var(--text-sub); }
 .choose-card h2 { font-size: var(--fs-heading); font-weight: 700; }
 .choose-card p { flex: 1; color: var(--text-sub); }
-.choose-link { font-size: var(--fs-caption); color: var(--accent); }
+.choose-link { font-size: var(--fs-caption); color: var(--accent-text); }
 
 /* ----- 狭いウィンドウ ----- */
 @media (max-width: 980px) {

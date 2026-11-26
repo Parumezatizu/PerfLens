@@ -15,10 +15,14 @@ Pattern B (コマンドパレット) is the base with a 計測/設定 tab bar. T
 tab (B4) now covers:
 
 - 配色: accent presets (青緑 default / 青 / 藍 / 紫 / 橙 / 桃) and background
-  presets (紙 default / 白 / 暖 / 寒). Both are CSS-only (`html:has(...)`),
-  re-pointing --accent*/--bg/--surface/--border/--hover, so buttons, tints,
-  charts, links and the paper all recolour live. The dark capture screen and
-  the semantic colours stay fixed.
+  presets (紙 default / 白 / 暖 / 寒 / 墨 / 夜). Both are CSS-only
+  (`html:has(...)`), re-pointing --accent*/--bg/--surface/--border/--hover, so
+  buttons, tints, charts, links and the paper all recolour live. The dark
+  backgrounds (墨 #17191C, 夜 #0E131A) also flip --text/--text-sub/--border/
+  --surface/--hover, and define --accent-text (accent mixed with white) so
+  links and chips stay readable; --accent-soft is
+  `color-mix(accent 12%, surface)` so tints adapt to light and dark. The
+  capture screen and semantic colours stay fixed.
 - 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし).
 - 操作: stop-hotkey enable and auto-open results switches.
 - データ: `%LOCALAPPDATA%\PerfLens\sessions` and version 0.2.0.
@@ -31,9 +35,10 @@ real inputs and toggle in the browser.
 
 Verified with Playwright/Chromium: preset 標準→互換, FG 不明→あり, hotkey
 switch on→off, accent 青緑→紫 (CTA/chart line rgb(124,58,237)), background
-紙→暖 (body rgb(247,242,233)), warm+rose chart line separated from the error
-red, AI copy button put 1620 characters on the clipboard. No console errors,
-no horizontal overflow at 1200/640px. Structural QA passes.
+紙→暖 (body rgb(247,242,233)), dark 墨+紫 (body rgb(23,25,28); contrast
+body 16.0, sub 6.52, link 5.88, chip 5.40), warm+rose chart line separated
+from the error red, AI copy button put 1620 characters on the clipboard. No
+console errors, no horizontal overflow at 1200/640px. Structural QA passes.
 
 What is real vs new: preset/FG, the hotkey itself, the session path, the
 version and the AI prompt builder already exist. Persisting these as
