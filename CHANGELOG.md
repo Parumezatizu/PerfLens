@@ -11,8 +11,9 @@
   (`pattern-b.html`), C 2ペイン (`pattern-c.html`), with `index.html` as the
   chooser and the first mock archived under `design/mockup/previous/`. Pattern
   B is the chosen base and now has a 計測/設定 tab bar plus a settings screen
-  (accent-colour and background presets including dark 黒/ダークブルー, preset,
-  frame generation, hotkey enable, auto-open results, session folder, version) with working controls,
+  (accent-colour and background presets; the default is ダークブルー + 橙;
+  preset, frame generation, hotkey enable, auto-open results, session folder,
+  version) with working controls,
   and an "AI用プロンプトをコピー" action on the results screen. All tokens are CSS variables and the chart
   is inline SVG. Pages were rendered and inspected at 1200/900/640px. QML
   application waits for the tower's OK; Tk and existing tests are unchanged.

@@ -9,25 +9,26 @@
 
 /* ----- トークン ----- */
 :root {
-  /* 紙面 */
-  --bg: #F6F7F9;
-  --surface: #FFFFFF;
-  --border: #E3E6EA;
-  --text: #15181C;
-  --text-sub: #6B7280;
-  --hover: #F1F3F5;
+  /* 既定テーマ（ダークブルー + 橙）。ライトは背景プリセットで切り替える */
+  --bg: var(--bg-blue);
+  --surface: var(--surface-blue);
+  --border: var(--border-blue);
+  --text: var(--text-blue);
+  --text-sub: var(--text-sub-blue);
+  --hover: var(--hover-blue);
 
-  /* アクセント1色と同色相の派生トーン */
-  --accent: #0E7C86;
-  --accent-hover: #0B6A72;
+  /* アクセント（既定は橙） */
+  --accent: var(--accent-orange);
+  --accent-hover: var(--accent-orange-hover);
   --accent-soft: color-mix(in srgb, var(--accent) 12%, var(--surface));
   --accent-ink: #FFFFFF;
-  --accent-text: var(--accent);
-  --accent-text-hover: var(--accent-hover);
+  --accent-text: color-mix(in srgb, var(--accent) 65%, var(--mix-light));
+  --accent-text-hover: color-mix(in srgb, var(--accent) 50%, var(--mix-light));
   --mix-light: #FFFFFF;
 
-  /* 設定タブで選べる背景（既定は紙） */
+  /* ライト背景プリセット */
   --bg-paper: #F6F7F9; --surface-paper: #FFFFFF; --border-paper: #E3E6EA; --hover-paper: #F1F3F5;
+  --text-light: #15181C; --text-sub-light: #6B7280;
   --bg-white: #FFFFFF; --surface-white: #FFFFFF; --border-white: #E6E8EB; --hover-white: #F5F6F8;
   --bg-warm: #F7F2E9; --surface-warm: #FFFDF8; --border-warm: #E9DFD2; --hover-warm: #F3ECE1;
   --bg-cool: #EDF3F8; --surface-cool: #FFFFFF; --border-cool: #DCE5EC; --hover-cool: #E7EFF5;
@@ -36,7 +37,7 @@
   --bg-blue: #0E1626; --surface-blue: #162033; --border-blue: #26334A;
   --text-blue: #EDF1F7; --text-sub-blue: #93A0B5; --hover-blue: #1B2740;
 
-  /* 設定タブで選べるアクセント（既定は青緑） */
+  /* アクセントプリセット（既定は橙） */
   --accent-teal: #0E7C86;
   --accent-teal-hover: #0B6A72;
   --accent-blue: #2563EB;
@@ -100,6 +101,28 @@ html:has(#bg-cool:checked) {
   --border: var(--border-cool); --hover: var(--hover-cool);
 }
 
+/* 設定タブのライト背景（ダークから戻す） */
+html:has(#bg-paper:checked) {
+  --bg: var(--bg-paper); --surface: var(--surface-paper); --border: var(--border-paper); --hover: var(--hover-paper);
+  --text: var(--text-light); --text-sub: var(--text-sub-light);
+  --accent-text: var(--accent); --accent-text-hover: var(--accent-hover);
+}
+html:has(#bg-white:checked) {
+  --bg: var(--bg-white); --surface: var(--surface-white); --border: var(--border-white); --hover: var(--hover-white);
+  --text: var(--text-light); --text-sub: var(--text-sub-light);
+  --accent-text: var(--accent); --accent-text-hover: var(--accent-hover);
+}
+html:has(#bg-warm:checked) {
+  --bg: var(--bg-warm); --surface: var(--surface-warm); --border: var(--border-warm); --hover: var(--hover-warm);
+  --text: var(--text-light); --text-sub: var(--text-sub-light);
+  --accent-text: var(--accent); --accent-text-hover: var(--accent-hover);
+}
+html:has(#bg-cool:checked) {
+  --bg: var(--bg-cool); --surface: var(--surface-cool); --border: var(--border-cool); --hover: var(--hover-cool);
+  --text: var(--text-light); --text-sub: var(--text-sub-light);
+  --accent-text: var(--accent); --accent-text-hover: var(--accent-hover);
+}
+
 /* 設定タブのダーク背景（文字色とアクセント文字色も切り替える） */
 html:has(#bg-black:checked) {
   --bg: var(--bg-black); --surface: var(--surface-black); --border: var(--border-black);
@@ -115,6 +138,9 @@ html:has(#bg-blue:checked) {
 }
 
 /* 設定タブの配色プリセット（CSSのみで全画面に適用） */
+html:has(#accent-teal:checked) {
+  --accent: var(--accent-teal); --accent-hover: var(--accent-teal-hover);
+}
 html:has(#accent-blue:checked) {
   --accent: var(--accent-blue); --accent-hover: var(--accent-blue-hover);
 }
@@ -129,6 +155,15 @@ html:has(#accent-orange:checked) {
 }
 html:has(#accent-rose:checked) {
   --accent: var(--accent-rose); --accent-hover: var(--accent-rose-hover);
+}
+
+/* 比較用ページ（A/C/index）は紙+青緑に固定 */
+.theme-light {
+  --bg: var(--bg-paper); --surface: var(--surface-paper);
+  --border: var(--border-paper); --hover: var(--hover-paper);
+  --text: var(--text-light); --text-sub: var(--text-sub-light);
+  --accent: var(--accent-teal); --accent-hover: var(--accent-teal-hover);
+  --accent-text: var(--accent); --accent-text-hover: var(--accent-hover);
 }
 
 @media (prefers-reduced-motion: reduce) {

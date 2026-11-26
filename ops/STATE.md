@@ -14,10 +14,13 @@ first-class path.
 Pattern B (コマンドパレット) is the base with a 計測/設定 tab bar. The settings
 tab (B4) now covers:
 
-- 配色: accent presets (青緑 default / 青 / 藍 / 紫 / 橙 / 桃) and background
-  presets (紙 default / 白 / 暖 / 寒 / 黒 / ダークブルー). Both are CSS-only
-  (`html:has(...)`), re-pointing --accent*/--bg/--surface/--border/--hover, so
-  buttons, tints, charts, links and the paper all recolour live. The dark
+- 配色: the default is now ダークブルー + 橙. Accent presets are 橙 default /
+  青緑 / 青 / 藍 / 紫 / 桃; background presets are ダークブルー default / 紙 /
+  白 / 暖 / 寒 / 黒. Both are CSS-only (`html:has(...)`), re-pointing
+  --accent*/--bg/--surface/--border/--hover, so buttons, tints, charts, links
+  and the paper all recolour live. The comparison pages (index, A, C) are
+  pinned to paper + 青緑 via a `theme-light` body class so they keep their
+  reviewed look. The dark
   backgrounds (黒 #0B0C0E, ダークブルー #0E1626) also flip --text/--text-sub/--border/
   --surface/--hover, and define --accent-text (accent mixed with white) so
   links and chips stay readable; --accent-soft is
