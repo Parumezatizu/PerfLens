@@ -9,7 +9,20 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: AI prompt copy on the B report)
+## Latest checkpoint (2026-11-25 UI application: hotkey hint consistency and key-capture test)
+
+The B selection and measurement hints now hide a hotkey when its toggle is
+off (no more advertising a disabled start/stop key), and the settings key
+capture is covered by a QML test: click "変更", press Ctrl+Shift+F10, the
+stored shortcut becomes `ctrl+shift+f10`; Escape leaves it unchanged. The
+capture test scrolls the settings Flickable to the row before clicking.
+1 new test (779 / 22 plain; 813 / 2 with PySide6); validator, compileall and
+diff-check pass.
+
+Windows verification still pending: the host was offline again
+(ping timeout; tailscale last seen earlier).
+
+## Previous checkpoint (2026-11-25 UI application: AI prompt copy on the B report)
 
 The B results screen now copies the offline AI prompt: `ResultsBridge` builds
 the prompt while loading (session, CSV, stored Run and sample paths) through

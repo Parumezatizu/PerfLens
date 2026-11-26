@@ -4,6 +4,7 @@ import QtQuick
 Item {
     id: page
 
+    objectName: "bSettingsPage"
     anchors.fill: parent
 
     readonly property var c: settings.colors
@@ -80,6 +81,8 @@ Item {
     }
 
     Flickable {
+        id: settingsScroll
+        objectName: "bSettingsScroll"
         anchors.fill: parent
         contentHeight: column.height + 64
         clip: true
@@ -440,6 +443,7 @@ Item {
                                 visible: !page.capturing
                             }
                             BButton {
+                                objectName: "bChangeHotkey"
                                 implicitWidth: 72
                                 implicitHeight: 32
                                 primary: false

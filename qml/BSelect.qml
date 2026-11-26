@@ -211,7 +211,9 @@ Item {
         Text {
             width: parent.width
             horizontalAlignment: Text.AlignHCenter
-            text: page.t["hint.start"] + " " + settings.startHotkeyLabel + page.t["hint.stop"]
+            text: (settings.startHotkeyEnabled
+                   ? page.t["hint.start"] + " " + settings.startHotkeyLabel : "")
+                  + (settings.stopHotkeyEnabled ? page.t["hint.stop"] : "")
                   + ((typeof hotkeys !== "undefined" && hotkeys.enabled && !hotkeys.active)
                      ? " " + page.t["hotkey.startUnavailable"] : "")
             color: page.c.sub

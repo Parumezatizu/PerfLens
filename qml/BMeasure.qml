@@ -55,7 +55,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 40
-        text: page.t["measure.hint"]
+        text: settings.stopHotkeyEnabled ? page.t["measure.hint"] : ""
         color: page.c.measureSub
         font.pixelSize: 12
     }

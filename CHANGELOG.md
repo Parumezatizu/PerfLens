@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- B hints hide disabled start/stop hotkeys, and a QML test covers the
+  press-to-set start hotkey (Ctrl+Shift+F10, Escape cancels). 1 new test.
 - The B results screen can copy the deterministic AI prompt
   (`ResultsBridge.copyAiPrompt`) for sessions, CSV files, stored Runs and the
   sample; the prompt stays offline. 1 new test.

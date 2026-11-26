@@ -114,3 +114,42 @@ def test_results_bridge_copies_the_ai_prompt(qt_app, tmp_path) -> None:
     text = QGuiApplication.clipboard().text()
     assert text.startswith("# PerfLens 詳細分析依頼")
     results.wait_for_load()
+
+
+def test_start_hotkey_capture_from_the_settings_page(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.setProperty("screen", "settings")
+        QTest.qWait(50)
+        scroll = root.findChild(QObject, "bSettingsScroll")
+        assert scroll is not None
+        button = root.findChild(QObject, "bChangeHotkey")
+        assert button is not None
+        content = scroll.property("contentItem")
+        target = button.mapToItem(content, QPointF(button.width() / 2, button.height() / 2))
+        scroll.setProperty("contentY", max(0, target.y() - 300))
+        QTest.qWait(50)
+        point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        QTest.qWait(20)
+        QTest.keyPress(root, Qt.Key_F10, Qt.ControlModifier | Qt.ShiftModifier)
+        QTest.keyRelease(root, Qt.Key_F10, Qt.ControlModifier | Qt.ShiftModifier)
+        QTest.qWait(30)
+        assert settings.qobject.property("startHotkey") == "ctrl+shift+f10"
+        assert settings.qobject.property("startHotkeyLabel") == "Ctrl + Shift + F10"
+
+        # Escape cancels the next capture without changing the shortcut.
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        QTest.qWait(20)
+        QTest.keyPress(root, Qt.Key_Escape)
+        QTest.keyRelease(root, Qt.Key_Escape)
+        QTest.qWait(20)
+        assert settings.qobject.property("startHotkey") == "ctrl+shift+f10"
+    finally:
+        del engine
+    results.wait_for_load()
+    games.wait_for_scan()
