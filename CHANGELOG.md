@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Wired the start hotkey into the app (`StartHotkeyBridge`): it registers the
+  configured key while idle, starts a capture for the selected game, restores
+  the window when nothing is selected, and re-registers on settings changes.
+  The stop hotkey honours the settings toggle. 4 new tests.
 - Added the B Qt Quick front end (`PerfLens.qml` with `BSelect`,
   `BMeasure`, `BResults`, `BSettings` and shared components), loadable with
   `perflens gui --toolkit b`. Language, accent and background changes rebind

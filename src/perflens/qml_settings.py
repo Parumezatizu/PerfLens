@@ -230,12 +230,14 @@ STRINGS["ja"].update({
     "saved": "保存済み",
     "newMeasurement": "もう一度計測",
     "loading": "解析中…",
+    "hotkey.startUnavailable": "開始ホットキーを登録できませんでした。ボタンで開始してください。",
 })
 STRINGS["en"].update({
     "confidence.prefix": "Confidence: ",
     "saved": "Saved",
     "newMeasurement": "Measure again",
     "loading": "Analysing…",
+    "hotkey.startUnavailable": "Start hotkey unavailable. Use the button to start.",
 })
 
 ACCENT_COLORS: dict[str, tuple[str, str]] = {
@@ -327,6 +329,7 @@ class SettingsBridge:
         changed = Signal()
         colorsChanged = Signal()
         stringsChanged = Signal()
+        startHotkeyChanged = Signal()
 
         def __init__(self, path: Path | str | None) -> None:
             super().__init__()
@@ -348,10 +351,14 @@ class SettingsBridge:
             candidate = replace(self._preferences, **changes).validated()
             if candidate == self._preferences:
                 return
+            previous = self._preferences
             self._preferences = candidate
             self._colors = build_palette(candidate)
             self._strings = dict(STRINGS[candidate.language])
             self._persist()
+            if (candidate.start_hotkey != previous.start_hotkey
+                    or candidate.start_hotkey_enabled != previous.start_hotkey_enabled):
+                self.startHotkeyChanged.emit()
             self.colorsChanged.emit()
             self.stringsChanged.emit()
             self.changed.emit()

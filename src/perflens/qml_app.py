@@ -539,19 +539,32 @@ def run_qml_gui(*, pocket: bool = False, shell: str | None = None) -> int:
     app.setOrganizationName("parumezatizu")
     app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()
+    from .qml_hotkeys import StartHotkeyBridge
+
     settings = SettingsBridge()
     games = GamesBridge()
-    capture = CaptureBridge(lambda: games.selected_identity, results)
+    capture = CaptureBridge(lambda: games.selected_identity, results, settings=settings)
     history = HistoryBridge(results)
+    hotkeys = StartHotkeyBridge(games, capture, settings)
     engine = _create_engine(
-        bridge, results, games, pocket=pocket, capture=capture, history=history
+        bridge,
+        results,
+        games,
+        pocket=pocket,
+        capture=capture,
+        history=history,
+        shell=shell,
+        settings=settings,
     )
+    engine.rootContext().setContextProperty("hotkeys", hotkeys.qobject)
+    hotkeys.start()
     try:
         if not engine.rootObjects():
             print("QMLの読み込みに失敗しました", file=sys.stderr)
             return 1
         return app.exec()
     finally:
+        hotkeys.shutdown()
         capture.shutdown()
         capture.wait_for_work()
         history.wait_for_work()

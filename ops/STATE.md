@@ -9,7 +9,23 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: B QML shell behind --toolkit b)
+## Latest checkpoint (2026-11-25 UI application: start/stop hotkeys wired)
+
+Wired the global hotkeys into the B app. `perflens.qml_hotkeys.StartHotkeyBridge`
+registers the configured start hotkey while idle (queued signal to the GUI
+thread), starts a capture for the selected game, restores the window when no
+game is selected, and re-registers when `SettingsBridge.startHotkeyChanged`
+fires. `CaptureBridge` now honours `stopHotkeyEnabled` and reads
+`stopHotkeyLabel` from settings (the label is no longer constant), and
+`run_qml_gui` passes `shell`/`settings` through to the engine and starts the
+hotkey bridge for the lifetime of the app. BSelect shows a warning when the
+start hotkey is enabled but cannot be registered. 4 new tests (779 / 24 plain;
+815 / 2 with PySide6); validator, compileall and diff-check pass.
+
+Next: switch the default toolkit to the B shell, archive the old pocket QML
+and Tk/DPG, then update `docs/UI_DESIGN.md` and verify on Windows.
+
+## Previous checkpoint (2026-11-25 UI application: B QML shell behind --toolkit b)
 
 Added the B QML front end: `PerfLens.qml` (tabs, Loader, capture-state
 routing) plus `BSelect` (command palette with search, candidates and start),

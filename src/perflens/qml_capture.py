@@ -116,6 +116,7 @@ class CaptureBridge:
         *,
         controller_factory: Callable[[], CaptureController] | None = None,
         prepare_delay_ms: int = 700,
+        settings: object | None = None,
     ) -> None:
         from PySide6.QtCore import (
             QObject,
@@ -255,8 +256,12 @@ class CaptureBridge:
             def target_label(self) -> str:
                 return self._target
 
-            @Property(str, constant=True)
+            @Property(str, notify=stateChanged)
             def hotkey_label(self) -> str:
+                if settings_sink is not None:
+                    label = settings_sink.qobject.property("stopHotkeyLabel")
+                    if label:
+                        return label
                 return "Ctrl+Shift+F12"
 
             @Property("QVariantList", constant=True)
@@ -368,7 +373,10 @@ class CaptureBridge:
                 self._start_hotkey()
                 self._set_state("capturing")
                 message = "計測中です。ゲームを操作し、停止はボタンかホットキーで行います。"
-                if sys.platform == "win32" and not self._hotkey_active:
+                stop_enabled = settings_sink is None or settings_sink.qobject.property(
+                    "stopHotkeyEnabled"
+                )
+                if sys.platform == "win32" and stop_enabled and not self._hotkey_active:
                     message += "（ホットキーを登録できませんでした。ボタンで停止してください）"
                     self.restoreRequested.emit()
                 self._set_message(message)
@@ -376,6 +384,10 @@ class CaptureBridge:
 
             def _start_hotkey(self) -> None:
                 if sys.platform != "win32":
+                    return
+                if settings_sink is not None and not settings_sink.qobject.property(
+                    "stopHotkeyEnabled"
+                ):
                     return
                 try:
                     from .winutils import WindowsStopHotkey
