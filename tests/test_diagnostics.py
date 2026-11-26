@@ -80,18 +80,54 @@ def test_percent_metrics_drive_cpu_gpu_and_mixed_diagnoses(
     assert ("GPU_PERCENT_HIGH" in codes) is (gpu_percent >= 90.0)
 
 
-def test_ms_only_presentmon_v2_is_provisional_and_explains_limits() -> None:
+def test_busy_time_drives_the_diagnosis_and_explains_limits() -> None:
     capture = CsvReader().read(FIXTURES / "presentmon_v2.csv")
 
     diagnostic = BottleneckAnalyzer().analyze(capture)
 
     assert diagnostic.kind == "GPU"
     assert diagnostic.confidence == "LOW"
-    assert {"GPU_BUSY_FRAME_RATIO", "GPU_WAIT_FRAME_RATIO", "MS_ONLY_PROVISIONAL"} <= _codes(
+    assert {"GPU_BUSY_FRAME_RATIO", "GPU_WAIT_FRAME_RATIO", "BUSY_TIME_PRIMARY"} <= _codes(
         diagnostic
     )
     assert any("使用率" in limitation for limitation in diagnostic.limitations)
     assert any("重なり" in limitation for limitation in diagnostic.limitations)
+
+
+def test_busy_time_overrides_conflicting_percentages() -> None:
+    capture = _capture(
+        cpu_percent=95.0, gpu_percent=20.0,
+        cpu_busy_ms=3.0, gpu_busy_ms=15.0,
+    )
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "GPU"
+    assert "BUSY_TIME_PRIMARY" in _codes(diagnostic)
+    assert any("優先" in limitation for limitation in diagnostic.limitations)
+
+
+def test_low_busy_time_does_not_fall_back_to_percentages() -> None:
+    capture = _capture(
+        cpu_percent=95.0, gpu_percent=95.0,
+        cpu_busy_ms=2.0, gpu_busy_ms=2.0,
+    )
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "UNDETERMINED"
+    assert diagnostic.confidence == "LOW"
+    assert any("80%未満" in limitation for limitation in diagnostic.limitations)
+    assert any("使用率(%)が高くても" in limitation for limitation in diagnostic.limitations)
+
+
+def test_busy_time_can_reach_high_confidence_with_enough_frames() -> None:
+    capture = _capture(count=60, cpu_busy_ms=3.0, gpu_busy_ms=15.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "GPU"
+    assert diagnostic.confidence == "HIGH"
 
 
 def test_frame_pacing_is_reported_when_cpu_gpu_evidence_is_missing() -> None:

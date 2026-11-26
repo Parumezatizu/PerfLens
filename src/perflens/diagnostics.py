@@ -170,17 +170,10 @@ class BottleneckAnalyzer:
 
         ms_ratios = self._duration_ratios(capture)
         self._append_duration_evidence(evidence, ms_ratios)
-        ms_only = cpu_percent is None and gpu_percent is None
-        if ms_only and ms_ratios.has_any:
-            evidence.append(
-                DiagnosticEvidence(
-                    code="MS_ONLY_PROVISIONAL",
-                    message=(
-                        "使用率(%)がないため、busy/GPUWaitをフレーム時間との比率で"
-                        "暫定評価しています。"
-                    ),
-                )
-            )
+        ms_available = (
+            (ms_ratios.cpu is not None and ms_ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES)
+            or (ms_ratios.gpu is not None and ms_ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES)
+        )
 
         pacing_signal, pacing_confidence = self._append_pacing_evidence(
             evidence,
@@ -220,7 +213,48 @@ class BottleneckAnalyzer:
             percent_kind = "GPU"
             percent_evidence_count = gpu_percent_count
 
-        if percent_kind is not None:
+        ms_kind, ms_evidence_count = self._classify_duration_metrics(ms_ratios)
+        if ms_kind is not None:
+            # CPU/GPU busy time is the primary signal; utilization percentages
+            # are only supporting evidence when busy time is available.
+            kind = ms_kind
+            confidence = self._confidence_for_metric(
+                frame_count,
+                ms_evidence_count,
+                provisional=False,
+            )
+            evidence.append(
+                DiagnosticEvidence(
+                    code="BUSY_TIME_PRIMARY",
+                    message=(
+                        "CPU/GPUのbusy時間（フレーム時間に対する比率）を"
+                        "主な根拠にしています。"
+                    ),
+                )
+            )
+            limitations.extend(
+                (
+                    "PresentMonのms値はフレーム内のbusy時間であり、CPU/GPU全体の使用率ではありません。",
+                    "CPU/GPUのbusy区間は重なり得るため、単純合計を100%と解釈していません。",
+                )
+            )
+            if cpu_percent is not None or gpu_percent is not None:
+                limitations.append("使用率(%)は参考情報として扱い、busy時間を優先しました。")
+        elif ms_available:
+            # Busy time exists but neither side reaches the threshold: do not
+            # fall back to utilization percentages, which are the weaker signal.
+            if pacing_signal:
+                kind = "FRAME_PACING"
+                confidence = pacing_confidence
+            else:
+                kind = "UNDETERMINED"
+                confidence = "LOW"
+            limitations.append(
+                "busy時間がフレーム時間の80%未満のため、CPU/GPUの主因とは判定していません。"
+            )
+            if percent_kind is not None:
+                limitations.append("使用率(%)が高くても、busy時間を優先しました。")
+        elif percent_kind is not None:
             kind = percent_kind
             confidence = self._confidence_for_metric(
                 frame_count,
@@ -231,35 +265,20 @@ class BottleneckAnalyzer:
                 limitations.append(
                     "CPU/GPUの計測区間は並行し得るため、両方の値を足して100%とは解釈していません。"
                 )
+        elif pacing_signal:
+            kind = "FRAME_PACING"
+            confidence = pacing_confidence
         else:
-            ms_kind, ms_evidence_count = self._classify_duration_metrics(ms_ratios)
-            if ms_kind is not None:
-                kind = ms_kind
+            kind = self._respect_summary_hint(summary.bottleneck)
+            if kind is None:
+                kind = "UNDETERMINED"
+                confidence = "LOW"
+            else:
                 confidence = self._confidence_for_metric(
                     frame_count,
-                    ms_evidence_count,
+                    max(cpu_percent_count, gpu_percent_count, 1),
                     provisional=True,
                 )
-                limitations.extend(
-                    (
-                        "PresentMonのms値はフレームに関連する時間であり、CPU/GPU全体の使用率ではありません。",
-                        "CPU/GPUのbusy区間は重なり得るため、単純合計を100%と解釈していません。",
-                    )
-                )
-            elif pacing_signal:
-                kind = "FRAME_PACING"
-                confidence = pacing_confidence
-            else:
-                kind = self._respect_summary_hint(summary.bottleneck)
-                if kind is None:
-                    kind = "UNDETERMINED"
-                    confidence = "LOW"
-                else:
-                    confidence = self._confidence_for_metric(
-                        frame_count,
-                        max(cpu_percent_count, gpu_percent_count, 1),
-                        provisional=True,
-                    )
 
         if kind == "FRAME_PACING":
             limitations.append("フレームペーシングの乱れは症状であり、根本原因とは限りません。")
@@ -268,10 +287,10 @@ class BottleneckAnalyzer:
                 "スタッター候補も検出されていますが、フレームペーシングの乱れだけでは原因を特定できません。"
             )
 
-        if ms_only:
+        if ms_available:
             limitations.extend(
                 (
-                    "使用率(%)がないため、msベースのCPU/GPU判定は暫定的です。",
+                    "使用率(%)ではなく、busy時間の比率を主な根拠にしています。",
                     "GPUWaitは待ち状態を示す補助指標であり、単独ではCPU/GPUの根本原因を確定できません。",
                 )
             )

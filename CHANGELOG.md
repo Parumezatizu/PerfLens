@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Bottleneck diagnosis now prioritises CPU/GPU busy time (busy_ms /
+  frame_time, 80% threshold) over utilization percentages; percentages are
+  only the fallback when busy time is absent. High confidence is possible for
+  busy-time diagnoses with clean, sufficient data. Percent-only and
+  frame-pacing paths remain; tests and manuals updated.
 - Captures analysed through the B UI now drop the first and last five
   seconds by default (settings switch, raw CSV preserved; Tk/CLI remain
   untrimmed). Short captures report a clear error. Trimming helper,

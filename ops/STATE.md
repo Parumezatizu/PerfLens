@@ -9,7 +9,23 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 edge trim: first/last 5 seconds excluded)
+## Latest checkpoint (2026-11-26 diagnosis: busy time is primary)
+
+The bottleneck diagnosis now prioritises CPU/GPU busy time over utilization
+percentages. `BottleneckAnalyzer` classifies from the per-frame busy ratio
+(`busy_ms / frame_time`, threshold 80%, at least 2 samples) first; percentages
+(CPU 85%, GPU 90%) are used only when busy time is unavailable. When busy time
+exists but neither side reaches 80%, the result is frame pacing or
+undetermined even if utilization looks high, and a limitation says so. A new
+`BUSY_TIME_PRIMARY` evidence code marks the busy-time path, and busy-time
+diagnoses can now reach HIGH confidence when both busy metrics are present and
+there are 60+ usable frames (missing metrics/quality still cap it). The
+percent-only path and its `ANALYSIS_BOTTLENECK_HINT` fallback remain. Tests
+were updated and four cases added (conflicting percentages, low busy time,
+high-confidence busy time). 788 / 22 plain; 823 / 2 with PySide6; docs
+(MANUAL_JA, SPECIFICATION_JA) updated.
+
+## Previous checkpoint (2026-11-26 edge trim: first/last 5 seconds excluded)
 
 The B UI now leaves the first and last 5 seconds out of the analysis. A
 previous similar feature existed only for ETL analysis
