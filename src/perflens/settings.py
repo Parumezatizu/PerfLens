@@ -28,6 +28,7 @@ DEFAULT_BACKGROUND = "blue"
 DEFAULT_PRESET = "standard"
 DEFAULT_FRAME_GENERATION = "unknown"
 DEFAULT_START_HOTKEY = "ctrl+shift+f11"
+CAPTURE_EDGE_TRIM_SECONDS = 5.0
 
 
 def _choice(value: Any, allowed: tuple[str, ...], default: str) -> str:
@@ -60,6 +61,7 @@ class Preferences:
     start_hotkey_enabled: bool = True
     stop_hotkey_enabled: bool = True
     auto_open_results: bool = True
+    trim_edges: bool = True
 
     def validated(self) -> "Preferences":
         return Preferences(
@@ -74,6 +76,7 @@ class Preferences:
             start_hotkey_enabled=_boolean(self.start_hotkey_enabled, True),
             stop_hotkey_enabled=_boolean(self.stop_hotkey_enabled, True),
             auto_open_results=_boolean(self.auto_open_results, True),
+            trim_edges=_boolean(self.trim_edges, True),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -93,6 +96,7 @@ class Preferences:
             start_hotkey_enabled=data.get("start_hotkey_enabled", True),
             stop_hotkey_enabled=data.get("stop_hotkey_enabled", True),
             auto_open_results=data.get("auto_open_results", True),
+            trim_edges=data.get("trim_edges", True),
         ).validated()
 
 

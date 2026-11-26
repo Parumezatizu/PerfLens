@@ -9,7 +9,29 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: hotkey hint consistency and key-capture test)
+## Latest checkpoint (2026-11-26 edge trim: first/last 5 seconds excluded)
+
+The B UI now leaves the first and last 5 seconds out of the analysis. A
+previous similar feature existed only for ETL analysis
+(`exclude_edge_seconds`, default 0) and for confirmed loading intervals; frame
+captures had no automatic trim (docs/CSV_ANALYSIS says not to auto-trim).
+Implemented as a visible setting instead of a silent cut:
+
+- `CaptureRequest.edge_trim_seconds` (0-600) is passed through
+  `SessionOrchestrator.start`/`start_candidate`; `trim_capture_edges` keeps
+  only samples inside both edges, the raw CSV artifact is untouched, and a
+  warning (`前後5秒を計測対象から除外しました。`) reaches the session note.
+  A capture shorter than twice the trim raises a clear SessionError.
+- `Preferences.trim_edges` (default True) + `SettingsBridge.trimEdges` /
+  `setTrimEdges`; the settings screen has a switch and the measurement screen
+  notes that the first and last 5 seconds are excluded.
+- Tk/CLI keep constructing requests with 0, so only the B flow trims by
+  default. CSV imports and stored-Run re-analysis are not trimmed.
+- Tests: trimming helper (edges, no-op, short capture, invalid seconds),
+  CaptureRequest validation, settings persistence, QML bridge, and the capture
+  bridge passing 5.0. 785 / 22 plain; 820 / 2 with PySide6; gates pass.
+
+## Previous checkpoint (2026-11-25 UI application: hotkey hint consistency and key-capture test)
 
 The B selection and measurement hints now hide a hotkey when its toggle is
 off (no more advertising a disabled start/stop key), and the settings key

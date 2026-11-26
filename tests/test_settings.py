@@ -99,3 +99,11 @@ def test_default_settings_path_uses_xdg_config_home(tmp_path, monkeypatch) -> No
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 
     assert default_settings_path() == tmp_path / "PerfLens" / "settings.json"
+
+
+def test_trim_edges_defaults_on_and_roundtrips(tmp_path) -> None:
+    assert Preferences().trim_edges is True
+
+    target = tmp_path / "settings.json"
+    save_preferences(Preferences(trim_edges=False), target)
+    assert load_preferences(target).trim_edges is False

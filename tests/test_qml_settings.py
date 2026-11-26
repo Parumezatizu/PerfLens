@@ -100,3 +100,13 @@ def test_toggles_and_reset_persist(tmp_path) -> None:
 
 def test_palette_is_deterministic() -> None:
     assert build_palette(Preferences())["accent"] == "#C2410C"
+
+
+def test_trim_edges_property_and_setter(tmp_path) -> None:
+    settings = bridge(tmp_path)
+    obj = settings.qobject
+
+    assert obj.property("trimEdges") is True
+    obj.setTrimEdges(False)
+    assert obj.property("trimEdges") is False
+    assert load_preferences(tmp_path / "settings.json").trim_edges is False

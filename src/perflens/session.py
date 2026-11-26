@@ -4,10 +4,11 @@ from __future__ import annotations
 
 import json
 import hashlib
+import math
 import os
 import re
 import uuid
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
@@ -274,6 +275,43 @@ class SessionStore:
             raise SessionError(f"セッションテキストを書き込めません: {resolved}: {exc}") from exc
 
 
+def trim_capture_edges(capture: CaptureData, seconds: float) -> CaptureData:
+    """Drop the first and last ``seconds`` of frame samples.
+
+    The raw CSV artifact is never modified; only the analysis input is
+    trimmed.  The caller is expected to surface the exclusion in warnings.
+    """
+
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not math.isfinite(seconds)
+        or seconds < 0
+    ):
+        raise SessionError("除外秒数は0以上の有限値である必要があります")
+    if seconds == 0 or not capture.samples:
+        return capture
+    first = capture.samples[0].time_seconds
+    last = capture.samples[-1].time_seconds
+    start = first + float(seconds)
+    end = last - float(seconds)
+    if end <= start:
+        raise SessionError(
+            f"前後{seconds:g}秒を除外すると計測データが残りません。"
+            f"{(float(seconds) * 2):g}秒以上計測してください。"
+        )
+    samples = tuple(
+        sample for sample in capture.samples
+        if start <= sample.time_seconds <= end
+    )
+    if len(samples) < 2:
+        raise SessionError(
+            f"前後{seconds:g}秒を除外すると計測データが残りません。"
+            f"{(float(seconds) * 2):g}秒以上計測してください。"
+        )
+    return replace(capture, samples=samples)
+
+
 class SessionOrchestrator:
     """Coordinate process validation, capture, and post-capture analysis."""
 
@@ -323,6 +361,7 @@ class SessionOrchestrator:
         *,
         frame_generation: str = "unknown",
         window_title: str | None = None,
+        edge_trim_seconds: float = 0.0,
     ) -> SessionHandle:
         if window_title is None:
             window_title = candidate.window_title
@@ -330,6 +369,7 @@ class SessionOrchestrator:
             candidate.identity,
             frame_generation=frame_generation,
             window_title=window_title,
+            edge_trim_seconds=edge_trim_seconds,
         )
 
     def start(
@@ -338,6 +378,7 @@ class SessionOrchestrator:
         *,
         frame_generation: str = "unknown",
         window_title: str | None = None,
+        edge_trim_seconds: float = 0.0,
     ) -> SessionHandle:
         if self._active is not None:
             raise SessionError("すでに計測中のセッションがあります")
@@ -345,6 +386,14 @@ class SessionOrchestrator:
             raise SessionError("対象プロセスのidentityが不正です")
         if not isinstance(frame_generation, str) or frame_generation not in {"on", "off", "unknown"}:
             raise SessionError("frame_generationはon/off/unknownである必要があります")
+        if (
+            isinstance(edge_trim_seconds, bool)
+            or not isinstance(edge_trim_seconds, (int, float))
+            or not math.isfinite(edge_trim_seconds)
+            or edge_trim_seconds < 0
+            or edge_trim_seconds > 600
+        ):
+            raise SessionError("edge_trim_secondsは0〜600の有限値である必要があります")
         if window_title is not None:
             # A window title is display-only metadata; never fail a capture
             # because of it.  Normalize empties away and truncate long titles.
@@ -374,6 +423,7 @@ class SessionOrchestrator:
             diagnostics_mode=self.capture_preset.diagnostics_mode,
             live_stutter_detection=True,
             frame_generation=frame_generation,
+            edge_trim_seconds=float(edge_trim_seconds),
         )
         created_at = datetime.now(timezone.utc)
         try:
@@ -594,12 +644,19 @@ class SessionOrchestrator:
                 artifact,
                 expected_process_id=handle.request.process_identity.pid,
             )
+            trim_seconds = float(handle.request.edge_trim_seconds or 0.0)
+            trim_note = ""
+            if trim_seconds > 0:
+                capture = trim_capture_edges(capture, trim_seconds)
+                trim_note = f"前後{trim_seconds:g}秒を計測対象から除外しました。"
             analysis = self.analysis_pipeline.run(capture)
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
             warnings = _artifact_warnings(artifact) + _diagnostic_warnings(
                 handle.wpr_quality, handle.wpr_start_error, handle.wpr_stop_error,
                 handle.etw_normalization_quality, handle.wpr_recovery_outcomes,
             )
+            if trim_note:
+                warnings = warnings + (trim_note,)
             # Keep the local diagnosis durable before the optional manual-AI
             # handoff. A prompt formatting or disk error must not erase the
             # result that PerfLens itself already computed, so warnings gain a

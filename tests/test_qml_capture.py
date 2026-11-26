@@ -52,8 +52,11 @@ class _FakeController:
         self.started = []
         self.stopped = []
 
-    def start(self, identity, *, frame_generation="unknown", preset_id="standard"):
-        self.started.append((identity, frame_generation, preset_id))
+    def start(
+        self, identity, *, frame_generation="unknown", preset_id="standard",
+        edge_trim_seconds=0.0,
+    ):
+        self.started.append((identity, frame_generation, preset_id, edge_trim_seconds))
         if self.start_error is not None:
             raise self.start_error
         return "handle-1"
@@ -236,6 +239,7 @@ def test_b_capture_button_starts_and_stops(qt_app, tmp_path) -> None:
             point = button.mapToScene(QPointF(button.width() / 2, button.height() / 2)).toPoint()
             QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
             assert _pump(qt_app, lambda: capture.qobject.property("state") == "capturing")
+            assert controller.started[0][3] == 5.0
 
             capture.qobject.stop()
             assert _pump(qt_app, lambda: capture.qobject.property("state") == "done")

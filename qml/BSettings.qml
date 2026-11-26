@@ -367,6 +367,34 @@ Item {
                             onPicked: settings.setFrameGeneration(id)
                         }
                     }
+                    Item {
+                        width: parent.width
+                        height: 64
+                        Column {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            Text {
+                                text: page.t["settings.trimEdges"]
+                                color: page.c.text
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                text: page.t["settings.trimEdgesDesc"]
+                                color: page.c.sub
+                                font.pixelSize: 12
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        BSwitch {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            checked: settings.trimEdges
+                            onToggled: settings.setTrimEdges(checked)
+                        }
+                    }
                     Rectangle { width: parent.width; height: 1; color: page.c.border }
 
                     // ---- Controls --------------------------------------------------

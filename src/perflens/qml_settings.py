@@ -231,6 +231,9 @@ STRINGS["ja"].update({
     "newMeasurement": "もう一度計測",
     "loading": "解析中…",
     "hotkey.startUnavailable": "開始ホットキーを登録できませんでした。ボタンで開始してください。",
+    "settings.trimEdges": "前後5秒を除外",
+    "settings.trimEdgesDesc": "計測の最初と最後の5秒を解析対象から外します。",
+    "measure.trimNote": "最初と最後の5秒は計測対象外です",
 })
 STRINGS["en"].update({
     "confidence.prefix": "Confidence: ",
@@ -238,6 +241,9 @@ STRINGS["en"].update({
     "newMeasurement": "Measure again",
     "loading": "Analysing…",
     "hotkey.startUnavailable": "Start hotkey unavailable. Use the button to start.",
+    "settings.trimEdges": "Exclude first/last 5 s",
+    "settings.trimEdgesDesc": "Leave the first and last five seconds out of the analysis.",
+    "measure.trimNote": "First and last 5 s are excluded",
 })
 
 ACCENT_COLORS: dict[str, tuple[str, str]] = {
@@ -422,6 +428,10 @@ class SettingsBridge:
         def autoOpenResults(self) -> bool:
             return self._preferences.auto_open_results
 
+        @Property(bool, notify=changed)
+        def trimEdges(self) -> bool:
+            return self._preferences.trim_edges
+
         @Property(str, notify=changed)
         def saveError(self) -> str:
             return self._save_error
@@ -487,6 +497,10 @@ class SettingsBridge:
         @Slot(bool)
         def setAutoOpenResults(self, value: bool) -> None:
             self._apply(auto_open_results=bool(value))
+
+        @Slot(bool)
+        def setTrimEdges(self, value: bool) -> None:
+            self._apply(trim_edges=bool(value))
 
         @Slot()
         def resetDefaults(self) -> None:

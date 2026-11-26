@@ -52,6 +52,7 @@ class CaptureRequest:
     diagnostics_mode: str = "off"
     live_stutter_detection: bool = False
     frame_generation: str = "unknown"
+    edge_trim_seconds: float = 0.0
 
     def __post_init__(self) -> None:
         if not isinstance(self.process_identity, ProcessIdentity):
@@ -64,6 +65,14 @@ class CaptureRequest:
             raise TypeError("live_stutter_detectionはboolである必要があります")
         if not isinstance(self.frame_generation, str) or self.frame_generation not in {"on", "off", "unknown"}:
             raise ValueError("frame_generationはon/off/unknownである必要があります")
+        if (
+            isinstance(self.edge_trim_seconds, bool)
+            or not isinstance(self.edge_trim_seconds, (int, float))
+            or not math.isfinite(self.edge_trim_seconds)
+            or self.edge_trim_seconds < 0
+            or self.edge_trim_seconds > 600
+        ):
+            raise ValueError("edge_trim_secondsは0〜600の有限値である必要があります")
         if not isinstance(self.diagnostics_mode, str) or self.diagnostics_mode not in {"off", "stutter_light"}:
             raise ValueError("diagnostics_modeはoffまたはstutter_lightである必要があります")
         if not isinstance(self.preset_id, str) or not self.preset_id.strip() or len(self.preset_id) > 64:

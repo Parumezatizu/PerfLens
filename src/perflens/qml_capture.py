@@ -43,6 +43,7 @@ class CaptureController(Protocol):
         *,
         frame_generation: str = "unknown",
         preset_id: str = "standard",
+        edge_trim_seconds: float = 0.0,
     ) -> Any: ...
 
     def stop(self, handle: Any, *, timeout_seconds: float = 10.0) -> Any: ...
@@ -61,6 +62,7 @@ class WindowsCaptureController:
         *,
         frame_generation: str = "unknown",
         preset_id: str = "standard",
+        edge_trim_seconds: float = 0.0,
     ) -> Any:
         from .artifact_store import FilesystemArtifactStore
         from .automation import get_capture_preset
@@ -92,7 +94,11 @@ class WindowsCaptureController:
             platform_store=FilesystemArtifactStore(default_platform_root()),
             capture_preset=preset,
         )
-        self._handle = self._orchestrator.start(identity, frame_generation=frame_generation)
+        self._handle = self._orchestrator.start(
+            identity,
+            frame_generation=frame_generation,
+            edge_trim_seconds=edge_trim_seconds,
+        )
         return self._handle
 
     def stop(self, handle: Any, *, timeout_seconds: float = 10.0) -> Any:
@@ -147,13 +153,14 @@ class CaptureBridge:
         class _StartJob(QRunnable):
             def __init__(
                 self, controller: CaptureController, identity: ProcessIdentity,
-                preset_id: str, frame_generation: str, done,
+                preset_id: str, frame_generation: str, edge_trim_seconds: float, done,
             ) -> None:
                 super().__init__()
                 self.controller = controller
                 self.identity = identity
                 self.preset_id = preset_id
                 self.frame_generation = frame_generation
+                self.edge_trim_seconds = edge_trim_seconds
                 self.done = done
 
             def run(self) -> None:
@@ -162,6 +169,7 @@ class CaptureBridge:
                         self.identity,
                         preset_id=self.preset_id,
                         frame_generation=self.frame_generation,
+                        edge_trim_seconds=self.edge_trim_seconds,
                     )
                 except Exception as exc:
                     LOGGER.exception("Capture start failed")
@@ -336,7 +344,7 @@ class CaptureBridge:
                 self._controller = factory()
                 self._pool.start(_StartJob(
                     self._controller, identity, self._preset_id,
-                    self._frame_generation, self._startDone,
+                    self._frame_generation, self._edge_trim_seconds(), self._startDone,
                 ))
 
             def _begin_start(self) -> None:
@@ -358,7 +366,7 @@ class CaptureBridge:
                 self._controller = factory()
                 self._pool.start(_StartJob(
                     self._controller, identity, self._preset_id,
-                    self._frame_generation, self._startDone,
+                    self._frame_generation, self._edge_trim_seconds(), self._startDone,
                 ))
 
             @Slot(object, object)
@@ -382,6 +390,13 @@ class CaptureBridge:
                     self.restoreRequested.emit()
                 self._set_message(message)
                 self._timer.start()
+
+            def _edge_trim_seconds(self) -> float:
+                from .settings import CAPTURE_EDGE_TRIM_SECONDS
+
+                if settings_sink is not None and settings_sink.qobject.property("trimEdges"):
+                    return CAPTURE_EDGE_TRIM_SECONDS
+                return 0.0
 
             def _start_hotkey(self) -> None:
                 if sys.platform != "win32":

@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Captures analysed through the B UI now drop the first and last five
+  seconds by default (settings switch, raw CSV preserved; Tk/CLI remain
+  untrimmed). Short captures report a clear error. Trimming helper,
+  `CaptureRequest.edge_trim_seconds`, settings and QML plumbing added with
+  tests.
 - B hints hide disabled start/stop hotkeys, and a QML test covers the
   press-to-set start hotkey (Ctrl+Shift+F10, Escape cancels). 1 new test.
 - The B results screen can copy the deterministic AI prompt

@@ -38,6 +38,13 @@ Item {
             color: page.c.measureSub
             font.pixelSize: 12
         }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: page.t["measure.trimNote"]
+            color: page.c.measureSub
+            font.pixelSize: 12
+            visible: settings.trimEdges
+        }
     }
 
     BButton {
