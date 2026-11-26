@@ -23,6 +23,12 @@
   --accent-soft: #E7F1F2;
   --accent-ink: #FFFFFF;
 
+  /* 設定タブで選べる背景（既定は紙） */
+  --bg-paper: #F6F7F9; --surface-paper: #FFFFFF; --border-paper: #E3E6EA; --hover-paper: #F1F3F5;
+  --bg-white: #FFFFFF; --surface-white: #FFFFFF; --border-white: #E6E8EB; --hover-white: #F5F6F8;
+  --bg-warm: #F7F2E9; --surface-warm: #FFFDF8; --border-warm: #E9DFD2; --hover-warm: #F3ECE1;
+  --bg-cool: #EDF3F8; --surface-cool: #FFFFFF; --border-cool: #DCE5EC; --hover-cool: #E7EFF5;
+
   /* 設定タブで選べるアクセント（既定は青緑） */
   --accent-teal: #0E7C86;
   --accent-teal-hover: #0B6A72;
@@ -39,9 +45,9 @@
   --accent-orange: #C2410C;
   --accent-orange-hover: #9A3412;
   --accent-orange-soft: #FBEAE1;
-  --accent-rose: #BE123C;
-  --accent-rose-hover: #9F1239;
-  --accent-rose-soft: #FCE8ED;
+  --accent-rose: #DB2777;
+  --accent-rose-hover: #BE185D;
+  --accent-rose-soft: #FCE7F3;
 
   /* 状態色（この3色のみ追加） */
   --ok: #1B7A3E;
@@ -75,7 +81,22 @@
   /* 角丸 / モーション */
   --radius-card: 12px;
   --radius-btn: 8px;
+  --radius-xs: 3px;
   --motion: 150ms ease-out;
+}
+
+/* 設定タブの背景プリセット */
+html:has(#bg-white:checked) {
+  --bg: var(--bg-white); --surface: var(--surface-white);
+  --border: var(--border-white); --hover: var(--hover-white);
+}
+html:has(#bg-warm:checked) {
+  --bg: var(--bg-warm); --surface: var(--surface-warm);
+  --border: var(--border-warm); --hover: var(--hover-warm);
+}
+html:has(#bg-cool:checked) {
+  --bg: var(--bg-cool); --surface: var(--surface-cool);
+  --border: var(--border-cool); --hover: var(--hover-cool);
 }
 
 /* 設定タブの配色プリセット（CSSのみで全画面に適用） */
@@ -335,6 +356,18 @@ ul.list { list-style: disc; }
 .b-switch input:checked + .b-switch-track { background: var(--accent); }
 .b-switch input:checked + .b-switch-track::after { transform: translateX(16px); }
 .b-switch input:focus-visible + .b-switch-track { outline: 2px solid var(--accent); outline-offset: 2px; }
+.b-report-ai { display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2); }
+.b-secondary {
+  display: inline-flex; align-items: center; justify-content: center;
+  height: 40px; padding: 0 var(--sp-2);
+  border: 1px solid var(--border); border-radius: var(--radius-btn);
+  background: var(--surface); color: var(--text);
+  font-size: var(--fs-body); font-weight: 600;
+  transition: border-color var(--motion), color var(--motion);
+}
+.b-secondary:hover { border-color: var(--accent); color: var(--accent); }
+.b-secondary.is-copied { border-color: var(--accent); color: var(--accent); }
+.b-ai-note { font-size: var(--fs-caption); color: var(--text-sub); }
 .b-settings-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
 .b-setting-stack { flex-direction: column; align-items: flex-start; }
 .b-swatches { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }
@@ -352,6 +385,23 @@ ul.list { list-style: disc; }
 .b-swatch input:focus-visible + .b-swatch-dot { outline: 2px solid var(--accent); outline-offset: 2px; }
 .b-swatch-name { font-size: var(--fs-caption); color: var(--text-sub); }
 .b-swatch input:checked ~ .b-swatch-name { color: var(--text); font-weight: 600; }
+.b-swatch-tile {
+  position: relative; width: 36px; height: 26px;
+  border-radius: var(--radius-btn); border: 1px solid var(--border);
+  background: var(--swatch-bg);
+}
+.b-swatch-tile::after {
+  content: ""; position: absolute; right: 3px; top: 3px;
+  width: 14px; height: 18px;
+  border-radius: var(--radius-xs); background: var(--swatch-surface);
+  border: 1px solid var(--border);
+}
+.b-swatch input:checked + .b-swatch-tile { outline: 2px solid var(--text); outline-offset: 2px; }
+.b-swatch input:focus-visible + .b-swatch-tile { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tile-paper { --swatch-bg: var(--bg-paper); --swatch-surface: var(--surface-paper); }
+.tile-white { --swatch-bg: var(--bg-white); --swatch-surface: var(--surface-white); }
+.tile-warm { --swatch-bg: var(--bg-warm); --swatch-surface: var(--surface-warm); }
+.tile-cool { --swatch-bg: var(--bg-cool); --swatch-surface: var(--surface-cool); }
 .sw-teal { --swatch: var(--accent-teal); }
 .sw-blue { --swatch: var(--accent-blue); }
 .sw-indigo { --swatch: var(--accent-indigo); }

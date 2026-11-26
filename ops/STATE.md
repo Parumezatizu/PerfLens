@@ -9,31 +9,38 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI refresh: B chosen, settings tab added)
+## Latest checkpoint (2026-11-25 UI refresh: B chosen, settings, colour/background, AI copy)
 
-Pattern B (コマンドパレット) was chosen as the base. B now has a tab bar
-(計測 / 設定) and a fourth screen, the settings tab (B4). The settings now
-include accent-colour presets (青緑 default / 青 / 藍 / 紫 / 橙 / 桃) switched
-with CSS (`html:has(#accent-*:checked)` re-points --accent/--accent-hover/
---accent-soft, so buttons, selection tints, chart lines and links recolour).
-The paper base and the semantic colours stay fixed. The rest of the settings:
+Pattern B (コマンドパレット) is the base with a 計測/設定 tab bar. The settings
+tab (B4) now covers:
 
-- 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし) as
-  radio groups.
-- 操作: stop-hotkey enable and "open results automatically" as switches.
-- データ: session folder (`%LOCALAPPDATA%\PerfLens\sessions`, the real
-  default from `session.default_session_root`) with an open action, and the
-  real version (0.2.0).
+- 配色: accent presets (青緑 default / 青 / 藍 / 紫 / 橙 / 桃) and background
+  presets (紙 default / 白 / 暖 / 寒). Both are CSS-only (`html:has(...)`),
+  re-pointing --accent*/--bg/--surface/--border/--hover, so buttons, tints,
+  charts, links and the paper all recolour live. The dark capture screen and
+  the semantic colours stay fixed.
+- 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし).
+- 操作: stop-hotkey enable and auto-open results switches.
+- データ: `%LOCALAPPDATA%\PerfLens\sessions` and version 0.2.0.
 
-The controls are real HTML inputs (radio groups and checkboxes) styled with
-`:checked`, so they actually toggle in the browser; tabs link to the shots.
+The results screen (B3) has an "AI用プロンプトをコピー" secondary action: it
+copies a fixed instruction plus a JSON data block (the same structure as
+`ai_export.py`, sample payload in the mock) through the Clipboard API with an
+execCommand fallback, and shows "コピーしました" feedback. All controls are
+real inputs and toggle in the browser.
+
 Verified with Playwright/Chromium: preset 標準→互換, FG 不明→あり, hotkey
-switch on→off, accent 青緑→紫 (CTA and chart line become rgb(124,58,237)),
-no console errors, no horizontal overflow at 1200/640px.
-Structural QA passes. What is real vs new: preset/FG, the hotkey itself, the
-session path and the version already exist; persisting these as defaults,
-the hotkey enable flag and auto-open results are new behavior that the QML
-port must implement. QML is still untouched; awaiting the tower's OK.
+switch on→off, accent 青緑→紫 (CTA/chart line rgb(124,58,237)), background
+紙→暖 (body rgb(247,242,233)), warm+rose chart line separated from the error
+red, AI copy button put 1620 characters on the clipboard. No console errors,
+no horizontal overflow at 1200/640px. Structural QA passes.
+
+What is real vs new: preset/FG, the hotkey itself, the session path, the
+version and the AI prompt builder already exist. Persisting these as
+defaults, the colour/background choice, the hotkey enable flag, auto-open
+results and the copy action in the UI are new; the QML port must implement
+them (prompt generation should call the existing AiAnalysisPromptBuilder, not
+the mock sample). QML is still untouched; awaiting the tower's OK.
 
 ## Previous checkpoint (2026-11-25 UI patterns A/B/C for review)
 
