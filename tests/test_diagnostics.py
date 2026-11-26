@@ -258,3 +258,34 @@ def test_fg_alternation_handles_extreme_finite_values() -> None:
     assert lag1 is not None and lag1 <= -0.10
     # All-constant input carries no alternation information.
     assert detect_frame_generation_alternation([7.0] * 200) == (False, None)
+
+
+def test_small_busy_gap_lowers_confidence_but_keeps_the_longer_side() -> None:
+    capture = _capture(count=60, cpu_busy_ms=12.0, gpu_busy_ms=15.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "GPU"
+    assert diagnostic.confidence == "MEDIUM"
+    assert "BUSY_TIME_GAP" in _codes(diagnostic)
+    assert any("差が小さく" in limitation for limitation in diagnostic.limitations)
+
+
+def test_close_busy_time_is_mixed_and_ambiguous() -> None:
+    capture = _capture(count=60, cpu_busy_ms=14.0, gpu_busy_ms=15.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "MIXED"
+    assert diagnostic.confidence == "MEDIUM"
+    assert "BUSY_TIME_GAP" in _codes(diagnostic)
+    assert any("差が小さく" in limitation for limitation in diagnostic.limitations)
+
+
+def test_clear_busy_gap_keeps_high_confidence() -> None:
+    capture = _capture(count=60, cpu_busy_ms=10.0, gpu_busy_ms=15.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "GPU"
+    assert diagnostic.confidence == "HIGH"

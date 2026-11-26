@@ -18,6 +18,8 @@ _CPU_PERCENT_THRESHOLD = 85.0
 _GPU_PERCENT_THRESHOLD = 90.0
 _MS_BUSY_RATIO_THRESHOLD = 0.80
 _MS_RATIO_MIN_SAMPLES = 2
+_BUSY_GAP_CLEAR = 0.30
+_BUSY_GAP_MEDIUM = 0.15
 _FG_ALTERNATION_MIN_SAMPLES = 120
 _FG_ALTERNATION_LAG1_THRESHOLD = -0.10
 _GPU_WAIT_RATIO_EVIDENCE_THRESHOLD = 0.25
@@ -174,6 +176,29 @@ class BottleneckAnalyzer:
             (ms_ratios.cpu is not None and ms_ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES)
             or (ms_ratios.gpu is not None and ms_ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES)
         )
+        busy_gap: float | None = None
+        if (
+            ms_ratios.cpu is not None and ms_ratios.gpu is not None
+            and ms_ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES
+            and ms_ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES
+        ):
+            long_ratio = max(ms_ratios.cpu, ms_ratios.gpu)
+            short_ratio = min(ms_ratios.cpu, ms_ratios.gpu)
+            if long_ratio > 0:
+                busy_gap = (long_ratio - short_ratio) / long_ratio
+            evidence.append(
+                DiagnosticEvidence(
+                    code="BUSY_TIME_GAP",
+                    message=(
+                        "CPU/GPUのBusy時間の差は相対"
+                        f"{busy_gap * 100.0:.0f}%です"
+                        f"（短い方 {short_ratio * 100.0:.1f}%、長い方 {long_ratio * 100.0:.1f}%）。"
+                        "差が大きいほど律速は明確です。"
+                    ),
+                    value=busy_gap * 100.0,
+                    unit="percent",
+                )
+            )
 
         pacing_signal, pacing_confidence = self._append_pacing_evidence(
             evidence,
@@ -240,6 +265,17 @@ class BottleneckAnalyzer:
             )
             if cpu_percent is not None or gpu_percent is not None:
                 limitations.append("使用率(%)は参考情報として扱い、busy時間を優先しました。")
+            if busy_gap is not None:
+                if kind == "MIXED":
+                    confidence = self._cap_confidence(confidence, "MEDIUM")
+                elif busy_gap < _BUSY_GAP_MEDIUM:
+                    confidence = self._cap_confidence(confidence, "LOW")
+                elif busy_gap < _BUSY_GAP_CLEAR:
+                    confidence = self._cap_confidence(confidence, "MEDIUM")
+                if busy_gap < _BUSY_GAP_CLEAR:
+                    limitations.append(
+                        "CPU/GPUのbusy時間の差が小さく、どちらが主因かは明確ではありません。"
+                    )
         elif ms_available:
             # Busy time exists but neither side reaches the threshold: do not
             # fall back to utilization percentages, which are the weaker signal.
@@ -419,23 +455,34 @@ class BottleneckAnalyzer:
     def _classify_duration_metrics(
         ratios: "_DurationRatios",
     ) -> tuple[DiagnosticKind | None, int]:
-        cpu_signal = (
+        cpu_ok = (
             ratios.cpu is not None
-            and ratios.cpu >= _MS_BUSY_RATIO_THRESHOLD
             and ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES
         )
-        gpu_signal = (
+        gpu_ok = (
             ratios.gpu is not None
-            and ratios.gpu >= _MS_BUSY_RATIO_THRESHOLD
             and ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES
         )
-        if cpu_signal and gpu_signal:
-            return "MIXED", min(ratios.cpu_count, ratios.gpu_count)
-        if gpu_signal:
-            return "GPU", ratios.gpu_count
-        # Waiting does not identify which hardware or synchronization caused it.
-        if cpu_signal:
-            return "CPU", ratios.cpu_count
+        if cpu_ok and gpu_ok:
+            assert ratios.cpu is not None and ratios.gpu is not None
+            long_ratio, long_kind, long_count = max(
+                (ratios.cpu, "CPU", ratios.cpu_count),
+                (ratios.gpu, "GPU", ratios.gpu_count),
+                key=lambda item: item[0],
+            )
+            short_ratio = min(ratios.cpu, ratios.gpu)
+            if long_ratio < _MS_BUSY_RATIO_THRESHOLD:
+                return None, 0
+            gap = (long_ratio - short_ratio) / long_ratio if long_ratio > 0 else 0.0
+            if short_ratio >= _MS_BUSY_RATIO_THRESHOLD and gap < _BUSY_GAP_CLEAR:
+                return "MIXED", min(ratios.cpu_count, ratios.gpu_count)
+            return long_kind, long_count
+        if gpu_ok:
+            assert ratios.gpu is not None
+            return ("GPU", ratios.gpu_count) if ratios.gpu >= _MS_BUSY_RATIO_THRESHOLD else (None, 0)
+        if cpu_ok:
+            assert ratios.cpu is not None
+            return ("CPU", ratios.cpu_count) if ratios.cpu >= _MS_BUSY_RATIO_THRESHOLD else (None, 0)
         return None, 0
 
     @staticmethod

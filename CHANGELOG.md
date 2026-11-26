@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Busy-time diagnosis now scales confidence with the gap between CPU and GPU
+  busy time: the longer side is the candidate, ≥30% relative gap keeps full
+  confidence, 15-30% caps at medium, <15% caps at low, and two high busy times
+  with a small gap become MIXED. New `BUSY_TIME_GAP` evidence and tests.
 - Bottleneck diagnosis now prioritises CPU/GPU busy time (busy_ms /
   frame_time, 80% threshold) over utilization percentages; percentages are
   only the fallback when busy time is absent. High confidence is possible for

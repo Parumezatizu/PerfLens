@@ -9,7 +9,19 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 diagnosis: busy time is primary)
+## Latest checkpoint (2026-11-26 diagnosis: busy gap scales confidence)
+
+The busy-time diagnosis now scores clarity from the gap between the two busy
+times. The longer busy ratio is the bottleneck candidate; the relative gap
+`(long - short) / long` caps confidence: ≥30% no cap, 15-30% MEDIUM, <15% LOW,
+and if both ratios are ≥80% with a gap below 30% the result is MIXED (capped
+at MEDIUM). A `BUSY_TIME_GAP` evidence entry reports both ratios and the gap,
+and a small gap adds the limitation that the dominant side is ambiguous.
+Tests cover a medium gap, a near-tie (MIXED) and a clear gap (HIGH). 788 / 22
+plain; 826 / 2 with PySide6; MANUAL_JA and SPECIFICATION_JA describe the gap
+rule.
+
+## Previous checkpoint (2026-11-26 diagnosis: busy time is primary)
 
 The bottleneck diagnosis now prioritises CPU/GPU busy time over utilization
 percentages. `BottleneckAnalyzer` classifies from the per-frame busy ratio
