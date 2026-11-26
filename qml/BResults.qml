@@ -9,6 +9,13 @@ Item {
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
+    property bool aiCopied: false
+
+    Timer {
+        id: aiTimer
+        interval: 2000
+        onTriggered: page.aiCopied = false
+    }
 
     Flickable {
         anchors.fill: parent
@@ -211,6 +218,32 @@ Item {
                         label: results.savedRun ? page.t["saved"] : page.t["save"]
                         enabled: results.canSaveRun
                         onClicked: results.save_run()
+                    }
+
+                    Row {
+                        width: parent.width
+                        spacing: 16
+
+                        BButton {
+                            implicitWidth: 220
+                            implicitHeight: 40
+                            primary: false
+                            label: page.aiCopied ? page.t["ai.copied"] : page.t["ai.copy"]
+                            enabled: results.canCopyAiPrompt
+                            onClicked: {
+                                page.aiCopied = results.copyAiPrompt();
+                                if (page.aiCopied)
+                                    aiTimer.restart();
+                            }
+                        }
+                        Text {
+                            width: parent.width - 236
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.t["ai.note"]
+                            color: page.c.sub
+                            font.pixelSize: 12
+                            wrapMode: Text.Wrap
+                        }
                     }
 
                     Row {

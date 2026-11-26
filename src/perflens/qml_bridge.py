@@ -7,7 +7,7 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, NamedTuple
 
 from .analysis import AnalysisPipeline
 from .diagnostics import BottleneckAnalyzer
@@ -15,11 +15,34 @@ from .presentation import analyze_capture_file_with_data, build_demo_capture, bu
 from .qml_viewmodels import ChartSeries, ChartWindow, results_summary
 
 _SAMPLE_LABEL = "サンプルデータ（ゲーム不要）"
-_LoadedResults = tuple[dict[str, str], ChartSeries, ChartWindow]
+
+
+class _LoadedResults(NamedTuple):
+    summary: dict[str, str]
+    series: ChartSeries
+    window: ChartWindow
+    prompt: str = ""
+
+
+def _ai_prompt(capture, analysis, diagnostic, session_id: str | None = None) -> str:
+    """Build the offline AI prompt; failure must not break the result screen."""
+
+    from .ai_export import AiAnalysisPromptBuilder
+
+    try:
+        return AiAnalysisPromptBuilder().build(
+            capture, analysis, diagnostic, session_id=session_id
+        )
+    except Exception:
+        return ""
 
 
 def _read_results(path: str) -> _LoadedResults:
-    return _map_results(*analyze_capture_file_with_data(path))
+    presentation, capture, analysis = analyze_capture_file_with_data(path)
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    return _map_results(
+        presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
+    )
 
 
 def _read_sample() -> _LoadedResults:
@@ -29,7 +52,9 @@ def _read_sample() -> _LoadedResults:
     presentation = build_presentation(
         capture, analysis, diagnostic, source_label=_SAMPLE_LABEL, kind="sample"
     )
-    return _map_results(presentation, capture, analysis)
+    return _map_results(
+        presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
+    )
 
 
 def _manifest_label(manifest: Any) -> str:
@@ -60,7 +85,10 @@ def _read_manifest_run(manifest: Any) -> _LoadedResults:
         presentation, capture, analysis = analyze_capture_file_with_data(
             name, source_label=_manifest_label(manifest)
         )
-        return _map_results(presentation, capture, analysis)
+        diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+        return _map_results(
+            presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
+        )
     finally:
         try:
             os.unlink(name)
@@ -135,14 +163,24 @@ def _read_session(result: Any, note: str = "") -> _LoadedResults:
         path=getattr(getattr(result, "paths", None), "capture_path", None),
         kind="session",
     )
-    loaded = _map_results(presentation, result.capture, result.analysis)
+    loaded = _map_results(
+        presentation,
+        result.capture,
+        result.analysis,
+        _ai_prompt(
+            result.capture,
+            result.analysis,
+            result.diagnostic,
+            session_id=getattr(getattr(result, "paths", None), "session_id", None),
+        ),
+    )
     parts = [item for item in (note, _session_note(result)) if item]
     if parts:
         loaded[0]["session_note"] = "\n".join(parts)
     return loaded
 
 
-def _map_results(presentation, capture, analysis) -> _LoadedResults:
+def _map_results(presentation, capture, analysis, prompt: str = "") -> _LoadedResults:
     summary = results_summary(presentation)
     summary.update(
         title=presentation.title,
@@ -151,7 +189,7 @@ def _map_results(presentation, capture, analysis) -> _LoadedResults:
         confidence=presentation.confidence_label,
     )
     series = ChartSeries(capture, analysis)
-    return summary, series, series.window(*series.bounds())
+    return _LoadedResults(summary, series, series.window(*series.bounds()), prompt)
 
 
 class ResultsBridge:
@@ -219,6 +257,7 @@ class ResultsBridge:
                 self._saved = False
                 self._saving = False
                 self._save_error = ""
+                self._ai_prompt = ""
                 self._pool = QThreadPool(self)
                 self._readDone.connect(self._finish_load, Qt.ConnectionType.QueuedConnection)
                 self._saveDone.connect(self._finish_save, Qt.ConnectionType.QueuedConnection)
@@ -240,6 +279,7 @@ class ResultsBridge:
             savedRun = Property(bool, lambda self: self._saved, notify=changed)
             saveNote = Property(str, lambda self: self._save_error, notify=changed)
             sessionNote = Property(str, lambda self: self._summary.get("session_note", ""), notify=changed)
+            canCopyAiPrompt = Property(bool, lambda self: bool(self._ai_prompt), notify=changed)
             ready = Property(bool, lambda self: self._series is not None, notify=changed)
             busy = Property(bool, lambda self: self._busy, notify=busyChanged)
             target_name = Property(str, lambda self: self._target_name, notify=changed)
@@ -314,6 +354,7 @@ class ResultsBridge:
                 self._save_label = save_label
                 self._saved = False
                 self._save_error = ""
+                self._ai_prompt = ""
 
             def _clear_chart(self) -> None:
                 self._window = ChartWindow(0.0, 1.0, [], [], [], [])
@@ -346,6 +387,18 @@ class ResultsBridge:
                 self._finish_load(loaded, "")
                 return True
 
+            @Slot(result=bool)
+            def copyAiPrompt(self) -> bool:
+                if not self._ai_prompt:
+                    return False
+                from PySide6.QtGui import QGuiApplication
+
+                clipboard = QGuiApplication.clipboard()
+                if clipboard is None:
+                    return False
+                clipboard.setText(self._ai_prompt)
+                return True
+
             @Slot()
             def save_run(self) -> None:
                 if not self.canSaveRun or self._save_path is None:
@@ -369,7 +422,7 @@ class ResultsBridge:
             @Slot(object, str)
             def _finish_load(self, loaded, note: str) -> None:
                 if loaded is not None:
-                    self._summary, self._series, self._window = loaded
+                    self._summary, self._series, self._window, self._ai_prompt = loaded
                 self._note = note
                 was_busy, self._busy = self._busy, False
                 self.changed.emit()

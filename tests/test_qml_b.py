@@ -94,3 +94,23 @@ def test_pocket_default_now_loads_the_b_shell(qt_app, tmp_path) -> None:
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def test_results_bridge_copies_the_ai_prompt(qt_app, tmp_path) -> None:
+    from PySide6.QtGui import QGuiApplication
+    from PySide6.QtTest import QTest
+
+    from perflens.qml_bridge import ResultsBridge
+
+    results = ResultsBridge()
+    results.qobject.open_sample()
+    for _ in range(25):
+        QTest.qWait(40)
+        if results.qobject.property("ready"):
+            break
+    assert results.qobject.property("ready") is True
+    assert results.qobject.property("canCopyAiPrompt") is True
+    assert results.qobject.copyAiPrompt() is True
+    text = QGuiApplication.clipboard().text()
+    assert text.startswith("# PerfLens 詳細分析依頼")
+    results.wait_for_load()

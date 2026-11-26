@@ -9,7 +9,20 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: B is the default)
+## Latest checkpoint (2026-11-25 UI application: AI prompt copy on the B report)
+
+The B results screen now copies the offline AI prompt: `ResultsBridge` builds
+the prompt while loading (session, CSV, stored Run and sample paths) through
+`AiAnalysisPromptBuilder`, exposes `canCopyAiPrompt` and
+`copyAiPrompt()` (clipboard), and `BResults` has an "AI用プロンプトをコピー"
+secondary action with "コピーしました" feedback. The prompt is never uploaded;
+failures only disable the button. 1 new test (779 / 21 plain; 812 / 2 with
+PySide6); validator, compileall and diff-check pass.
+
+Windows verification is still pending: 100.90.196.126 was offline
+(tailscale: last seen 9h, ping timeout) during this round.
+
+## Previous checkpoint (2026-11-25 UI application: B is the default)
 
 The B shell is now the default pocket UI: `_create_engine(pocket=True)` loads
 `PerfLens.qml` (the `--toolkit b` alias still works). The old pocket QML

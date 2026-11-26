@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- The B results screen can copy the deterministic AI prompt
+  (`ResultsBridge.copyAiPrompt`) for sessions, CSV files, stored Runs and the
+  sample; the prompt stays offline. 1 new test.
 - Made the B shell the default pocket UI (`PerfLens.qml`); archived the old
   pocket QML and its visual tests under `archive/legacy-ui/`, added Tk/DPG
   snapshots there, and rewrote `docs/UI_DESIGN.md` for the B design.
