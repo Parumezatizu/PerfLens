@@ -375,7 +375,6 @@ ul.list { list-style: disc; }
 .b-setting-main { display: flex; flex-direction: column; }
 .b-setting-label { font-weight: 600; }
 .b-setting-desc { font-size: var(--fs-caption); color: var(--text-sub); }
-.b-setting-switch { cursor: pointer; }
 .seg-radio {
   display: inline-flex; flex: none; overflow: hidden;
   border: 1px solid var(--border); border-radius: var(--radius-btn);
@@ -397,6 +396,7 @@ ul.list { list-style: disc; }
   position: relative; display: block; width: 40px; height: 24px;
   border-radius: 999px; background: var(--border);
   transition: background var(--motion);
+  pointer-events: none;
 }
 .b-switch-track::after {
   content: ""; position: absolute; top: 3px; left: 3px;
@@ -418,6 +418,17 @@ ul.list { list-style: disc; }
 .b-secondary:hover { border-color: var(--accent); color: var(--accent-text); }
 .b-secondary.is-copied { border-color: var(--accent); color: var(--accent-text); }
 .b-ai-note { font-size: var(--fs-caption); color: var(--text-sub); }
+.b-shortcut { display: inline-flex; align-items: center; gap: var(--sp-2); }
+.b-keys { display: inline-flex; align-items: center; gap: var(--sp-1); }
+.b-kbd {
+  display: inline-flex; align-items: center; justify-content: center;
+  min-width: 24px; height: 24px; padding: 0 var(--sp-1);
+  border: 1px solid var(--border); border-radius: var(--radius-xs);
+  background: var(--surface); color: var(--text);
+  font-size: var(--fs-caption); font-weight: 600;
+}
+.b-capture { font-size: var(--fs-caption); color: var(--text-sub); }
+.b-secondary.b-small { height: 32px; padding: 0 var(--sp-2); font-size: var(--fs-caption); }
 .b-settings-foot { display: flex; justify-content: flex-end; margin-top: var(--sp-3); }
 .b-setting-stack { flex-direction: column; align-items: flex-start; }
 .b-swatches { display: flex; flex-wrap: wrap; gap: var(--sp-2); margin-top: var(--sp-1); }

@@ -27,7 +27,12 @@ tab (B4) now covers:
   `color-mix(accent 12%, surface)` so tints adapt to light and dark. The
   capture screen and semantic colours stay fixed.
 - 計測: preset (標準/互換/WPR診断) and frame generation (不明/あり/なし).
-- 操作: stop-hotkey enable and auto-open results switches.
+- 操作: stop-hotkey (Ctrl + Shift + F12) with an enable switch, start-hotkey
+  (default Ctrl + Shift + F11) editable by pressing a key (Esc cancels; a
+  shortcut without Ctrl/Alt/Win is rejected; Ctrl + Shift + F12 is rejected
+  as a duplicate of stop), and an auto-open-results switch. The B1 hint shows
+  the configured start and stop keys live. This is UI-only: no OS-level
+  registration or persistence is implemented in the mock.
 - データ: `%LOCALAPPDATA%\PerfLens\sessions` and version 0.2.0.
 
 The results screen (B3) has an "AI用プロンプトをコピー" secondary action: it

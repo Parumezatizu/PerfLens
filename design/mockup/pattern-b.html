@@ -67,7 +67,7 @@
             </div>
           </div>
 
-          <p class="b-hint">停止は Ctrl + Shift + F12</p>
+          <p class="b-hint"><span data-start-hint>開始 Ctrl + Shift + F11</span> · 停止 Ctrl + Shift + F12</p>
 
           <div class="b-under">
             <span>既定: 標準 · フレーム生成 不明</span>
@@ -293,20 +293,33 @@
 
             <section class="b-group">
               <h3 class="b-group-title">操作</h3>
-              <label class="b-setting b-setting-switch">
-                <span class="b-setting-main">
+              <div class="b-setting">
+                <div class="b-setting-main">
                   <span class="b-setting-label">停止ホットキー</span>
-                  <span class="b-setting-desc">Ctrl + Shift + F12 で計測を停止します。</span>
+                  <span class="b-setting-desc">計測中に停止します。</span>
+                </div>
+                <span class="b-shortcut">
+                  <span class="b-keys"><span class="b-kbd">Ctrl</span><span class="b-kbd">Shift</span><span class="b-kbd">F12</span></span>
+                  <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
                 </span>
-                <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
-              </label>
-              <label class="b-setting b-setting-switch">
-                <span class="b-setting-main">
+              </div>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label">計測開始ホットキー</span>
+                  <span class="b-setting-desc">ゲーム中でも計測を始められます。</span>
+                </div>
+                <span class="b-shortcut">
+                  <span class="b-keys" data-start-keys></span>
+                  <button class="b-secondary b-small" type="button" id="editStartShortcut">変更</button>
+                </span>
+              </div>
+              <div class="b-setting">
+                <div class="b-setting-main">
                   <span class="b-setting-label">計測後に結果を自動で開く</span>
                   <span class="b-setting-desc">解析が終わったら結果画面へ移動します。</span>
-                </span>
+                </div>
                 <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
-              </label>
+              </div>
             </section>
 
             <section class="b-group">
@@ -422,6 +435,68 @@
       button.classList.remove('is-copied');
     }, 2000);
   });
+})();
+</script>
+
+<script>
+(() => {
+  const keysBox = document.querySelector('[data-start-keys]');
+  const edit = document.getElementById('editStartShortcut');
+  const hint = document.querySelector('[data-start-hint]');
+  if (!keysBox || !edit) return;
+  let combo = ['Ctrl', 'Shift', 'F11'];
+  let capturing = false;
+  const render = () => {
+    keysBox.replaceChildren(...combo.map((k) => {
+      const span = document.createElement('span');
+      span.className = 'b-kbd';
+      span.textContent = k;
+      return span;
+    }));
+    if (hint) hint.textContent = '開始 ' + combo.join(' + ');
+  };
+  const onKey = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Escape') {
+      finish();
+      return;
+    }
+    if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return;
+    const parts = [];
+    if (event.ctrlKey) parts.push('Ctrl');
+    if (event.shiftKey) parts.push('Shift');
+    if (event.altKey) parts.push('Alt');
+    if (event.metaKey) parts.push('Win');
+    if (parts.length === 0) {
+      keysBox.innerHTML = '<span class="b-capture">Ctrl か Alt を含めてください</span>';
+      return;
+    }
+    parts.push(event.key.length === 1 ? event.key.toUpperCase() : event.key);
+    if (parts.join('+') === 'Ctrl+Shift+F12') {
+      keysBox.innerHTML = '<span class="b-capture">停止ホットキーと重複しています</span>';
+      return;
+    }
+    combo = parts;
+    finish();
+  };
+  const finish = () => {
+    capturing = false;
+    edit.textContent = '変更';
+    document.removeEventListener('keydown', onKey, true);
+    render();
+  };
+  edit.addEventListener('click', () => {
+    if (capturing) {
+      finish();
+      return;
+    }
+    capturing = true;
+    edit.textContent = '取消';
+    keysBox.innerHTML = '<span class="b-capture">キーを押してください…</span>';
+    document.addEventListener('keydown', onKey, true);
+  });
+  render();
 })();
 </script>
 
