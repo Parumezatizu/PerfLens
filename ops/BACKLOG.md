@@ -18,8 +18,9 @@ starting point when no human decision is required.
   "AI用プロンプトをコピー" action (fixed instruction + data block, Clipboard API
   with fallback). The old mock variants moved to `design/mockup/archive/`.
   Settings persistence and the multi-hotkey Windows listener are implemented
-  in `perflens.settings` / `perflens.hotkeys` (12 tests). Next: apply the B
-  layout and settings screen to the pocket QML, wire the listener into the
+  in `perflens.settings` / `perflens.hotkeys` (12 tests) and exposed to QML
+  through `perflens.qml_settings.SettingsBridge` (palette + strings, 7 more
+  tests). Next: build the B QML shell and pages, wire the listener into the
   capture controller, then update `docs/UI_DESIGN.md`.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
