@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Started applying the adopted B design to the app: the old mock variants
+  (A, C, previous) moved to `design/mockup/archive/`; added persisted
+  preferences (`perflens.settings`) and a multi-hotkey Windows listener
+  (`perflens.hotkeys`) with canonical parsing; `WindowsStopHotkey` now wraps
+  the listener. 12 new tests (779/20 plain, 802/2 with PySide6).
 - UI refresh direction (command tower, 2026-11-25): light paper base with a
   single #0E7C86 accent, Yu Gothic UI / Noto Sans JP with tabular numerals,
   an 8px spacing scale (48px screen margins), card-12 / button-8 radii, no

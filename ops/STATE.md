@@ -9,7 +9,22 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI refresh: B chosen, settings, colour/background, AI copy)
+## Latest checkpoint (2026-11-25 UI application: archive + settings/hotkey backend)
+
+Started applying pattern B to the app. The old mock variants (pattern-a,
+pattern-c, previous) moved to `design/mockup/archive/` as a one-step-before-
+deletion archive; `index.html` now presents B as the adopted design. Added
+`perflens.settings` (persisted Preferences: language, accent, background,
+preset, frame generation, start hotkey, start/stop enable flags, auto-open;
+atomic JSON at `%LOCALAPPDATA%\PerfLens\settings.json` or the XDG config
+directory) and `perflens.hotkeys` (canonical parsing that requires Ctrl/Alt/
+Win, plus a `WindowsHotkeyListener` that registers several hotkeys on one
+message thread). `WindowsStopHotkey` is now a thin wrapper over that listener.
+12 new tests (779 passed / 20 skipped plain; 802 / 2 with PySide6); validator,
+compileall and diff-check pass. Next: apply the B layout and settings screen
+to the pocket QML and wire the listener into the capture controller.
+
+## Previous checkpoint (2026-11-25 UI refresh: B chosen, settings, colour/background, AI copy)
 
 Pattern B (コマンドパレット) is the base with a 計測/設定 tab bar. The settings
 tab (B4) now covers:

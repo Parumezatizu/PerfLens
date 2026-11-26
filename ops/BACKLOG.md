@@ -16,10 +16,11 @@ starting point when no human decision is required.
   frame generation, stop/start hotkeys, auto-open results, session folder,
   version) whose controls really toggle. The results screen gained an
   "AI用プロンプトをコピー" action (fixed instruction + data block, Clipboard API
-  with fallback). A 紙面 and C 2ペイン remain for comparison. Port to QML next
-  (target to confirm: pocket shell vs `--toolkit qml`); settings persistence,
-  the hotkey enable flag and auto-open are new behavior to implement. Then
-  update `docs/UI_DESIGN.md`.
+  with fallback). The old mock variants moved to `design/mockup/archive/`.
+  Settings persistence and the multi-hotkey Windows listener are implemented
+  in `perflens.settings` / `perflens.hotkeys` (12 tests). Next: apply the B
+  layout and settings screen to the pocket QML, wire the listener into the
+  capture controller, then update `docs/UI_DESIGN.md`.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope
