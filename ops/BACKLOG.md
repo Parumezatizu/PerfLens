@@ -10,15 +10,16 @@ starting point when no human decision is required.
 ## Recently completed
 
 - `UI-REFRESH-001` **IN PROGRESS** (2026-11-25) — command-tower UI refresh:
-  light paper tokens + Yu Gothic UI. Pattern B (コマンドパレット) was chosen;
-  it now has a 計測/設定 tab bar and a settings screen (accent and background
-  presets; default is ダークブルー + 橙; preset, frame generation, stop/start
-  hotkeys, auto-open results, session folder, version) whose controls really toggle. The results screen gained an
+  paper and dark tokens + Yu Gothic UI. Pattern B (コマンドパレット) was chosen;
+  it now has a 計測/設定 tab bar and a settings screen (language 日本語/English,
+  accent and background presets with ダークブルー + 橙 as the default, preset,
+  frame generation, stop/start hotkeys, auto-open results, session folder,
+  version) whose controls really toggle. The results screen gained an
   "AI用プロンプトをコピー" action (fixed instruction + data block, Clipboard API
-  with fallback). A 紙面 and C 2ペイン remain for comparison. Port to
-  QML next (target to confirm: pocket shell vs `--toolkit qml`); settings
-  persistence, the hotkey enable flag and auto-open are new behavior to
-  implement. Then update `docs/UI_DESIGN.md`.
+  with fallback). A 紙面 and C 2ペイン remain for comparison. Port to QML next
+  (target to confirm: pocket shell vs `--toolkit qml`); settings persistence,
+  the hotkey enable flag and auto-open are new behavior to implement. Then
+  update `docs/UI_DESIGN.md`.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope

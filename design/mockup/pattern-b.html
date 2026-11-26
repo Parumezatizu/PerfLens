@@ -24,9 +24,9 @@
 
         <header class="b-top">
           <span class="b-brand">PerfLens</span>
-          <nav class="b-tabs" aria-label="画面">
-            <a class="is-on" href="#screen-select">計測</a>
-            <a href="#screen-settings">設定</a>
+          <nav class="b-tabs" aria-label="画面" data-i18n-aria="nav.screens">
+            <a class="is-on" href="#screen-select" data-i18n="tab.measure">計測</a>
+            <a href="#screen-settings" data-i18n="tab.settings">設定</a>
           </nav>
         </header>
 
@@ -34,7 +34,7 @@
           <div class="b-panel">
             <div class="b-search">
               <span class="b-search-icon" aria-hidden="true"></span>
-              <input type="text" placeholder="ゲームを検索" aria-label="ゲームを検索">
+              <input type="text" placeholder="ゲームを検索" aria-label="ゲームを検索" data-i18n-placeholder="search.placeholder" data-i18n-aria="search.aria">
               <span class="b-slash" aria-hidden="true">/</span>
             </div>
 
@@ -62,19 +62,19 @@
             </ul>
 
             <div class="b-panel-foot">
-              <span class="b-keys">↑↓ で移動 · Enter で開始</span>
-              <button class="cta b-cta" type="button">計測を開始</button>
+              <span class="b-keys" data-i18n="panel.keys">↑↓ で移動 · Enter で開始</span>
+              <button class="cta b-cta" type="button" data-i18n="start.cta">計測を開始</button>
             </div>
           </div>
 
-          <p class="b-hint"><span data-start-hint>開始 Ctrl + Shift + F11</span> · 停止 Ctrl + Shift + F12</p>
+          <p class="b-hint"><span data-start-hint></span><span data-i18n="hint.stop"> · 停止 Ctrl + Shift + F12</span></p>
 
           <div class="b-under">
-            <span>既定: 標準 · フレーム生成 不明</span>
+            <span data-i18n="defaults">既定: 標準 · フレーム生成 不明</span>
             <span class="b-under-links">
-              <a class="link" href="#">CSVを開く…</a>
-              <a class="link" href="#">サンプルで試す</a>
-              <a class="link" href="#screen-settings">設定</a>
+              <a class="link" href="#" data-i18n="link.csv">CSVを開く…</a>
+              <a class="link" href="#" data-i18n="link.sample">サンプルで試す</a>
+              <a class="link" href="#screen-settings" data-i18n="link.settings">設定</a>
             </span>
           </div>
         </main>
@@ -94,12 +94,12 @@
         <main class="b-measure">
           <p class="b-target">ELDEN RING</p>
           <p class="b-clock num">02:41</p>
-          <p class="b-note">フレーム時間を記録しています</p>
+          <p class="b-note" data-i18n="measure.note">フレーム時間を記録しています</p>
         </main>
 
         <footer class="b-measure-foot">
-          <button class="cta b-cta-wide" type="button">停止して解析する</button>
-          <p class="b-hint">Ctrl + Shift + F12 でも停止できます</p>
+          <button class="cta b-cta-wide" type="button" data-i18n="measure.stop">停止して解析する</button>
+          <p class="b-hint" data-i18n="measure.hint">Ctrl + Shift + F12 でも停止できます</p>
         </footer>
 
       </div>
@@ -116,42 +116,42 @@
 
         <header class="b-top">
           <span class="b-brand">PerfLens</span>
-          <nav class="b-tabs" aria-label="画面">
-            <a class="is-on" href="#screen-select">計測</a>
-            <a href="#screen-settings">設定</a>
+          <nav class="b-tabs" aria-label="画面" data-i18n-aria="nav.screens">
+            <a class="is-on" href="#screen-select" data-i18n="tab.measure">計測</a>
+            <a href="#screen-settings" data-i18n="tab.settings">設定</a>
           </nav>
         </header>
 
         <div class="b-panel b-report">
           <div class="b-report-head">
             <div>
-              <h2 class="b-verdict">GPU側の負荷が高い可能性</h2>
-              <p class="b-meta">ELDEN RING · 60.0秒 · 3,584フレーム · 標準設定</p>
+              <h2 class="b-verdict" data-i18n="result.verdict">GPU側の負荷が高い可能性</h2>
+              <p class="b-meta" data-i18n="result.meta">ELDEN RING · 60.0秒 · 3,584フレーム · 標準設定</p>
             </div>
-            <span class="chip">確信度 中</span>
+            <span class="chip" data-i18n="chip.confidence">確信度 中</span>
           </div>
 
           <div class="b-metrics">
             <div class="b-metric">
-              <span class="b-metric-label">平均FPS</span>
+              <span class="b-metric-label" data-i18n="metric.avg">平均FPS</span>
               <span class="b-metric-num num">87.3</span>
             </div>
             <div class="b-metric">
-              <span class="b-metric-label">1% Low</span>
+              <span class="b-metric-label" data-i18n="metric.low">1% Low</span>
               <span class="b-metric-num num">61.8</span>
             </div>
             <div class="b-metric">
-              <span class="b-metric-label">95%フレーム時間</span>
+              <span class="b-metric-label" data-i18n="metric.p95">95%フレーム時間</span>
               <span class="b-metric-num num">18.4<i>ms</i></span>
             </div>
           </div>
 
           <figure class="b-chart">
             <figcaption>
-              <span class="b-chart-title">フレーム時間</span>
-              <span class="legend"><i class="key-line" aria-hidden="true"></i>フレーム<i class="key-dot" aria-hidden="true"></i>スタッター候補<span>最大 121.7 ms</span></span>
+              <span class="b-chart-title" data-i18n="chart.title">フレーム時間</span>
+              <span class="legend"><i class="key-line" aria-hidden="true"></i><span data-i18n="chart.frames">フレーム</span><i class="key-dot" aria-hidden="true"></i><span data-i18n="chart.stutter">スタッター候補</span><span data-i18n="chart.max">最大 121.7 ms</span></span>
             </figcaption>
-            <svg class="chart-svg" viewBox="0 0 900 180" role="img" aria-label="フレーム時間。16ms前後の推移に3回の突出。">
+            <svg class="chart-svg" viewBox="0 0 900 180" role="img" aria-label="フレーム時間。16ms前後の推移に3回の突出。" data-i18n-aria="chart.aria">
               <g stroke="var(--border)" stroke-width="1">
                 <line x1="0" y1="30" x2="900" y2="30"/>
                 <line x1="0" y1="90" x2="900" y2="90"/>
@@ -166,43 +166,43 @@
               <circle cx="540" cy="106" r="4" fill="var(--error)"/>
               <circle cx="702" cy="99" r="4" fill="var(--error)"/>
             </svg>
-            <div class="axis"><span>0.0秒</span><span>30.0秒</span><span>60.0秒</span></div>
+            <div class="axis"><span data-i18n="axis.0">0.0秒</span><span data-i18n="axis.30">30.0秒</span><span data-i18n="axis.60">60.0秒</span></div>
           </figure>
 
           <div class="b-report-foot">
-            <button class="cta b-cta-wide" type="button">履歴に保存する</button>
+            <button class="cta b-cta-wide" type="button" data-i18n="save">履歴に保存する</button>
           </div>
 
           <div class="b-report-ai">
-            <button class="b-secondary" type="button" id="copyAiPrompt">AI用プロンプトをコピー</button>
-            <span class="b-ai-note">結果をそのままAIに貼り付けて、より詳しい分析を依頼できます。</span>
+            <button class="b-secondary" type="button" id="copyAiPrompt" data-i18n="ai.copy">AI用プロンプトをコピー</button>
+            <span class="b-ai-note" data-i18n="ai.note">結果をそのままAIに貼り付けて、より詳しい分析を依頼できます。</span>
           </div>
         </div>
 
         <details class="b-more">
-          <summary>根拠・注意点・次に試すこと<span class="chev" aria-hidden="true"></span></summary>
+          <summary><span data-i18n="details.summary">根拠・注意点・次に試すこと</span><span class="chev" aria-hidden="true"></span></summary>
           <div class="b-more-body b-more-body-list">
             <section>
-              <h3>次に試すこと</h3>
+              <h3 data-i18n="details.next">次に試すこと</h3>
               <ol class="list">
-                <li>グラフィック設定を1段階下げて、同じ場所をもう一度計測する</li>
-                <li>バックグラウンドのブラウザや更新を閉じてから再計測する</li>
-                <li>この結果を保存し、次の計測と履歴で比較する</li>
+                <li data-i18n="next.1">グラフィック設定を1段階下げて、同じ場所をもう一度計測する</li>
+                <li data-i18n="next.2">バックグラウンドのブラウザや更新を閉じてから再計測する</li>
+                <li data-i18n="next.3">この結果を保存し、次の計測と履歴で比較する</li>
               </ol>
             </section>
             <section>
-              <h3>根拠</h3>
+              <h3 data-i18n="details.evidence">根拠</h3>
               <ul class="list">
-                <li>平均FPS 87.3 に対して 1% Low 61.8 と差が大きい</li>
-                <li>95%フレーム時間 18.4ms に対し、最大 121.7ms の突出が3回</li>
-                <li>突出のタイミングで GPU Busy が 92% まで上昇</li>
+                <li data-i18n="evidence.1">平均FPS 87.3 に対して 1% Low 61.8 と差が大きい</li>
+                <li data-i18n="evidence.2">95%フレーム時間 18.4ms に対し、最大 121.7ms の突出が3回</li>
+                <li data-i18n="evidence.3">突出のタイミングで GPU Busy が 92% まで上昇</li>
               </ul>
             </section>
             <section>
-              <h3>注意点</h3>
+              <h3 data-i18n="details.caveats">注意点</h3>
               <ul class="list">
-                <li>スタッター候補は突出の検出であり、原因の確定ではありません</li>
-                <li>シーンや負荷により結果は変わります。比較は同条件で行ってください</li>
+                <li data-i18n="caveat.1">スタッター候補は突出の検出であり、原因の確定ではありません</li>
+                <li data-i18n="caveat.2">シーンや負荷により結果は変わります。比較は同条件で行ってください</li>
               </ul>
             </section>
           </div>
@@ -222,81 +222,95 @@
 
         <header class="b-top">
           <span class="b-brand">PerfLens</span>
-          <nav class="b-tabs" aria-label="画面">
-            <a href="#screen-select">計測</a>
-            <a class="is-on" href="#screen-settings">設定</a>
+          <nav class="b-tabs" aria-label="画面" data-i18n-aria="nav.screens">
+            <a href="#screen-select" data-i18n="tab.measure">計測</a>
+            <a class="is-on" href="#screen-settings" data-i18n="tab.settings">設定</a>
           </nav>
         </header>
 
         <main class="b-main">
-          <h2 class="b-settings-title">設定</h2>
-          <p class="b-settings-sub">変更は自動で保存されます。</p>
+          <h2 class="b-settings-title" data-i18n="settings.title">設定</h2>
+          <p class="b-settings-sub" data-i18n="settings.sub">変更は自動で保存されます。</p>
 
           <div class="b-panel b-settings">
             <section class="b-group">
-              <h3 class="b-group-title">配色</h3>
-              <div class="b-setting b-setting-stack">
+              <h3 class="b-group-title" data-i18n="group.general">一般</h3>
+              <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">アクセントカラー</span>
-                  <span class="b-setting-desc">ボタン・選択状態・チャートに使われます。</span>
+                  <span class="b-setting-label" data-i18n="settings.language">言語</span>
+                  <span class="b-setting-desc" data-i18n="settings.languageDesc">表示に使う言語を選びます。</span>
                 </div>
-                <div class="b-swatches" role="radiogroup" aria-label="アクセントカラー">
-                  <label class="b-swatch sw-teal"><input type="radio" name="accent" id="accent-teal"><span class="b-swatch-dot"></span><span class="b-swatch-name">青緑</span></label>
-                  <label class="b-swatch sw-blue"><input type="radio" name="accent" id="accent-blue"><span class="b-swatch-dot"></span><span class="b-swatch-name">青</span></label>
-                  <label class="b-swatch sw-indigo"><input type="radio" name="accent" id="accent-indigo"><span class="b-swatch-dot"></span><span class="b-swatch-name">藍</span></label>
-                  <label class="b-swatch sw-purple"><input type="radio" name="accent" id="accent-purple"><span class="b-swatch-dot"></span><span class="b-swatch-name">紫</span></label>
-                  <label class="b-swatch sw-orange"><input type="radio" name="accent" id="accent-orange" checked><span class="b-swatch-dot"></span><span class="b-swatch-name">橙</span></label>
-                  <label class="b-swatch sw-rose"><input type="radio" name="accent" id="accent-rose"><span class="b-swatch-dot"></span><span class="b-swatch-name">桃</span></label>
-                </div>
-              </div>
-              <div class="b-setting b-setting-stack">
-                <div class="b-setting-main">
-                  <span class="b-setting-label">背景</span>
-                  <span class="b-setting-desc">明るい紙面からダークテーマまで選べます。</span>
-                </div>
-                <div class="b-swatches" role="radiogroup" aria-label="背景">
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-paper"><span class="b-swatch-tile tile-paper"></span><span class="b-swatch-name">紙</span></label>
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-white"><span class="b-swatch-tile tile-white"></span><span class="b-swatch-name">白</span></label>
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-warm"><span class="b-swatch-tile tile-warm"></span><span class="b-swatch-name">暖</span></label>
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-cool"><span class="b-swatch-tile tile-cool"></span><span class="b-swatch-name">寒</span></label>
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-black"><span class="b-swatch-tile tile-black"></span><span class="b-swatch-name">黒</span></label>
-                  <label class="b-swatch"><input type="radio" name="bg" id="bg-blue" checked><span class="b-swatch-tile tile-blue"></span><span class="b-swatch-name">ダークブルー</span></label>
+                <div class="seg seg-radio" role="radiogroup" aria-label="言語" data-i18n-aria="settings.language">
+                  <label><input type="radio" name="lang" value="ja" checked><span>日本語</span></label>
+                  <label><input type="radio" name="lang" value="en"><span>English</span></label>
                 </div>
               </div>
             </section>
 
             <section class="b-group">
-              <h3 class="b-group-title">計測</h3>
-              <div class="b-setting">
+              <h3 class="b-group-title" data-i18n="group.color">配色</h3>
+              <div class="b-setting b-setting-stack">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">プリセット</span>
-                  <span class="b-setting-desc">ETWセッションの種類。迷ったら標準。</span>
+                  <span class="b-setting-label" data-i18n="settings.accent">アクセントカラー</span>
+                  <span class="b-setting-desc" data-i18n="settings.accentDesc">ボタン・選択状態・チャートに使われます。</span>
                 </div>
-                <div class="seg seg-radio" role="radiogroup" aria-label="プリセット">
-                  <label><input type="radio" name="preset" checked><span>標準</span></label>
-                  <label><input type="radio" name="preset"><span>互換</span></label>
-                  <label><input type="radio" name="preset"><span>WPR診断</span></label>
+                <div class="b-swatches" role="radiogroup" aria-label="アクセントカラー" data-i18n-aria="settings.accent">
+                  <label class="b-swatch sw-teal"><input type="radio" name="accent" id="accent-teal"><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.teal">青緑</span></label>
+                  <label class="b-swatch sw-blue"><input type="radio" name="accent" id="accent-blue"><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.blue">青</span></label>
+                  <label class="b-swatch sw-indigo"><input type="radio" name="accent" id="accent-indigo"><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.indigo">藍</span></label>
+                  <label class="b-swatch sw-purple"><input type="radio" name="accent" id="accent-purple"><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.purple">紫</span></label>
+                  <label class="b-swatch sw-orange"><input type="radio" name="accent" id="accent-orange" checked><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.orange">橙</span></label>
+                  <label class="b-swatch sw-rose"><input type="radio" name="accent" id="accent-rose"><span class="b-swatch-dot"></span><span class="b-swatch-name" data-i18n="accent.rose">桃</span></label>
                 </div>
               </div>
-              <div class="b-setting">
+              <div class="b-setting b-setting-stack">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">フレーム生成</span>
-                  <span class="b-setting-desc">解析時の補正に使います。</span>
+                  <span class="b-setting-label" data-i18n="settings.bg">背景</span>
+                  <span class="b-setting-desc" data-i18n="settings.bgDesc">明るい紙面からダークテーマまで選べます。</span>
                 </div>
-                <div class="seg seg-radio" role="radiogroup" aria-label="フレーム生成">
-                  <label><input type="radio" name="fg" checked><span>不明</span></label>
-                  <label><input type="radio" name="fg"><span>あり</span></label>
-                  <label><input type="radio" name="fg"><span>なし</span></label>
+                <div class="b-swatches" role="radiogroup" aria-label="背景" data-i18n-aria="settings.bg">
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-paper"><span class="b-swatch-tile tile-paper"></span><span class="b-swatch-name" data-i18n="bg.paper">紙</span></label>
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-white"><span class="b-swatch-tile tile-white"></span><span class="b-swatch-name" data-i18n="bg.white">白</span></label>
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-warm"><span class="b-swatch-tile tile-warm"></span><span class="b-swatch-name" data-i18n="bg.warm">暖</span></label>
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-cool"><span class="b-swatch-tile tile-cool"></span><span class="b-swatch-name" data-i18n="bg.cool">寒</span></label>
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-black"><span class="b-swatch-tile tile-black"></span><span class="b-swatch-name" data-i18n="bg.black">黒</span></label>
+                  <label class="b-swatch"><input type="radio" name="bg" id="bg-blue" checked><span class="b-swatch-tile tile-blue"></span><span class="b-swatch-name" data-i18n="bg.blue">ダークブルー</span></label>
                 </div>
               </div>
             </section>
 
             <section class="b-group">
-              <h3 class="b-group-title">操作</h3>
+              <h3 class="b-group-title" data-i18n="group.measure">計測</h3>
               <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">停止ホットキー</span>
-                  <span class="b-setting-desc">計測中に停止します。</span>
+                  <span class="b-setting-label" data-i18n="settings.preset">プリセット</span>
+                  <span class="b-setting-desc" data-i18n="settings.presetDesc">ETWセッションの種類。迷ったら標準。</span>
+                </div>
+                <div class="seg seg-radio" role="radiogroup" aria-label="プリセット" data-i18n-aria="settings.preset">
+                  <label><input type="radio" name="preset" checked><span data-i18n="preset.standard">標準</span></label>
+                  <label><input type="radio" name="preset"><span data-i18n="preset.compat">互換</span></label>
+                  <label><input type="radio" name="preset"><span data-i18n="preset.wpr">WPR診断</span></label>
+                </div>
+              </div>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label" data-i18n="settings.fg">フレーム生成</span>
+                  <span class="b-setting-desc" data-i18n="settings.fgDesc">解析時の補正に使います。</span>
+                </div>
+                <div class="seg seg-radio" role="radiogroup" aria-label="フレーム生成" data-i18n-aria="settings.fg">
+                  <label><input type="radio" name="fg" checked><span data-i18n="fg.unknown">不明</span></label>
+                  <label><input type="radio" name="fg"><span data-i18n="fg.present">あり</span></label>
+                  <label><input type="radio" name="fg"><span data-i18n="fg.absent">なし</span></label>
+                </div>
+              </div>
+            </section>
+
+            <section class="b-group">
+              <h3 class="b-group-title" data-i18n="group.actions">操作</h3>
+              <div class="b-setting">
+                <div class="b-setting-main">
+                  <span class="b-setting-label" data-i18n="settings.stop">停止ホットキー</span>
+                  <span class="b-setting-desc" data-i18n="settings.stopDesc">計測中に停止します。</span>
                 </div>
                 <span class="b-shortcut">
                   <span class="b-keys"><span class="b-kbd">Ctrl</span><span class="b-kbd">Shift</span><span class="b-kbd">F12</span></span>
@@ -305,42 +319,42 @@
               </div>
               <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">計測開始ホットキー</span>
-                  <span class="b-setting-desc">ゲーム中でも計測を始められます。</span>
+                  <span class="b-setting-label" data-i18n="settings.start">計測開始ホットキー</span>
+                  <span class="b-setting-desc" data-i18n="settings.startDesc">ゲーム中でも計測を始められます。</span>
                 </div>
                 <span class="b-shortcut">
                   <span class="b-keys" data-start-keys></span>
-                  <button class="b-secondary b-small" type="button" id="editStartShortcut">変更</button>
+                  <button class="b-secondary b-small" type="button" id="editStartShortcut" data-i18n="settings.edit">変更</button>
                 </span>
               </div>
               <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">計測後に結果を自動で開く</span>
-                  <span class="b-setting-desc">解析が終わったら結果画面へ移動します。</span>
+                  <span class="b-setting-label" data-i18n="settings.autoOpen">計測後に結果を自動で開く</span>
+                  <span class="b-setting-desc" data-i18n="settings.autoOpenDesc">解析が終わったら結果画面へ移動します。</span>
                 </div>
                 <span class="b-switch"><input type="checkbox" checked><span class="b-switch-track"></span></span>
               </div>
             </section>
 
             <section class="b-group">
-              <h3 class="b-group-title">データ</h3>
+              <h3 class="b-group-title" data-i18n="group.data">データ</h3>
               <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">保存先</span>
+                  <span class="b-setting-label" data-i18n="settings.storage">保存先</span>
                   <span class="b-setting-desc">%LOCALAPPDATA%\PerfLens\sessions</span>
                 </div>
-                <a class="link" href="#">開く</a>
+                <a class="link" href="#" data-i18n="settings.open">開く</a>
               </div>
               <div class="b-setting">
                 <div class="b-setting-main">
-                  <span class="b-setting-label">バージョン</span>
+                  <span class="b-setting-label" data-i18n="settings.version">バージョン</span>
                   <span class="b-setting-desc">0.2.0</span>
                 </div>
               </div>
             </section>
           </div>
 
-          <p class="b-settings-foot"><a class="link" href="#">既定に戻す</a></p>
+          <p class="b-settings-foot"><a class="link" href="#" data-i18n="settings.reset">既定に戻す</a></p>
         </main>
 
       </div>
@@ -406,60 +420,141 @@
 
 <script>
 (() => {
-  const button = document.getElementById('copyAiPrompt');
-  const source = document.getElementById('aiPromptSource');
-  if (!button || !source) return;
-  const label = button.textContent;
-  const copy = async (text) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      return true;
-    } catch (error) {
-      const area = document.createElement('textarea');
-      area.value = text;
-      area.style.position = 'fixed';
-      area.style.opacity = '0';
-      document.body.appendChild(area);
-      area.select();
-      const ok = document.execCommand('copy');
-      area.remove();
-      return ok;
+  const I18N = {
+    ja: {
+      'tab.measure': '計測', 'tab.settings': '設定', 'nav.screens': '画面',
+      'search.placeholder': 'ゲームを検索', 'search.aria': 'ゲームを検索',
+      'panel.keys': '↑↓ で移動 · Enter で開始', 'start.cta': '計測を開始',
+      'hint.start': '開始', 'hint.stop': ' · 停止 Ctrl + Shift + F12',
+      'defaults': '既定: 標準 · フレーム生成 不明',
+      'link.csv': 'CSVを開く…', 'link.sample': 'サンプルで試す', 'link.settings': '設定',
+      'measure.note': 'フレーム時間を記録しています', 'measure.stop': '停止して解析する',
+      'measure.hint': 'Ctrl + Shift + F12 でも停止できます',
+      'result.verdict': 'GPU側の負荷が高い可能性',
+      'result.meta': 'ELDEN RING · 60.0秒 · 3,584フレーム · 標準設定',
+      'chip.confidence': '確信度 中',
+      'metric.avg': '平均FPS', 'metric.low': '1% Low', 'metric.p95': '95%フレーム時間',
+      'chart.title': 'フレーム時間', 'chart.frames': 'フレーム', 'chart.stutter': 'スタッター候補',
+      'chart.max': '最大 121.7 ms', 'chart.aria': 'フレーム時間。16ms前後の推移に3回の突出。',
+      'axis.0': '0.0秒', 'axis.30': '30.0秒', 'axis.60': '60.0秒',
+      'save': '履歴に保存する',
+      'ai.copy': 'AI用プロンプトをコピー', 'ai.note': '結果をそのままAIに貼り付けて、より詳しい分析を依頼できます。',
+      'ai.copied': 'コピーしました', 'ai.failed': 'コピーできませんでした',
+      'details.summary': '根拠・注意点・次に試すこと', 'details.next': '次に試すこと',
+      'details.evidence': '根拠', 'details.caveats': '注意点',
+      'next.1': 'グラフィック設定を1段階下げて、同じ場所をもう一度計測する',
+      'next.2': 'バックグラウンドのブラウザや更新を閉じてから再計測する',
+      'next.3': 'この結果を保存し、次の計測と履歴で比較する',
+      'evidence.1': '平均FPS 87.3 に対して 1% Low 61.8 と差が大きい',
+      'evidence.2': '95%フレーム時間 18.4ms に対し、最大 121.7ms の突出が3回',
+      'evidence.3': '突出のタイミングで GPU Busy が 92% まで上昇',
+      'caveat.1': 'スタッター候補は突出の検出であり、原因の確定ではありません',
+      'caveat.2': 'シーンや負荷により結果は変わります。比較は同条件で行ってください',
+      'settings.title': '設定', 'settings.sub': '変更は自動で保存されます。',
+      'group.general': '一般', 'settings.language': '言語', 'settings.languageDesc': '表示に使う言語を選びます。',
+      'group.color': '配色', 'settings.accent': 'アクセントカラー', 'settings.accentDesc': 'ボタン・選択状態・チャートに使われます。',
+      'accent.teal': '青緑', 'accent.blue': '青', 'accent.indigo': '藍', 'accent.purple': '紫', 'accent.orange': '橙', 'accent.rose': '桃',
+      'settings.bg': '背景', 'settings.bgDesc': '明るい紙面からダークテーマまで選べます。',
+      'bg.paper': '紙', 'bg.white': '白', 'bg.warm': '暖', 'bg.cool': '寒', 'bg.black': '黒', 'bg.blue': 'ダークブルー',
+      'group.measure': '計測', 'settings.preset': 'プリセット', 'settings.presetDesc': 'ETWセッションの種類。迷ったら標準。',
+      'preset.standard': '標準', 'preset.compat': '互換', 'preset.wpr': 'WPR診断',
+      'settings.fg': 'フレーム生成', 'settings.fgDesc': '解析時の補正に使います。',
+      'fg.unknown': '不明', 'fg.present': 'あり', 'fg.absent': 'なし',
+      'group.actions': '操作', 'settings.stop': '停止ホットキー', 'settings.stopDesc': '計測中に停止します。',
+      'settings.start': '計測開始ホットキー', 'settings.startDesc': 'ゲーム中でも計測を始められます。',
+      'settings.edit': '変更', 'settings.cancel': '取消',
+      'settings.autoOpen': '計測後に結果を自動で開く', 'settings.autoOpenDesc': '解析が終わったら結果画面へ移動します。',
+      'group.data': 'データ', 'settings.storage': '保存先', 'settings.open': '開く',
+      'settings.version': 'バージョン', 'settings.reset': '既定に戻す',
+      'hotkey.wait': 'キーを押してください…', 'hotkey.needMod': 'Ctrl か Alt を含めてください',
+      'hotkey.duplicate': '停止ホットキーと重複しています'
+    },
+    en: {
+      'tab.measure': 'Measure', 'tab.settings': 'Settings', 'nav.screens': 'Screens',
+      'search.placeholder': 'Search games', 'search.aria': 'Search games',
+      'panel.keys': '↑↓ to move · Enter to start', 'start.cta': 'Start measurement',
+      'hint.start': 'Start', 'hint.stop': ' · Stop Ctrl + Shift + F12',
+      'defaults': 'Defaults: Standard · Frame generation Unknown',
+      'link.csv': 'Open CSV…', 'link.sample': 'Try a sample', 'link.settings': 'Settings',
+      'measure.note': 'Recording frame times', 'measure.stop': 'Stop and analyse',
+      'measure.hint': 'Press Ctrl + Shift + F12 to stop',
+      'result.verdict': 'Likely GPU-bound',
+      'result.meta': 'ELDEN RING · 60.0 s · 3,584 frames · Standard',
+      'chip.confidence': 'Confidence: Medium',
+      'metric.avg': 'Average FPS', 'metric.low': '1% Low', 'metric.p95': '95th percentile frame time',
+      'chart.title': 'Frame time', 'chart.frames': 'Frame', 'chart.stutter': 'Stutter candidate',
+      'chart.max': 'Max 121.7 ms', 'chart.aria': 'Frame times: around 16 ms with three spikes.',
+      'axis.0': '0.0 s', 'axis.30': '30.0 s', 'axis.60': '60.0 s',
+      'save': 'Save to history',
+      'ai.copy': 'Copy AI prompt', 'ai.note': 'Paste the result into your AI for a deeper analysis.',
+      'ai.copied': 'Copied', 'ai.failed': 'Could not copy',
+      'details.summary': 'Evidence, caveats and next steps', 'details.next': 'Next steps',
+      'details.evidence': 'Evidence', 'details.caveats': 'Caveats',
+      'next.1': 'Lower the graphics preset one step and measure the same scene again',
+      'next.2': 'Close background browsers and updates, then measure again',
+      'next.3': 'Save this result and compare it with the next run in History',
+      'evidence.1': 'Average FPS 87.3 against 1% Low 61.8: a wide gap',
+      'evidence.2': '95th percentile frame time 18.4 ms with three spikes up to 121.7 ms',
+      'evidence.3': 'GPU Busy rose to 92% at the spikes',
+      'caveat.1': 'Stutter candidates are detected spikes, not confirmed causes',
+      'caveat.2': 'Results vary with scene and load. Compare under the same conditions',
+      'settings.title': 'Settings', 'settings.sub': 'Changes are saved automatically.',
+      'group.general': 'General', 'settings.language': 'Language', 'settings.languageDesc': 'Language used for the interface.',
+      'group.color': 'Appearance', 'settings.accent': 'Accent colour', 'settings.accentDesc': 'Used for buttons, selected states and charts.',
+      'accent.teal': 'Teal', 'accent.blue': 'Blue', 'accent.indigo': 'Indigo', 'accent.purple': 'Purple', 'accent.orange': 'Orange', 'accent.rose': 'Rose',
+      'settings.bg': 'Background', 'settings.bgDesc': 'Choose from light paper to dark themes.',
+      'bg.paper': 'Paper', 'bg.white': 'White', 'bg.warm': 'Warm', 'bg.cool': 'Cool', 'bg.black': 'Black', 'bg.blue': 'Dark blue',
+      'group.measure': 'Measurement', 'settings.preset': 'Preset', 'settings.presetDesc': 'Type of ETW session. Standard if unsure.',
+      'preset.standard': 'Standard', 'preset.compat': 'Compatible', 'preset.wpr': 'WPR diagnostics',
+      'settings.fg': 'Frame generation', 'settings.fgDesc': 'Used to adjust the analysis.',
+      'fg.unknown': 'Unknown', 'fg.present': 'On', 'fg.absent': 'Off',
+      'group.actions': 'Controls', 'settings.stop': 'Stop hotkey', 'settings.stopDesc': 'Stops an active measurement.',
+      'settings.start': 'Start hotkey', 'settings.startDesc': 'Start measuring even while in a game.',
+      'settings.edit': 'Change', 'settings.cancel': 'Cancel',
+      'settings.autoOpen': 'Open results automatically', 'settings.autoOpenDesc': 'Show results when analysis finishes.',
+      'group.data': 'Data', 'settings.storage': 'Storage', 'settings.open': 'Open',
+      'settings.version': 'Version', 'settings.reset': 'Reset to defaults',
+      'hotkey.wait': 'Press a key…', 'hotkey.needMod': 'Include Ctrl or Alt',
+      'hotkey.duplicate': 'Already used by the stop hotkey'
     }
   };
-  button.addEventListener('click', async () => {
-    const ok = await copy(source.value);
-    button.textContent = ok ? 'コピーしました' : 'コピーできませんでした';
-    button.classList.toggle('is-copied', ok);
-    window.setTimeout(() => {
-      button.textContent = label;
-      button.classList.remove('is-copied');
-    }, 2000);
-  });
-})();
-</script>
 
-<script>
-(() => {
+  let lang = 'ja';
+  const t = (key) => (I18N[lang] && I18N[lang][key]) || I18N.ja[key] || key;
+
   const keysBox = document.querySelector('[data-start-keys]');
   const edit = document.getElementById('editStartShortcut');
   const hint = document.querySelector('[data-start-hint]');
-  if (!keysBox || !edit) return;
+  const copyBtn = document.getElementById('copyAiPrompt');
+  const promptSource = document.getElementById('aiPromptSource');
+
   let combo = ['Ctrl', 'Shift', 'F11'];
   let capturing = false;
-  const render = () => {
-    keysBox.replaceChildren(...combo.map((k) => {
-      const span = document.createElement('span');
-      span.className = 'b-kbd';
-      span.textContent = k;
-      return span;
-    }));
-    if (hint) hint.textContent = '開始 ' + combo.join(' + ');
+
+  const renderKeys = () => {
+    if (keysBox) {
+      keysBox.replaceChildren(...combo.map((key) => {
+        const span = document.createElement('span');
+        span.className = 'b-kbd';
+        span.textContent = key;
+        return span;
+      }));
+    }
+    if (hint) hint.textContent = t('hint.start') + ' ' + combo.join(' + ');
   };
+
+  const finishCapture = () => {
+    capturing = false;
+    if (edit) edit.textContent = t('settings.edit');
+    document.removeEventListener('keydown', onKey, true);
+    renderKeys();
+  };
+
   const onKey = (event) => {
     event.preventDefault();
     event.stopPropagation();
     if (event.key === 'Escape') {
-      finish();
+      finishCapture();
       return;
     }
     if (['Control', 'Shift', 'Alt', 'Meta'].includes(event.key)) return;
@@ -469,36 +564,84 @@
     if (event.altKey) parts.push('Alt');
     if (event.metaKey) parts.push('Win');
     if (parts.length === 0) {
-      keysBox.innerHTML = '<span class="b-capture">Ctrl か Alt を含めてください</span>';
+      keysBox.innerHTML = '<span class="b-capture"></span>';
+      keysBox.firstChild.textContent = t('hotkey.needMod');
       return;
     }
     parts.push(event.key.length === 1 ? event.key.toUpperCase() : event.key);
     if (parts.join('+') === 'Ctrl+Shift+F12') {
-      keysBox.innerHTML = '<span class="b-capture">停止ホットキーと重複しています</span>';
+      keysBox.innerHTML = '<span class="b-capture"></span>';
+      keysBox.firstChild.textContent = t('hotkey.duplicate');
       return;
     }
     combo = parts;
-    finish();
+    finishCapture();
   };
-  const finish = () => {
-    capturing = false;
-    edit.textContent = '変更';
-    document.removeEventListener('keydown', onKey, true);
-    render();
+
+  if (edit && keysBox) {
+    edit.addEventListener('click', () => {
+      if (capturing) {
+        finishCapture();
+        return;
+      }
+      capturing = true;
+      edit.textContent = t('settings.cancel');
+      keysBox.innerHTML = '<span class="b-capture"></span>';
+      keysBox.firstChild.textContent = t('hotkey.wait');
+      document.addEventListener('keydown', onKey, true);
+    });
+  }
+
+  const applyLang = (next) => {
+    lang = next;
+    document.documentElement.lang = next === 'en' ? 'en' : 'ja';
+    if (capturing) finishCapture();
+    document.querySelectorAll('[data-i18n]').forEach((el) => {
+      el.textContent = t(el.dataset.i18n);
+    });
+    document.querySelectorAll('[data-i18n-placeholder]').forEach((el) => {
+      el.placeholder = t(el.dataset.i18nPlaceholder);
+    });
+    document.querySelectorAll('[data-i18n-aria]').forEach((el) => {
+      el.setAttribute('aria-label', t(el.dataset.i18nAria));
+    });
+    if (copyBtn) copyBtn.textContent = t('ai.copy');
+    renderKeys();
   };
-  edit.addEventListener('click', () => {
-    if (capturing) {
-      finish();
-      return;
-    }
-    capturing = true;
-    edit.textContent = '取消';
-    keysBox.innerHTML = '<span class="b-capture">キーを押してください…</span>';
-    document.addEventListener('keydown', onKey, true);
+
+  document.querySelectorAll('input[name="lang"]').forEach((radio) => {
+    radio.addEventListener('change', () => applyLang(radio.value));
   });
-  render();
+
+  if (copyBtn && promptSource) {
+    let timer = null;
+    copyBtn.addEventListener('click', async () => {
+      let ok = false;
+      try {
+        await navigator.clipboard.writeText(promptSource.value);
+        ok = true;
+      } catch (error) {
+        const area = document.createElement('textarea');
+        area.value = promptSource.value;
+        area.style.position = 'fixed';
+        area.style.opacity = '0';
+        document.body.appendChild(area);
+        area.select();
+        ok = document.execCommand('copy');
+        area.remove();
+      }
+      copyBtn.textContent = t(ok ? 'ai.copied' : 'ai.failed');
+      copyBtn.classList.toggle('is-copied', ok);
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        copyBtn.textContent = t('ai.copy');
+        copyBtn.classList.remove('is-copied');
+      }, 2000);
+    });
+  }
+
+  applyLang('ja');
 })();
 </script>
-
 </body>
 </html>

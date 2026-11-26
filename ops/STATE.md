@@ -14,6 +14,10 @@ first-class path.
 Pattern B (コマンドパレット) is the base with a 計測/設定 tab bar. The settings
 tab (B4) now covers:
 
+- 一般: language setting (日本語 / English, default 日本語). Every app string
+  carries a `data-i18n` key and is swapped live; `document.documentElement.lang`
+  follows. The mock's own annotation labels (shot labels, doc head) and the AI
+  prompt sample stay Japanese.
 - 配色: the default is now ダークブルー + 橙. Accent presets are 橙 default /
   青緑 / 青 / 藍 / 紫 / 桃; background presets are ダークブルー default / 紙 /
   白 / 暖 / 寒 / 黒. Both are CSS-only (`html:has(...)`), re-pointing
