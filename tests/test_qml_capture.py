@@ -185,7 +185,7 @@ def test_results_bridge_loads_session(qt_app) -> None:
     assert results.qobject.property("source") == "session-1"
 
 
-def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
+def test_b_capture_button_starts_and_stops(qt_app, tmp_path) -> None:
     from PySide6.QtCore import QObject, QPointF, Qt
     from PySide6.QtTest import QTest
 
@@ -194,6 +194,7 @@ def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
     from perflens.qml_app import PerfLensBridge, _create_engine
     from perflens.qml_bridge import ResultsBridge
     from perflens.qml_capture import CaptureBridge
+    from perflens.qml_settings import SettingsBridge
 
     controller = _FakeController()
     candidate = ProcessCandidate(_identity(), "Demo Game", True, True, 90, ("visible window",))
@@ -208,8 +209,17 @@ def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
     try:
         bridge, results = PerfLensBridge(), ResultsBridge()
         games = qml_games.GamesBridge(read=qml_games._read_windows_games)
-        capture = CaptureBridge(lambda: games.selected_identity, results, controller_factory=lambda: controller, prepare_delay_ms=0)
-        engine = _create_engine(bridge, results, games, pocket=True, capture=capture)
+        settings = SettingsBridge(tmp_path / "settings.json")
+        capture = CaptureBridge(
+            lambda: games.selected_identity,
+            results,
+            controller_factory=lambda: controller,
+            prepare_delay_ms=0,
+            settings=settings,
+        )
+        engine = _create_engine(
+            bridge, results, games, pocket=True, capture=capture, settings=settings
+        )
         try:
             root = engine.rootObjects()[0]
             # HomeScreen refreshes on load; refresh again and wait before selecting.
@@ -219,7 +229,7 @@ def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
             games.qobject.select(0)
             qt_app.processEvents()
             assert games.selected_identity is not None
-            button = root.findChild(QObject, "pocketCaptureButton")
+            button = root.findChild(QObject, "bStartButton")
             assert button is not None
             assert button.property("enabled") is True
 
@@ -231,7 +241,7 @@ def test_pocket_capture_button_starts_and_stops(qt_app) -> None:
             assert _pump(qt_app, lambda: capture.qobject.property("state") == "done")
             assert _pump(qt_app, lambda: results.qobject.property("busy") is False)
             assert results.qobject.property("ready") is True
-            assert bridge.qobject.property("screen") == "results"
+            assert _pump(qt_app, lambda: root.property("screen") == "results")
         finally:
             capture.shutdown()
             capture.wait_for_work()

@@ -498,7 +498,7 @@ def _create_engine(
     engine.setInitialProperties({
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
     })
-    engine.load(_qml_url(shell or ("Pocket.qml" if pocket else "main.qml")))
+    engine.load(_qml_url(shell or ("PerfLens.qml" if pocket else "main.qml")))
     return engine
 
 

@@ -195,6 +195,7 @@ Item {
                     font.pixelSize: 12
                 }
                 BButton {
+                    objectName: "bStartButton"
                     anchors.right: parent.right
                     anchors.rightMargin: 20
                     anchors.verticalCenter: parent.verticalCenter

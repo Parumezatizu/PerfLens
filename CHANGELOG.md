@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Made the B shell the default pocket UI (`PerfLens.qml`); archived the old
+  pocket QML and its visual tests under `archive/legacy-ui/`, added Tk/DPG
+  snapshots there, and rewrote `docs/UI_DESIGN.md` for the B design.
 - Wired the start hotkey into the app (`StartHotkeyBridge`): it registers the
   configured key while idle, starts a capture for the selected game, restores
   the window when nothing is selected, and re-registers on settings changes.

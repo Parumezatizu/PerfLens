@@ -28,6 +28,8 @@ ApplicationWindow {
 
     // select | results | settings; the capture states override this.
     property string screen: "select"
+    // Kept for the shared engine initial properties (unused by the B shell).
+    property bool animationsEnabled: true
 
     Connections {
         target: capture

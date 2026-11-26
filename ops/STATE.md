@@ -9,7 +9,24 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: start/stop hotkeys wired)
+## Latest checkpoint (2026-11-25 UI application: B is the default)
+
+The B shell is now the default pocket UI: `_create_engine(pocket=True)` loads
+`PerfLens.qml` (the `--toolkit b` alias still works). The old pocket QML
+(Pocket.qml, its pages/components/tab bar) moved to `archive/legacy-ui/qml/`,
+and the pocket visual tests moved to `archive/legacy-ui/tests/`. The capture
+button test now drives the B start button and asserts the results screen; the
+history-page test is archived because B has no history tab. Tk/DPG snapshots
+live in `archive/legacy-ui/tk-dpg/`; the live modules remain as the PySide6-free
+fallback and packaged UI until PySide6 packaging lands (documented in
+`archive/legacy-ui/README.md`). `docs/UI_DESIGN.md` was rewritten for the B
+shell (tokens, screens, settings, hotkeys, archive). 779 / 20 plain and
+811 / 2 with PySide6; validator, compileall and diff-check pass.
+
+Next: Windows verification (fonts, capture, start/stop hotkeys) and the
+remaining packaging/docs follow-ups.
+
+## Previous checkpoint (2026-11-25 UI application: start/stop hotkeys wired)
 
 Wired the global hotkeys into the B app. `perflens.qml_hotkeys.StartHotkeyBridge`
 registers the configured start hotkey while idle (queued signal to the GUI

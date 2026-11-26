@@ -139,6 +139,7 @@ class CaptureBridge:
             self._factory = None
 
         factory = self._factory
+        settings_sink = settings
         identity_lookup = self._identity_provider
         results_sink = self._results
         prepare_delay = max(0, int(prepare_delay_ms))

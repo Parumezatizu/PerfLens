@@ -76,3 +76,21 @@ def test_b_shell_follows_language_and_palette(qt_app, tmp_path) -> None:
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def test_pocket_default_now_loads_the_b_shell(qt_app, tmp_path) -> None:
+    from perflens.qml_app import PerfLensBridge, _create_engine
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_games import GamesBridge
+
+    bridge, results = PerfLensBridge(), ResultsBridge()
+    games = GamesBridge(read=lambda: [])
+    engine = _create_engine(bridge, results, games, pocket=True, settings=None)
+    try:
+        roots = engine.rootObjects()
+        assert len(roots) == 1
+        assert roots[0].objectName() == "perfLensWindow"
+    finally:
+        del engine
+    results.wait_for_load()
+    games.wait_for_scan()
