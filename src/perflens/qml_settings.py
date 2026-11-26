@@ -225,6 +225,19 @@ STRINGS: dict[str, dict[str, str]] = {
     }
 }
 
+STRINGS["ja"].update({
+    "confidence.prefix": "確信度 ",
+    "saved": "保存済み",
+    "newMeasurement": "もう一度計測",
+    "loading": "解析中…",
+})
+STRINGS["en"].update({
+    "confidence.prefix": "Confidence: ",
+    "saved": "Saved",
+    "newMeasurement": "Measure again",
+    "loading": "Analysing…",
+})
+
 ACCENT_COLORS: dict[str, tuple[str, str]] = {
     "teal": ("#0E7C86", "#0B6A72"),
     "blue": ("#2563EB", "#1D4ED8"),
@@ -281,7 +294,7 @@ def build_palette(preferences: Preferences) -> dict[str, str]:
     background = BACKGROUND_COLORS[preferences.background]
     accent, accent_hover = ACCENT_COLORS[preferences.accent]
     dark = _is_dark(background["bg"])
-    accent_text = mix(accent, "#FFFFFF", 0.65) if dark else accent
+    accent_text = mix(accent, "#FFFFFF", 0.4) if dark else accent
     accent_text_hover = mix(accent, "#FFFFFF", 0.5) if dark else accent_hover
     return {
         "bg": background["bg"],
@@ -292,7 +305,7 @@ def build_palette(preferences: Preferences) -> dict[str, str]:
         "hover": background["hover"],
         "accent": accent,
         "accentHover": accent_hover,
-        "accentSoft": mix(accent, background["surface"], 0.12),
+        "accentSoft": mix(background["surface"], accent, 0.12),
         "accentText": accent_text,
         "accentTextHover": accent_text_hover,
         "accentInk": "#FFFFFF",

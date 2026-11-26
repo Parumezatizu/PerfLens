@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added the B Qt Quick front end (`PerfLens.qml` with `BSelect`,
+  `BMeasure`, `BResults`, `BSettings` and shared components), loadable with
+  `perflens gui --toolkit b`. Language, accent and background changes rebind
+  live through `SettingsBridge`; pocket remains the default for now.
 - Started applying the adopted B design to the app: the old mock variants
   (A, C, previous) moved to `design/mockup/archive/`; added persisted
   preferences (`perflens.settings`) and a multi-hotkey Windows listener

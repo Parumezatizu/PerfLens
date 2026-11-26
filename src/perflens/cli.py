@@ -144,7 +144,7 @@ def build_parser() -> argparse.ArgumentParser:
     gui_parser = subparsers.add_parser("gui", help="デスクトップ画面を起動します")
     gui_parser.add_argument(
         "--toolkit",
-        choices=("tk", "dpg", "qml", "pocket"),
+        choices=("tk", "dpg", "qml", "pocket", "b"),
         default="pocket",
         help="UI実装の選択（既定: pocket。PySide6未導入時はtkへフォールバック）",
     )
@@ -193,7 +193,7 @@ def main(argv: list[str] | None = None) -> int:
                     "（python -m pip install PySide6 で既定のpocket画面が使えます）。",
                     file=sys.stderr,
                 )
-            if args.toolkit == "qml" and not _qt_available():
+            if args.toolkit in ("qml", "b") and not _qt_available():
                 print(
                     "QML画面にはPySide6が必要です: python -m pip install PySide6",
                     file=sys.stderr,
@@ -207,6 +207,10 @@ def main(argv: list[str] | None = None) -> int:
                 from .qml_app import run_qml_gui
 
                 return run_qml_gui()
+            if toolkit == "b":
+                from .qml_app import run_qml_gui
+
+                return run_qml_gui(shell="PerfLens.qml")
             if toolkit == "pocket":
                 from .qml_app import run_qml_gui
 

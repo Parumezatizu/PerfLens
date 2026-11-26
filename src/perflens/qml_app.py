@@ -462,11 +462,14 @@ def _create_engine(
     pocket: bool = False,
     capture: CaptureBridge | None = None,
     history: HistoryBridge | None = None,
+    shell: str | None = None,
+    settings: object | None = None,
 ) -> QQmlApplicationEngine:
     from PySide6.QtQml import QQmlApplicationEngine
 
     from .qml_capture import CaptureBridge
     from .qml_history import HistoryBridge
+    from .qml_settings import SettingsBridge
 
     if sys.platform == "win32":
         _preload_qt_dlls()
@@ -485,14 +488,17 @@ def _create_engine(
         capture = CaptureBridge(lambda: games.selected_identity, results)
     if history is None:
         history = HistoryBridge(results)
+    if settings is None:
+        settings = SettingsBridge()
     engine.rootContext().setContextProperty("capture", capture.qobject)
     engine.rootContext().setContextProperty("history", history.qobject)
+    engine.rootContext().setContextProperty("settings", settings.qobject)
     engine.rootContext().setContextProperty("uiColors", colors)
     # Visual-only opt-out: no change to page switching or chart input timing.
     engine.setInitialProperties({
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
     })
-    engine.load(_qml_url("Pocket.qml" if pocket else "main.qml"))
+    engine.load(_qml_url(shell or ("Pocket.qml" if pocket else "main.qml")))
     return engine
 
 
@@ -516,7 +522,7 @@ def _set_windows_app_id(pocket: bool = False) -> None:
         pass
 
 
-def run_qml_gui(*, pocket: bool = False) -> int:
+def run_qml_gui(*, pocket: bool = False, shell: str | None = None) -> int:
     """Start the independent QML desktop UI and return its exit code."""
 
     _set_windows_app_id(pocket)
@@ -526,12 +532,14 @@ def run_qml_gui(*, pocket: bool = False) -> int:
     from .qml_capture import CaptureBridge
     from .qml_games import GamesBridge
     from .qml_history import HistoryBridge
+    from .qml_settings import SettingsBridge
 
     app = QGuiApplication(sys.argv[:1])
     app.setApplicationName("PerfLens")
     app.setOrganizationName("parumezatizu")
     app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()
+    settings = SettingsBridge()
     games = GamesBridge()
     capture = CaptureBridge(lambda: games.selected_identity, results)
     history = HistoryBridge(results)

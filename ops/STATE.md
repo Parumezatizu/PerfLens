@@ -9,7 +9,27 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-25 UI application: archive + settings/hotkey backend)
+## Latest checkpoint (2026-11-25 UI application: B QML shell behind --toolkit b)
+
+Added the B QML front end: `PerfLens.qml` (tabs, Loader, capture-state
+routing) plus `BSelect` (command palette with search, candidates and start),
+`BMeasure` (dark clock/stop), `BResults` (report sheet, metrics, canvas
+chart, save) and `BSettings` (language, accent/background swatches, preset,
+frame generation, stop/start hotkeys with key capture, auto-open, data,
+reset). Shared `BButton`, `BKeys`, `BSegment`, `BSwitch`. The engine now sets
+a `settings` context property from `SettingsBridge`; colours and strings
+rebind live when language/accent/background change. The shell is reachable
+with `perflens gui --toolkit b`; pocket remains the default until the switch
+round.
+
+Verified with offscreen renders (760x740): candidate rows with auto-selection,
+settings in Japanese and English (swatch labels incl. ダークブルー), and the
+report with sample data (verdict, metrics, chart). 2 new QML tests
+(779 / 23 plain; 811 / 2 with PySide6); validator, compileall and diff-check
+pass. Next: wire the start/stop hotkeys into the app, make B the default,
+archive the old pocket QML and Tk/DPG, and update the design docs.
+
+## Previous checkpoint (2026-11-25 UI application: archive + settings/hotkey backend)
 
 Started applying pattern B to the app. The old mock variants (pattern-a,
 pattern-c, previous) moved to `design/mockup/archive/` as a one-step-before-

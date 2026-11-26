@@ -20,8 +20,10 @@ starting point when no human decision is required.
   Settings persistence and the multi-hotkey Windows listener are implemented
   in `perflens.settings` / `perflens.hotkeys` (12 tests) and exposed to QML
   through `perflens.qml_settings.SettingsBridge` (palette + strings, 7 more
-  tests). Next: build the B QML shell and pages, wire the listener into the
-  capture controller, then update `docs/UI_DESIGN.md`.
+  tests). The B shell and its four pages now exist behind `--toolkit b`
+  (2 QML tests; offscreen renders verified). Next: wire start/stop hotkeys,
+  make B the default, archive the old pocket QML and Tk/DPG, then update
+  `docs/UI_DESIGN.md`.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope
