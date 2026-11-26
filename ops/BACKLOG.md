@@ -12,7 +12,7 @@ starting point when no human decision is required.
 - `UI-REFRESH-001` **IN PROGRESS** (2026-11-25) — command-tower UI refresh:
   light paper tokens + Yu Gothic UI. Pattern B (コマンドパレット) was chosen;
   it now has a 計測/設定 tab bar and a settings screen (accent and background
-  presets including dark 墨/夜, preset, frame generation, hotkey enable,
+  presets including dark 黒/ダークブルー, preset, frame generation, hotkey enable,
   auto-open results, session folder, version) whose controls really toggle. The results screen gained an
   "AI用プロンプトをコピー" action (fixed instruction + data block, Clipboard API
   with fallback). A 紙面 and C 2ペイン remain for comparison. Port to

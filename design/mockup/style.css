@@ -31,10 +31,10 @@
   --bg-white: #FFFFFF; --surface-white: #FFFFFF; --border-white: #E6E8EB; --hover-white: #F5F6F8;
   --bg-warm: #F7F2E9; --surface-warm: #FFFDF8; --border-warm: #E9DFD2; --hover-warm: #F3ECE1;
   --bg-cool: #EDF3F8; --surface-cool: #FFFFFF; --border-cool: #DCE5EC; --hover-cool: #E7EFF5;
-  --bg-ink: #17191C; --surface-ink: #1F2226; --border-ink: #2E3238;
-  --text-ink: #F3F4F6; --text-sub-ink: #A0A6AF; --hover-ink: #262A30;
-  --bg-night: #0E131A; --surface-night: #151C25; --border-night: #232C38;
-  --text-night: #EEF2F7; --text-sub-night: #96A0AE; --hover-night: #1A222C;
+  --bg-black: #0B0C0E; --surface-black: #15171A; --border-black: #26292E;
+  --text-black: #F4F5F6; --text-sub-black: #9CA2AA; --hover-black: #1C1F23;
+  --bg-blue: #0E1626; --surface-blue: #162033; --border-blue: #26334A;
+  --text-blue: #EDF1F7; --text-sub-blue: #93A0B5; --hover-blue: #1B2740;
 
   /* 設定タブで選べるアクセント（既定は青緑） */
   --accent-teal: #0E7C86;
@@ -101,15 +101,15 @@ html:has(#bg-cool:checked) {
 }
 
 /* 設定タブのダーク背景（文字色とアクセント文字色も切り替える） */
-html:has(#bg-ink:checked) {
-  --bg: var(--bg-ink); --surface: var(--surface-ink); --border: var(--border-ink);
-  --text: var(--text-ink); --text-sub: var(--text-sub-ink); --hover: var(--hover-ink);
+html:has(#bg-black:checked) {
+  --bg: var(--bg-black); --surface: var(--surface-black); --border: var(--border-black);
+  --text: var(--text-black); --text-sub: var(--text-sub-black); --hover: var(--hover-black);
   --accent-text: color-mix(in srgb, var(--accent) 60%, var(--mix-light));
   --accent-text-hover: color-mix(in srgb, var(--accent) 45%, var(--mix-light));
 }
-html:has(#bg-night:checked) {
-  --bg: var(--bg-night); --surface: var(--surface-night); --border: var(--border-night);
-  --text: var(--text-night); --text-sub: var(--text-sub-night); --hover: var(--hover-night);
+html:has(#bg-blue:checked) {
+  --bg: var(--bg-blue); --surface: var(--surface-blue); --border: var(--border-blue);
+  --text: var(--text-blue); --text-sub: var(--text-sub-blue); --hover: var(--hover-blue);
   --accent-text: color-mix(in srgb, var(--accent) 65%, var(--mix-light));
   --accent-text-hover: color-mix(in srgb, var(--accent) 50%, var(--mix-light));
 }
@@ -417,8 +417,8 @@ ul.list { list-style: disc; }
 .tile-white { --swatch-bg: var(--bg-white); --swatch-surface: var(--surface-white); }
 .tile-warm { --swatch-bg: var(--bg-warm); --swatch-surface: var(--surface-warm); }
 .tile-cool { --swatch-bg: var(--bg-cool); --swatch-surface: var(--surface-cool); }
-.tile-ink { --swatch-bg: var(--bg-ink); --swatch-surface: var(--surface-ink); }
-.tile-night { --swatch-bg: var(--bg-night); --swatch-surface: var(--surface-night); }
+.tile-black { --swatch-bg: var(--bg-black); --swatch-surface: var(--surface-black); }
+.tile-blue { --swatch-bg: var(--bg-blue); --swatch-surface: var(--surface-blue); }
 .sw-teal { --swatch: var(--accent-teal); }
 .sw-blue { --swatch: var(--accent-blue); }
 .sw-indigo { --swatch: var(--accent-indigo); }
