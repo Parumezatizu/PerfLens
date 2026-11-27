@@ -9,7 +9,33 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 environment screening)
+## Latest checkpoint (2026-11-26 environment screening verified on Windows)
+
+The Windows host came back online; the clone was synced to `d474491` and the
+environment screening was verified end to end:
+
+- Windows suite: **833 passed / 6 skipped** (Linux 801/23 plain; 837/2 with
+  PySide6). Test portability fixes: `StartHotkeyBridge` now gates on
+  `sys.platform`, POSIX-only XDG test skips on Windows, probe smoke test is
+  platform-aware, and `pytest` is imported for the skip.
+- Real probe on the laptop: memory 34.1GB total / 14.7GB available; pagefile
+  48.6GB / 14.6GB; C: 229GB free of 999GB and non-rotational; AC connected;
+  scheme "究極のパフォーマンス"; CPU 2100/2100MHz; 8-16 background processes.
+  Only thermal was unavailable (no ACPI/WMI thermal zone on this machine).
+- A CPU burner appeared as `python3.12#1` at 103% and produced
+  `BACKGROUND_LOAD`. The probe now keeps the union of the top-memory and
+  top-CPU processes (a memory-only sort dropped CPU-heavy apps); tests added.
+- Interactive scheduled task: `ctrl+shift+f11` and `ctrl+shift+f12` registered
+  `{1: True, 2: True}` and stopped cleanly. `StartHotkeyBridge.start()` was
+  `True`; disabling the start hotkey made `active` false.
+- B results render on Windows offscreen: layout, metrics, chart and the
+  multiple environment cards are correct. Japanese glyphs are tofu in the
+  headless font database (expected); the interactive app uses Yu Gothic UI.
+
+Remaining: PySide6 packaging; thermal needs a machine with an available
+sensor; game child processes are not excluded from the background list yet.
+
+## Previous checkpoint (2026-11-26 environment screening)
 
 Added `perflens/environment.py`: an environment screener that reports
 non-CPU/GPU causes alongside the existing diagnosis. It collects memory and

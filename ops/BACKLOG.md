@@ -27,8 +27,10 @@ starting point when no human decision is required.
   `archive/legacy-ui/`, and `docs/UI_DESIGN.md` describes the B design.
   Diagnosis prefers busy time and scales confidence by the busy gap;
   environment screening reports memory/disk/HDD/power/thermal/clock/
-  background causes together in the results. Remaining: Windows verification
-  and PySide6 packaging.
+  background causes together in the results (Windows-verified with 833/6;
+  thermal sensors unavailable on the test laptop, and game child processes
+  are not excluded from the background list yet). Remaining: PySide6
+  packaging.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the
   default for `perflens gui` (Tk fallback without PySide6); the oscilloscope

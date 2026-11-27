@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Verified environment screening and hotkeys on Windows (suite 833 passed /
+  6 skipped): real memory/pagefile/disk/drive/power/clock probes, background
+  CPU detection under load, interactive hotkey registration/removal, and the
+  B results layout. Thermal sensors were unavailable on the test laptop.
 - Added environment screening for non-CPU/GPU causes: memory/pagefile
   pressure, disk free space, HDD game installs, battery power, power-saver
   mode, CPU temperature, clock limits and background processes. Multiple
