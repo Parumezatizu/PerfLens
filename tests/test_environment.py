@@ -138,8 +138,10 @@ def test_windows_probe_json_parser_handles_single_objects() -> None:
     assert parsed["background"][0].name == "chrome.exe"
 
 
-def test_linux_probe_smoke() -> None:
+def test_probe_smoke() -> None:
+    import sys
+
     report = collect_environment(session_root=Path.cwd(), cpu_busy_percent=50.0)
 
-    assert report.platform in {"linux", "posix"}
+    assert report.platform == ("windows" if sys.platform == "win32" else "linux")
     assert isinstance(report.findings, tuple)

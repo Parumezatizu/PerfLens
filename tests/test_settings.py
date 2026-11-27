@@ -95,6 +95,8 @@ def test_from_dict_ignores_non_mapping() -> None:
 
 
 def test_default_settings_path_uses_xdg_config_home(tmp_path, monkeypatch) -> None:
+    if os.name == "nt":
+        pytest.skip("XDG paths are POSIX-only")
     monkeypatch.setattr(os, "name", "posix")
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
 

@@ -44,7 +44,7 @@ def _bridge(tmp_path):
 
 
 def test_start_hotkey_is_inert_off_windows(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("os.name", "posix")
+    monkeypatch.setattr("sys.platform", "linux")
     hotkeys, capture, games, settings = _bridge(tmp_path)
 
     assert hotkeys.start() is False
@@ -54,7 +54,7 @@ def test_start_hotkey_is_inert_off_windows(tmp_path, monkeypatch) -> None:
 
 
 def test_trigger_starts_only_when_idle_and_selected(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("os.name", "posix")
+    monkeypatch.setattr("sys.platform", "linux")
     hotkeys, capture, games, settings = _bridge(tmp_path)
 
     hotkeys.qobject._handle()
@@ -75,7 +75,7 @@ def test_trigger_starts_only_when_idle_and_selected(tmp_path, monkeypatch) -> No
 
 
 def test_disabled_start_hotkey_does_not_start(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("os.name", "posix")
+    monkeypatch.setattr("sys.platform", "linux")
     hotkeys, capture, games, settings = _bridge(tmp_path)
 
     settings.qobject.setStartHotkeyEnabled(False)
@@ -86,7 +86,7 @@ def test_disabled_start_hotkey_does_not_start(tmp_path, monkeypatch) -> None:
 
 
 def test_hotkey_change_reloads_without_error(tmp_path, monkeypatch) -> None:
-    monkeypatch.setattr("os.name", "posix")
+    monkeypatch.setattr("sys.platform", "linux")
     hotkeys, capture, games, settings = _bridge(tmp_path)
 
     hotkeys.start()

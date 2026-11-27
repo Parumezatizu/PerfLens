@@ -8,6 +8,7 @@ signal before they touch the bridges.
 
 from __future__ import annotations
 
+import sys
 from typing import Any
 
 from PySide6.QtCore import Property, QObject, Qt, Signal
@@ -66,6 +67,9 @@ class StartHotkeyBridge:
             self.start()
 
         def start(self) -> bool:
+            if sys.platform != "win32":
+                self.stop()
+                return False
             if not self.enabled:
                 self.stop()
                 return False
