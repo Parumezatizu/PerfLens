@@ -722,12 +722,26 @@ def _parse_windows_probe_json(text: str, game_pid: int) -> dict[str, Any]:
                 memory_bytes=int(_as_float(item.get("WorkingSet")) or 0) or None,
             )
         )
-    processes.sort(key=lambda p: ((p.memory_bytes or 0), (p.cpu_percent or 0.0)), reverse=True)
+    # Keep both memory-heavy and CPU-heavy processes; a single memory sort
+    # would drop a CPU-consuming background app with a small working set.
+    by_memory = sorted(
+        processes, key=lambda p: (p.memory_bytes or 0), reverse=True
+    )[:8]
+    by_cpu = sorted(
+        processes, key=lambda p: (p.cpu_percent or 0.0), reverse=True
+    )[:8]
+    merged: list[BackgroundProcess] = []
+    seen: set[tuple[str, float | None, int | None]] = set()
+    for process in by_memory + by_cpu:
+        key = (process.name, process.cpu_percent, process.memory_bytes)
+        if key not in seen:
+            seen.add(key)
+            merged.append(process)
     return {
         "current_mhz": current,
         "max_mhz": maximum,
         "temperature_c": max(temperatures) if temperatures else None,
-        "background": tuple(processes[:8]),
+        "background": tuple(merged[:16]),
     }
 
 
@@ -1030,8 +1044,16 @@ def _linux_background_processes(game_pid: int) -> tuple[BackgroundProcess, ...]:
         cpu_delta = max(0.0, cpu_ticks - previous[1])
         percent = cpu_delta / (elapsed * ticks) * 100.0
         processes.append(BackgroundProcess(name=name, cpu_percent=percent, memory_bytes=rss))
-    processes.sort(key=lambda p: ((p.memory_bytes or 0), (p.cpu_percent or 0.0)), reverse=True)
-    return tuple(processes[:8])
+    by_memory = sorted(processes, key=lambda p: (p.memory_bytes or 0), reverse=True)[:8]
+    by_cpu = sorted(processes, key=lambda p: (p.cpu_percent or 0.0), reverse=True)[:8]
+    merged: list[BackgroundProcess] = []
+    seen: set[tuple[str, float | None, int | None]] = set()
+    for process in by_memory + by_cpu:
+        key = (process.name, process.cpu_percent, process.memory_bytes)
+        if key not in seen:
+            seen.add(key)
+            merged.append(process)
+    return tuple(merged[:16])
 
 
 Probe = Callable[[Any, Path | None, float | None], EnvironmentSnapshot]

@@ -145,3 +145,35 @@ def test_probe_smoke() -> None:
 
     assert report.platform == ("windows" if sys.platform == "win32" else "linux")
     assert isinstance(report.findings, tuple)
+
+
+def test_background_cpu_heavy_process_survives_the_memory_sort() -> None:
+    import json
+
+    processes = [
+        {"Name": f"app{i}", "IDProcess": 100 + i, "PercentProcessorTime": 0,
+         "WorkingSet": 500_000_000 + i}
+        for i in range(10)
+    ]
+    processes.append(
+        {"Name": "cpu_hog", "IDProcess": 999, "PercentProcessorTime": 80,
+         "WorkingSet": 10_000_000}
+    )
+    parsed = _parse_windows_probe_json(
+        json.dumps({"cpu": {}, "thermal": [], "procs": processes}), 1
+    )
+
+    names = [process.name for process in parsed["background"]]
+    assert "cpu_hog" in names
+
+
+def test_cpu_only_background_process_is_reported() -> None:
+    snapshot = EnvironmentSnapshot(
+        platform="test",
+        background_processes=(BackgroundProcess("encoder.exe", 45.0, 200 * 1024 ** 2),),
+    )
+
+    findings = classify_environment(snapshot)
+
+    assert [finding.code for finding in findings] == ["BACKGROUND_LOAD"]
+    assert findings[0].params["top_cpu"] == 45.0
