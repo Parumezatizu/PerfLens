@@ -276,7 +276,10 @@ def classify_environment(snapshot: EnvironmentSnapshot) -> tuple[EnvironmentFind
     scheme = (snapshot.power_scheme or "").strip()
     profile = (snapshot.platform_profile or "").strip().lower()
     scheme_lower = scheme.lower()
-    power_saver_terms = ("power saver", "省電力", "battery saver", "quiet", "silent", "低電力")
+    power_saver_terms = (
+        "power saver", "省電力", "battery saver", "quiet", "silent",
+        "低電力", "静音", "クワイエット",
+    )
     if profile in {"low-power", "quiet", "silent"} or any(
         term in scheme_lower for term in power_saver_terms
     ):

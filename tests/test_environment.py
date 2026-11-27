@@ -177,3 +177,11 @@ def test_cpu_only_background_process_is_reported() -> None:
 
     assert [finding.code for finding in findings] == ["BACKGROUND_LOAD"]
     assert findings[0].params["top_cpu"] == 45.0
+
+
+def test_silent_vendor_scheme_is_reported() -> None:
+    snapshot = EnvironmentSnapshot(platform="test", power_scheme="静音モード")
+
+    findings = classify_environment(snapshot)
+
+    assert [finding.code for finding in findings] == ["POWER_SAVER"]
