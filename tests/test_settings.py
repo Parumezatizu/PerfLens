@@ -5,6 +5,8 @@ from __future__ import annotations
 import json
 import os
 
+import pytest
+
 from perflens.settings import (
     DEFAULT_ACCENT,
     DEFAULT_BACKGROUND,
