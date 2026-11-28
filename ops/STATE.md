@@ -9,7 +9,37 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-28 window placement fix for multi-monitor)
+## Latest checkpoint (2026-11-29 capture failure diagnosis and UI recovery)
+
+The BF6 measurement produced no result because **the capture failed**, not
+because the result screen was hidden. Latest session
+`20261128T150814Z_bf6.exe_4155d63a` has state `failed`, no CSV, and
+PresentMon stderr `error: failed to start trace session: access denied`
+(returncode 6). `EAAntiCheatService` and `EABackgroundService` are running;
+an elevated scheduled-task test (admin token confirmed, SeSystemProfile
+present) also failed with the same access-denied error. BF6's EA Anti-Cheat
+blocks the ETW session PresentMon needs, so BF6 is not measurable with
+PresentMon; this is not fixable in PerfLens without anti-cheat cooperation.
+
+UI/UX fixes in this build:
+
+- Selection screen now shows the capture error, the administrator
+  requirement, an anti-cheat hint and a "管理者として再起動" button
+  (`CaptureBridge.elevated` / `relaunchAsAdministrator`).
+- A "結果を表示" button appears when results are ready, so `auto_open_results`
+  being off no longer strands the report.
+- CSV opening is a visible button and the page accepts CSV drag-and-drop.
+- F11 toggles fullscreen, and content/list widths respond to the window size.
+- Window placement remains per-screen and centered (package rect
+  490,90-2072,1316 on 2560x1440).
+
+Latest verification copy:
+`C:\Users\Parumezatizu\Desktop\PerfLens-verify-20261128-v4\`.
+Portable artifact SHA-256:
+`250f8d5ec81474588a45117f211712fa71a19fd777df54ccd1fa3c86795d3013`.
+Tests: Linux 805/23 plain, 841/2 with PySide6; Windows 837/6.
+
+## Previous checkpoint (2026-11-28 window placement fix for multi-monitor)
 
 The first packaged build opened mostly off the primary screen on the user's
 two-monitor desktop: `Screen.desktopAvailableWidth` spans the virtual desktop

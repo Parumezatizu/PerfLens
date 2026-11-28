@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Surface capture failures on the selection screen with administrator and
+  anti-cheat guidance (plus a restart-as-administrator action), add a
+  "Show results" button when auto-open is off, make CSV opening a visible
+  button with drag-and-drop, and add F11 fullscreen with fluid content
+  widths. BF6/EA Anti-Cheat blocks PresentMon's ETW session, so that game
+  cannot be measured.
 - Fixed the QML window opening off-screen on multi-monitor desktops:
   placement now uses the current screen's width and virtual origin instead of
   the whole virtual desktop, with a clamped centered size and a reachable
