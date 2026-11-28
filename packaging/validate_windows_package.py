@@ -336,8 +336,14 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
             raise ValidationError(
                 f"PyInstaller spec does not ship distributed license file {relative}"
             )
-    if "from perflens.gui import run_gui" not in launcher_text:
-        raise ValidationError("Windows launcher does not invoke perflens.gui.run_gui")
+    if (
+        "from perflens.qml_app import run_qml_gui" not in launcher_text
+        or "run_qml_gui(pocket=True)" not in launcher_text
+    ):
+        raise ValidationError(
+            "Windows launcher does not invoke the B/pocket QML UI "
+            "(perflens.qml_app.run_qml_gui(pocket=True))"
+        )
     # The build toolchain itself is pinned; a PyInstaller upgrade changes the
     # embedded bootloader, so it must move together with the SBOM inventory.
     requirements = _read_text(repo_root / "packaging" / "requirements-build.txt")
