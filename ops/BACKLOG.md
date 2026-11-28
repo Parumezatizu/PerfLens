@@ -9,14 +9,11 @@ starting point when no human decision is required.
 
 ## Future / blocked
 
-- `RTSS-001` **READY / DESIGNED** (2026-11-29) — RTSS shared memory as a
-  non-ETW fallback. Live BF6 data is confirmed (128-132 frames/s, 7-9 ms frame
-  times; an 8 s capture analysed to 54.1 FPS average, 14.65 FPS 1% low,
-  20.76 ms p95). Implement an in-app RTSS measurement mode: poll
-  `RTSSSharedMemoryV2` for the selected PID, build a frame-time series from
-  the 1024-entry ring, write a CSV, run the existing analysis, and show
-  results. Limits: no CPU/GPU busy telemetry; RTSS OSD/profile must be active;
-  only fallback when PresentMon/ETW is unavailable.
+- `RTSS-001` **COMPLETE** (2026-11-29) — manual PresentMon/RTSS capture mode.
+  RTSS shared memory is polled for the selected PID, frame times are trimmed
+  and analysed, environment findings/save/AI/hotkeys reuse the existing flow.
+  Limits: no CPU/GPU busy telemetry; RTSS OSD/profile must be active; optional
+  fallback only.
 
 
 - `THERMAL-002` **DEFERRED** (2026-11-26) — optional signed kernel driver for

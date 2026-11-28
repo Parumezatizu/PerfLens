@@ -9,7 +9,33 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 RTSS live BF6 data works)
+## Latest checkpoint (2026-11-29 RTSS capture mode implemented)
+
+Added a manually selectable RTSS capture backend alongside PresentMon.
+
+- `perflens/rtss.py` reads `RTSSSharedMemoryV2`, finds the selected PID and
+  records frame times from the 1024-entry ring (microseconds -> ms), with
+  trimming of the configured head/tail seconds.
+- Settings → **計測方法** switches PresentMon / RTSS; the choice persists in
+  `settings.json` and the selection screen shows the active method.
+- RTSS mode reuses the normal start/stop buttons and hotkeys, auto-open,
+  Run saving and AI copy. It writes a CSV under
+  `%LOCALAPPDATA%\PerfLens\rtss`, runs the existing analysis, attaches the
+  environment report, and shows the note that CPU/GPU busy time is
+  unavailable.
+- If RTSS is not running or the game has no RTSS hook/OSD, the selection
+  screen explains it and PresentMon remains available.
+
+Live verification on BF6: the recorder captured 300 frames in 3 s (average
+100.1 FPS), and the in-app start/stop flow produced a result (134.5 FPS,
+environment findings attached, RTSS limitation note). Tests: Linux 810/23
+plain, 847/2 with PySide6; Windows 842/7. Windows package rebuilt; the v5
+verification folder is
+`C:\Users\Parumezatizu\Desktop\PerfLens-verify-20261128-v5\` and the
+portable SHA-256 is
+`957a7a7f4b0cd154282a83842e5e5d85be9bf6d43374dfcbca16872090b4b12e`.
+
+## Previous checkpoint (2026-11-29 RTSS live BF6 data works)
 
 Correction to the previous RTSS check: the probe reused one memory snapshot,
 so the BF6 entry only *looked* frozen. Re-reading `RTSSSharedMemoryV2` every

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a manually selectable RTSS capture backend: poll RTSS shared-memory
+  frame times, trim the edges, analyse through the normal pipeline, attach
+  environment findings and save Runs. RTSS needs no ETW or administrator
+  rights but provides FPS/frame time only. PresentMon remains the default.
 - Surface capture failures on the selection screen with administrator and
   anti-cheat guidance (plus a restart-as-administrator action), add a
   "Show results" button when auto-open is off, make CSV opening a visible
