@@ -238,3 +238,13 @@ def test_windows_probe_parser_accepts_monitor_temperatures() -> None:
     )
 
     assert parsed["temperature_c"] == 61.0
+
+
+def test_windows_without_a_temperature_source_shows_guidance() -> None:
+    findings = classify_environment(EnvironmentSnapshot(platform="windows"))
+
+    codes = [finding.code for finding in findings]
+    assert "TEMPERATURE_UNAVAILABLE" in codes
+    guidance = next(item for item in findings if item.code == "TEMPERATURE_UNAVAILABLE")
+    assert guidance.severity == "info"
+    assert "HWiNFO" in guidance.recommendation

@@ -28,8 +28,9 @@ starting point when no human decision is required.
   Diagnosis prefers busy time and scales confidence by the busy gap;
   environment screening reports memory/disk/HDD/power/thermal/clock/
   background causes together in the results (Windows-verified with 833/6;
-  thermal sensors unavailable on the test laptop, and game child processes
-  are not excluded from the background list yet). Remaining: PySide6
+  thermal is read from HWiNFO shared memory / hardware-monitor WMI / ACPI
+  (live HWiNFO verification waits for Shared Memory Support to be enabled),
+  and game child processes are not excluded from the background list yet). Remaining: PySide6
   packaging.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the

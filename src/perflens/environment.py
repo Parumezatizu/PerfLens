@@ -371,6 +371,18 @@ def classify_environment(snapshot: EnvironmentSnapshot) -> tuple[EnvironmentFind
             top_memory_gb=_gb(first.memory_bytes),
         )
 
+    if snapshot.platform == "windows" and snapshot.cpu_temperature_c is None:
+        _add(
+            findings,
+            "TEMPERATURE_UNAVAILABLE",
+            "info",
+            "CPU温度を取得できません",
+            "このPCでは温度センサーを取得できませんでした。",
+            "HWiNFOの「Shared Memory Support」を有効にするか、"
+            "LibreHardwareMonitor/OpenHardwareMonitorを起動してから再計測すると、"
+            "サーマルスロットも確認できます。",
+        )
+
     rank = {"error": 0, "warn": 1, "info": 2}
     findings.sort(key=lambda item: (rank[item.severity], item.code))
     return tuple(findings)

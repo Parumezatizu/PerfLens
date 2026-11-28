@@ -9,7 +9,29 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 environment screening verified on Windows)
+## Latest checkpoint (2026-11-26 thermal providers: HWiNFO / hardware-monitor WMI)
+
+CPU temperature now has three Windows providers, in priority order:
+
+1. **HWiNFO Shared Memory Support** (`Global\HWiNFO_SENS_SM2`, version-2
+   layout, signature `0x53695748`): ctypes `OpenFileMappingW`/`MapViewOfFile`,
+   validated header/offsets, CPU-labelled temperature readings only. HWiNFO
+   must be running with "Shared Memory Support" enabled (free versions
+   deactivate it after 12 hours). Verified on Windows with a synthetic
+   `Local\` mapping (62.5℃) and a missing-name check; the HWiNFO live test
+   returned none because the setting is disabled by default.
+2. **LibreHardwareMonitor/OpenHardwareMonitor WMI** (`root\LibreHardwareMonitor`
+   / `root\OpenHardwareMonitor`, `Sensor` where `SensorType='Temperature'`).
+3. **ACPI** `MSAcpi_ThermalZoneTemperature` (this desktop exposes no zone).
+
+When no source is available, Windows adds an info finding
+`TEMPERATURE_UNAVAILABLE` that tells the user to enable HWiNFO shared memory
+or run LibreHardwareMonitor. No HWiNFO UI automation is used: an attempted
+coordinate click could reach the user's active desktop, so that path was
+aborted. Tests: HWiNFO parser, invalid section, monitor WMI, guidance. 14
+environment tests.
+
+## Previous checkpoint (2026-11-26 environment screening verified on Windows)
 
 The Windows host came back online; the clone was synced to `d474491` and the
 environment screening was verified end to end:

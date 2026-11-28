@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- CPU temperature now comes from HWiNFO shared memory, LibreHardwareMonitor/
+  OpenHardwareMonitor WMI, or ACPI; Windows shows guidance when no source is
+  available (HWiNFO shared memory must be enabled).
 - Verified environment screening and hotkeys on Windows (suite 833 passed /
   6 skipped): real memory/pagefile/disk/drive/power/clock probes, background
   CPU detection under load, interactive hotkey registration/removal, and the
