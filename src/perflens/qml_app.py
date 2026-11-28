@@ -17,7 +17,12 @@ if TYPE_CHECKING:
     from .qml_bridge import ResultsBridge
     from .qml_games import GamesBridge
 
-QML_DIR = Path(__file__).resolve().parents[2] / "qml"
+if getattr(sys, "frozen", False):
+    # PyInstaller onedir: the package lives in <app>/perflens, so QML is a
+    # sibling of the package directory, not two directories above the file.
+    QML_DIR = Path(getattr(sys, "_MEIPASS", Path(sys.executable).resolve().parent)) / "qml"
+else:
+    QML_DIR = Path(__file__).resolve().parents[2] / "qml"
 
 # Tokens shared by the application palette, custom controls, and chart.
 #                             dark, light, vivid (default)
