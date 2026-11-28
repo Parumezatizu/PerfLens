@@ -12,10 +12,15 @@ ApplicationWindow {
                                          ? Screen.desktopAvailableWidth : 1280
     readonly property int availableHeight: Screen.desktopAvailableHeight > 0
                                           ? Screen.desktopAvailableHeight : 800
-    width: Math.max(600, Math.min(1180, availableWidth - 40))
-    height: Math.max(420, Math.min(820, availableHeight - 60))
-    minimumWidth: 600
-    minimumHeight: 420
+    // Keep the native title bar reachable: a large default window can be
+    // placed partly off-screen by Windows (especially at 150% scaling), and
+    // then it cannot be dragged back. Clamp to the available area and center.
+    width: Math.max(560, Math.min(1040, availableWidth - 80))
+    height: Math.max(480, Math.min(780, availableHeight - 80))
+    x: Math.max(0, Math.round((availableWidth - width) / 2))
+    y: Math.max(0, Math.round((availableHeight - height) / 2))
+    minimumWidth: 560
+    minimumHeight: 480
     visible: true
     color: c.bg
 
