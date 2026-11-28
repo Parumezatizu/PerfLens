@@ -9,7 +9,29 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 RTSS shared-memory feasibility)
+## Latest checkpoint (2026-11-29 RTSS live BF6 data works)
+
+Correction to the previous RTSS check: the probe reused one memory snapshot,
+so the BF6 entry only *looked* frozen. Re-reading `RTSSSharedMemoryV2` every
+sample shows live BF6 data while RTSS OSD is active:
+
+- 10 samples at 0.8 s: 128-132 frames/s, `dwFrameTime` 7.1-9.3 ms
+  (~107-140 FPS), ring position advancing ~104 entries per 0.8 s.
+- An 8-second ring-buffer capture produced 436 frame times; PerfLens analysis:
+  average 54.1 FPS, 1% low 14.65 FPS, p95 20.76 ms, 17 stutter candidates.
+  (The frame rate/scene varies during a match; the probe was during gameplay.)
+- The ring buffer contains frame times in microseconds; the instantaneous
+  `dwFrameTime` field is equally usable. The old `dwStatFrameTime*` offsets
+  are not trustworthy in RTSS 7.3.5 v2.21, but the buffer and current frame
+  time are correct.
+- RTSS exposes only FPS/frame time (no CPU/GPU busy telemetry). A fallback
+  mode would therefore produce FPS/1% low/p95/stutter and frame-pacing
+  diagnoses, not CPU/GPU bottleneck evidence.
+- The 8 s BF6 sample is at
+  `artifacts/release-20261128/rtss/bf6-rtss-8s.csv` and on the desktop
+  verification folder as `samples/bf6-rtss-8s.csv`.
+
+## Previous checkpoint (2026-11-29 RTSS shared-memory feasibility)
 
 Read RTSS's `RTSSSharedMemoryV2` from the desktop session (RTSS 7.x, shared
 memory version 2.21) without modifying it: signature `0x52545353`, 256 app
