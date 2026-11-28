@@ -70,6 +70,9 @@ class EnvironmentSnapshot:
     platform_profile: str | None = None
     cpu_temperature_c: float | None = None
     cpu_temperature_source: str | None = None
+    cpu_performance_percent: float | None = None
+    cpu_load_percent: float | None = None
+    thermal_events: int = 0
     cpu_current_mhz: float | None = None
     cpu_max_mhz: float | None = None
     cpu_busy_percent: float | None = None
@@ -320,8 +323,25 @@ def classify_environment(snapshot: EnvironmentSnapshot) -> tuple[EnvironmentFind
 
     current = snapshot.cpu_current_mhz
     maximum = snapshot.cpu_max_mhz
-    busy = snapshot.cpu_busy_percent
+    busy = snapshot.cpu_busy_percent if snapshot.cpu_busy_percent is not None else snapshot.cpu_load_percent
+    performance = snapshot.cpu_performance_percent
     if (
+        performance is not None
+        and busy is not None
+        and busy >= 50.0
+        and performance < 90.0
+    ):
+        _add(
+            findings,
+            "CPU_THROTTLE",
+            "warn",
+            "CPUがベースクロックを下回っている",
+            f"CPU使用率{busy:.0f}%で、性能が定格の{performance:.0f}%まで低下しています。",
+            "冷却と電源プランを確認し、温度が下がってから再計測してください。",
+            performance_percent=round(performance, 1),
+            cpu_percent=round(busy, 1),
+        )
+    elif (
         current is not None and maximum is not None and maximum > 0
         and busy is not None and busy >= _CLOCK_MIN_CPU_PERCENT
     ):
@@ -339,6 +359,17 @@ def classify_environment(snapshot: EnvironmentSnapshot) -> tuple[EnvironmentFind
                 max_mhz=round(maximum),
                 cpu_percent=round(busy, 1),
             )
+
+    if snapshot.thermal_events > 0:
+        _add(
+            findings,
+            "THERMAL_THROTTLE_EVENT",
+            "warn",
+            "WindowsがCPUの周波数制限を記録している",
+            f"過去30分に熱/電力によるCPU制限イベントが{snapshot.thermal_events}件あります。",
+            "冷却と電源プランを確認してください。温度が取れないPCでも、このイベントで熱制限を検知できます。",
+            events=snapshot.thermal_events,
+        )
 
     hot = [
         process
@@ -376,11 +407,11 @@ def classify_environment(snapshot: EnvironmentSnapshot) -> tuple[EnvironmentFind
             findings,
             "TEMPERATURE_UNAVAILABLE",
             "info",
-            "CPU温度を取得できません",
-            "このPCでは温度センサーを取得できませんでした。",
-            "HWiNFOの「Shared Memory Support」を有効にするか、"
-            "LibreHardwareMonitor/OpenHardwareMonitorを起動してから再計測すると、"
-            "サーマルスロットも確認できます。",
+            "CPU温度はこのPCでは公開されていません",
+            "ファームウェアが温度を公開していないため、数値の温度は取得できませんでした。",
+            "CPUクロック制限とWindowsの熱イベントで代替します。"
+            "数値も見たい場合だけ、HWiNFOの共有メモリか"
+            "LibreHardwareMonitorを任意で使えます（必須ではありません）。",
         )
 
     rank = {"error": 0, "warn": 1, "info": 2}
@@ -579,6 +610,9 @@ def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | N
     current_mhz = max_mhz = None
     temperature = None
     temperature_source = None
+    performance = None
+    load_percent = None
+    thermal_events = 0
     background: tuple[BackgroundProcess, ...] = ()
     try:
         probe = _windows_powershell_probe(int(getattr(identity, "pid", 0) or 0) if identity else 0)
@@ -586,6 +620,9 @@ def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | N
         max_mhz = probe.get("max_mhz")
         temperature = probe.get("temperature_c")
         temperature_source = "wmi" if temperature is not None else None
+        performance = probe.get("cpu_performance_percent")
+        load_percent = probe.get("cpu_load_percent")
+        thermal_events = int(probe.get("thermal_events") or 0)
         background = probe.get("background", ())
     except Exception:
         unavailable.append("wmi")
@@ -618,6 +655,9 @@ def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | N
         platform_profile=None,
         cpu_temperature_c=temperature,
         cpu_temperature_source=temperature_source,
+        cpu_performance_percent=performance,
+        cpu_load_percent=load_percent,
+        thermal_events=thermal_events,
         cpu_current_mhz=current_mhz,
         cpu_max_mhz=max_mhz,
         cpu_busy_percent=cpu_busy,
@@ -836,7 +876,15 @@ foreach ($ns in @('root/LibreHardwareMonitor', 'root/OpenHardwareMonitor')) {
 $procs = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |
   Where-Object { $_.Name -notmatch '^(_Total|Idle|System|Memory Compression)$' } |
   Select-Object Name,IDProcess,PercentProcessorTime,WorkingSet)
-[pscustomobject]@{ cpu = $cpu; acpi = $acpi; monitor = $monitor; procs = $procs } | ConvertTo-Json -Depth 4 -Compress
+$perf = Get-CimInstance Win32_PerfFormattedData_Counters_ProcessorInformation -ErrorAction SilentlyContinue |
+  Where-Object { $_.Name -eq '_Total' } | Select-Object -First 1
+$thermalEvents = @(Get-WinEvent -FilterHashtable @{LogName='System'; ProviderName='Microsoft-Windows-Kernel-Processor-Power'; StartTime=(Get-Date).AddMinutes(-30)} -ErrorAction SilentlyContinue |
+  Where-Object { $_.Id -in 37,38 })
+[pscustomobject]@{
+  cpu = $cpu; acpi = $acpi; monitor = $monitor; procs = $procs
+  perf = @{ time = $perf.PercentProcessorTime; performance = $perf.PercentProcessorPerformance }
+  thermal_events = $thermalEvents.Count
+} | ConvertTo-Json -Depth 4 -Compress
 """
 
 
@@ -900,10 +948,16 @@ def _parse_windows_probe_json(text: str, game_pid: int) -> dict[str, Any]:
         if key not in seen:
             seen.add(key)
             merged.append(process)
+    perf = data.get("perf") if isinstance(data.get("perf"), dict) else {}
+    performance = _as_float(perf.get("performance"))
+    load = _as_float(perf.get("time"))
     return {
         "current_mhz": current,
         "max_mhz": maximum,
         "temperature_c": max(temperatures) if temperatures else None,
+        "cpu_performance_percent": performance,
+        "cpu_load_percent": load,
+        "thermal_events": int(_as_float(data.get("thermal_events")) or 0),
         "background": tuple(merged[:16]),
     }
 
@@ -1015,6 +1069,9 @@ def _probe_linux(identity: Any, session_root: Path | None, cpu_busy: float | Non
         platform_profile=profile,
         cpu_temperature_c=temperature,
         cpu_temperature_source=temperature_source,
+        cpu_performance_percent=performance,
+        cpu_load_percent=load_percent,
+        thermal_events=thermal_events,
         cpu_current_mhz=current_mhz,
         cpu_max_mhz=max_mhz,
         cpu_busy_percent=cpu_busy,

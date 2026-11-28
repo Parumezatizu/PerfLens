@@ -248,3 +248,37 @@ def test_windows_without_a_temperature_source_shows_guidance() -> None:
     guidance = next(item for item in findings if item.code == "TEMPERATURE_UNAVAILABLE")
     assert guidance.severity == "info"
     assert "HWiNFO" in guidance.recommendation
+
+
+def test_low_processor_performance_under_load_is_reported() -> None:
+    snapshot = EnvironmentSnapshot(
+        platform="test",
+        cpu_busy_percent=80.0,
+        cpu_performance_percent=75.0,
+    )
+
+    findings = classify_environment(snapshot)
+
+    assert [finding.code for finding in findings] == ["CPU_THROTTLE"]
+    assert findings[0].params["performance_percent"] == 75.0
+
+
+def test_windows_thermal_throttle_events_create_a_finding() -> None:
+    snapshot = EnvironmentSnapshot(platform="test", thermal_events=2)
+
+    findings = classify_environment(snapshot)
+
+    assert [finding.code for finding in findings] == ["THERMAL_THROTTLE_EVENT"]
+    assert findings[0].params["events"] == 2
+
+
+def test_windows_probe_parser_reads_performance_and_thermal_events() -> None:
+    parsed = _parse_windows_probe_json(
+        '{"cpu":{},"acpi":[],"monitor":[],"procs":[],'
+        '"perf":{"time":90,"performance":72},"thermal_events":3}',
+        1,
+    )
+
+    assert parsed["cpu_load_percent"] == 90.0
+    assert parsed["cpu_performance_percent"] == 72.0
+    assert parsed["thermal_events"] == 3
