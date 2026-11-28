@@ -14,6 +14,7 @@ import math
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 import time
@@ -68,6 +69,7 @@ class EnvironmentSnapshot:
     power_scheme: str | None = None
     platform_profile: str | None = None
     cpu_temperature_c: float | None = None
+    cpu_temperature_source: str | None = None
     cpu_current_mhz: float | None = None
     cpu_max_mhz: float | None = None
     cpu_busy_percent: float | None = None
@@ -387,6 +389,132 @@ def _safe_path(value: Any) -> Path | None:
         return None
 
 
+_HWINFO_SIGNATURE = 0x53695748  # "HWiS"
+_HWINFO_HEADER = struct.Struct("<IIIqIIIIII")  # 44 bytes, Pack=1
+_HWINFO_SENSOR_SIZE = 264
+_HWINFO_READING_SIZE = 316
+
+
+def _decode_hwinfo_string(raw: bytes) -> str:
+    return raw.split(b"\x00", 1)[0].decode("cp1252", errors="replace").strip()
+
+
+def _parse_hwinfo_memory(data: bytes) -> float | None:
+    """Return the hottest CPU temperature from an HWiNFO SENS_SM2 section."""
+
+    if len(data) < _HWINFO_HEADER.size:
+        return None
+    try:
+        (
+            signature, version, _revision, _poll_time,
+            sensor_offset, sensor_size, sensor_count,
+            reading_offset, reading_size, reading_count,
+        ) = _HWINFO_HEADER.unpack_from(data, 0)
+    except struct.error:
+        return None
+    if signature != _HWINFO_SIGNATURE or version < 2:
+        return None
+    if (
+        sensor_size < _HWINFO_SENSOR_SIZE
+        or reading_size < _HWINFO_READING_SIZE
+        or sensor_count > 4096
+        or reading_count > 65536
+    ):
+        return None
+    if (
+        sensor_offset + sensor_size * sensor_count > len(data)
+        or reading_offset + reading_size * reading_count > len(data)
+    ):
+        return None
+
+    sensors: list[str] = []
+    for index in range(sensor_count):
+        base = sensor_offset + index * sensor_size
+        sensors.append(_decode_hwinfo_string(data[base + 8:base + 136]))
+
+    hottest: float | None = None
+    for index in range(reading_count):
+        base = reading_offset + index * reading_size
+        reading_type = struct.unpack_from("<I", data, base)[0]
+        sensor_index = struct.unpack_from("<I", data, base + 4)[0]
+        if reading_type != 1 or sensor_index >= len(sensors):
+            continue  # 1 = temperature
+        label = _decode_hwinfo_string(data[base + 12:base + 140])
+        unit = _decode_hwinfo_string(data[base + 268:base + 284])
+        value = struct.unpack_from("<d", data, base + 284)[0]
+        if "c" not in unit.lower() or not math.isfinite(value):
+            continue
+        if not -40.0 <= value <= 150.0:
+            continue
+        sensor_name = sensors[sensor_index]
+        if "cpu" not in sensor_name.lower() and "cpu" not in label.lower():
+            continue
+        hottest = value if hottest is None else max(hottest, value)
+    return hottest
+
+
+def _hwinfo_temperature() -> float | None:
+    """Read HWiNFO's Shared Memory Support section (Windows only)."""
+
+    if os.name != "nt":
+        return None
+    try:
+        import ctypes
+        from ctypes import wintypes
+    except Exception:
+        return None
+
+    class MEMORY_BASIC_INFORMATION(ctypes.Structure):
+        _fields_ = [
+            ("BaseAddress", ctypes.c_void_p),
+            ("AllocationBase", ctypes.c_void_p),
+            ("AllocationProtect", wintypes.DWORD),
+            ("Alignment1", wintypes.DWORD),
+            ("RegionSize", ctypes.c_size_t),
+            ("State", wintypes.DWORD),
+            ("Protect", wintypes.DWORD),
+            ("Type", wintypes.DWORD),
+            ("Alignment2", wintypes.DWORD),
+        ]
+
+    kernel32 = ctypes.windll.kernel32
+    kernel32.OpenFileMappingW.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.OpenFileMappingW.restype = wintypes.HANDLE
+    kernel32.MapViewOfFile.argtypes = [
+        wintypes.HANDLE, wintypes.DWORD, wintypes.DWORD, wintypes.DWORD, ctypes.c_size_t,
+    ]
+    kernel32.MapViewOfFile.restype = ctypes.c_void_p
+    kernel32.UnmapViewOfFile.argtypes = [ctypes.c_void_p]
+    kernel32.UnmapViewOfFile.restype = wintypes.BOOL
+    kernel32.VirtualQuery.argtypes = [
+        ctypes.c_void_p, ctypes.POINTER(MEMORY_BASIC_INFORMATION), ctypes.c_size_t,
+    ]
+    kernel32.VirtualQuery.restype = ctypes.c_size_t
+    kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+    kernel32.CloseHandle.restype = wintypes.BOOL
+
+    FILE_MAP_READ = 0x0004
+    handle = kernel32.OpenFileMappingW(FILE_MAP_READ, False, "Global\\HWiNFO_SENS_SM2")
+    if not handle:
+        return None
+    view = None
+    try:
+        view = kernel32.MapViewOfFile(handle, FILE_MAP_READ, 0, 0, 0)
+        if not view:
+            return None
+        info = MEMORY_BASIC_INFORMATION()
+        if not kernel32.VirtualQuery(view, ctypes.byref(info), ctypes.sizeof(info)):
+            return None
+        size = min(int(info.RegionSize), 64 * 1024 * 1024)
+        if size < _HWINFO_HEADER.size:
+            return None
+        return _parse_hwinfo_memory(ctypes.string_at(view, size))
+    finally:
+        if view:
+            kernel32.UnmapViewOfFile(view)
+        kernel32.CloseHandle(handle)
+
+
 def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | None) -> EnvironmentSnapshot:
     unavailable: list[str] = []
     game_path = getattr(identity, "executable_path", None) if identity is not None else None
@@ -438,15 +566,24 @@ def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | N
 
     current_mhz = max_mhz = None
     temperature = None
+    temperature_source = None
     background: tuple[BackgroundProcess, ...] = ()
     try:
         probe = _windows_powershell_probe(int(getattr(identity, "pid", 0) or 0) if identity else 0)
         current_mhz = probe.get("current_mhz")
         max_mhz = probe.get("max_mhz")
         temperature = probe.get("temperature_c")
+        temperature_source = "wmi" if temperature is not None else None
         background = probe.get("background", ())
     except Exception:
         unavailable.append("wmi")
+    try:
+        hwinfo_temperature = _hwinfo_temperature()
+    except Exception:
+        hwinfo_temperature = None
+    if hwinfo_temperature is not None:
+        temperature = hwinfo_temperature
+        temperature_source = "hwinfo"
 
     return EnvironmentSnapshot(
         platform="windows",
@@ -468,6 +605,7 @@ def _probe_windows(identity: Any, session_root: Path | None, cpu_busy: float | N
         power_scheme=scheme,
         platform_profile=None,
         cpu_temperature_c=temperature,
+        cpu_temperature_source=temperature_source,
         cpu_current_mhz=current_mhz,
         cpu_max_mhz=max_mhz,
         cpu_busy_percent=cpu_busy,
@@ -677,11 +815,16 @@ def _windows_process_path(pid: int) -> str | None:
 _WINDOWS_PROBE_SCRIPT = r"""
 $ErrorActionPreference = 'SilentlyContinue'
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1 CurrentClockSpeed,MaxClockSpeed
-$thermal = @(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature | ForEach-Object { $_.CurrentTemperature })
+$acpi = @(Get-CimInstance -Namespace root/WMI -ClassName MSAcpi_ThermalZoneTemperature -ErrorAction SilentlyContinue | ForEach-Object { $_.CurrentTemperature })
+$monitor = @()
+foreach ($ns in @('root/LibreHardwareMonitor', 'root/OpenHardwareMonitor')) {
+  $monitor += @(Get-CimInstance -Namespace $ns -ClassName Sensor -ErrorAction SilentlyContinue |
+    Where-Object { $_.SensorType -eq 'Temperature' } | ForEach-Object { $_.Value })
+}
 $procs = @(Get-CimInstance Win32_PerfFormattedData_PerfProc_Process |
   Where-Object { $_.Name -notmatch '^(_Total|Idle|System|Memory Compression)$' } |
   Select-Object Name,IDProcess,PercentProcessorTime,WorkingSet)
-[pscustomobject]@{ cpu = $cpu; thermal = $thermal; procs = $procs } | ConvertTo-Json -Depth 4 -Compress
+[pscustomobject]@{ cpu = $cpu; acpi = $acpi; monitor = $monitor; procs = $procs } | ConvertTo-Json -Depth 4 -Compress
 """
 
 
@@ -697,12 +840,17 @@ def _parse_windows_probe_json(text: str, game_pid: int) -> dict[str, Any]:
     cpu = data.get("cpu") if isinstance(data.get("cpu"), dict) else {}
     current = _as_float(cpu.get("CurrentClockSpeed"))
     maximum = _as_float(cpu.get("MaxClockSpeed"))
-    thermal = data.get("thermal")
+    raw_acpi = data.get("acpi", data.get("thermal"))
     temperatures: list[float] = []
-    for value in thermal if isinstance(thermal, list) else [thermal]:
+    for value in raw_acpi if isinstance(raw_acpi, list) else [raw_acpi]:
         number = _as_float(value)
         if number is not None and number > 1000:
             temperatures.append(number / 10.0 - 273.15)
+    raw_monitor = data.get("monitor")
+    for value in raw_monitor if isinstance(raw_monitor, list) else [raw_monitor]:
+        number = _as_float(value)
+        if number is not None and -40.0 <= number <= 150.0:
+            temperatures.append(number)
     raw_processes = data.get("procs")
     if isinstance(raw_processes, dict):
         raw_processes = [raw_processes]
@@ -854,6 +1002,7 @@ def _probe_linux(identity: Any, session_root: Path | None, cpu_busy: float | Non
         power_scheme=None,
         platform_profile=profile,
         cpu_temperature_c=temperature,
+        cpu_temperature_source=temperature_source,
         cpu_current_mhz=current_mhz,
         cpu_max_mhz=max_mhz,
         cpu_busy_percent=cpu_busy,

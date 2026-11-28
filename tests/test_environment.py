@@ -9,6 +9,7 @@ import pytest
 from perflens.environment import (
     BackgroundProcess,
     EnvironmentSnapshot,
+    _parse_hwinfo_memory,
     _parse_windows_probe_json,
     classify_environment,
     collect_environment,
@@ -185,3 +186,55 @@ def test_silent_vendor_scheme_is_reported() -> None:
     findings = classify_environment(snapshot)
 
     assert [finding.code for finding in findings] == ["POWER_SAVER"]
+
+
+def _hwinfo_section(readings: list[tuple[str, float]]) -> bytes:
+    import struct
+
+    header_size = 44
+    sensor_size = 264
+    reading_size = 316
+    sensor_offset = header_size
+    reading_offset = sensor_offset + sensor_size
+    data = bytearray(reading_offset + reading_size * len(readings))
+    struct.pack_into(
+        "<IIIqIIIIII", data, 0,
+        0x53695748, 3, 0, 0,
+        sensor_offset, sensor_size, 1,
+        reading_offset, reading_size, len(readings),
+    )
+    name = "CPU [#0]: Test".encode("cp1252")
+    data[sensor_offset + 8:sensor_offset + 8 + len(name)] = name
+    for index, (label, value) in enumerate(readings):
+        base = reading_offset + index * reading_size
+        struct.pack_into("<II", data, base, 1, 0)
+        label_bytes = label.encode("cp1252")
+        data[base + 12:base + 12 + len(label_bytes)] = label_bytes
+        unit = "°C".encode("cp1252")
+        data[base + 268:base + 268 + len(unit)] = unit
+        struct.pack_into("<d", data, base + 284, value)
+    return bytes(data)
+
+
+def test_hwinfo_shared_memory_parser_uses_cpu_readings() -> None:
+    section = _hwinfo_section([("CPU Package", 62.5), ("Core Max", 70.0)])
+
+    assert _parse_hwinfo_memory(section) == 70.0
+
+
+def test_hwinfo_shared_memory_parser_ignores_invalid_sections() -> None:
+    section = bytearray(_hwinfo_section([("CPU Package", 62.5)]))
+    section[0:4] = b"nope"
+
+    assert _parse_hwinfo_memory(bytes(section)) is None
+
+
+def test_windows_probe_parser_accepts_monitor_temperatures() -> None:
+    parsed = _parse_windows_probe_json(
+        '{"cpu":{"CurrentClockSpeed":800,"MaxClockSpeed":4000},'
+        '"acpi":[],"monitor":[55.5, 61.0],'
+        '"procs":[]}',
+        1,
+    )
+
+    assert parsed["temperature_c"] == 61.0
