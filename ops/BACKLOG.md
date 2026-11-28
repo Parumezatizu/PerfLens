@@ -7,6 +7,16 @@ starting point when no human decision is required.
 プロジェクトの現状と仕様を人向けに説明した文書は
 [`docs/PROJECT_STATUS_JA.md`](../docs/PROJECT_STATUS_JA.md)を参照。
 
+## Future / blocked
+
+- `THERMAL-002` **DEFERRED** (2026-11-26) — optional signed kernel driver for
+  numeric CPU temperature (Intel `IA32_PACKAGE_THERM_STATUS` / AMD SMN).
+  Not part of the first release: needs EV code signing + Microsoft
+  attestation, admin install, anti-cheat compatibility tests (EAC/BattlEye/
+  Vanguard), a security audit and a redistribution review. Policy A
+  (driver-free throttle detection + optional HWiNFO/LHM) ships first; do not
+  start this without explicit approval.
+
 ## Recently completed
 
 - `UI-REFRESH-001` **IN PROGRESS** (2026-11-25) — command-tower UI refresh:

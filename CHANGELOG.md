@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Release thermal policy: driver-free CPU throttle/thermal-event detection
+  with optional HWiNFO or LibreHardwareMonitor temperatures (no installation
+  required). A signed thermal driver is deferred to a future release.
 - Added driver-free CPU throttling detection: `% Processor Performance` under
   load and Windows Kernel-Processor-Power 37/38 events. Numeric CPU
   temperature still requires a driver-based source (HWiNFO/LHM) and remains

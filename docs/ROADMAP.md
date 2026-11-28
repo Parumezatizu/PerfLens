@@ -142,6 +142,9 @@ only in provenance/extensions.
 - Emit Derived Metrics and Events with evidence references.
 - Add time-window selection and optional user-visible ranges; do not silently
   trim captures.
+- (Future, separately approved) optional signed thermal helper for numeric CPU
+  temperature; the first release uses driver-free throttle detection and
+  optional HWiNFO/LibreHardwareMonitor sources.
 - Add bounded, source-neutral analysis exports for AI interpretation.
 
 `ANALYSIS-002` is the first additive slice: the source-neutral

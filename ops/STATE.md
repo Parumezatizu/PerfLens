@@ -9,7 +9,28 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 native thermal: no driver-free CPU temperature)
+## Latest checkpoint (2026-11-26 release decision: thermal policy A)
+
+Decision: the first release ships **thermal policy A**, with no kernel driver
+and no HWiNFO requirement.
+
+- Numeric CPU temperature is optional: HWiNFO shared memory or
+  LibreHardwareMonitor/OpenHardwareMonitor WMI are used when present.
+- Without them, `CPU_THROTTLE` (`% Processor Performance` under load) and
+  `THERMAL_THROTTLE_EVENT` (Windows Kernel-Processor-Power 37/38) provide a
+  driver-free thermal/power warning.
+- When no source is available, an explanatory info finding says the
+  firmware does not expose temperature and that HWiNFO/LHM are optional, not
+  required.
+- Policy B (a signed kernel driver for Intel/AMD MSR temperature) is deferred
+  and recorded in BACKLOG/ROADMAP as a future, separately approved project
+  with signing, anti-cheat and security requirements.
+
+Verification: Linux 808/23 plain and 844/2 with PySide6; Windows 840/6;
+validator, compileall and diff-check pass. The remaining release blocker is
+the PySide6 Windows packaging/installer (Tk packaging is the old UI).
+
+## Previous checkpoint (2026-11-26 native thermal: no driver-free CPU temperature)
 
 Tested the desktop (Intel i7-13700F, ASRock B760, AMD RX 9060 XT) for a
 driver-free CPU temperature:
