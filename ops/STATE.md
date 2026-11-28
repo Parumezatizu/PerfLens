@@ -26,7 +26,7 @@ and **no third-party temperature dependency at all**.
 - Policy B (a signed kernel driver for Intel/AMD MSR temperature) remains a
   deferred, separately approved future project (see BACKLOG THERMAL-002).
 
-Verification: Linux 805/23 plain and 841/2 with PySide6; Windows suite and
+Verification: Linux 805/23 plain and 841/2 with PySide6; Windows 837/6;
 validator/compileall/diff-check pass. The remaining release blocker is the
 PySide6 Windows packaging/installer (Tk packaging is the old UI).
 
