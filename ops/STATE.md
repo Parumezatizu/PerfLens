@@ -9,7 +9,22 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 capture failure diagnosis and UI recovery)
+## Latest checkpoint (2026-11-29 RTSS shared-memory feasibility)
+
+Read RTSS's `RTSSSharedMemoryV2` from the desktop session (RTSS 7.x, shared
+memory version 2.21) without modifying it: signature `0x52545353`, 256 app
+entries (12,416 bytes each), 8 OSD slots. BF6's entry (PID 30828) was
+present, but over five 0.7 s samples its `dwFrames`, `dwTime0/1` and
+`dwFrameTime` did not change at all (frames=172, frame time=296 us,
+~3378 FPS), and the ring buffer alternated implausible 296/68401 us values.
+A fresh PresentBench DX11 run produced no RTSS entry. Conclusion: RTSS is
+technically readable and can expose FPS/frame time for apps it actively
+hooks with OSD/profile enabled, but the BF6 entry was stale/unusable, likely
+because EA Anti-Cheat blocks RTSS's hook/OSD (or no RTSS profile is active).
+RTSS also has no CPU/GPU busy telemetry. Not adopted; a live check requires
+the user to enable RTSS OSD for BF6 and bring the game to the foreground.
+
+## Previous checkpoint (2026-11-29 capture failure diagnosis and UI recovery)
 
 The BF6 measurement produced no result because **the capture failed**, not
 because the result screen was hidden. Latest session

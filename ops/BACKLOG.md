@@ -9,6 +9,15 @@ starting point when no human decision is required.
 
 ## Future / blocked
 
+- `RTSS-001` **INVESTIGATED / BLOCKED ON LIVE CHECK** (2026-11-29) — read
+  RTSS shared memory as a non-ETW frame-time source. Technically readable
+  (`RTSSSharedMemoryV2`, app entries, frametime ring), but BF6's entry did not
+  update over five samples and a fresh PresentBench run was not tracked.
+  RTSS only exposes FPS/frame time (no CPU/GPU busy) and depends on RTSS
+  OSD/profile being enabled. Revisit only if RTSS OSD works in the target
+  game; otherwise BF6 remains unmeasurable.
+
+
 - `THERMAL-002` **DEFERRED** (2026-11-26) — optional signed kernel driver for
   numeric CPU temperature (Intel `IA32_PACKAGE_THERM_STATUS` / AMD SMN).
   Not part of the first release: needs EV code signing + Microsoft
