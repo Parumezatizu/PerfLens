@@ -47,8 +47,11 @@ def main(argv: list[str]) -> int:
         return 1
     try:
         import PyInstaller
+        import PySide6
+        import shiboken6
+        from PySide6.QtCore import qVersion
     except ImportError as exc:
-        print(f"PyInstaller is unavailable in the build interpreter: {exc}", file=sys.stderr)
+        print(f"a build dependency is unavailable in the build interpreter: {exc}", file=sys.stderr)
         return 1
     try:
         info = {
@@ -56,6 +59,9 @@ def main(argv: list[str]) -> int:
             "tcl_version": _pinned_version(dist / "_tcl_data" / "init.tcl", _TCL_PATTERN, "Tcl"),
             "tk_version": _pinned_version(dist / "_tk_data" / "pkgIndex.tcl", _TK_PATTERN, "Tk"),
             "pyinstaller_version": str(PyInstaller.__version__),
+            "pyside6_version": str(PySide6.__version__),
+            "shiboken6_version": str(shiboken6.__version__),
+            "qt_version": str(qVersion()),
         }
     except RuntimeError as exc:
         print(f"cannot determine build toolchain versions: {exc}", file=sys.stderr)

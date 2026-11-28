@@ -178,6 +178,12 @@ EXPECTED_BUNDLED_VERSIONS = {
     "PresentMon": "2.5.1",
 }
 
+EXPECTED_QML_VERSIONS = {
+    "pyside6": "6.10.3",
+    "shiboken6": "6.10.3",
+    "qt": "6.10.3",
+}
+
 
 def validate_license_groundwork(repo_root: Path) -> None:
     """Check the project license, pyproject metadata, and license snapshots."""
@@ -269,6 +275,20 @@ def validate_sbom(repo_root: Path) -> None:
                 f"SBOM component {name} version {expected_version!r} is not recorded "
                 f"in provenance: {provenance}"
             )
+
+    qml_components = {"PySide6": "pyside6", "shiboken6": "shiboken6", "Qt": "qt"}
+    for component_name, key in qml_components.items():
+        component = components.get(component_name)
+        expected_version = EXPECTED_QML_VERSIONS[key]
+        if not isinstance(component, dict):
+            raise ValidationError(f"SBOM is missing the bundled {component_name} component: {sbom_path}")
+        if str(component.get("version")) != expected_version:
+            raise ValidationError(
+                f"SBOM component {component_name} version {component.get('version')!r} does not "
+                f"match the expected bundled version {expected_version!r}"
+            )
+    if EXPECTED_QML_VERSIONS["pyside6"] not in _read_text(repo_root / "licenses" / "pyside6" / "SOURCE.txt"):
+        raise ValidationError("PySide6 version is not recorded in licenses/pyside6/SOURCE.txt")
 
     manifest = _read_manifest(repo_root / "src" / "perflens" / "components" / "presentmon" / "manifest.json")
     presentmon = components.get("PresentMon")
@@ -546,6 +566,9 @@ def validate_distribution(repo_root: Path, distribution_root: Path) -> None:
         ("tcl_version", EXPECTED_BUNDLED_VERSIONS["tcl"]),
         ("tk_version", EXPECTED_BUNDLED_VERSIONS["tk"]),
         ("pyinstaller_version", EXPECTED_BUNDLED_VERSIONS["pyinstaller"]),
+        ("pyside6_version", EXPECTED_QML_VERSIONS["pyside6"]),
+        ("shiboken6_version", EXPECTED_QML_VERSIONS["shiboken6"]),
+        ("qt_version", EXPECTED_QML_VERSIONS["qt"]),
     ):
         if build_info.get(key) != expected:
             raise ValidationError(
