@@ -29,8 +29,10 @@ starting point when no human decision is required.
   environment screening reports memory/disk/HDD/power/thermal/clock/
   background causes together in the results (Windows-verified with 833/6;
   thermal is read from HWiNFO shared memory / hardware-monitor WMI / ACPI
-  (live HWiNFO verification waits for Shared Memory Support to be enabled),
-  and game child processes are not excluded from the background list yet). Remaining: PySide6
+  (numeric CPU temperature needs a driver-based source; driver-free throttle
+  detection is implemented; live HWiNFO verification waits for Shared Memory
+  Support to be enabled), and game child processes are not excluded from the
+  background list yet). Remaining: PySide6
   packaging.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the

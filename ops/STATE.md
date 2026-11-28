@@ -9,7 +9,34 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 thermal providers: HWiNFO / hardware-monitor WMI)
+## Latest checkpoint (2026-11-26 native thermal: no driver-free CPU temperature)
+
+Tested the desktop (Intel i7-13700F, ASRock B760, AMD RX 9060 XT) for a
+driver-free CPU temperature:
+
+- `MSAcpi_ThermalZoneTemperature`: "not supported" even when elevated.
+- `Win32_TemperatureProbe`: empty; thermal-zone perf counters: absent; no
+  ASRock/vendor WMI temperature class.
+- AMD ADL Overdrive5/6 temperature: rc -1 / -8 (not supported on RX 9060 XT).
+- PresentMon 2.5.1: no temperature metric.
+- `Microsoft-Windows-Kernel-Processor-Power` 37/38 events: none in the last
+  two days.
+
+Conclusion: the CPU DTS is privileged; numeric CPU temperature requires a
+kernel driver (HWiNFO/LHM). Bundling a signed driver is out of scope and
+risky for a game tool (anti-cheat, security, signing, redistribution), so it
+was not done. Instead, a driver-free throttle proxy was added:
+
+- `CPU_THROTTLE`: `% Processor Performance` < 90 while CPU busy ≥ 50.
+- `THERMAL_THROTTLE_EVENT`: Kernel-Processor-Power 37/38 events in the last
+  30 minutes.
+- HWiNFO shared memory and LHM/OHM WMI remain optional sources for a numeric
+  temperature; no installation is required.
+- Real probe: performance 228 at 6% load, 0 events, no false throttle;
+  synthetic tests cover both findings. HWiNFO shared memory was verified with a
+  synthetic mapping (62.5℃); live requires "Shared Memory Support" enabled.
+
+## Previous checkpoint (2026-11-26 thermal providers: HWiNFO / hardware-monitor WMI)
 
 CPU temperature now has three Windows providers, in priority order:
 

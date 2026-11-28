@@ -173,10 +173,12 @@ Busy時間がフレーム時間の80%未満のときは、使用率が高くて�
 
 - ゲームの実行ファイルを取得できない場合は、**保存先ドライブで代替**し、
   「ゲームの場所を取得できず保存先で代替」と参考情報に出します
-- 値が取得できない項目は判定しません（誤検知を避けるため）。Windowsで温度が
-  取れない場合は、HWiNFOの「Shared Memory Support」を有効にするか、
-  LibreHardwareMonitor/OpenHardwareMonitorを起動するよう案内を表示します
-  （HWiNFOの無料版は共有メモリが12時間で無効になります）
+- 値が取得できない項目は判定しません（誤検知を避けるため）
+- CPU温度をファームウェアが公開しないPCでは、**CPUスロットリング検知**で
+  代替します（`% Processor Performance`とCPU負荷、Windowsの
+  Kernel-Processor-Power 37/38イベント）。HWiNFOやLibreHardwareMonitorは
+  **任意**で、入っていれば数値温度も使います（HWiNFOの無料版は共有メモリが
+  12時間で無効になります）
 - 環境チェックは計測停止後に1回だけ実行し、結果はセッションフォルダの
   `environment.json` とAI用プロンプトに含まれます
 - 環境要因は候補です。設定を自動で変更したり、CPU/GPUの判定を上書きしたりはしません

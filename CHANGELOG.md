@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added driver-free CPU throttling detection: `% Processor Performance` under
+  load and Windows Kernel-Processor-Power 37/38 events. Numeric CPU
+  temperature still requires a driver-based source (HWiNFO/LHM) and remains
+  optional; no installation is required for the throttle warnings.
 - CPU temperature now comes from HWiNFO shared memory, LibreHardwareMonitor/
   OpenHardwareMonitor WMI, or ACPI; Windows shows guidance when no source is
   available (HWiNFO shared memory must be enabled).
