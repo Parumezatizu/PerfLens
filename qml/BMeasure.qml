@@ -45,6 +45,13 @@ Item {
             font.pixelSize: 12
             visible: settings.trimEdges
         }
+        Text {
+            anchors.horizontalCenter: parent.horizontalCenter
+            text: page.t["measure.rtssNote"]
+            color: page.c.measureSub
+            font.pixelSize: 12
+            visible: settings.captureBackend === "rtss"
+        }
     }
 
     BButton {

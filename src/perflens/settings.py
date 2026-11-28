@@ -29,6 +29,7 @@ DEFAULT_PRESET = "standard"
 DEFAULT_FRAME_GENERATION = "unknown"
 DEFAULT_START_HOTKEY = "ctrl+shift+f11"
 CAPTURE_EDGE_TRIM_SECONDS = 5.0
+CAPTURE_BACKENDS = ("presentmon", "rtss")
 
 
 def _choice(value: Any, allowed: tuple[str, ...], default: str) -> str:
@@ -62,6 +63,7 @@ class Preferences:
     stop_hotkey_enabled: bool = True
     auto_open_results: bool = True
     trim_edges: bool = True
+    capture_backend: str = "presentmon"
 
     def validated(self) -> "Preferences":
         return Preferences(
@@ -77,6 +79,11 @@ class Preferences:
             stop_hotkey_enabled=_boolean(self.stop_hotkey_enabled, True),
             auto_open_results=_boolean(self.auto_open_results, True),
             trim_edges=_boolean(self.trim_edges, True),
+            capture_backend=(
+                self.capture_backend
+                if self.capture_backend in CAPTURE_BACKENDS
+                else "presentmon"
+            ),
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -97,6 +104,7 @@ class Preferences:
             stop_hotkey_enabled=data.get("stop_hotkey_enabled", True),
             auto_open_results=data.get("auto_open_results", True),
             trim_edges=data.get("trim_edges", True),
+            capture_backend=data.get("capture_backend", "presentmon"),
         ).validated()
 
 

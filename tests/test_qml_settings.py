@@ -110,3 +110,13 @@ def test_trim_edges_property_and_setter(tmp_path) -> None:
     obj.setTrimEdges(False)
     assert obj.property("trimEdges") is False
     assert load_preferences(tmp_path / "settings.json").trim_edges is False
+
+
+def test_capture_backend_property_and_setter(tmp_path) -> None:
+    settings = bridge(tmp_path)
+    obj = settings.qobject
+
+    assert obj.property("captureBackend") == "presentmon"
+    obj.setCaptureBackend("rtss")
+    assert obj.property("captureBackend") == "rtss"
+    assert load_preferences(tmp_path / "settings.json").capture_backend == "rtss"

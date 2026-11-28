@@ -363,7 +363,7 @@ class ResultsBridge:
 
             def _prepare_load(
                 self, target_name: str, *, save_path: Path | None = None,
-                save_label: str = "", environment=None,
+                save_label: str = "", environment=None, note: str = "",
             ) -> None:
                 self._target_name = target_name
                 self._summary = {}
@@ -376,6 +376,7 @@ class ResultsBridge:
                 self._ai_prompt = ""
                 self._environment = environment
                 self._environment_checked = environment is not None
+                self._note = note
 
             def _clear_chart(self) -> None:
                 self._window = ChartWindow(0.0, 1.0, [], [], [], [])
@@ -396,12 +397,13 @@ class ResultsBridge:
                 self._clear_chart()
                 self._pool.start(_ReadJob(read, self._readDone))
 
-            def load_csv(self, path: str) -> bool:
+            def load_csv(self, path: str, environment=None, note: str = "") -> bool:
                 """Synchronous entry for callers outside QML."""
                 if self._busy:
                     return False
                 self._prepare_load(
-                    Path(path).name or "CSV", save_path=Path(path), save_label=Path(path).stem
+                    Path(path).name or "CSV", save_path=Path(path),
+                    save_label=Path(path).stem, environment=environment, note=note,
                 )
                 try:
                     loaded = _read_results(path)
@@ -448,7 +450,8 @@ class ResultsBridge:
             def _finish_load(self, loaded, note: str) -> None:
                 if loaded is not None:
                     self._summary, self._series, self._window, self._ai_prompt = loaded
-                self._note = note
+                parts = [part for part in (note, self._note) if part]
+                self._note = "\n".join(parts)
                 was_busy, self._busy = self._busy, False
                 self.changed.emit()
                 if loaded is not None:
@@ -490,8 +493,8 @@ class ResultsBridge:
     def qobject(self) -> Any:
         return self._impl
 
-    def load_csv(self, path: str) -> bool:
-        return self._impl.load_csv(path)
+    def load_csv(self, path: str, environment=None, note: str = "") -> bool:
+        return self._impl.load_csv(path, environment=environment, note=note)
 
     def load_session(self, result: object, note: str = "") -> None:
         self._impl.load_session(result, note)

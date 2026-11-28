@@ -395,6 +395,38 @@ Item {
                             onToggled: settings.setTrimEdges(checked)
                         }
                     }
+                    Item {
+                        width: parent.width
+                        height: 64
+                        Column {
+                            anchors.left: parent.left
+                            anchors.verticalCenter: parent.verticalCenter
+                            spacing: 2
+                            Text {
+                                text: page.t["settings.backend"]
+                                color: page.c.text
+                                font.pixelSize: 14
+                                font.weight: Font.DemiBold
+                            }
+                            Text {
+                                text: page.t["settings.backendDesc"]
+                                color: page.c.sub
+                                font.pixelSize: 12
+                                width: parent.width
+                                wrapMode: Text.Wrap
+                            }
+                        }
+                        BSegment {
+                            anchors.right: parent.right
+                            anchors.verticalCenter: parent.verticalCenter
+                            options: [
+                                { id: "presentmon", label: page.t["backend.presentmon"] },
+                                { id: "rtss", label: page.t["backend.rtss"] }
+                            ]
+                            value: settings.captureBackend
+                            onPicked: settings.setCaptureBackend(id)
+                        }
+                    }
                     Rectangle { width: parent.width; height: 1; color: page.c.border }
 
                     // ---- Controls --------------------------------------------------

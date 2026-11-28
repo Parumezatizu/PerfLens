@@ -9,6 +9,9 @@ from __future__ import annotations
 
 import logging
 import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
 from typing import Any, Callable, Protocol
 
 from .processes import ProcessIdentity
@@ -105,6 +108,15 @@ class WindowsCaptureController:
         if self._orchestrator is None or self._handle is not handle:
             raise CaptureBridgeError("有効な計測セッションがありません")
         return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
+
+
+def _rtss_is_available() -> bool:
+    try:
+        from .rtss import rtss_available
+
+        return bool(rtss_available())
+    except Exception:
+        return False
 
 
 def _is_elevated() -> bool:
@@ -230,6 +242,9 @@ class CaptureBridge:
                 self._handle: Any = None
                 self._hotkey: Any = None
                 self._hotkey_active = False
+                self._rtss_mode = False
+                self._rtss_recorder: Any = None
+                self._rtss_identity: ProcessIdentity | None = None
                 self._pool = QThreadPool(self)
                 self._timer = QTimer(self)
                 self._timer.setInterval(1000)
@@ -249,6 +264,10 @@ class CaptureBridge:
             @Property(bool, constant=True)
             def elevated(self) -> bool:
                 return _is_elevated()
+
+            @Property(bool, constant=True)
+            def rtssAvailable(self) -> bool:
+                return _rtss_is_available()
 
             @Slot()
             def relaunchAsAdministrator(self) -> None:
@@ -381,6 +400,9 @@ class CaptureBridge:
                     self._set_state("error")
                     self._set_message("計測するゲーム候補を選択してください。")
                     return
+                if self._capture_backend() == "rtss":
+                    self.start_rtss()
+                    return
                 if factory is None:
                     self._set_state("error")
                     self._set_message("ライブ計測はWindows専用です。")
@@ -394,6 +416,118 @@ class CaptureBridge:
                     self._controller, identity, self._preset_id,
                     self._frame_generation, self._edge_trim_seconds(), self._startDone,
                 ))
+
+            def _capture_backend(self) -> str:
+                if settings_sink is not None:
+                    try:
+                        return str(settings_sink.qobject.property("captureBackend") or "presentmon")
+                    except Exception:
+                        return "presentmon"
+                return "presentmon"
+
+            @Slot()
+            def start_rtss(self) -> None:
+                if not self.can_start:
+                    return
+                identity = identity_lookup()
+                if identity is None:
+                    self._set_state("error")
+                    self._set_message("RTSSで計測するゲームを選択してください。")
+                    return
+                try:
+                    from .rtss import RtssRecorder
+
+                    recorder = RtssRecorder(identity.pid)
+                    recorder.start()
+                except Exception as exc:
+                    self._set_state("error")
+                    self._set_message(f"RTSS計測を開始できません: {exc}")
+                    return
+                self._rtss_recorder = recorder
+                self._rtss_identity = identity
+                self._rtss_mode = True
+                self._target = identity.name
+                self._elapsed = 0
+                self._set_state("capturing")
+                self._set_message(
+                    "RTSSで計測中です。CPU/GPU負荷は取得できません（FPS/フレーム時間のみ）。"
+                    "停止はボタンかホットキーで行います。"
+                )
+                self._start_hotkey()
+                self._timer.start()
+
+            def _stop_rtss(self) -> None:
+                self._timer.stop()
+                self._stop_hotkey()
+                self._set_state("stopping")
+                self._set_message("RTSSのフレーム時間を解析しています…")
+                recorder = self._rtss_recorder
+                identity = self._rtss_identity
+                self._rtss_recorder = None
+                self._rtss_identity = None
+                self._rtss_mode = False
+                if recorder is None or identity is None:
+                    self._set_state("error")
+                    self._set_message("RTSS計測の状態が不正です。")
+                    return
+                try:
+                    frames = recorder.stop()
+                except Exception as exc:
+                    self._set_state("error")
+                    self._set_message(f"RTSSの停止に失敗しました: {exc}")
+                    return
+                if len(frames) < 2:
+                    self._set_state("error")
+                    self._set_message(
+                        "RTSSからフレーム時間を取得できませんでした。"
+                        "RTSSのOSDがゲーム内に表示されているか確認してください。"
+                    )
+                    return
+                try:
+                    from .rtss import trim_frame_edges, write_csv
+                    from .session import default_platform_root
+
+                    trim = self._edge_trim_seconds()
+                    if trim:
+                        frames = trim_frame_edges(frames, trim)
+                    directory = default_platform_root() / "rtss"
+                    directory.mkdir(parents=True, exist_ok=True)
+                    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+                    path = directory / f"rtss-{identity.pid}-{stamp}.csv"
+                    write_csv(path, identity.name, identity.pid, frames)
+                except Exception as exc:
+                    self._set_state("error")
+                    self._set_message(f"RTSS結果を保存できません: {exc}")
+                    return
+                environment = None
+                try:
+                    from .environment import collect_environment
+
+                    environment = collect_environment(
+                        identity=identity,
+                        session_root=directory,
+                        cpu_busy_percent=None,
+                    )
+                except Exception:
+                    LOGGER.exception("Environment collection for RTSS failed")
+                note = (
+                    "RTSS計測: CPU/GPUのBusy時間は取得できません。"
+                    "FPS・フレーム時間のみを解析しています。"
+                )
+                try:
+                    loaded = results_sink.load_csv(str(path), environment=environment, note=note)
+                except Exception as exc:
+                    LOGGER.exception("Could not load the RTSS CSV")
+                    self._set_state("error")
+                    self._set_message(f"RTSS結果を表示できません: {exc}")
+                    return
+                if not loaded:
+                    self._set_state("error")
+                    self._set_message("RTSS結果を表示できませんでした。")
+                    return
+                self._set_state("done")
+                self._set_message("RTSS計測の解析が完了しました。")
+                self.completed.emit()
 
             def _begin_start(self) -> None:
                 if self._state != "starting" or self._pending_identity is None or factory is None:
@@ -475,7 +609,12 @@ class CaptureBridge:
 
             @Slot()
             def stop(self) -> None:
-                if self._state != "capturing" or self._controller is None:
+                if self._state != "capturing":
+                    return
+                if self._rtss_mode:
+                    self._stop_rtss()
+                    return
+                if self._controller is None:
                     return
                 self._timer.stop()
                 self._stop_hotkey()
@@ -508,6 +647,13 @@ class CaptureBridge:
             def shutdown(self) -> None:
                 self._timer.stop()
                 self._stop_hotkey()
+                if self._rtss_recorder is not None:
+                    try:
+                        self._rtss_recorder.stop()
+                    except Exception:
+                        LOGGER.exception("Could not stop the RTSS recorder during shutdown")
+                    self._rtss_recorder = None
+                    self._rtss_mode = False
                 if self._state == "capturing" and self._controller is not None and self._handle is not None:
                     try:
                         self._controller.stop(self._handle, timeout_seconds=5.0)

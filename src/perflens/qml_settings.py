@@ -233,6 +233,11 @@ STRINGS["ja"].update({
     "hotkey.startUnavailable": "開始ホットキーを登録できませんでした。ボタンで開始してください。",
     "settings.trimEdges": "前後5秒を除外",
     "settings.trimEdgesDesc": "計測の最初と最後の5秒を解析対象から外します。",
+    "settings.backend": "計測方法",
+    "settings.backendDesc": "PresentMonはCPU/GPU負荷も取得。RTSSはETW不要ですがFPS/フレーム時間のみです。",
+    "backend.presentmon": "PresentMon",
+    "backend.rtss": "RTSS",
+    "measure.rtssNote": "RTSS計測: CPU/GPU負荷は取得できません",
     "measure.trimNote": "最初と最後の5秒は計測対象外です",
     "env.title": "環境チェック",
     "env.none": "目立った環境要因は見つかりませんでした。",
@@ -241,6 +246,7 @@ STRINGS["ja"].update({
     "admin.error": "計測を完了できませんでした",
     "results.open": "結果を表示",
     "admin.anticheat": "管理者として実行しても失敗する場合、anti-cheat（EA Anti-Cheat等）がETWをブロックしている可能性があります。そのゲームでは計測できません。",
+    "rtss.unavailable": "RTSSが起動していません。RTSSを起動してOSDを有効にするか、設定でPresentMonに切り替えてください。",
     "csv.drop": "CSVをここにドロップして解析",
 })
 STRINGS["en"].update({
@@ -251,6 +257,11 @@ STRINGS["en"].update({
     "hotkey.startUnavailable": "Start hotkey unavailable. Use the button to start.",
     "settings.trimEdges": "Exclude first/last 5 s",
     "settings.trimEdgesDesc": "Leave the first and last five seconds out of the analysis.",
+    "settings.backend": "Capture method",
+    "settings.backendDesc": "PresentMon also records CPU/GPU load; RTSS needs no ETW but gives FPS/frame time only.",
+    "backend.presentmon": "PresentMon",
+    "backend.rtss": "RTSS",
+    "measure.rtssNote": "RTSS mode: CPU/GPU load is unavailable",
     "measure.trimNote": "First and last 5 s are excluded",
     "env.title": "Environment check",
     "env.none": "No notable environment issues were found.",
@@ -259,6 +270,7 @@ STRINGS["en"].update({
     "admin.error": "The capture could not be completed",
     "results.open": "Show results",
     "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) is probably blocking ETW; that game cannot be measured.",
+    "rtss.unavailable": "RTSS is not running. Start RTSS with OSD enabled, or switch back to PresentMon in settings.",
     "csv.drop": "Drop a CSV here to analyse it",
 })
 
@@ -449,6 +461,10 @@ class SettingsBridge:
             return self._preferences.trim_edges
 
         @Property(str, notify=changed)
+        def captureBackend(self) -> str:
+            return self._preferences.capture_backend
+
+        @Property(str, notify=changed)
         def saveError(self) -> str:
             return self._save_error
 
@@ -517,6 +533,10 @@ class SettingsBridge:
         @Slot(bool)
         def setTrimEdges(self, value: bool) -> None:
             self._apply(trim_edges=bool(value))
+
+        @Slot(str)
+        def setCaptureBackend(self, value: str) -> None:
+            self._apply(capture_backend=str(value))
 
         @Slot()
         def resetDefaults(self) -> None:

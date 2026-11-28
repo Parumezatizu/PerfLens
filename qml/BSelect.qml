@@ -82,7 +82,9 @@ Item {
             id: adminBanner
             width: parent.width
             height: visible ? adminText.height + 32 : 0
-            visible: !capture.elevated || capture.state === "error"
+            visible: (settings.captureBackend !== "rtss" && !capture.elevated)
+                     || capture.state === "error"
+                     || (settings.captureBackend === "rtss" && !capture.rtssAvailable)
             radius: 10
             color: page.c.surface
             border.width: 1
@@ -98,7 +100,9 @@ Item {
                 Text {
                     width: parent.width
                     text: capture.state === "error"
-                          ? page.t["admin.error"] : page.t["admin.required"]
+                          ? page.t["admin.error"]
+                          : (settings.captureBackend === "rtss" && !capture.rtssAvailable
+                             ? page.t["rtss.unavailable"] : page.t["admin.required"])
                     color: page.c.error
                     font.pixelSize: 13
                     font.weight: Font.DemiBold
@@ -121,7 +125,7 @@ Item {
                     wrapMode: Text.Wrap
                 }
                 BButton {
-                    visible: !capture.elevated
+                    visible: !capture.elevated && settings.captureBackend !== "rtss"
                     implicitWidth: 220
                     implicitHeight: 36
                     primary: false
@@ -284,7 +288,9 @@ Item {
             Text {
                 anchors.left: parent.left
                 anchors.verticalCenter: parent.verticalCenter
-                text: page.t["defaults"]
+                text: page.t["defaults"] + " ・ "
+                      + page.t["settings.backend"] + ": "
+                      + page.t["backend." + settings.captureBackend]
                 color: page.c.sub
                 font.pixelSize: 12
             }
