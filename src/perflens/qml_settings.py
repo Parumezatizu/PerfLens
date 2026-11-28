@@ -239,6 +239,7 @@ STRINGS["ja"].update({
     "admin.required": "管理者権限で起動してください。PresentMonのETW開始には管理者権限が必要です。",
     "admin.relaunch": "管理者として再起動",
     "admin.error": "計測を完了できませんでした",
+    "results.open": "結果を表示",
     "admin.anticheat": "管理者として実行しても失敗する場合、anti-cheat（EA Anti-Cheat等）がETWをブロックしている可能性があります。そのゲームでは計測できません。",
     "csv.drop": "CSVをここにドロップして解析",
 })
@@ -256,6 +257,7 @@ STRINGS["en"].update({
     "admin.required": "Run PerfLens as administrator; PresentMon needs elevation to start its ETW session.",
     "admin.relaunch": "Restart as administrator",
     "admin.error": "The capture could not be completed",
+    "results.open": "Show results",
     "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) is probably blocking ETW; that game cannot be measured.",
     "csv.drop": "Drop a CSV here to analyse it",
 })

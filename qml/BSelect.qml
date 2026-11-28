@@ -279,7 +279,7 @@ Item {
 
         Item {
             width: parent.width
-            height: 24
+            height: 40
 
             Text {
                 anchors.left: parent.left
@@ -288,43 +288,52 @@ Item {
                 color: page.c.sub
                 font.pixelSize: 12
             }
-            BButton {
-                objectName: "bOpenCsvButton"
+            Row {
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                implicitWidth: 170
-                implicitHeight: 36
-                primary: false
-                label: page.t["link.csv"]
-                onClicked: csvDialog.open()
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 186
-                anchors.verticalCenter: parent.verticalCenter
-                text: page.t["link.sample"]
-                color: page.c.accentText
-                font.pixelSize: 12
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: {
-                        results.open_sample();
-                        page.resultsRequested();
+                spacing: 20
+
+                BButton {
+                    objectName: "bShowResultsButton"
+                    visible: results.ready
+                    implicitWidth: 150
+                    implicitHeight: 36
+                    primary: false
+                    label: page.t["results.open"]
+                    onClicked: page.resultsRequested()
+                }
+                Text {
+                    text: page.t["link.sample"]
+                    color: page.c.accentText
+                    font.pixelSize: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: {
+                            results.open_sample();
+                            page.resultsRequested();
+                        }
                     }
                 }
-            }
-            Text {
-                anchors.right: parent.right
-                anchors.rightMargin: 300
-                anchors.verticalCenter: parent.verticalCenter
-                text: page.t["link.settings"]
-                color: page.c.accentText
-                font.pixelSize: 12
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: page.settingsRequested()
+                Text {
+                    text: page.t["link.settings"]
+                    color: page.c.accentText
+                    font.pixelSize: 12
+                    anchors.verticalCenter: parent.verticalCenter
+                    MouseArea {
+                        anchors.fill: parent
+                        cursorShape: Qt.PointingHandCursor
+                        onClicked: page.settingsRequested()
+                    }
+                }
+                BButton {
+                    objectName: "bOpenCsvButton"
+                    implicitWidth: 170
+                    implicitHeight: 36
+                    primary: false
+                    label: page.t["link.csv"]
+                    onClicked: csvDialog.open()
                 }
             }
         }
