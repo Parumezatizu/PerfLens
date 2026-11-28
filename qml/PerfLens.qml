@@ -8,17 +8,16 @@ ApplicationWindow {
 
     objectName: "perfLensWindow"
     title: "PerfLens"
-    readonly property int availableWidth: Screen.desktopAvailableWidth > 0
-                                         ? Screen.desktopAvailableWidth : 1280
-    readonly property int availableHeight: Screen.desktopAvailableHeight > 0
-                                          ? Screen.desktopAvailableHeight : 800
-    // Keep the native title bar reachable: a large default window can be
-    // placed partly off-screen by Windows (especially at 150% scaling), and
-    // then it cannot be dragged back. Clamp to the available area and center.
-    width: Math.max(560, Math.min(1040, availableWidth - 80))
-    height: Math.max(480, Math.min(780, availableHeight - 80))
-    x: Math.max(0, Math.round((availableWidth - width) / 2))
-    y: Math.max(0, Math.round((availableHeight - height) / 2))
+    // Screen.desktopAvailableWidth spans the whole virtual desktop across
+    // monitors; with a second monitor on the left that put the window in the
+    // dead zone right of the primary screen. Use the current screen's width
+    // and its virtual origin instead, and keep the title bar on-screen.
+    readonly property int currentScreenWidth: Screen.width > 0 ? Screen.width : 1280
+    readonly property int currentScreenHeight: Screen.height > 0 ? Screen.height : 800
+    width: Math.max(560, Math.min(1040, currentScreenWidth - 80))
+    height: Math.max(480, Math.min(780, currentScreenHeight - 120))
+    x: Screen.virtualX + Math.max(0, Math.round((currentScreenWidth - width) / 2))
+    y: Screen.virtualY + Math.max(0, Math.round((currentScreenHeight - height) / 2))
     minimumWidth: 560
     minimumHeight: 480
     visible: true
