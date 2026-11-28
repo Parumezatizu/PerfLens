@@ -236,6 +236,11 @@ STRINGS["ja"].update({
     "measure.trimNote": "最初と最後の5秒は計測対象外です",
     "env.title": "環境チェック",
     "env.none": "目立った環境要因は見つかりませんでした。",
+    "admin.required": "管理者権限で起動してください。PresentMonのETW開始には管理者権限が必要です。",
+    "admin.relaunch": "管理者として再起動",
+    "admin.error": "計測を完了できませんでした",
+    "admin.anticheat": "管理者として実行しても失敗する場合、anti-cheat（EA Anti-Cheat等）がETWをブロックしている可能性があります。そのゲームでは計測できません。",
+    "csv.drop": "CSVをここにドロップして解析",
 })
 STRINGS["en"].update({
     "confidence.prefix": "Confidence: ",
@@ -248,6 +253,11 @@ STRINGS["en"].update({
     "measure.trimNote": "First and last 5 s are excluded",
     "env.title": "Environment check",
     "env.none": "No notable environment issues were found.",
+    "admin.required": "Run PerfLens as administrator; PresentMon needs elevation to start its ETW session.",
+    "admin.relaunch": "Restart as administrator",
+    "admin.error": "The capture could not be completed",
+    "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) is probably blocking ETW; that game cannot be measured.",
+    "csv.drop": "Drop a CSV here to analyse it",
 })
 
 ACCENT_COLORS: dict[str, tuple[str, str]] = {

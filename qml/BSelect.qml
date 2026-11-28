@@ -72,11 +72,64 @@ Item {
     }
 
     Column {
-        width: Math.min(640, page.width - 48)
+        width: Math.min(1080, page.width - 64)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 32
         spacing: 16
+
+        Rectangle {
+            id: adminBanner
+            width: parent.width
+            height: visible ? adminText.height + 32 : 0
+            visible: !capture.elevated || capture.state === "error"
+            radius: 10
+            color: page.c.surface
+            border.width: 1
+            border.color: page.c.error
+
+            Column {
+                id: adminText
+                x: 16
+                y: 16
+                width: parent.width - 32
+                spacing: 6
+
+                Text {
+                    width: parent.width
+                    text: capture.state === "error"
+                          ? page.t["admin.error"] : page.t["admin.required"]
+                    color: page.c.error
+                    font.pixelSize: 13
+                    font.weight: Font.DemiBold
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    visible: capture.state === "error" && capture.message !== ""
+                    text: capture.message
+                    color: page.c.text
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width
+                    visible: capture.state === "error"
+                    text: page.t["admin.anticheat"]
+                    color: page.c.sub
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+                BButton {
+                    visible: !capture.elevated
+                    implicitWidth: 220
+                    implicitHeight: 36
+                    primary: false
+                    label: page.t["admin.relaunch"]
+                    onClicked: capture.relaunchAsAdministrator()
+                }
+            }
+        }
 
         Rectangle {
             id: panel
@@ -232,45 +285,78 @@ Item {
                 color: page.c.sub
                 font.pixelSize: 12
             }
-            Row {
+            BButton {
+                objectName: "bOpenCsvButton"
                 anchors.right: parent.right
                 anchors.verticalCenter: parent.verticalCenter
-                spacing: 24
-
-                Text {
-                    text: page.t["link.csv"]
-                    color: page.c.accentText
-                    font.pixelSize: 12
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: csvDialog.open()
-                    }
-                }
-                Text {
-                    text: page.t["link.sample"]
-                    color: page.c.accentText
-                    font.pixelSize: 12
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            results.open_sample();
-                            page.resultsRequested();
-                        }
-                    }
-                }
-                Text {
-                    text: page.t["link.settings"]
-                    color: page.c.accentText
-                    font.pixelSize: 12
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.settingsRequested()
+                implicitWidth: 170
+                implicitHeight: 36
+                primary: false
+                label: page.t["link.csv"]
+                onClicked: csvDialog.open()
+            }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 186
+                anchors.verticalCenter: parent.verticalCenter
+                text: page.t["link.sample"]
+                color: page.c.accentText
+                font.pixelSize: 12
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        results.open_sample();
+                        page.resultsRequested();
                     }
                 }
             }
+            Text {
+                anchors.right: parent.right
+                anchors.rightMargin: 300
+                anchors.verticalCenter: parent.verticalCenter
+                text: page.t["link.settings"]
+                color: page.c.accentText
+                font.pixelSize: 12
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: page.settingsRequested()
+                }
+            }
+        }
+    }
+
+    DropArea {
+        id: csvDrop
+        anchors.fill: parent
+        z: 50
+        onDropped: {
+            if (!drop.hasUrls)
+                return;
+            for (let index = 0; index < drop.urls.length; index += 1) {
+                const url = drop.urls[index];
+                if (String(url).toLowerCase().endsWith(".csv")) {
+                    results.open_csv(url);
+                    page.resultsRequested();
+                    return;
+                }
+            }
+        }
+    }
+
+    Rectangle {
+        anchors.fill: parent
+        z: 60
+        visible: csvDrop.containsDrag
+        color: "#99000000"
+
+        Text {
+            anchors.centerIn: parent
+            text: page.t["csv.drop"]
+            color: "white"
+            font.pixelSize: 20
+            font.weight: Font.DemiBold
         }
     }
 }

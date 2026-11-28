@@ -32,7 +32,7 @@ Item {
 
         Column {
             id: column
-            width: Math.min(780, page.width - 48)
+            width: Math.min(1440, page.width - 64)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 24

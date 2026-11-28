@@ -107,6 +107,19 @@ class WindowsCaptureController:
         return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
 
 
+def _is_elevated() -> bool:
+    """Whether this process can start a PresentMon ETW session."""
+
+    if sys.platform != "win32":
+        return True
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except Exception:
+        return False
+
+
 class CaptureBridge:
     """Expose capture state and actions to QML.
 
@@ -232,6 +245,41 @@ class CaptureBridge:
             @Property(str, notify=messageChanged)
             def message(self) -> str:
                 return self._message
+
+            @Property(bool, constant=True)
+            def elevated(self) -> bool:
+                return _is_elevated()
+
+            @Slot()
+            def relaunchAsAdministrator(self) -> None:
+                if sys.platform != "win32":
+                    return
+                if not getattr(sys, "frozen", False):
+                    self._set_message(
+                        "管理者としての再起動はパッケージ版で利用できます。"
+                        "右クリック→「管理者として実行」で起動してください。"
+                    )
+                    return
+                try:
+                    import ctypes
+
+                    result = ctypes.windll.shell32.ShellExecuteW(
+                        None, "runas", sys.executable, None, None, 1
+                    )
+                except Exception as exc:
+                    self._set_message(f"管理者として再起動できませんでした: {exc}")
+                    return
+                if result <= 32:
+                    self._set_message(
+                        "管理者として再起動できませんでした。"
+                        "右クリック→「管理者として実行」で起動してください。"
+                    )
+                    return
+                from PySide6.QtGui import QGuiApplication
+
+                app = QGuiApplication.instance()
+                if app is not None:
+                    app.quit()
 
             @Property(int, notify=elapsedChanged)
             def elapsed_seconds(self) -> int:

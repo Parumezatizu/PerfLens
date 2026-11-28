@@ -28,7 +28,7 @@ ApplicationWindow {
     readonly property bool measuring: capture.state === "starting"
                                       || capture.state === "capturing"
                                       || capture.state === "stopping"
-    readonly property int contentWidth: Math.min(1040, width - 48)
+    readonly property int contentWidth: Math.min(1560, width - 64)
 
     // select | results | settings; the capture states override this.
     property string screen: "select"
