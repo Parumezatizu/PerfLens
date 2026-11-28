@@ -453,7 +453,7 @@ def _parse_hwinfo_memory(data: bytes) -> float | None:
     return hottest
 
 
-def _hwinfo_temperature() -> float | None:
+def _hwinfo_temperature(name: str = "Global\\HWiNFO_SENS_SM2") -> float | None:
     """Read HWiNFO's Shared Memory Support section (Windows only)."""
 
     if os.name != "nt":
@@ -494,7 +494,7 @@ def _hwinfo_temperature() -> float | None:
     kernel32.CloseHandle.restype = wintypes.BOOL
 
     FILE_MAP_READ = 0x0004
-    handle = kernel32.OpenFileMappingW(FILE_MAP_READ, False, "Global\\HWiNFO_SENS_SM2")
+    handle = kernel32.OpenFileMappingW(FILE_MAP_READ, False, name)
     if not handle:
         return None
     view = None
