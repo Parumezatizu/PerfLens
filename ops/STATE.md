@@ -9,7 +9,31 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 release decision: native-only thermal policy A)
+## Latest checkpoint (2026-11-28 PySide6 QML bundle built for Windows)
+
+The Windows packaging now bundles the B/pocket QML UI with PySide6 6.10.3
+Essentials, shiboken6 and Qt 6.10.3, instead of the old Tk entry point.
+
+- `packaging/windows_launcher.py` starts `run_qml_gui(pocket=True)` and points
+  `QML2_IMPORT_PATH` at the frozen `PySide6/qml` tree.
+- `packaging/PerfLens.spec` bundles `qml/`, the PySide6 QML modules, and the
+  PySide6/Qt license snapshots; `licenses/pyside6/` and `NOTICE.md` describe
+  LGPL-3.0-only and the relinking setup. The SBOM and `build-info.json`
+  include PySide6 6.10.3 / shiboken6 6.10.3 / Qt 6.10.3.
+- Fixed the frozen QML path: `QML_DIR` now resolves from `sys._MEIPASS` so
+  the bundle finds `<app>/qml` (the earlier build failed to load QML).
+- Built on the Windows host: 162.5 MB onedir; `PerfLens.exe` stayed alive in
+  an offscreen smoke launch with no stderr. Windows suite 837/6; Linux
+  805/23 plain and 841/2 with PySide6.
+- Portable artifact: `artifacts/release-20261128/PerfLens-0.2.0-win64.zip`
+  (66 MB, SHA-256 in the `.sha256` file next to it). Inno Setup 6 is not
+  installed on the build host, so an installer was not produced.
+- **Release gate:** the PySide6 LGPL source-offer/legal sign-off checklist in
+  `licenses/pyside6/SOURCE.txt` is still open. The zip is a release
+  candidate; do not publish it as the final public release until legal
+  sign-off and the installer are complete.
+
+## Previous checkpoint (2026-11-26 release decision: native-only thermal policy A)
 
 Decision: the first release ships **thermal policy A**, with no kernel driver
 and **no third-party temperature dependency at all**.

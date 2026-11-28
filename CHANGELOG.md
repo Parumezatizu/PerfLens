@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Windows packaging now bundles PySide6/Qt and the B QML shell (agent-free
+  standalone exe), with PySide6/Qt license snapshots, SBOM and build-info.
+  Portable release-candidate zip produced; installer and LGPL source-offer
+  sign-off remain release gates.
 - Removed HWiNFO shared-memory and LibreHardwareMonitor/OpenHardwareMonitor
   readers. Temperature is now native-only (ACPI when exposed), with
   driver-free CPU throttle and Windows thermal-event detection; no external
