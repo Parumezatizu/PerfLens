@@ -89,7 +89,7 @@ Item {
 
         Column {
             id: column
-            width: Math.min(1080, page.width - 64)
+            width: Math.min(1200, page.width - 64)
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.top: parent.top
             anchors.topMargin: 24

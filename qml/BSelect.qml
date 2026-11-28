@@ -72,7 +72,7 @@ Item {
     }
 
     Column {
-        width: Math.min(1080, page.width - 64)
+        width: Math.min(1440, page.width - 64)
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.top: parent.top
         anchors.topMargin: 32
@@ -178,7 +178,10 @@ Item {
                 id: list
                 anchors.top: searchRow.bottom
                 width: parent.width
-                height: Math.min(4, count) * 52
+                height: Math.min(
+                    Math.max(4, Math.min(9, Math.floor((page.height - 420) / 52))),
+                    count
+                ) * 52
                 model: games
                 clip: true
 

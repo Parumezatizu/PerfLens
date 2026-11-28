@@ -35,6 +35,12 @@ ApplicationWindow {
     // Kept for the shared engine initial properties (unused by the B shell).
     property bool animationsEnabled: true
 
+    Shortcut {
+        sequence: "F11"
+        onActivated: root.visibility = root.visibility === Window.FullScreen
+                                   ? Window.Windowed : Window.FullScreen
+    }
+
     Connections {
         target: capture
         function onCompleted() {
