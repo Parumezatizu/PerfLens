@@ -9,7 +9,28 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-28 PySide6 QML bundle built for Windows)
+## Latest checkpoint (2026-11-28 window placement fix for multi-monitor)
+
+The first packaged build opened mostly off the primary screen on the user's
+two-monitor desktop: `Screen.desktopAvailableWidth` spans the virtual desktop
+(4267 logical px: primary 0..1707 plus a second monitor at -2560..0), so
+centering placed the window in the dead zone at x=1614 and the title bar was
+unreachable. Fixed by using the current screen's `Screen.width`/`height` and
+`Screen.virtualX/Y`, clamping the default size, and preserving a visible
+native title bar.
+
+- Source QML geometry on the desktop: 334,90 1040x780 on screen H27T27S
+  (0,0,1707,912).
+- Packaged DPI-aware window rect: 490,90-2072,1316 (1582x1226 physical) on
+  2560x1440; fully on-screen with the title bar visible.
+- The stuck process was stopped; a fresh verification copy is at
+  `C:\Users\Parumezatizu\Desktop\PerfLens-verify-20261128-v2\` with
+  `PerfLens\PerfLens.exe` and the sample CSV.
+- Updated portable artifact: `artifacts/release-20261128/PerfLens-0.2.0-win64.zip`
+  (SHA-256 `1e12c458a891ee10af0640251f18146c11d87b260a2251ca2e1f75ae35e079de`).
+- Tests: Linux 805/23 plain, 841/2 with PySide6; Windows 837/6.
+
+## Previous checkpoint (2026-11-28 PySide6 QML bundle built for Windows)
 
 The Windows packaging now bundles the B/pocket QML UI with PySide6 6.10.3
 Essentials, shiboken6 and Qt 6.10.3, instead of the old Tk entry point.

@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed the QML window opening off-screen on multi-monitor desktops:
+  placement now uses the current screen's width and virtual origin instead of
+  the whole virtual desktop, with a clamped centered size and a reachable
+  title bar.
 - Windows packaging now bundles PySide6/Qt and the B QML shell (agent-free
   standalone exe), with PySide6/Qt license snapshots, SBOM and build-info.
   Portable release-candidate zip produced; installer and LGPL source-offer
