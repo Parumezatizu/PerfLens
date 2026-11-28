@@ -55,6 +55,10 @@ REQUIRED_SNAPSHOT_FILES = (
     "licenses/pyinstaller/SOURCE.txt",
     "licenses/tcltk/SOURCE.txt",
     "licenses/dotnet/SOURCE.txt",
+    "licenses/pyside6/LICENSE.LGPLv3",
+    "licenses/pyside6/GPL-3.0.txt",
+    "licenses/pyside6/QT-NOTICE.txt",
+    "licenses/pyside6/SOURCE.txt",
 )
 # Third-party licenses that are part of the executable itself and must ship
 # in the distribution's licenses\ directory next to NOTICE.md.
@@ -66,6 +70,10 @@ DISTRIBUTED_LICENSE_FILES = (
     "licenses/python/SOURCE.txt",
     "licenses/pyinstaller/SOURCE.txt",
     "licenses/tcltk/SOURCE.txt",
+    "licenses/pyside6/LICENSE.LGPLv3",
+    "licenses/pyside6/GPL-3.0.txt",
+    "licenses/pyside6/QT-NOTICE.txt",
+    "licenses/pyside6/SOURCE.txt",
 )
 for relative in REQUIRED_SNAPSHOT_FILES:
     if not (REPOSITORY_ROOT / relative).is_file():
@@ -119,6 +127,21 @@ datas.extend(
     (str(REPOSITORY_ROOT / relative), str(Path(relative).parent).replace("\\", "/"))
     for relative in DISTRIBUTED_LICENSE_FILES
 )
+
+QML_ROOT = REPOSITORY_ROOT / "qml"
+if not (QML_ROOT / "PerfLens.qml").is_file():
+    raise FileNotFoundError(f"Required B shell QML is missing: {QML_ROOT / 'PerfLens.qml'}")
+
+# The B shell needs the Qt Quick Controls/Dialogs/Layouts/Window modules. Ship
+# the QML module tree explicitly so a frozen build does not depend on a
+# machine-level Qt installation; the launcher points QML2_IMPORT_PATH here.
+import PySide6  # noqa: E402  (resolved from the build environment)
+
+PYSIDE_QML_ROOT = Path(PySide6.__file__).resolve().parent / "qml"
+if not PYSIDE_QML_ROOT.is_dir():
+    raise FileNotFoundError(f"PySide6 QML modules are missing: {PYSIDE_QML_ROOT}")
+datas.append((str(QML_ROOT), "qml"))
+datas.append((str(PYSIDE_QML_ROOT), "PySide6/qml"))
 
 a = Analysis(
     [str(SPEC_DIRECTORY / "windows_launcher.py")],

@@ -55,6 +55,10 @@ Source: "{#RepoRoot}\licenses\pyinstaller\SOURCE.txt"; DestDir: "{app}\licenses\
 Source: "{#RepoRoot}\licenses\tcltk\tcl-license.terms"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\tcltk\tk-license.terms"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\tcltk\SOURCE.txt"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\pyside6\LICENSE.LGPLv3"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\pyside6\GPL-3.0.txt"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\pyside6\QT-NOTICE.txt"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\pyside6\SOURCE.txt"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
 
 [Icons]
 Name: "{group}\PerfLens"; Filename: "{app}\PerfLens.exe"; WorkingDir: "{app}"

@@ -1,37 +1,35 @@
 # PySide6 license snapshot (Qt for Python; QML desktop frontend)
 
-Component: PySide6 6.10.1 (Qt 6.10.1), PyPI wheel (PySide6 + PySide6_Essentials
-+ PySide6_Addons + shiboken6).
-Usable under: GNU Lesser General Public License v3 for the bindings and the
-Qt framework modules used (QtCore/Gui/Qml/Quick/Network/Sql/...).
+Component: PySide6 6.10.3 Essentials + shiboken6 6.10.3 + Qt 6.10.3
+(PyPI wheels installed on the Windows build machine).
+Usable subset: GNU Lesser General Public License v3 (LGPL-3.0-only) for the
+bindings and the Qt modules used (QtCore, QtGui, QtQml, QtQuick,
+QtQuick.Controls, QtQuick.Dialogs, QtQuick.Layouts, QtQuick.Window,
+QtQuick.Templates, QtNetwork).
 SPDX (usable subset): LGPL-3.0-only
+Upstream metadata expression: LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only
 
-EXPLICITLY EXCLUDED (GPLv3-only, NOT LGPL - verified against Qt docs 2026-11):
-Qt Graphs, Qt Charts, Qt Data Visualization, Qt Virtual Keyboard, and other
-modules listed by Qt as "GPL licensed add-ons". Using any of them would force
-the whole application under GPLv3, which contradicts the MIT project license.
-The PyInstaller spec and validator must never bundle them (grep check).
-Decision: QML charting uses LGPL-clean paths only (Qt Quick Shapes / QML
-Canvas / custom QQuickItem; see docs/ARCHITECTURE_QML.md).
+EXPLICITLY EXCLUDED (GPLv3-only, NOT LGPL):
+Qt Charts, Qt Graphs, Qt Data Visualization, Qt Virtual Keyboard and other
+modules listed by Qt as GPL-only add-ons. The packaging spec must not bundle
+them.
 
-Upstream LGPL text (verbatim copy recorded here):
-  https://www.gnu.org/licenses/lgpl-3.0.txt
-Fetched: 2026-11-18
-SHA-256: e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118
-Size: 7652 bytes
-Local copy: LICENSE.LGPLv3 (this directory)
+Upstream license texts:
+  LGPL-3.0: https://www.gnu.org/licenses/lgpl-3.0.txt
+  GPL-3.0 (incorporated by LGPLv3): https://www.gnu.org/licenses/gpl-3.0.txt
+Fetched: 2026-11-18 (LGPL), 2026-11-26 (GPL/notice)
+Local copies: LICENSE.LGPLv3, GPL-3.0.txt, QT-NOTICE.txt
 
-Qt project licensing overview (versions may change; re-check per release):
+Qt project licensing overview:
   https://www.qt.io/licensing/
 
-LGPLv3 distribution obligations checklist (NOT cleared - human sign-off
-required before any QML release; legal review recommended):
-- [ ] Ship the full LGPLv3 text and a prominent notice that the product
-      uses Qt under LGPLv3 (keep MIT project license text separate and
-      clearly labeled as covering PerfLens's own code only).
-- [ ] Provide the Qt library sources used (or a written offer under our
-      control - a link to Qt's site alone is not sufficient).
-- [ ] Preserve the user's ability to relink/replace the Qt libraries
-      (dynamic-linking equivalent for a PyInstaller bundle).
-- [ ] Contribute back any modifications made to Qt itself.
+LGPLv3 distribution obligations checklist (RELEASE GATE - not cleared):
+- [x] Ship the full LGPLv3 text and a prominent notice that PerfLens uses Qt
+      under LGPLv3 (kept separate from the MIT project license).
+- [ ] Provide the Qt library sources used, or a written offer under our
+      control (a link alone is not sufficient).
+- [x] Preserve the user's ability to replace the dynamically loaded Qt DLLs
+      (onedir PyInstaller layout, no static linking).
+- [x] No modifications to Qt/PySide6 are made by PerfLens.
 - [ ] Re-verify version/hash when the requirements pin moves.
+Legal review / human sign-off is required before a public QML release.

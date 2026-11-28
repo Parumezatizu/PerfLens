@@ -1,0 +1,19 @@
+PySide6 and Qt are copyright (C) The Qt Company Ltd. and contributors.
+
+PySide6 is distributed under the GNU Lesser General Public License version 3
+(LGPL-3.0-only) or, at your option, the GNU General Public License version 2
+or version 3. PerfLens uses PySide6 under the LGPL-3.0-only option.
+
+Qt (including the Qt Quick / QML modules bundled next to PySide6) is
+distributed under the LGPL-3.0-only or GPL-3.0-only options. PerfLens uses Qt
+under LGPL-3.0-only.
+
+The Qt libraries are shipped as separate dynamically loaded DLLs. They may be
+replaced by the user with compatible versions for the purpose of relinking, as
+permitted by the LGPL. PerfLens does not modify PySide6 or Qt.
+
+License texts: LGPL-3.0.txt and GPL-3.0.txt in this directory.
+Source and license information:
+- https://www.qt.io/qt-for-python
+- https://code.qt.io/cgit/pyside/pyside-setup.git/
+- https://code.qt.io/cgit/qt/qtbase.git/

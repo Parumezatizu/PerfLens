@@ -27,6 +27,9 @@ BUNDLED_RUNTIME_VERSIONS = {
     "tcl": "8.6.15",
     "tk": "8.6.15",
     "pyinstaller": "6.22.2",
+    "pyside6": "6.10.3",
+    "shiboken6": "6.10.3",
+    "qt": "6.10.3",
 }
 
 # Opt-in components that are never part of a default distribution
@@ -139,6 +142,67 @@ def build_sbom() -> dict[str, object]:
                 {
                     "name": "perflens:license-snapshot",
                     "value": "licenses/tcltk/tk-license.terms",
+                },
+            ],
+        },
+        {
+            "type": "framework",
+            "bom-ref": "pkg:pypi/pyside6@6.10.3",
+            "name": "PySide6",
+            "version": BUNDLED_RUNTIME_VERSIONS["pyside6"],
+            "publisher": "The Qt Company",
+            "licenses": [{"expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"}],
+            "copyright": "Copyright (C) The Qt Company Ltd. and contributors",
+            "externalReferences": [
+                {"type": "website", "url": "https://www.qt.io/qt-for-python"},
+            ],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "QML desktop UI; dynamically loaded Qt DLLs in the onedir bundle",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/pyside6/LICENSE.LGPLv3, GPL-3.0.txt and QT-NOTICE.txt",
+                },
+            ],
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:pypi/shiboken6@6.10.3",
+            "name": "shiboken6",
+            "version": BUNDLED_RUNTIME_VERSIONS["shiboken6"],
+            "publisher": "The Qt Company",
+            "licenses": [{"expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"}],
+            "externalReferences": [
+                {"type": "website", "url": "https://www.qt.io/qt-for-python"},
+            ],
+            "properties": [
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/pyside6/LICENSE.LGPLv3",
+                },
+            ],
+        },
+        {
+            "type": "framework",
+            "bom-ref": "pkg:generic/qt@6.10.3",
+            "name": "Qt",
+            "version": BUNDLED_RUNTIME_VERSIONS["qt"],
+            "publisher": "The Qt Company",
+            "licenses": [{"expression": "LGPL-3.0-only OR GPL-3.0-only"}],
+            "copyright": "Copyright (C) The Qt Company Ltd. and contributors",
+            "externalReferences": [
+                {"type": "website", "url": "https://www.qt.io/"},
+            ],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "Qt Core/Gui/Qml/Quick/Controls/Dialogs/Layouts/Window/Network DLLs and QML modules",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/pyside6/LICENSE.LGPLv3 and QT-NOTICE.txt",
                 },
             ],
         },

@@ -86,3 +86,20 @@ each directory's `SOURCE.txt`.
   only its bootloader and run-time hooks are embedded in PerfLens.exe, and
   the upstream bootloader exception explicitly permits distributing that
   combined executable without applying the GPL to PerfLens itself.
+
+## Qt for Python (PySide6) — QML desktop UI
+
+- **PySide6 6.10.3, shiboken6 6.10.3, Qt 6.10.3** — LGPL-3.0-only for the
+  modules used (QtCore, QtGui, QtQml, QtQuick, QtQuick.Controls,
+  QtQuick.Dialogs, QtQuick.Layouts, QtQuick.Window, QtQuick.Templates,
+  QtNetwork). Upstream metadata also offers GPL-2.0/GPL-3.0; PerfLens uses
+  the LGPL option. Verbatim texts and provenance:
+  `licenses/pyside6/LICENSE.LGPLv3`, `GPL-3.0.txt`, `QT-NOTICE.txt`,
+  `SOURCE.txt`.
+- The Qt DLLs are shipped as separate dynamically loaded libraries in the
+  onedir bundle, so they can be replaced for relinking. PerfLens does not
+  modify PySide6 or Qt.
+- **Release gate, not cleared:** a source offer (or equivalent LGPL
+  compliance measure) and legal sign-off are still required before a public
+  QML release. The checklist is in `licenses/pyside6/SOURCE.txt`. Do not
+  publish a QML bundle as a final release until this is cleared.

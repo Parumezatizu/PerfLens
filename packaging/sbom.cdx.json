@@ -79,6 +79,88 @@
       "version": "8.6.15"
     },
     {
+      "bom-ref": "pkg:pypi/pyside6@6.10.3",
+      "copyright": "Copyright (C) The Qt Company Ltd. and contributors",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.qt.io/qt-for-python"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+        }
+      ],
+      "name": "PySide6",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "QML desktop UI; dynamically loaded Qt DLLs in the onedir bundle"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/pyside6/LICENSE.LGPLv3, GPL-3.0.txt and QT-NOTICE.txt"
+        }
+      ],
+      "publisher": "The Qt Company",
+      "type": "framework",
+      "version": "6.10.3"
+    },
+    {
+      "bom-ref": "pkg:pypi/shiboken6@6.10.3",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.qt.io/qt-for-python"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only"
+        }
+      ],
+      "name": "shiboken6",
+      "properties": [
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/pyside6/LICENSE.LGPLv3"
+        }
+      ],
+      "publisher": "The Qt Company",
+      "type": "library",
+      "version": "6.10.3"
+    },
+    {
+      "bom-ref": "pkg:generic/qt@6.10.3",
+      "copyright": "Copyright (C) The Qt Company Ltd. and contributors",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.qt.io/"
+        }
+      ],
+      "licenses": [
+        {
+          "expression": "LGPL-3.0-only OR GPL-3.0-only"
+        }
+      ],
+      "name": "Qt",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "Qt Core/Gui/Qml/Quick/Controls/Dialogs/Layouts/Window/Network DLLs and QML modules"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/pyside6/LICENSE.LGPLv3 and QT-NOTICE.txt"
+        }
+      ],
+      "publisher": "The Qt Company",
+      "type": "framework",
+      "version": "6.10.3"
+    },
+    {
       "bom-ref": "pkg:generic/pyinstaller@6.22.2",
       "externalReferences": [
         {

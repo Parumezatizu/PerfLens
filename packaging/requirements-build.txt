@@ -6,3 +6,6 @@ pytest>=8,<9
 # GUI toolkit stays reproducible; bump together with licenses/dearpygui/,
 # packaging/PerfLens.spec, and the SBOM inventory.
 dearpygui==2.3.1
+# Qt for Python (LGPL-3.0-only) for the B/pocket QML shell. Keep the wheel
+# version in sync with licenses/pyside6/SOURCE.txt and packaging/sbom.cdx.json.
+PySide6-Essentials==6.10.3
