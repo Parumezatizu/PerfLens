@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Removed HWiNFO shared-memory and LibreHardwareMonitor/OpenHardwareMonitor
+  readers. Temperature is now native-only (ACPI when exposed), with
+  driver-free CPU throttle and Windows thermal-event detection; no external
+  temperature tool is required.
 - Release thermal policy: driver-free CPU throttle/thermal-event detection
   with optional HWiNFO or LibreHardwareMonitor temperatures (no installation
   required). A signed thermal driver is deferred to a future release.

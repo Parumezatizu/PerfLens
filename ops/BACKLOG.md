@@ -14,8 +14,8 @@ starting point when no human decision is required.
   Not part of the first release: needs EV code signing + Microsoft
   attestation, admin install, anti-cheat compatibility tests (EAC/BattlEye/
   Vanguard), a security audit and a redistribution review. Policy A
-  (driver-free throttle detection + optional HWiNFO/LHM) ships first; do not
-  start this without explicit approval.
+  (native ACPI when available, otherwise driver-free throttle detection)
+  ships first; do not start this without explicit approval.
 
 ## Recently completed
 
@@ -38,11 +38,9 @@ starting point when no human decision is required.
   Diagnosis prefers busy time and scales confidence by the busy gap;
   environment screening reports memory/disk/HDD/power/thermal/clock/
   background causes together in the results (Windows-verified with 833/6;
-  thermal is read from HWiNFO shared memory / hardware-monitor WMI / ACPI
-  (numeric CPU temperature needs a driver-based source; driver-free throttle
-  detection is implemented; live HWiNFO verification waits for Shared Memory
-  Support to be enabled), and game child processes are not excluded from the
-  background list yet). Remaining: PySide6
+  thermal is native-only (ACPI when exposed, otherwise CPU throttle/thermal
+  event detection; no third-party temperature tool is used), and game child
+  processes are not excluded from the background list yet). Remaining: PySide6
   packaging.
 
 - `QML-POCKET-001` **PROVISIONAL DEFAULT** (2026-11-24) — pocket shell is the

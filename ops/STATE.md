@@ -9,26 +9,26 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-26 release decision: thermal policy A)
+## Latest checkpoint (2026-11-26 release decision: native-only thermal policy A)
 
 Decision: the first release ships **thermal policy A**, with no kernel driver
-and no HWiNFO requirement.
+and **no third-party temperature dependency at all**.
 
-- Numeric CPU temperature is optional: HWiNFO shared memory or
-  LibreHardwareMonitor/OpenHardwareMonitor WMI are used when present.
-- Without them, `CPU_THROTTLE` (`% Processor Performance` under load) and
-  `THERMAL_THROTTLE_EVENT` (Windows Kernel-Processor-Power 37/38) provide a
-  driver-free thermal/power warning.
-- When no source is available, an explanatory info finding says the
-  firmware does not expose temperature and that HWiNFO/LHM are optional, not
-  required.
-- Policy B (a signed kernel driver for Intel/AMD MSR temperature) is deferred
-  and recorded in BACKLOG/ROADMAP as a future, separately approved project
-  with signing, anti-cheat and security requirements.
+- HWiNFO shared-memory and LibreHardwareMonitor/OpenHardwareMonitor WMI
+  readers were removed. CPU temperature comes only from ACPI when the
+  firmware exposes it (`MSAcpi_ThermalZoneTemperature`).
+- Where the firmware exposes no temperature, the app uses native signals:
+  `CPU_THROTTLE` (`% Processor Performance` under load) and
+  `THERMAL_THROTTLE_EVENT` (Windows Kernel-Processor-Power 37/38).
+- The explanatory info finding no longer suggests installing an external
+  tool; it says the firmware does not expose temperature and that the
+  native throttle checks are used instead.
+- Policy B (a signed kernel driver for Intel/AMD MSR temperature) remains a
+  deferred, separately approved future project (see BACKLOG THERMAL-002).
 
-Verification: Linux 808/23 plain and 844/2 with PySide6; Windows 840/6;
-validator, compileall and diff-check pass. The remaining release blocker is
-the PySide6 Windows packaging/installer (Tk packaging is the old UI).
+Verification: Linux 805/23 plain and 841/2 with PySide6; Windows suite and
+validator/compileall/diff-check pass. The remaining release blocker is the
+PySide6 Windows packaging/installer (Tk packaging is the old UI).
 
 ## Previous checkpoint (2026-11-26 native thermal: no driver-free CPU temperature)
 
