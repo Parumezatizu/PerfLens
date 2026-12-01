@@ -9,6 +9,14 @@ starting point when no human decision is required.
 
 ## Future / blocked
 
+- `UI-REDESIGN-002` **COMPLETE** (2026-11-29) — desktop workbench UI:
+  navigation rail, process table/inspector, KPI grid, chart axes/tooltip/
+  zoom, analysis and environment panes, sectioned settings, full-window
+  measure. Screenshots under artifacts/ui-redesign-20261128.
+- `ETW-AC-001` **BLOCKED BY ANTI-CHEAT** (2026-11-29) — CPU/GPU busy time
+  needs PresentMon's ETW session. BF6/EA Anti-Cheat denies it even elevated;
+  RTSS provides frame times only. Do not bypass; use PresentMon where the AC
+  permits ETW (e.g. if APEX/EAC allows it) and RTSS otherwise.
 - `RTSS-001` **COMPLETE** (2026-11-29) — manual PresentMon/RTSS capture mode.
   RTSS shared memory is polled for the selected PID, frame times are trimmed
   and analysed, environment findings/save/AI/hotkeys reuse the existing flow.

@@ -9,7 +9,48 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 RTSS capture mode implemented)
+## Latest checkpoint (2026-11-29 workbench UI redesign and full-window layout)
+
+The QML shell was rebuilt from a centered-card page into a desktop
+workbench:
+
+- 208 px navigation rail (計測/結果/設定), 52 px top bar, 28 px status bar;
+  the content area uses the whole window and the measurement screen hides
+  the chrome entirely.
+- Selection: a dense process table (display name / executable / PID) with
+  search, selected-row accent, double-click start, a right inspector with
+  method/preset/frame-generation/trim controls, a pinned start button, CSV
+  button and drag-and-drop.
+- Results: session line, KPI strip (4 columns; 2×2 under 760 px report
+  width), frame-time chart with ms/s axes/ticks, spike dots, hover
+  crosshair/tooltip and wheel zoom, then evidence/limitations/next-action
+  lists; the inspector holds session facts, environment findings and
+  save/AI/retry actions.
+- Settings: section rail (表示/計測/ホットキー/データ) with dense rows.
+- F11 and a top-bar **全画面** action toggle real full-screen; the shell
+  fills 1707×912 and the packaged window is 2242×1346 physical on the
+  2560×1440 desktop. Rendered at 960×600, 1280×820 and 1707×912; fixed the
+  narrow KPI overlap, hidden start action and clipped chart labels found in
+  those renders. Screenshots are in `artifacts/ui-redesign-20261128/`.
+- Manual PresentMon/RTSS switching remains in the inspector and settings.
+
+Anti-cheat investigation: BF6's EA Anti-Cheat still denies PresentMon's
+ETW session even elevated. APEX is not installed, so the user's APEX/
+PresentMon observation could not be reproduced; if EAC permits ETW there,
+the PresentMon backend works. Per-frame CPU/GPU busy time is only available
+through ETW/instrumentation; RTSS exposes frame times only, and
+Afterburner/GPU APIs expose utilization, not busy time. No AC bypass was
+attempted.
+
+Verification: Linux 810/23 plain, 847/2 with PySide6; Windows 842/7. v6
+package: `artifacts/release-20261128/PerfLens-0.2.0-win64.zip`, SHA-256
+`4a9ea40413fd96fa232394afb87d32d87860570ce3dd9add33b37944b6a6b82a`;
+desktop verification copy
+`C:\Users\Parumezatizu\Desktop\PerfLens-verify-20261128-v6\`.
+Release gates remain the Inno Setup installer and the PySide6 LGPL source
+offer/legal sign-off.
+
+## Previous checkpoint (2026-11-29 RTSS capture mode implemented)
 
 Added a manually selectable RTSS capture backend alongside PresentMon.
 

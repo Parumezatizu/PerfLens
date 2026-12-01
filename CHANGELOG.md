@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Rebuilt the QML UI as a desktop workbench: navigation rail, process
+  table with inspector, KPI grid, chart axes/zoom/tooltip, evidence and
+  environment panes, sectioned settings, and full-window measurement.
+  F11/top-bar fullscreen now fills the screen. Rendered and reviewed at
+  960×600, 1280×820 and 1707×912.
 - Added a manually selectable RTSS capture backend: poll RTSS shared-memory
   frame times, trim the edges, analyse through the normal pipeline, attach
   environment findings and save Runs. RTSS needs no ETW or administrator
