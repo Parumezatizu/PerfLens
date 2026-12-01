@@ -12,10 +12,13 @@ ApplicationWindow {
     title: "PerfLens"
     readonly property int currentScreenWidth: Screen.width > 0 ? Screen.width : 1280
     readonly property int currentScreenHeight: Screen.height > 0 ? Screen.height : 800
-    width: Math.max(960, Math.min(1480, currentScreenWidth - 80))
-    height: Math.max(600, Math.min(900, currentScreenHeight - 100))
-    x: Screen.virtualX + Math.max(0, Math.round((currentScreenWidth - width) / 2))
-    y: Screen.virtualY + Math.max(0, Math.round((currentScreenHeight - height) / 2))
+    readonly property bool fullScreen: visibility === Window.FullScreen
+    width: fullScreen ? currentScreenWidth : Math.max(960, Math.min(1480, currentScreenWidth - 80))
+    height: fullScreen ? currentScreenHeight : Math.max(600, Math.min(900, currentScreenHeight - 100))
+    x: fullScreen ? Screen.virtualX
+                  : Screen.virtualX + Math.max(0, Math.round((currentScreenWidth - width) / 2))
+    y: fullScreen ? Screen.virtualY
+                  : Screen.virtualY + Math.max(0, Math.round((currentScreenHeight - height) / 2))
     minimumWidth: 960
     minimumHeight: 600
     visible: true
