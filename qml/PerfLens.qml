@@ -81,7 +81,8 @@ ApplicationWindow {
                 PerfLensLogo {
                     x: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    markSize: 28
+                    markSize: 30
+                    flat: true
                     accentColor: root.c.accent
                     tileColor: root.c.surface
                     tileBorderColor: root.c.border

@@ -11,6 +11,7 @@ Row {
     required property color tileBorderColor
     required property color textColor
     property int markSize: 32
+    property bool flat: false
 
     spacing: Math.round(markSize / 4)
 
@@ -22,11 +23,14 @@ Row {
         radius: width / 4
         // Keep the mark on a dark surface even when the chrome is light.
         readonly property bool lightTile: logo.tileColor.hslLightness > 0.5
-        color: lightTile ? "#172f38" : Qt.darker(logo.tileColor, 1.6)
-        border.color: lightTile ? "#365358" : Qt.darker(logo.tileBorderColor, 1.3)
+        color: logo.flat ? "transparent"
+                         : (lightTile ? "#172f38" : Qt.darker(logo.tileColor, 1.6))
+        border.color: logo.flat ? "transparent"
+                               : (lightTile ? "#365358" : Qt.darker(logo.tileBorderColor, 1.3))
 
-        readonly property color ink: lightTile ? "#eaf7f5" : logo.textColor
-        readonly property color wave: lightTile ? "#75fadc" : logo.accentColor
+        readonly property color ink: logo.flat ? logo.textColor
+                                       : (lightTile ? "#eaf7f5" : logo.textColor)
+        readonly property color wave: logo.accentColor
 
         Canvas {
             id: mark
@@ -34,7 +38,9 @@ Row {
             antialiasing: true
 
             readonly property bool detailed: logo.markSize >= 30
-            property color ringColor: tile.ink
+            property color ringColor: logo.flat
+                                       ? Qt.rgba(logo.textColor.r, logo.textColor.g, logo.textColor.b, 0.55)
+                                       : tile.ink
             property color waveColor: tile.wave
 
             onDetailedChanged: requestPaint()
