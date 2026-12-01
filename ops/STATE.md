@@ -27,9 +27,9 @@ first-class path.
 - Existing Windows settings were migrated from PresentMon to auto (backup
   at `settings.json.bak-v6`).
 
-Verification: Linux 814/23 plain, 851/2 PySide6; Windows suite run on the
-previous build; live auto resolution on Windows reports `effectiveBackend`
-= rtss in the non-elevated session. v9 package:
+Verification: Linux 814/23 plain, 851/2 PySide6; Windows 846/7. Live auto
+resolution on Windows reports `effectiveBackend` = rtss in the non-elevated
+session. v9 package:
 `artifacts/release-20261128/PerfLens-0.2.0-win64.zip`, SHA-256
 `e388b044fceb715e0e53f130a7a59e6796a95e2e151c204c09e7464bc12e5390`;
 desktop copy
