@@ -244,6 +244,7 @@ ApplicationWindow {
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
                 Text {
+                    objectName: "bFullscreenToggle"
                     text: root.t["topbar.fullscreen"]
                     color: root.c.sub
                     font.pixelSize: 10

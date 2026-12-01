@@ -1,116 +1,108 @@
-# PerfLens UI Design
+# PerfLens UI — desktop workbench
 
-## 現行UI（B: コマンドパレット）
+The B shell was rebuilt from a centered-card layout into a desktop
+workbench for frame-time analysis. The goal is information density and a
+clear hierarchy, not a marketing page.
 
-`perflens gui` の既定画面は Qt Quick の B シェル（`qml/PerfLens.qml`）で、
-コマンドパレット型の選択、暗転する計測画面、1枚のレポート、設定タブで
-構成する。PySide6 が無い環境では従来どおり Tk にフォールバックする。
+## Layout
 
-- 選択: `qml/BSelect.qml`
-- 計測: `qml/BMeasure.qml`
-- 結果: `qml/BResults.qml`
-- 設定: `qml/BSettings.qml`
-- 共通部品: `qml/BButton.qml`, `BKeys.qml`, `BSegment.qml`, `BSwitch.qml`
-- 色・文言・設定値: `src/perflens/qml_settings.py`（`SettingsBridge`）
+```
+┌──────────────┬──────────────────────────────────────────────┐
+│ nav rail 208 │ top bar 52 (title · target · method · state) │
+│              ├──────────────────────────────────────────────┤
+│ 計測          │ content                                      │
+│ 結果          │   select: process table | context inspector  │
+│ 設定          │   results: report       | context inspector  │
+│              │   settings: section rail| form               │
+│ status / ver ├──────────────────────────────────────────────┤
+│              │ status bar 28 (hotkeys · samples)            │
+└──────────────┴──────────────────────────────────────────────┘
+```
 
-タブは「計測 / 設定」の2つ。計測中（starting / capturing / stopping）は
-タブを隠し、停止ボタンだけを残す。旧pocketシェル、Tk、DPG は
-`archive/legacy-ui/` に退避した（Tk/DPG の実体は PySide6 同梱までの
-フォールバックとして `src/perflens` に残している）。
+- The rail collapses entirely during measurement; the measure screen is
+  full-window.
+- `F11` and the top-bar **全画面** action toggle real full-screen. The
+  selected screen uses the whole content area (no max-width card).
+- Minimum window 960×600; default is clamped and centered on the current
+  monitor (multi-monitor safe).
 
-## トークン
+## Tokens
 
-色は `SettingsBridge.colors` が生成する。既定は **ダークブルー + 橙**。
+| Token | Value |
+| --- | --- |
+| spacing | 8 / 12 / 16 / 24 |
+| radius | 4 px (controls/panels), 6 px max |
+| body font | Yu Gothic UI on Windows, Noto Sans CJK JP elsewhere |
+| numeric font | Consolas / DejaVu Sans Mono |
+| accent | orange, used for the active nav bar, primary action, chart line |
+| severity | error red, warning amber, muted sub for info |
+| borders | 1 px, one surface level; no card-inside-card |
 
-| 名前 | 既定 |
-|---|---|
-| bg | `#0E1626` |
-| surface | `#162033` |
-| border | `#26334A` |
-| text | `#EDF1F7` |
-| sub | `#93A0B5` |
-| accent | `#C2410C`（橙） |
-| accentSoft | accent 12% + surface |
-| accentText | ダーク時は accent 60% + 白 |
-| ok / warn / error | `#1B7A3E` / `#B45309` / `#C42B1C` |
-| measureBg / measureText / measureSub | `#0B0D10` / `#F2F4F7` / `#9AA3AB` |
+## Selection
 
-背景プリセット: 紙 / 白 / 暖 / 寒 / 黒 / ダークブルー。
-アクセント: 青緑 / 青 / 藍 / 紫 / 橙 / 桃。
-ライト背景では accent をそのまま文字色に、ダーク背景では白寄りに補正する。
-淡色（選択行・チップ）は accent と surface の混合でライト/ダークに追従する。
+- Toolbar: process search, refresh, count.
+- Table columns: display name, executable, PID. Rows are 38 px with a
+  selected accent bar and hover state; double-click starts the capture.
+- Search filters rows by display name or executable.
+- CSV: a visible button in the inspector plus drag-and-drop on the page.
+- Inspector (right):
+  - selected name, executable and PID;
+  - capture method (PresentMon / RTSS), preset, frame generation, edge trim;
+  - primary **計測を開始** pinned at the bottom, hotkey hint, CSV, sample,
+    settings.
+- Capture failures, missing administrator rights and missing RTSS are shown
+  in the inspector with an actionable message; the admin error can restart
+  elevated.
 
-書体は Yu Gothic UI（Windows）→ Noto Sans JP。サイズは 12 / 14 / 20 / 32、
-計測中の時計は 88。数字は等幅数字を優先する。余白は 8px 基準で
-8 / 16 / 24 / 32 / 48、画面外周は 48。角丸はカード 12・ボタン 8・
-キーキャップ 3。影は使わない。モーションは 150ms ease-out をスイッチの
-つまみと色にだけ使い、計測画面では使わない。
+## Results
 
-## 画面
+Order of information:
 
-### 選択（B1）
-中央 640px のパネル。検索、候補リスト、フッター（キー操作のヒントと
-「計測を開始」）。候補は自動選択し、Enter 相当の開始ボタンは選択が
-あるときだけ有効。パネル下に開始/停止ホットキー、既定値、CSV・サンプル・
-設定への入口を置く。
+1. session line: verdict, summary, confidence, source/duration/samples in
+   the inspector;
+2. KPI strip: average FPS, 1% Low, 95% frame time, stutter count (4 columns
+   on wide windows, 2×2 under ~760 px of report width);
+3. frame-time chart: axes with **ms** and **s** units, 4 horizontal and 4
+   vertical grid lines, spike dots, hover crosshair/tooltip, mouse-wheel
+   zoom (double-click resets);
+4. bottleneck analysis: verdict, evidence list, limitations, next actions;
+5. session details and environment findings in the inspector;
+6. save Run, copy AI prompt, measure again, settings.
 
-### 計測（B2）
-背景 `#0B0D10`。対象名、経過時間（88px）、記録中の注記、停止ボタン1つ。
-タブは出さない。前後5秒を除外する設定が有効なときは
-「最初と最後の5秒は計測対象外です」と表示する。
+Environment findings are flat rows (severity dot, title, detail,
+recommendation), not nested cards. RTSS results state explicitly that
+CPU/GPU busy time is unavailable.
 
-### 結果（B3)
-1枚のレポート。判定（20px）と確信度チップ、平均FPS / 1% Low /
-95%フレーム時間、フレーム時間チャート（スパイク付き）、
-「環境チェック」（メモリ・ディスク・HDD・電源・温度・クロック・
-バックグラウンドを重大度順に複数カード表示）、「履歴に保存」、
-「もう一度計測」、AI用プロンプト、セッションノート。環境チェックは
-セッション計測のみ（CSV/サンプルでは非表示）。ゲームの場所が取得
-できない場合は保存先ドライブで代替し、その旨を参考カードに明記。
-保存は CSV 由来の Run のときだけ有効。
+## Settings
 
-### 設定（B4）
-- 一般: 言語（日本語 / English）
-- 配色: アクセントカラー、背景
-- 計測: プリセット（標準 / 互換 / WPR診断）、フレーム生成（不明 / あり / なし）、
-  前後5秒を除外（既定ON。生CSVは保持し、解析対象だけを前後5秒短縮）
-- 操作: 停止ホットキー（Ctrl+Shift+F12、有効スイッチ）、計測開始ホットキー
-  （その場でキーを押して変更、Escで取消、Ctrl/Alt/Win必須、停止キーとの
-  重複は拒否）、計測後に結果を自動で開く
-- データ: 保存先 `%LOCALAPPDATA%\PerfLens\sessions`、バージョン、既定に戻す
+Section rail (表示 / 計測 / ホットキー / データ) plus dense rows:
 
-## 設定の永続化
+- display: language, accent, background;
+- capture: PresentMon/RTSS method, preset, frame generation, edge trim,
+  auto-open;
+- hotkeys: edit start hotkey, enable/disable start and stop;
+- data: storage location, version, reset, back to measure.
 
-`perflens.settings.Preferences` が言語・配色・プリセット・フレーム生成・
-開始ホットキー・開始/停止の有効フラグ・自動オープンを保持する。保存先は
-Windows が `%LOCALAPPDATA%\PerfLens\settings.json`、Linux が
-`$XDG_CONFIG_HOME/PerfLens/settings.json`。壊れたファイルや不明キーは
-既定値にフォールバックし、保存は一時ファイル + `os.replace` で行う。
+## Measurement
 
-`perflens.qml_settings.SettingsBridge` が QML へ `colors` / `strings` と
-各設定値を公開する。変更は即時に保存され、`changed` / `colorsChanged` /
-`stringsChanged` / `startHotkeyChanged` を発火する。
+Full-window dark surface: target and method at top-left, elapsed timer as
+the only large object, notes for edge trimming/RTSS, one stop action, and
+the stop hotkey hint. The navigation rail and status bar are hidden.
 
-## ホットキー
+## Screenshots
 
-- 開始: `StartHotkeyBridge` がアイドル中に登録。選択中のゲームがあれば
-  計測を開始し、無ければウィンドウを復帰させる。設定変更で再登録する。
-- 停止: `CaptureBridge` が計測中だけ登録する。設定で無効化できる。
-- 登録は `perflens.hotkeys.WindowsHotkeyListener` が専用メッセージスレッドで
-  行い、コールバックは Qt のキュー経由で GUI スレッドへ渡す。
-- 修飾キーは Ctrl / Alt / Win のいずれかを必須とし、F1–F24・英数字・
-  Space/Tab/Insert/Delete/Home/End/PageUp/PageDown/矢印を扱う。
+- `artifacts/ui-redesign-20261128/select-1280.png`
+- `artifacts/ui-redesign-20261128/results-1280.png`
+- `artifacts/ui-redesign-20261128/results-960.png` (2×2 KPI)
+- `artifacts/ui-redesign-20261128/results-1707.png` (fullscreen)
+- `artifacts/ui-redesign-20261128/settings-1280.png`
+- `artifacts/ui-redesign-20261128/measure-1280.png`
+- `artifacts/ui-redesign-20261128/windows-packaged.png`
 
-## 旧UI
+## Known limits
 
-`archive/legacy-ui/` を参照。
-
-- `qml/`: 旧pocketシェルとその部品（実行時には読み込まない）
-- `tests/`: 旧pocket向けの視覚テスト
-- `tk-dpg/`: Tk / Dear PyGui のスナップショット。本体は PySide6 同梱までの
-  フォールバックとして残す。
-
-## 未確認
-
-- Windows 実機での Yu Gothic UI 表示と、対話セッションでの開始ホットキー登録。
-- PySide6 同梱・インストーラ（未着手）。
+- Application icons are not available from the process provider, so the
+  table shows names/executables/PIDs only.
+- CPU/GPU busy time is PresentMon-only. RTSS provides frame times only.
+- The chart tooltip and zoom operate on the downsampled `results.xs/ys`
+  series that the bridge already exposes.
