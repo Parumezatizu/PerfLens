@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added automatic backend selection (auto -> PresentMon/RTSS), RTSS
+  launch/download guidance, a flat oscilloscope logo, screen-bound
+  full-screen geometry, and an effective-backend admin warning fix.
 - Rebuilt the QML UI as a desktop workbench: navigation rail, process
   table with inspector, KPI grid, chart axes/zoom/tooltip, evidence and
   environment panes, sectioned settings, and full-window measurement.

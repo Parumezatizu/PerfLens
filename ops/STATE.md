@@ -9,7 +9,33 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 workbench UI redesign and full-window layout)
+## Latest checkpoint (2026-11-29 auto backend, RTSS setup, flat logo)
+
+- Added **自動 / PresentMon / RTSS**. Auto resolves to RTSS when the app is
+  not elevated and RTSS is available, or when an EA/BattlEye/Vanguard
+  service is running and RTSS is available; otherwise PresentMon. Manual
+  overrides remain. The top bar and rail show the resolved method
+  (e.g. "自動 · RTSS").
+- Added RTSS setup guidance in the inspector/settings: launch an installed
+  RTSS, or open the official MSI Afterburner download page when missing.
+  The installer is not bundled (redistribution/supply-chain/update risk).
+- Replaced the orange "P" tile with the flat oscilloscope mark and wordmark.
+- Full-screen geometry is now explicitly bound to the current screen while
+  `visibility === FullScreen`; F11/top-bar covers the display instead of
+  retaining the windowed size. Admin warnings follow the *effective*
+  backend, so auto+RTSS no longer shows an unnecessary elevation warning.
+- Existing Windows settings were migrated from PresentMon to auto (backup
+  at `settings.json.bak-v6`).
+
+Verification: Linux 814/23 plain, 851/2 PySide6; Windows suite run on the
+previous build; live auto resolution on Windows reports `effectiveBackend`
+= rtss in the non-elevated session. v9 package:
+`artifacts/release-20261128/PerfLens-0.2.0-win64.zip`, SHA-256
+`e388b044fceb715e0e53f130a7a59e6796a95e2e151c204c09e7464bc12e5390`;
+desktop copy
+`C:\Users\Parumezatizu\Desktop\PerfLens-verify-20261128-v9\`.
+
+## Previous checkpoint (2026-11-29 workbench UI redesign and full-window layout)
 
 The QML shell was rebuilt from a centered-card page into a desktop
 workbench:

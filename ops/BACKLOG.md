@@ -17,6 +17,9 @@ starting point when no human decision is required.
   needs PresentMon's ETW session. BF6/EA Anti-Cheat denies it even elevated;
   RTSS provides frame times only. Do not bypass; use PresentMon where the AC
   permits ETW (e.g. if APEX/EAC allows it) and RTSS otherwise.
+- `AUTO-001` **COMPLETE** (2026-11-29) — automatic backend resolution
+  (auto/ PresentMon / RTSS), RTSS launch/download guidance, flat logo,
+  screen-bound fullscreen.
 - `RTSS-001` **COMPLETE** (2026-11-29) — manual PresentMon/RTSS capture mode.
   RTSS shared memory is polled for the selected PID, frame times are trimmed
   and analysed, environment findings/save/AI/hotkeys reuse the existing flow.

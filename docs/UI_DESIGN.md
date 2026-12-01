@@ -22,7 +22,10 @@ clear hierarchy, not a marketing page.
 - The rail collapses entirely during measurement; the measure screen is
   full-window.
 - `F11` and the top-bar **全画面** action toggle real full-screen. The
-  selected screen uses the whole content area (no max-width card).
+  window geometry is explicitly bound to `Screen.width/height` while
+  full-screen, so the content fills the display instead of keeping the
+  windowed size. The selected screen uses the whole content area (no
+  max-width card).
 - Minimum window 960×600; default is clamped and centered on the current
   monitor (multi-monitor safe).
 
@@ -32,11 +35,27 @@ clear hierarchy, not a marketing page.
 | --- | --- |
 | spacing | 8 / 12 / 16 / 24 |
 | radius | 4 px (controls/panels), 6 px max |
+| brand | flat oscilloscope mark (ring + frame-time trace), no letter tile |
 | body font | Yu Gothic UI on Windows, Noto Sans CJK JP elsewhere |
 | numeric font | Consolas / DejaVu Sans Mono |
 | accent | orange, used for the active nav bar, primary action, chart line |
 | severity | error red, warning amber, muted sub for info |
 | borders | 1 px, one surface level; no card-inside-card |
+
+## Capture method
+
+The persisted modes are **自動 / PresentMon / RTSS**:
+
+- 自動: RTSS when not elevated (and RTSS is available), or when an EA/
+  BattlEye/Vanguard service is running (and RTSS is available); otherwise
+  PresentMon. Missing RTSS falls back to PresentMon and shows the setup
+  guidance.
+- PresentMon: explicit; CPU/GPU busy available when ETW is permitted.
+- RTSS: explicit; frame times only; requires RTSS OSD.
+
+RTSS is a free external tool (bundled with MSI Afterburner). It is not
+redistributed in the PerfLens package; the inspector/settings show a
+download-page action or a "start RTSS" action when installed.
 
 ## Selection
 
