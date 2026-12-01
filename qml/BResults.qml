@@ -1,23 +1,19 @@
 import QtQuick
+import QtQuick.Controls
 
-// B3: one report sheet with verdict, metrics, chart and actions.
+// Result workbench: session line, KPI strip, frame-time chart, analysis, inspector.
 Item {
     id: page
 
     anchors.fill: parent
-    signal newMeasurement()
+    signal newMeasurementRequested()
+    signal settingsRequested()
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
+    readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : "DejaVu Sans Mono"
     property bool aiCopied: false
-
-    function severityColor(severity) {
-        if (severity === "error")
-            return page.c.error;
-        if (severity === "warn")
-            return "#B26A00";
-        return page.c.sub;
-    }
+    property int hoverIndex: -1
 
     Timer {
         id: aiTimer
@@ -25,336 +21,519 @@ Item {
         onTriggered: page.aiCopied = false
     }
 
-    Flickable {
+    function severityColor(severity) {
+        if (severity === "error")
+            return page.c.error;
+        if (severity === "warn")
+            return "#C98A2E";
+        return page.c.sub;
+    }
+
+    Row {
         anchors.fill: parent
-        contentHeight: column.height + 64
-        clip: true
+        anchors.margins: 16
+        spacing: 16
 
-        Column {
-            id: column
-            width: Math.min(1440, page.width - 64)
-            anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: parent.top
-            anchors.topMargin: 24
-            spacing: 16
+        Flickable {
+            id: reportScroll
+            width: parent.width - 340 - 16
+            height: parent.height
+            contentHeight: report.height
+            clip: true
+            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
-            Rectangle {
+            Column {
+                id: report
                 width: parent.width
-                height: body.height + 56
-                radius: 12
-                color: page.c.surface
-                border.width: 1
-                border.color: page.c.border
+                spacing: 0
 
-                Column {
-                    id: body
-                    width: parent.width - 56
-                    anchors.horizontalCenter: parent.horizontalCenter
-                    anchors.top: parent.top
-                    anchors.topMargin: 28
-                    spacing: 20
-
-                    Item {
-                        width: parent.width
-                        height: Math.max(verdictColumn.height, chip.height)
-
-                        Column {
-                            id: verdictColumn
-                            width: parent.width - chip.width - 16
-                            spacing: 4
-                            Text {
-                                width: parent.width
-                                text: results.ready ? results.title : page.t["loading"]
-                                color: page.c.text
-                                font.pixelSize: 20
-                                font.weight: Font.Bold
-                                wrapMode: Text.Wrap
-                            }
-                            Text {
-                                width: parent.width
-                                text: results.subtitle
-                                color: page.c.sub
-                                font.pixelSize: 12
-                                wrapMode: Text.Wrap
-                            }
-                        }
-                        Rectangle {
-                            id: chip
-                            anchors.right: parent.right
-                            anchors.top: parent.top
-                            visible: results.confidence !== ""
-                            width: chipText.implicitWidth + 20
-                            height: 24
-                            radius: 12
-                            color: page.c.accentSoft
-                            Text {
-                                id: chipText
-                                anchors.centerIn: parent
-                                text: page.t["confidence.prefix"] + results.confidence
-                                color: page.c.accentText
-                                font.pixelSize: 12
-                                font.weight: Font.DemiBold
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: 1
-                        color: page.c.border
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: 0
-
-                        Repeater {
-                            model: [
-                                { label: page.t["metric.avg"], value: results.average_fps },
-                                { label: page.t["metric.low"], value: results.low1_fps },
-                                { label: page.t["metric.p95"], value: results.p95_ms }
-                            ]
-                            delegate: Item {
-                                width: parent.width / 3
-                                height: 72
-                                Text {
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: index === 0 ? 0 : 24
-                                    text: modelData.label
-                                    color: page.c.sub
-                                    font.pixelSize: 12
-                                }
-                                Text {
-                                    anchors.left: parent.left
-                                    anchors.leftMargin: index === 0 ? 0 : 24
-                                    anchors.top: parent.top
-                                    anchors.topMargin: 20
-                                    text: modelData.value
-                                    color: page.c.text
-                                    font.pixelSize: 32
-                                    font.weight: Font.DemiBold
-                                }
-                                Rectangle {
-                                    visible: index > 0
-                                    width: 1
-                                    height: 56
-                                    x: 0
-                                    anchors.verticalCenter: parent.verticalCenter
-                                    color: page.c.border
-                                }
-                            }
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: 1
-                        color: page.c.border
-                    }
-
-                    Canvas {
-                        id: chart
-                        width: parent.width
-                        height: 180
-                        visible: results.ready
-
-                        Connections {
-                            target: results
-                            function onChartChanged() { chart.requestPaint() }
-                        }
-                        Connections {
-                            target: settings
-                            function onColorsChanged() { chart.requestPaint() }
-                        }
-                        onWidthChanged: requestPaint()
-                        onHeightChanged: requestPaint()
-
-                        onPaint: {
-                            const ctx = getContext("2d");
-                            ctx.clearRect(0, 0, width, height);
-                            const xs = results.xs;
-                            const ys = results.ys;
-                            if (xs.length < 2)
-                                return;
-                            const xmin = results.window_start;
-                            const xmax = results.window_end;
-                            const ymax = results.ymax > 0 ? results.ymax : 1;
-                            const px = (x) => (x - xmin) / (xmax - xmin) * (width - 8) + 4;
-                            const py = (y) => height - 12 - (y / ymax) * (height - 24);
-                            ctx.strokeStyle = page.c.accent;
-                            ctx.lineWidth = 2;
-                            ctx.lineJoin = "round";
-                            ctx.beginPath();
-                            for (let index = 0; index < xs.length; index += 1) {
-                                if (index === 0)
-                                    ctx.moveTo(px(xs[index]), py(ys[index]));
-                                else
-                                    ctx.lineTo(px(xs[index]), py(ys[index]));
-                            }
-                            ctx.stroke();
-                            ctx.fillStyle = page.c.error;
-                            const spikes = results.spikes_x;
-                            const spikeValues = results.spikes_y;
-                            for (let index = 0; index < spikes.length; index += 1) {
-                                ctx.beginPath();
-                                ctx.arc(px(spikes[index]), py(spikeValues[index]), 4, 0, Math.PI * 2);
-                                ctx.fill();
-                            }
-                        }
-                    }
-
-                    Item {
-                        width: parent.width
-                        height: 18
-                        Text {
-                            anchors.left: parent.left
-                            text: results.start_label
-                            color: page.c.sub
-                            font.pixelSize: 12
-                        }
-                        Text {
-                            anchors.right: parent.right
-                            text: results.end_label
-                            color: page.c.sub
-                            font.pixelSize: 12
-                        }
-                    }
-
-                    Rectangle {
-                        width: parent.width
-                        height: 1
-                        color: page.c.border
-                    }
-
-                    // ---- Environment report -----------------------------------
+                // Session line
+                Item {
+                    width: parent.width
+                    height: 64
                     Column {
-                        width: parent.width
-                        spacing: 8
-                        visible: results.environmentChecked
-
+                        anchors.left: parent.left
+                        anchors.verticalCenter: parent.verticalCenter
+                        spacing: 3
                         Text {
-                            text: page.t["env.title"]
+                            text: results.title || page.t["result.verdict"]
                             color: page.c.text
-                            font.pixelSize: 15
+                            font.pixelSize: 20
                             font.weight: Font.DemiBold
                         }
                         Text {
-                            visible: results.environmentFindings.length === 0
-                            text: page.t["env.none"]
+                            text: results.subtitle
                             color: page.c.sub
                             font.pixelSize: 12
-                            width: parent.width
+                            width: report.width - 160
                             wrapMode: Text.Wrap
                         }
-                        Repeater {
-                            model: results.environmentFindings
-                            delegate: Rectangle {
-                                width: parent.width
-                                height: envText.height + 24
-                                radius: 6
-                                color: page.c.surface
-                                border.width: 1
-                                border.color: page.c.border
+                    }
+                    Rectangle {
+                        anchors.right: parent.right
+                        anchors.verticalCenter: parent.verticalCenter
+                        width: confidenceText.width + 16
+                        height: 22
+                        radius: 4
+                        color: page.c.accentSoft
+                        Text {
+                            id: confidenceText
+                            anchors.centerIn: parent
+                            text: page.t["confidence.prefix"] + results.confidence
+                            color: page.c.accentText
+                            font.pixelSize: 10
+                            font.weight: Font.DemiBold
+                        }
+                    }
+                    Rectangle { anchors.bottom: parent.bottom; width: parent.width; height: 1; color: page.c.border }
+                }
 
-                                Column {
-                                    id: envText
-                                    x: 12
-                                    y: 12
-                                    width: parent.width - 24
-                                    spacing: 4
+                // KPI strip: four columns on wide windows, 2x2 on narrow ones.
+                Grid {
+                    width: parent.width
+                    height: columns === 4 ? 88 : 148
+                    columns: report.width < 760 ? 2 : 4
 
-                                    Text {
-                                        text: modelData.title
-                                        color: page.severityColor(modelData.severity)
-                                        font.pixelSize: 13
-                                        font.weight: Font.DemiBold
-                                        width: parent.width
-                                        wrapMode: Text.Wrap
-                                    }
-                                    Text {
-                                        text: modelData.detail
-                                        color: page.c.text
-                                        font.pixelSize: 12
-                                        width: parent.width
-                                        wrapMode: Text.Wrap
-                                    }
-                                    Text {
-                                        text: modelData.recommendation
-                                        color: page.c.sub
-                                        font.pixelSize: 12
-                                        width: parent.width
-                                        wrapMode: Text.Wrap
-                                    }
+                    Repeater {
+                        model: [
+                            { label: page.t["metric.avg"], value: results.average_fps },
+                            { label: page.t["metric.low"], value: results.low1_fps },
+                            { label: page.t["metric.p95"], value: results.p95_ms },
+                            { label: page.t["results.stutters"], value: results.stutterCount + " " + page.t["results.countSuffix"] }
+                        ]
+                        delegate: Item {
+                            width: report.width / parent.columns
+                            height: parent.columns === 4 ? 88 : 74
+                            Text {
+                                x: 16
+                                y: 18
+                                text: modelData.label
+                                color: page.c.sub
+                                font.pixelSize: 10
+                                font.weight: Font.DemiBold
+                                font.letterSpacing: 0.6
+                            }
+                            Text {
+                                x: 16
+                                y: parent.height === 88 ? 36 : 30
+                                width: parent.width - 24
+                                text: modelData.value
+                                color: page.c.text
+                                font.family: page.mono
+                                font.pixelSize: report.width < 760 ? 18 : (report.width < 1000 ? 20 : 24)
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                            }
+                            Rectangle {
+                                visible: index > 0
+                                x: 0
+                                y: 14
+                                width: 1
+                                height: parent.height - 28
+                                color: page.c.border
+                            }
+                        }
+                    }
+                }
+
+                // Frame-time chart
+                Item {
+                    width: parent.width
+                    height: 300
+
+                    Row {
+                        width: parent.width
+                        height: 30
+                        Text {
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.t["chart.title"]
+                            color: page.c.text
+                            font.pixelSize: 12
+                            font.weight: Font.DemiBold
+                        }
+                        Item { width: parent.width - 220; height: 1 }
+                        Text {
+                            width: Math.min(260, parent.width - 120)
+                            anchors.verticalCenter: parent.verticalCenter
+                            text: page.t["chart.aria"]
+                            color: page.c.sub
+                            font.pixelSize: 10
+                            elide: Text.ElideRight
+                        }
+                    }
+
+                    Item {
+                        id: chartArea
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 34
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 6
+
+                        Canvas {
+                            id: chart
+                            anchors.fill: parent
+                            onPaint: {
+                                const ctx = getContext("2d");
+                                ctx.reset ? ctx.reset() : ctx.clearRect(0, 0, width, height);
+                                const xs = results.xs;
+                                const ys = results.ys;
+                                if (xs.length < 2)
+                                    return;
+                                const left = 48, right = 10, top = 8, bottom = 24;
+                                const plotW = width - left - right;
+                                const plotH = height - top - bottom;
+                                const xmin = results.window_start;
+                                const xmax = results.window_end;
+                                const ymax = results.ymax > 0 ? results.ymax : 1;
+                                const px = (x) => left + (x - xmin) / (xmax - xmin) * plotW;
+                                const py = (y) => top + plotH - (y / ymax) * plotH;
+
+                                ctx.strokeStyle = page.c.border;
+                                ctx.lineWidth = 1;
+                                ctx.font = "10px " + page.mono;
+                                ctx.fillStyle = page.c.sub;
+                                for (let i = 0; i <= 4; i += 1) {
+                                    const y = top + plotH * i / 4;
+                                    ctx.beginPath();
+                                    ctx.moveTo(left, y);
+                                    ctx.lineTo(left + plotW, y);
+                                    ctx.stroke();
+                                    const value = ymax * (1 - i / 4);
+                                    ctx.fillText(value.toFixed(1) + " ms", 2, y + 3);
+                                }
+                                for (let i = 0; i <= 4; i += 1) {
+                                    const x = left + plotW * i / 4;
+                                    ctx.beginPath();
+                                    ctx.moveTo(x, top);
+                                    ctx.lineTo(x, top + plotH);
+                                    ctx.stroke();
+                                    const seconds = xmin + (xmax - xmin) * i / 4;
+                                    const label = seconds.toFixed(1) + "s";
+                                    ctx.fillText(label, Math.min(left + plotW - 16, Math.max(left, x - 8)), height - 6);
+                                }
+
+                                ctx.strokeStyle = page.c.accent;
+                                ctx.lineWidth = 1.4;
+                                ctx.lineJoin = "round";
+                                ctx.beginPath();
+                                for (let index = 0; index < xs.length; index += 1) {
+                                    if (index === 0)
+                                        ctx.moveTo(px(xs[index]), py(ys[index]));
+                                    else
+                                        ctx.lineTo(px(xs[index]), py(ys[index]));
+                                }
+                                ctx.stroke();
+
+                                ctx.fillStyle = page.c.error;
+                                const spikes = results.spikes_x;
+                                const spikeValues = results.spikes_y;
+                                for (let index = 0; index < spikes.length; index += 1) {
+                                    ctx.beginPath();
+                                    ctx.arc(px(spikes[index]), py(spikeValues[index]), 3, 0, Math.PI * 2);
+                                    ctx.fill();
+                                }
+
+                                if (page.hoverIndex >= 0 && page.hoverIndex < xs.length) {
+                                    ctx.strokeStyle = page.c.text;
+                                    ctx.globalAlpha = 0.4;
+                                    ctx.beginPath();
+                                    ctx.moveTo(px(xs[page.hoverIndex]), top);
+                                    ctx.lineTo(px(xs[page.hoverIndex]), top + plotH);
+                                    ctx.stroke();
+                                    ctx.globalAlpha = 1;
+                                }
+                            }
+                            Connections {
+                                target: results
+                                function onChartChanged() { chart.requestPaint() }
+                            }
+                            Connections {
+                                target: settings
+                                function onColorsChanged() { chart.requestPaint() }
+                            }
+                            onWidthChanged: requestPaint()
+                            onHeightChanged: requestPaint()
+                        }
+
+                        MouseArea {
+                            id: chartMouse
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            onPositionChanged: {
+                                const left = 48, right = 10;
+                                const plotW = width - left - right;
+                                if (plotW <= 0 || results.xs.length < 2)
+                                    return;
+                                const xmin = results.window_start;
+                                const xmax = results.window_end;
+                                const x = xmin + Math.max(0, Math.min(1, (mouseX - left) / plotW)) * (xmax - xmin);
+                                let best = 0, bestDist = Infinity;
+                                for (let index = 0; index < results.xs.length; index += 1) {
+                                    const dist = Math.abs(results.xs[index] - x);
+                                    if (dist < bestDist) { bestDist = dist; best = index; }
+                                }
+                                if (page.hoverIndex !== best) {
+                                    page.hoverIndex = best;
+                                    chart.requestPaint();
+                                }
+                            }
+                            onExited: { page.hoverIndex = -1; chart.requestPaint(); }
+                            onWheel: {
+                                if (results.xs.length < 2)
+                                    return;
+                                const left = 48, right = 10;
+                                const plotW = width - left - right;
+                                const fraction = Math.max(0, Math.min(1, (wheel.x - left) / plotW));
+                                results.zoom_at(fraction, wheel.angleDelta.y > 0 ? 0.7 : 1.4);
+                            }
+                            onDoubleClicked: results.reset_window()
+                        }
+
+                        Rectangle {
+                            visible: page.hoverIndex >= 0
+                            x: Math.min(chartArea.width - width - 8,
+                                        Math.max(8, (page.hoverIndex / Math.max(1, results.xs.length - 1)) * chartArea.width - 40))
+                            y: 8
+                            width: 96
+                            height: 42
+                            radius: 4
+                            color: page.c.surface
+                            border.width: 1
+                            border.color: page.c.border
+                            Column {
+                                anchors.centerIn: parent
+                                spacing: 1
+                                Text {
+                                    text: page.hoverIndex >= 0 && page.hoverIndex < results.xs.length
+                                          ? results.xs[page.hoverIndex].toFixed(2) + " s" : "—"
+                                    color: page.c.sub
+                                    font.family: page.mono
+                                    font.pixelSize: 9
+                                }
+                                Text {
+                                    text: page.hoverIndex >= 0 && page.hoverIndex < results.ys.length
+                                          ? results.ys[page.hoverIndex].toFixed(2) + " ms" : "—"
+                                    color: page.c.text
+                                    font.family: page.mono
+                                    font.pixelSize: 11
+                                    font.weight: Font.DemiBold
                                 }
                             }
                         }
                     }
+                }
 
-                    BButton {
+                // Analysis sections
+                Item {
+                    width: parent.width
+                    height: 1
+                    Rectangle { anchors.fill: parent; color: page.c.border }
+                }
+                Text {
+                    width: parent.width
+                    topPadding: 14
+                    bottomPadding: 8
+                    text: page.t["results.analysis"]
+                    color: page.c.text
+                    font.pixelSize: 12
+                    font.weight: Font.DemiBold
+                }
+                Text {
+                    width: parent.width
+                    text: results.subtitle
+                    color: page.c.text
+                    font.pixelSize: 12
+                    wrapMode: Text.Wrap
+                }
+
+                Text {
+                    width: parent.width
+                    topPadding: 12
+                    text: page.t["details.evidence"]
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                }
+                Repeater {
+                    model: results.evidence
+                    delegate: Text {
                         width: parent.width
-                        implicitHeight: 44
-                        label: results.savedRun ? page.t["saved"] : page.t["save"]
-                        enabled: results.canSaveRun
-                        onClicked: results.save_run()
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: 16
-
-                        BButton {
-                            implicitWidth: 220
-                            implicitHeight: 40
-                            primary: false
-                            label: page.aiCopied ? page.t["ai.copied"] : page.t["ai.copy"]
-                            enabled: results.canCopyAiPrompt
-                            onClicked: {
-                                page.aiCopied = results.copyAiPrompt();
-                                if (page.aiCopied)
-                                    aiTimer.restart();
-                            }
-                        }
-                        Text {
-                            width: parent.width - 236
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: page.t["ai.note"]
-                            color: page.c.sub
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                        }
-                    }
-
-                    Row {
-                        width: parent.width
-                        spacing: 16
-
-                        BButton {
-                            implicitWidth: 180
-                            implicitHeight: 40
-                            primary: false
-                            label: page.t["newMeasurement"]
-                            onClicked: page.newMeasurement()
-                        }
-                        Text {
-                            width: parent.width - 196
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: results.sessionNote
-                            color: page.c.sub
-                            font.pixelSize: 12
-                            wrapMode: Text.Wrap
-                            visible: results.sessionNote !== ""
-                        }
+                        topPadding: 3
+                        text: "·  " + modelData
+                        color: page.c.text
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
                     }
                 }
+                Text {
+                    width: parent.width
+                    topPadding: 12
+                    text: page.t["details.caveats"]
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                    visible: results.limitations.length > 0
+                }
+                Repeater {
+                    model: results.limitations
+                    delegate: Text {
+                        width: parent.width
+                        topPadding: 3
+                        text: "·  " + modelData
+                        color: page.c.sub
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Text {
+                    width: parent.width
+                    topPadding: 12
+                    text: page.t["details.next"]
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    font.weight: Font.DemiBold
+                }
+                Repeater {
+                    model: results.recommendations
+                    delegate: Text {
+                        width: parent.width
+                        topPadding: 3
+                        text: "→  " + modelData
+                        color: page.c.text
+                        font.pixelSize: 11
+                        wrapMode: Text.Wrap
+                    }
+                }
+                Item { width: 1; height: 16 }
             }
+        }
 
-            Text {
+        // ---- Inspector ----------------------------------------------------
+        Flickable {
+            width: 340
+            height: parent.height
+            contentHeight: inspector.height
+            clip: true
+            Rectangle {
+                anchors.fill: parent
+                color: page.c.surface
+                radius: 4
+                border.width: 1
+                border.color: page.c.border
+                z: -1
+            }
+            Column {
+                id: inspector
                 width: parent.width
-                text: results.note
-                color: page.c.error
-                font.pixelSize: 12
-                wrapMode: Text.Wrap
-                visible: results.note !== ""
+                anchors.margins: 16
+                x: 16
+                y: 16
+                spacing: 10
+
+                Text { text: page.t["results.session"]; color: page.c.sub; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 1 }
+                Text { text: results.source; color: page.c.text; font.pixelSize: 12; font.family: page.mono; elide: Text.ElideRight; width: parent.width - 32 }
+                Row {
+                    spacing: 16
+                    Text { text: page.t["results.duration"] + " " + results.durationText; color: page.c.sub; font.pixelSize: 10 }
+                    Text { text: page.t["results.samples"] + " " + results.sampleCount; color: page.c.sub; font.pixelSize: 10; font.family: page.mono }
+                }
+                Text {
+                    width: parent.width - 32
+                    visible: results.sessionId !== ""
+                    text: page.t["results.sessionId"] + ": " + results.sessionId
+                    color: page.c.sub
+                    font.pixelSize: 9
+                    font.family: page.mono
+                    elide: Text.ElideRight
+                }
+                Rectangle { width: parent.width - 32; height: 1; color: page.c.border }
+
+                Text { text: page.t["results.environment"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                Text {
+                    width: parent.width - 32
+                    visible: !results.environmentChecked
+                    text: page.t["env.notCollected"]
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width - 32
+                    visible: results.environmentChecked && results.environmentFindings.length === 0
+                    text: page.t["env.none"]
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+                Repeater {
+                    model: results.environmentFindings
+                    delegate: Column {
+                        width: parent.width - 32
+                        spacing: 2
+                        Row {
+                            spacing: 6
+                            Rectangle { width: 6; height: 6; radius: 3; color: page.severityColor(modelData.severity); anchors.verticalCenter: parent.verticalCenter }
+                            Text { text: modelData.title; color: page.severityColor(modelData.severity); font.pixelSize: 11; font.weight: Font.DemiBold; width: parent.width - 20; wrapMode: Text.Wrap }
+                        }
+                        Text { width: parent.width; text: modelData.detail; color: page.c.text; font.pixelSize: 10; wrapMode: Text.Wrap }
+                        Text { width: parent.width; text: modelData.recommendation; color: page.c.sub; font.pixelSize: 10; wrapMode: Text.Wrap }
+                        Rectangle { width: parent.width; height: 1; color: page.c.border }
+                    }
+                }
+                Text {
+                    width: parent.width - 32
+                    visible: results.note !== ""
+                    text: results.note
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+                Text {
+                    width: parent.width - 32
+                    visible: results.sessionNote !== ""
+                    text: results.sessionNote
+                    color: page.c.sub
+                    font.pixelSize: 10
+                    wrapMode: Text.Wrap
+                }
+
+                Rectangle { width: parent.width - 32; height: 1; color: page.c.border }
+                Text { text: page.t["results.actions"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
+                BButton {
+                    width: parent.width - 32
+                    implicitHeight: 34
+                    label: results.savedRun ? page.t["saved"] : page.t["save"]
+                    enabled: results.canSaveRun
+                    onClicked: results.save_run()
+                }
+                BButton {
+                    width: parent.width - 32
+                    implicitHeight: 34
+                    primary: false
+                    label: page.aiCopied ? page.t["ai.copied"] : page.t["ai.copy"]
+                    enabled: results.canCopyAiPrompt
+                    onClicked: {
+                        page.aiCopied = results.copyAiPrompt();
+                        if (page.aiCopied)
+                            aiTimer.restart();
+                    }
+                }
+                BButton {
+                    width: parent.width - 32
+                    implicitHeight: 34
+                    primary: false
+                    label: page.t["newMeasurement"]
+                    onClicked: page.newMeasurementRequested()
+                }
+                BButton {
+                    width: parent.width - 32
+                    implicitHeight: 30
+                    primary: false
+                    label: page.t["nav.settings"]
+                    onClicked: page.settingsRequested()
+                }
             }
         }
     }

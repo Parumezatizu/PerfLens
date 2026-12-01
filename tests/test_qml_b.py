@@ -125,6 +125,10 @@ def test_start_hotkey_capture_from_the_settings_page(qt_app, tmp_path) -> None:
         root = engine.rootObjects()[0]
         root.setProperty("screen", "settings")
         QTest.qWait(50)
+        settingsPage = root.findChild(QObject, "bSettingsPage")
+        assert settingsPage is not None
+        settingsPage.setProperty("section", "hotkey")
+        QTest.qWait(50)
         scroll = root.findChild(QObject, "bSettingsScroll")
         assert scroll is not None
         button = root.findChild(QObject, "bChangeHotkey")

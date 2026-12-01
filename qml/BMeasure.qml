@@ -1,6 +1,7 @@
 import QtQuick
 
-// B2: dark, single-purpose measurement screen.
+// Full-window live measurement surface. No navigation, no card: the timer is
+// the only primary object while a capture is running.
 Item {
     id: page
 
@@ -8,48 +9,77 @@ Item {
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
+    readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : "DejaVu Sans Mono"
 
     Rectangle {
         anchors.fill: parent
         color: page.c.measureBg
     }
 
+    // Target block
+    Column {
+        anchors.left: parent.left
+        anchors.leftMargin: 40
+        anchors.top: parent.top
+        anchors.topMargin: 32
+        spacing: 4
+        Text {
+            text: page.t["measure.recording"]
+            color: page.c.measureSub
+            font.pixelSize: 10
+            font.letterSpacing: 1.4
+        }
+        Text {
+            text: capture.target_label || page.t["topbar.noTarget"]
+            color: page.c.measureText
+            font.pixelSize: 22
+            font.weight: Font.DemiBold
+        }
+        Text {
+            text: page.t["settings.backend"] + ": " + page.t["backend." + settings.captureBackend]
+                  + "   ·   " + page.t["measure.elapsed"]
+            color: page.c.measureSub
+            font.pixelSize: 11
+        }
+    }
+
     Column {
         anchors.centerIn: parent
-        spacing: 8
+        spacing: 10
 
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: capture.target_label
-            color: page.c.measureText
-            font.pixelSize: 20
-            font.weight: Font.DemiBold
+            text: page.t["measure.elapsed"]
+            color: page.c.measureSub
+            font.pixelSize: 10
+            font.letterSpacing: 1.4
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: capture.elapsed_text
             color: page.c.measureText
-            font.pixelSize: 88
+            font.family: page.mono
+            font.pixelSize: 108
             font.weight: Font.DemiBold
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: page.t["measure.note"]
             color: page.c.measureSub
-            font.pixelSize: 12
+            font.pixelSize: 11
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: page.t["measure.trimNote"]
             color: page.c.measureSub
-            font.pixelSize: 12
+            font.pixelSize: 10
             visible: settings.trimEdges
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
             text: page.t["measure.rtssNote"]
             color: page.c.measureSub
-            font.pixelSize: 12
+            font.pixelSize: 10
             visible: settings.captureBackend === "rtss"
         }
     }
@@ -57,9 +87,9 @@ Item {
     BButton {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: hint.top
-        anchors.bottomMargin: 16
-        implicitWidth: 320
-        implicitHeight: 56
+        anchors.bottomMargin: 20
+        implicitWidth: 240
+        implicitHeight: 48
         label: page.t["measure.stop"]
         onClicked: capture.stop()
     }
@@ -68,9 +98,9 @@ Item {
         id: hint
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
-        anchors.bottomMargin: 40
+        anchors.bottomMargin: 32
         text: settings.stopHotkeyEnabled ? page.t["measure.hint"] : ""
         color: page.c.measureSub
-        font.pixelSize: 12
+        font.pixelSize: 11
     }
 }

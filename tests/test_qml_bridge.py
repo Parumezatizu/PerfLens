@@ -233,7 +233,9 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
         labels = ["<b>Borderless</b>", "Windowed Game", "hidden"]
         assert [obj.data(obj.index(row, 0)) for row in range(3)] == labels
         role = Qt.ItemDataRole.UserRole + 1
-        assert obj.roleNames() == {role: b"gameLabel"}
+        roles = obj.roleNames()
+        assert roles[role] == b"gameLabel"
+        assert {bytes(value) for value in roles.values()} >= {b"gameLabel", b"exeName", b"processId", b"executablePath"}
         assert [obj.data(obj.index(row, 0), role) for row in range(3)] == labels
         view = root.findChild(QtCore.QObject, "gameList")
         assert QtCore.QMetaObject.invokeMethod(view, "forceLayout")

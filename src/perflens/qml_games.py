@@ -144,6 +144,9 @@ class GamesBridge:
             selectionChanged = Signal()
             _scanDone = Signal(object)
             _row_role = Qt.ItemDataRole.UserRole + 1
+            _exe_role = Qt.ItemDataRole.UserRole + 2
+            _pid_role = Qt.ItemDataRole.UserRole + 3
+            _path_role = Qt.ItemDataRole.UserRole + 4
 
             def __init__(self) -> None:
                 super().__init__()
@@ -154,15 +157,28 @@ class GamesBridge:
                 self._scanDone.connect(self._finish_scan, Qt.ConnectionType.QueuedConnection)
 
             def roleNames(self):
-                return {self._row_role: QByteArray(b"gameLabel")}
+                return {
+                    self._row_role: QByteArray(b"gameLabel"),
+                    self._exe_role: QByteArray(b"exeName"),
+                    self._pid_role: QByteArray(b"processId"),
+                    self._path_role: QByteArray(b"executablePath"),
+                }
 
             def rowCount(self, parent=QModelIndex()) -> int:
                 return 0 if parent.isValid() else len(self._rows)
 
             def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-                if (role in (self._row_role, Qt.ItemDataRole.DisplayRole)
-                        and index.isValid() and 0 <= index.row() < len(self._rows)):
-                    return self._rows[index.row()][1]
+                if not index.isValid() or not 0 <= index.row() < len(self._rows):
+                    return None
+                identity, label = self._rows[index.row()]
+                if role in (self._row_role, Qt.ItemDataRole.DisplayRole):
+                    return label
+                if role == self._exe_role:
+                    return identity.name
+                if role == self._pid_role:
+                    return identity.pid
+                if role == self._path_role:
+                    return identity.executable_path or ""
                 return None
 
             can_refresh = Property(bool, lambda self: self._state not in ("unsupported", "loading"),
@@ -183,6 +199,20 @@ class GamesBridge:
             @Property(str, notify=selectionChanged)
             def selected_label(self) -> str:
                 return self._rows[self._selected][1] if self._selected >= 0 else ""
+
+            @Property(str, notify=selectionChanged)
+            def selected_exe(self) -> str:
+                return self._rows[self._selected][0].name if self._selected >= 0 else ""
+
+            @Property(int, notify=selectionChanged)
+            def selected_pid(self) -> int:
+                return self._rows[self._selected][0].pid if self._selected >= 0 else 0
+
+            @Property(str, notify=selectionChanged)
+            def selected_path(self) -> str:
+                if self._selected < 0:
+                    return ""
+                return self._rows[self._selected][0].executable_path or ""
 
             @Slot(int)
             def select(self, row: int) -> None:

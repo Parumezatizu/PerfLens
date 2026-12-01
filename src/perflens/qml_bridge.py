@@ -177,16 +177,28 @@ def _read_session(result: Any, note: str = "") -> _LoadedResults:
     parts = [item for item in (note, _session_note(result)) if item]
     if parts:
         loaded[0]["session_note"] = "\n".join(parts)
+    session_id = getattr(getattr(result, "paths", None), "session_id", None)
+    if isinstance(session_id, str):
+        loaded[0]["session_id"] = session_id
     return loaded
 
 
 def _map_results(presentation, capture, analysis, prompt: str = "") -> _LoadedResults:
     summary = results_summary(presentation)
+    duration = 0.0
+    if len(capture.samples) > 1:
+        duration = max(0.0, capture.samples[-1].time_seconds - capture.samples[0].time_seconds)
     summary.update(
         title=presentation.title,
         subtitle=presentation.summary,
         source=presentation.source_label,
         confidence=presentation.confidence_label,
+        evidence=list(presentation.evidence),
+        limitations=list(presentation.limitations),
+        recommendations=list(presentation.recommendations),
+        duration_text=f"{duration:.1f} 秒" if duration else "—",
+        sample_count=f"{len(capture.samples):,}",
+        stutter_count=f"{len(analysis.stutter_candidates):,}",
     )
     series = ChartSeries(capture, analysis)
     return _LoadedResults(summary, series, series.window(*series.bounds()), prompt)
@@ -272,6 +284,13 @@ class ResultsBridge:
             low1_fps = Property(str, lambda self: self._summary.get("one_percent_low", "—"), notify=changed)
             p95_ms = Property(str, lambda self: self._summary.get("p95_ms", "—"), notify=changed)
             note = Property(str, lambda self: self._note, notify=changed)
+            evidence = Property("QVariantList", lambda self: self._summary.get("evidence", []), notify=changed)
+            limitations = Property("QVariantList", lambda self: self._summary.get("limitations", []), notify=changed)
+            recommendations = Property("QVariantList", lambda self: self._summary.get("recommendations", []), notify=changed)
+            durationText = Property(str, lambda self: self._summary.get("duration_text", "—"), notify=changed)
+            sampleCount = Property(str, lambda self: self._summary.get("sample_count", "—"), notify=changed)
+            stutterCount = Property(str, lambda self: self._summary.get("stutter_count", "0"), notify=changed)
+            sessionId = Property(str, lambda self: self._summary.get("session_id", ""), notify=changed)
             canSaveRun = Property(
                 bool,
                 lambda self: self._save_path is not None and not self._saved
