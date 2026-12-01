@@ -234,7 +234,8 @@ STRINGS["ja"].update({
     "settings.trimEdges": "前後5秒を除外",
     "settings.trimEdgesDesc": "計測の最初と最後の5秒を解析対象から外します。",
     "settings.backend": "計測方法",
-    "settings.backendDesc": "PresentMonはCPU/GPU負荷も取得。RTSSはETW不要ですがFPS/フレーム時間のみです。",
+    "settings.backendDesc": "自動はETWが使えるゲームならPresentMon、anti-cheat等でETW不可ならRTSSを選びます。",
+    "backend.auto": "自動",
     "backend.presentmon": "PresentMon",
     "backend.rtss": "RTSS",
     "measure.rtssNote": "RTSS計測: CPU/GPU負荷は取得できません",
@@ -280,6 +281,9 @@ STRINGS["ja"].update({
     "results.open": "結果を表示",
     "admin.anticheat": "管理者として実行しても失敗する場合、anti-cheat（EA Anti-Cheat等）がETWをブロックしています。設定でRTSSに切り替えるとFPS/フレーム時間のみ計測できます。",
     "rtss.unavailable": "RTSSが起動していません。RTSSを起動してOSDを有効にするか、設定でPresentMonに切り替えてください。",
+    "rtss.help": "RTSSは無料の外部ツールです（MSI Afterburnerに同梱）。起動してゲーム内OSDを有効にすると、FPS/フレーム時間を取得できます。",
+    "rtss.launch": "RTSSを起動",
+    "rtss.download": "ダウンロードページ",
     "csv.drop": "CSVをここにドロップして解析",
 })
 STRINGS["en"].update({
@@ -291,7 +295,8 @@ STRINGS["en"].update({
     "settings.trimEdges": "Exclude first/last 5 s",
     "settings.trimEdgesDesc": "Leave the first and last five seconds out of the analysis.",
     "settings.backend": "Capture method",
-    "settings.backendDesc": "PresentMon also records CPU/GPU load; RTSS needs no ETW but gives FPS/frame time only.",
+    "settings.backendDesc": "Auto uses PresentMon when ETW works and falls back to RTSS when ETW is blocked.",
+    "backend.auto": "Auto",
     "backend.presentmon": "PresentMon",
     "backend.rtss": "RTSS",
     "measure.rtssNote": "RTSS mode: CPU/GPU load is unavailable",
@@ -337,6 +342,9 @@ STRINGS["en"].update({
     "results.open": "Show results",
     "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) is blocking ETW. Switch to RTSS in settings to measure frame times only.",
     "rtss.unavailable": "RTSS is not running. Start RTSS with OSD enabled, or switch back to PresentMon in settings.",
+    "rtss.help": "RTSS is a free external tool (bundled with MSI Afterburner). Start it with the in-game OSD to read FPS/frame times.",
+    "rtss.launch": "Start RTSS",
+    "rtss.download": "Download page",
     "csv.drop": "Drop a CSV here to analyse it",
 })
 

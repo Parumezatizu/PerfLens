@@ -8,6 +8,8 @@ final ``SessionResult`` are delivered on the Qt main thread.
 from __future__ import annotations
 
 import logging
+import os
+import subprocess
 import sys
 import time
 from datetime import datetime, timezone
@@ -108,6 +110,70 @@ class WindowsCaptureController:
         if self._orchestrator is None or self._handle is not handle:
             raise CaptureBridgeError("有効な計測セッションがありません")
         return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
+
+
+_ANTICHEAT_SERVICES = (
+    "EAAntiCheatService",
+    "EABackgroundService",
+    "EasyAntiCheat",
+    "EasyAntiCheat_EOS",
+    "BEService",
+    "vgk",
+)
+_ANTICHEAT_CACHE: tuple[float, bool] | None = None
+
+
+def _anticheat_running() -> bool:
+    """Best-effort check for kernel anti-cheat services (cached briefly)."""
+
+    global _ANTICHEAT_CACHE
+    if sys.platform != "win32":
+        return False
+    now = time.monotonic()
+    if _ANTICHEAT_CACHE is not None and now - _ANTICHEAT_CACHE[0] < 15.0:
+        return _ANTICHEAT_CACHE[1]
+    running = False
+    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+    for name in _ANTICHEAT_SERVICES:
+        try:
+            completed = subprocess.run(
+                ["sc", "query", name], capture_output=True, text=True,
+                timeout=1.5, creationflags=flags,
+            )
+        except (OSError, subprocess.SubprocessError):
+            continue
+        output = (completed.stdout or "").upper()
+        if completed.returncode == 0 and ("RUNNING" in output or " 4 " in output):
+            running = True
+            break
+    _ANTICHEAT_CACHE = (now, running)
+    return running
+
+
+def _select_backend(
+    setting: str, *, elevated: bool, rtss_available: bool, anticheat: bool
+) -> str:
+    """Resolve the persisted mode (auto/presentmon/rtss) to a backend."""
+
+    if setting == "presentmon" or setting == "rtss":
+        return setting
+    if rtss_available and (not elevated or anticheat):
+        return "rtss"
+    return "presentmon"
+
+
+def _rtss_path() -> Path | None:
+    roots = (
+        os.environ.get("ProgramFiles(x86)"),
+        os.environ.get("ProgramFiles"),
+    )
+    for root in roots:
+        if not root:
+            continue
+        candidate = Path(root) / "RivaTuner Statistics Server" / "RTSS.exe"
+        if candidate.is_file():
+            return candidate
+    return None
 
 
 def _rtss_is_available() -> bool:
@@ -269,6 +335,45 @@ class CaptureBridge:
             def rtssAvailable(self) -> bool:
                 return _rtss_is_available()
 
+            @Property(bool, constant=True)
+            def rtssInstalled(self) -> bool:
+                return _rtss_path() is not None
+
+            @Property(str, notify=stateChanged)
+            def effectiveBackend(self) -> str:
+                return self._capture_backend()
+
+            @Slot()
+            def launchRtss(self) -> None:
+                path = _rtss_path()
+                if path is None:
+                    self._set_message(
+                        "RTSSが見つかりません。ダウンロードしてインストールしてください。"
+                    )
+                    return
+                try:
+                    flags = getattr(subprocess, "DETACHED_PROCESS", 0) | getattr(
+                        subprocess, "CREATE_NEW_PROCESS_GROUP", 0
+                    )
+                    subprocess.Popen(
+                        [str(path)], cwd=str(path.parent), creationflags=flags
+                    )
+                except OSError as exc:
+                    self._set_message(f"RTSSを起動できませんでした: {exc}")
+                    return
+                self._set_message(
+                    "RTSSを起動しました。ゲーム内にOSDが表示されることを確認してください。"
+                )
+
+            @Slot()
+            def openRtssDownload(self) -> None:
+                from PySide6.QtCore import QUrl
+                from PySide6.QtGui import QDesktopServices
+
+                QDesktopServices.openUrl(
+                    QUrl("https://www.msi.com/Landing/afterburner/graphics-cards")
+                )
+
             @Slot()
             def relaunchAsAdministrator(self) -> None:
                 if sys.platform != "win32":
@@ -418,12 +523,18 @@ class CaptureBridge:
                 ))
 
             def _capture_backend(self) -> str:
+                setting = "auto"
                 if settings_sink is not None:
                     try:
-                        return str(settings_sink.qobject.property("captureBackend") or "presentmon")
+                        setting = str(settings_sink.qobject.property("captureBackend") or "auto")
                     except Exception:
-                        return "presentmon"
-                return "presentmon"
+                        setting = "auto"
+                return _select_backend(
+                    setting,
+                    elevated=_is_elevated(),
+                    rtss_available=_rtss_is_available(),
+                    anticheat=_anticheat_running(),
+                )
 
             @Slot()
             def start_rtss(self) -> None:

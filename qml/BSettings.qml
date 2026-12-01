@@ -177,11 +177,39 @@ Item {
                     BSegment {
                         anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
                         options: [
+                            { id: "auto", label: page.t["backend.auto"] },
                             { id: "presentmon", label: page.t["backend.presentmon"] },
                             { id: "rtss", label: page.t["backend.rtss"] }
                         ]
                         value: settings.captureBackend
                         onPicked: settings.setCaptureBackend(id)
+                    }
+                }
+                Column {
+                    width: form.width
+                    visible: page.section === "capture" && settings.captureBackend !== "presentmon" && !capture.rtssAvailable
+                    spacing: 4
+                    Text {
+                        width: parent.width
+                        text: page.t["rtss.help"]
+                        color: page.c.sub
+                        font.pixelSize: 10
+                        wrapMode: Text.Wrap
+                    }
+                    Row {
+                        spacing: 8
+                        BButton {
+                            visible: capture.rtssInstalled
+                            implicitWidth: 130; implicitHeight: 28; primary: false
+                            label: page.t["rtss.launch"]
+                            onClicked: capture.launchRtss()
+                        }
+                        BButton {
+                            visible: !capture.rtssInstalled
+                            implicitWidth: 160; implicitHeight: 28; primary: false
+                            label: page.t["rtss.download"]
+                            onClicked: capture.openRtssDownload()
+                        }
                     }
                 }
                 Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }

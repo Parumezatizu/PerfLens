@@ -116,7 +116,7 @@ def test_capture_backend_property_and_setter(tmp_path) -> None:
     settings = bridge(tmp_path)
     obj = settings.qobject
 
-    assert obj.property("captureBackend") == "presentmon"
+    assert obj.property("captureBackend") == "auto"
     obj.setCaptureBackend("rtss")
     assert obj.property("captureBackend") == "rtss"
     assert load_preferences(tmp_path / "settings.json").capture_backend == "rtss"

@@ -306,6 +306,7 @@ Item {
                         BSegment {
                             width: parent.width
                             options: [
+                                { id: "auto", label: page.t["backend.auto"] },
                                 { id: "presentmon", label: page.t["backend.presentmon"] },
                                 { id: "rtss", label: page.t["backend.rtss"] }
                             ]
@@ -318,6 +319,37 @@ Item {
                             color: page.c.sub
                             font.pixelSize: 10
                             wrapMode: Text.Wrap
+                        }
+                        Column {
+                            width: parent.width
+                            spacing: 4
+                            visible: settings.captureBackend !== "presentmon" && !capture.rtssAvailable
+                            Text {
+                                width: parent.width
+                                text: page.t["rtss.help"]
+                                color: page.c.sub
+                                font.pixelSize: 10
+                                wrapMode: Text.Wrap
+                            }
+                            Row {
+                                spacing: 8
+                                BButton {
+                                    visible: capture.rtssInstalled
+                                    implicitWidth: 130
+                                    implicitHeight: 28
+                                    primary: false
+                                    label: page.t["rtss.launch"]
+                                    onClicked: capture.launchRtss()
+                                }
+                                BButton {
+                                    visible: !capture.rtssInstalled
+                                    implicitWidth: 160
+                                    implicitHeight: 28
+                                    primary: false
+                                    label: page.t["rtss.download"]
+                                    onClicked: capture.openRtssDownload()
+                                }
+                            }
                         }
                         Rectangle { width: parent.width; height: 1; color: page.c.border }
                         Text { text: page.t["settings.preset"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }

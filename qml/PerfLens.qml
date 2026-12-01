@@ -74,41 +74,25 @@ ApplicationWindow {
 
             Item {
                 width: parent.width
-                height: 56
-                Rectangle {
+                height: 62
+                PerfLensLogo {
                     x: 16
                     anchors.verticalCenter: parent.verticalCenter
-                    width: 28
-                    height: 28
-                    radius: 5
-                    color: root.c.accent
-                    Text {
-                        anchors.centerIn: parent
-                        text: "P"
-                        color: root.c.accentInk
-                        font.family: root.uiFont
-                        font.pixelSize: 17
-                        font.weight: Font.Bold
-                    }
+                    markSize: 28
+                    accentColor: root.c.accent
+                    tileColor: root.c.surface
+                    tileBorderColor: root.c.border
+                    textColor: root.c.text
                 }
-                Column {
-                    anchors.left: parent.left
-                    anchors.leftMargin: 54
-                    anchors.verticalCenter: parent.verticalCenter
-                    Text {
-                        text: "PerfLens"
-                        color: root.c.text
-                        font.family: root.uiFont
-                        font.pixelSize: 16
-                        font.weight: Font.DemiBold
-                    }
-                    Text {
-                        text: "FRAME ANALYSIS"
-                        color: root.c.sub
-                        font.family: root.monoFont
-                        font.pixelSize: 9
-                        font.letterSpacing: 1.2
-                    }
+                Text {
+                    x: 53
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 8
+                    text: "FRAME ANALYSIS"
+                    color: root.c.sub
+                    font.family: root.monoFont
+                    font.pixelSize: 8
+                    font.letterSpacing: 1.1
                 }
             }
 
@@ -179,7 +163,10 @@ ApplicationWindow {
                 topPadding: 12
                 spacing: 3
                 Text {
-                    text: root.t["nav.backend"] + ": " + root.t["backend." + settings.captureBackend]
+                    text: root.t["nav.backend"] + ": "
+                          + (settings.captureBackend === "auto"
+                             ? root.t["backend.auto"] + " (" + root.t["backend." + capture.effectiveBackend] + ")"
+                             : root.t["backend." + settings.captureBackend])
                     color: root.c.sub
                     font.family: root.uiFont
                     font.pixelSize: 10
@@ -263,7 +250,9 @@ ApplicationWindow {
                     Text {
                         id: backendText
                         anchors.centerIn: parent
-                        text: root.t["backend." + settings.captureBackend]
+                        text: settings.captureBackend === "auto"
+                              ? root.t["backend.auto"] + " · " + root.t["backend." + capture.effectiveBackend]
+                              : root.t["backend." + settings.captureBackend]
                         color: root.c.accentText
                         font.family: root.monoFont
                         font.pixelSize: 10

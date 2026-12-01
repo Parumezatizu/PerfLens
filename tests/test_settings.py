@@ -113,12 +113,12 @@ def test_trim_edges_defaults_on_and_roundtrips(tmp_path) -> None:
     assert load_preferences(target).trim_edges is False
 
 
-def test_capture_backend_defaults_to_presentmon_and_roundtrips(tmp_path) -> None:
-    assert Preferences().capture_backend == "presentmon"
+def test_capture_backend_defaults_to_auto_and_roundtrips(tmp_path) -> None:
+    assert Preferences().capture_backend == "auto"
 
     target = tmp_path / "settings.json"
     save_preferences(Preferences(capture_backend="rtss"), target)
     assert load_preferences(target).capture_backend == "rtss"
 
     save_preferences(Preferences(capture_backend="bogus"), target)
-    assert load_preferences(target).capture_backend == "presentmon"
+    assert load_preferences(target).capture_backend == "auto"
