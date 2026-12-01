@@ -388,16 +388,16 @@ Item {
                             color: page.c.bg
                             border.width: 1
                             border.color: page.c.error
-                            visible: (settings.captureBackend !== "rtss" && !capture.elevated)
+                            visible: (capture.effectiveBackend !== "rtss" && !capture.elevated)
                                      || capture.state === "error"
-                                     || (settings.captureBackend === "rtss" && !capture.rtssAvailable)
+                                     || (capture.effectiveBackend === "rtss" && !capture.rtssAvailable)
                             Column {
                                 id: warning
                                 x: 8; y: 8; width: parent.width - 16; spacing: 4
                                 Text {
                                     width: parent.width
                                     text: capture.state === "error" ? page.t["admin.error"]
-                                          : (settings.captureBackend === "rtss" && !capture.rtssAvailable
+                                          : (capture.effectiveBackend === "rtss" && !capture.rtssAvailable
                                              ? page.t["rtss.unavailable"] : page.t["admin.required"])
                                     color: page.c.error
                                     font.pixelSize: 10
@@ -420,7 +420,7 @@ Item {
                                     wrapMode: Text.Wrap
                                 }
                                 BButton {
-                                    visible: !capture.elevated && settings.captureBackend !== "rtss"
+                                    visible: !capture.elevated && capture.effectiveBackend !== "rtss"
                                     implicitWidth: 160
                                     implicitHeight: 28
                                     primary: false
