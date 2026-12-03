@@ -9,7 +9,27 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 RUNTIME-001 design round, ENV-001 fix)
+## Latest checkpoint (2026-12-03 P0 native spike, Linux half)
+
+- P0 spike executed on this Linux box (user approved the toolchain here):
+  `native/` = CMake + Qt 6.10.3 (installed to `~/Qt` via aqtinstall, no
+  system packages) + `main.cpp` minimal host + `generate_stubs.py`, which
+  derives the bridge surface from the QML itself into
+  `native/stubs_generated.h`. The real `PerfLens.qml` loads from the native
+  host. Measured next to the PySide6 build (same box, offscreen, software
+  rendering, 1707×912): engine.load 101–121 ms vs 149 ms; process start →
+  ready ≈70–170 ms vs ≈400 ms; **idle RSS ≈62 MiB vs 126 MiB (≈half)**;
+  results screen ≈65 MiB vs 130 MiB. 445 QML issues (null stubs) captured
+  to `native/spike-qml-issues.txt` as the P4 bridge-port checklist.
+- Remaining P0: Windows half (.qrc embed + windeployqt size vs the 162.5 MB
+  onedir; MSVC build on `C:\Work\PerfLens`) and higher stub fidelity.
+- Earlier today: ADR-047 design round (C++20/Qt 6, Rust fallback), ENV-001
+  Linux probe fix (15 tests green), results-overlap fix (`c7729bf`,
+  Windows-verified), loading spinner (`a83f4b9`). Gates after the spike:
+  plain/PySide6 suites, validator, compileall, diff-check (native spike is
+  C++, built separately with CMake; not part of the Python gates).
+
+## Previous checkpoint (2026-12-03 RUNTIME-001 design round, ENV-001 fix)
 
 - User request 「pythonから言語変更して(RustとかC)軽量化しておいて」:
   design round complete → ADR-047 in `docs/DECISIONS.md`. Decision: native

@@ -839,6 +839,17 @@ parity gates in P5 pass.
   validates the C++ choice. Toolchain (CMake + Qt 6 + MSVC on Windows, or
   Qt 6 dev packages on the Linux dev box) needs a human go-ahead because it
   installs system-wide packages.
+  **P0 Linux half — done (2026-12-03, `native/`, Qt 6.10.3 gcc_64,
+  offscreen + software rendering, 1707×912):** the real `PerfLens.qml` shell
+  loads from the minimal native host (`native/main.cpp` + generated stub
+  bridges, `native/generate_stubs.py`; the generated surface doubles as the
+  P4 port checklist). Measured next to the PySide6 build on the same box:
+  engine.load 101–121 ms native vs 149 ms Python; full process start →
+  shell ready ≈70–170 ms native vs ≈400 ms Python (warm cache); idle RSS
+  ≈62 MiB and ≈65 MiB with the results screen vs 126–131 MiB Python. The
+  memory premise holds. Still open for P0: the Windows half (.qrc embed,
+  `windeployqt` bundle size vs the 162.5 MB onedir) and raising the stub
+  fidelity so the QML issue count drops toward zero.
 - **P1 read-only pipeline (45–55):** csv_reader → analysis → presentation →
   events → diagnostics → ai_export → visualization → results bridge; QML
   unchanged.

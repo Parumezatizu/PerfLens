@@ -101,3 +101,6 @@ logs/
 # Local probes and the PySide6 test overlay (never shipped)
 .tmp_qt/
 .tmp_probe_*.py
+native/build/
+native/spike-report.json
+native/spike-qml-issues.txt
