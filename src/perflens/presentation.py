@@ -11,9 +11,12 @@ that PerfLens identified a game process or a root cause with certainty.
 
 from __future__ import annotations
 
+import csv
 import json
 import math
+import re
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -354,6 +357,90 @@ def build_presentation(
         path=path,
         kind=kind,
     )
+
+
+_PMCAP_NAME = re.compile(
+    r"^pmcap-(?P<application>.+)-(?P<date>\d{6})-(?P<time>\d{6})$",
+    re.IGNORECASE,
+)
+_LOCAL_STAMP_NAME = re.compile(r"-(?P<date>\d{6})-(?P<time>\d{6})$")
+_UTC_STAMP_NAME = re.compile(r"-(?P<date>\d{8})T(?P<time>\d{6})Z$")
+
+
+def _csv_application(path: Path) -> str:
+    """First ``Application`` cell of a frame CSV, read with a hard bound."""
+
+    try:
+        with path.open("r", encoding="utf-8-sig", errors="replace", newline="") as stream:
+            rows = csv.reader(stream)
+            header = next(rows, [])
+            columns = [cell.strip().casefold() for cell in header]
+            if "application" not in columns:
+                return ""
+            index = columns.index("application")
+            row = next(rows, [])
+    except (OSError, csv.Error):
+        return ""
+    value = " ".join((row[index] if index < len(row) else "").split())
+    if not value or value.casefold() in {"-", "none", "null"}:
+        return ""
+    return value[:80]
+
+
+def _capture_stamp(path: Path) -> str:
+    """Capture time encoded in the file name, formatted for display."""
+
+    stem = path.stem
+    match = _UTC_STAMP_NAME.search(stem)
+    if match:
+        try:
+            moment = datetime.strptime(
+                match.group("date") + match.group("time"), "%Y%m%d%H%M%S"
+            ).replace(tzinfo=timezone.utc)
+        except ValueError:
+            moment = None
+        if moment is not None:
+            return moment.astimezone().strftime("%Y-%m-%d %H:%M")
+    match = _LOCAL_STAMP_NAME.search(stem)
+    if match:
+        try:
+            moment = datetime.strptime(
+                match.group("date") + match.group("time"), "%y%m%d%H%M%S"
+            )
+        except ValueError:
+            moment = None
+        if moment is not None:
+            return moment.strftime("%Y-%m-%d %H:%M")
+    return ""
+
+
+def capture_display_label(path: str | Path) -> str:
+    """User-facing capture name: which application, then when it ran.
+
+    ``pmcap-r5apex_dx12.exe-260822-214519.csv`` becomes
+    ``r5apex_dx12.exe · 2026-08-22 21:45``.  The application comes from the
+    CSV ``Application`` column when it exists, otherwise from the capture
+    file name.  Names that carry neither stay unchanged.
+    """
+
+    selected = Path(path)
+    application = _csv_application(selected)
+    match = _PMCAP_NAME.match(selected.stem)
+    if not application and match:
+        application = " ".join(match.group("application").split())
+    stamp = _capture_stamp(selected)
+    if application and not stamp:
+        try:
+            stamp = datetime.fromtimestamp(selected.stat().st_mtime).strftime(
+                "%Y-%m-%d %H:%M"
+            )
+        except OSError:
+            stamp = ""
+    if application and stamp:
+        return f"{application} · {stamp}"
+    if application:
+        return application
+    return selected.name
 
 
 def analyze_capture_file(

@@ -40,6 +40,15 @@ blocks at y=682/709/726/798/815 (all at y=68 before). The capture-stop flow
 live interactive-session grab was inspected. Linux gates: 813/27 plain,
 856/2 PySide6; validator, compileall, diff-check. User-side check pending.
 
+Follow-up (same day, user request on the same screen): the inspector now
+names a capture by application and time (`r5apex_dx12.exe · 2026-08-22
+21:45`) instead of the raw `pmcap-…csv`; the application comes from the CSV
+`Application` column, falling back to a `pmcap-<app>-<stamp>` file name
+(UTC `…T…Z` names are converted to local), and the raw file name stays on a
+smaller line. The panel widened 340 → 360 px and keeps 16 px bottom padding
+so the last action button is not flush with the edge. `capture_display_label`
+lives in `presentation.py`; `results.sessionFile` carries the file name.
+
 ## Previous checkpoint (2026-12-03 P0 native spike, Linux half)
 
 - P0 spike executed on this Linux box (user approved the toolchain here):

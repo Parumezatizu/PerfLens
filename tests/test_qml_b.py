@@ -370,3 +370,24 @@ def test_b_results_layout_does_not_wait_for_another_frame(qt_app, tmp_path) -> N
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def test_b_results_labels_a_capture_by_game_and_time(qt_app, tmp_path) -> None:
+    """The inspector names the capture after the game, not the file stem."""
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        csv_path = tmp_path / "pmcap-r5apex_dx12.exe-260822-214519.csv"
+        csv_path.write_text(
+            "Application,ProcessID,TimeInSeconds,MsBetweenPresents\n"
+            "r5apex_dx12.exe,4242,0.00000,16.700\n"
+            "r5apex_dx12.exe,4242,0.01670,16.700\n",
+            encoding="utf-8",
+        )
+        assert results.load_csv(str(csv_path)) is True
+        assert results.qobject.property("source") == "r5apex_dx12.exe · 2026-08-22 21:45"
+        assert results.qobject.property("sessionFile") == csv_path.name
+    finally:
+        del engine
+    results.wait_for_load()
+    games.wait_for_scan()

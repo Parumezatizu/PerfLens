@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Results inspector: captures are now named by application and time
+  (`r5apex_dx12.exe · 2026-08-22 21:45`) instead of the raw
+  `pmcap-…-260822-214519.csv` name; the application comes from the CSV
+  `Application` column (falling back to a `pmcap-<app>-<stamp>` file name),
+  and the original file name is kept on a smaller line below. The inspector
+  is 20 px wider and reserves bottom padding so the last action button no
+  longer sits against the panel edge.
 - Fixed the results screen re-breaking its layout while no frame was being
   painted (user report after c7729bf): the KPI strip now places its cells with
   explicit x/y bindings instead of a Grid, and the verdict plus the evidence/

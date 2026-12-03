@@ -128,3 +128,28 @@ def test_markdown_report_omits_absolute_source_path() -> None:
 
     assert str(FIXTURES) not in report
     assert "presentmon_v2.csv" in report
+
+
+def test_capture_display_label_prefers_the_application_name(tmp_path: Path) -> None:
+    from perflens.presentation import capture_display_label
+
+    csv_path = tmp_path / "pmcap-r5apex_dx12.exe-260822-214519.csv"
+    csv_path.write_text(
+        "Application,ProcessID,TimeInSeconds,MsBetweenPresents\n"
+        "r5apex_dx12.exe,4242,0.00000,16.700\n",
+        encoding="utf-8",
+    )
+
+    assert capture_display_label(csv_path) == "r5apex_dx12.exe · 2026-08-22 21:45"
+
+
+def test_capture_display_label_falls_back_to_the_name(tmp_path: Path) -> None:
+    from perflens.presentation import capture_display_label
+
+    named = tmp_path / "pmcap-fortnite.exe-251231-235959.csv"
+    named.write_text("MsBetweenPresents\n16.7\n", encoding="utf-8")
+    assert capture_display_label(named) == "fortnite.exe · 2025-12-31 23:59"
+
+    plain = tmp_path / "random.csv"
+    plain.write_text("MsBetweenPresents\n16.7\n", encoding="utf-8")
+    assert capture_display_label(plain) == "random.csv"

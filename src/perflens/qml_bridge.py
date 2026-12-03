@@ -12,7 +12,12 @@ from typing import Any, Callable, NamedTuple
 
 from .analysis import AnalysisPipeline
 from .diagnostics import BottleneckAnalyzer
-from .presentation import analyze_capture_file_with_data, build_demo_capture, build_presentation
+from .presentation import (
+    analyze_capture_file_with_data,
+    build_demo_capture,
+    build_presentation,
+    capture_display_label,
+)
 from .qml_viewmodels import ChartSeries, ChartWindow, results_summary
 
 LOGGER = logging.getLogger(__name__)
@@ -41,11 +46,15 @@ def _ai_prompt(capture, analysis, diagnostic, session_id: str | None = None) -> 
 
 
 def _read_results(path: str) -> _LoadedResults:
-    presentation, capture, analysis = analyze_capture_file_with_data(path)
+    presentation, capture, analysis = analyze_capture_file_with_data(
+        path, source_label=capture_display_label(path)
+    )
     diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
-    return _map_results(
+    loaded = _map_results(
         presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
     )
+    loaded[0]["session_file"] = Path(path).name
+    return loaded
 
 
 def _read_sample() -> _LoadedResults:
@@ -316,6 +325,7 @@ class ResultsBridge:
             sampleCount = Property(str, lambda self: self._summary.get("sample_count", "—"), notify=changed)
             stutterCount = Property(str, lambda self: self._summary.get("stutter_count", "0"), notify=changed)
             sessionId = Property(str, lambda self: self._summary.get("session_id", ""), notify=changed)
+            sessionFile = Property(str, lambda self: self._summary.get("session_file", ""), notify=changed)
             canSaveRun = Property(
                 bool,
                 lambda self: self._save_path is not None and not self._saved

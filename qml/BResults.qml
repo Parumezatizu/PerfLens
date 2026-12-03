@@ -12,6 +12,8 @@ Item {
     readonly property var c: settings.colors
     readonly property var t: settings.strings
     readonly property string mono: Qt.platform.os === "windows" ? "Consolas" : "DejaVu Sans Mono"
+    // Slightly wider than before so a capture label and its file name fit.
+    readonly property int inspectorWidth: 360
     property bool aiCopied: false
     property int hoverIndex: -1
 
@@ -47,7 +49,7 @@ Item {
 
         Flickable {
             id: reportScroll
-            width: parent.width - 340 - 16
+            width: parent.width - page.inspectorWidth - 16
             height: parent.height
             contentHeight: report.height
             clip: true
@@ -479,9 +481,11 @@ Item {
 
         // ---- Inspector ----------------------------------------------------
         Flickable {
-            width: 340
+            width: page.inspectorWidth
             height: parent.height
-            contentHeight: inspector.height
+            // 16 top + the content + 16 bottom: the last action button must not
+            // sit flush against the panel edge when the content is scrolled.
+            contentHeight: inspector.height + 32
             clip: true
             Rectangle {
                 anchors.fill: parent
@@ -500,7 +504,25 @@ Item {
                 spacing: 10
 
                 Text { text: page.t["results.session"]; color: page.c.sub; font.pixelSize: 10; font.weight: Font.DemiBold; font.letterSpacing: 1 }
-                Text { text: results.source; color: page.c.text; font.pixelSize: 12; font.family: page.mono; elide: Text.ElideRight; width: parent.width - 32 }
+                // "r5apex_dx12.exe · 2026-08-22 21:45" instead of the raw
+                // pmcap-…csv name; the file name follows when it adds detail.
+                Text {
+                    text: results.source
+                    color: page.c.text
+                    font.pixelSize: 12
+                    font.family: page.mono
+                    elide: Text.ElideRight
+                    width: parent.width - 32
+                }
+                Text {
+                    width: parent.width - 32
+                    visible: results.sessionFile !== "" && results.sessionFile !== results.source
+                    text: results.sessionFile
+                    color: page.c.sub
+                    font.pixelSize: 9
+                    font.family: page.mono
+                    elide: Text.ElideMiddle
+                }
                 Row {
                     spacing: 16
                     Text { text: page.t["results.duration"] + " " + results.durationText; color: page.c.sub; font.pixelSize: 10 }
