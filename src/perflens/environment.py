@@ -889,6 +889,16 @@ def _probe_linux(identity: Any, session_root: Path | None, cpu_busy: float | Non
     except Exception:
         unavailable.append("thermal")
 
+    # The Windows probe samples WMI over an interval for CPU load and
+    # performance; Linux has no one-shot equivalent (/proc/stat needs two
+    # samples). These fields stay empty on Linux — but they must be defined:
+    # referencing them undefined used to raise NameError and abort the whole
+    # Linux probe (falling back to an all-None snapshot).
+    temperature_source = "acpi" if temperature is not None else None
+    performance = None
+    load_percent = None
+    thermal_events = 0
+
     current_mhz = max_mhz = None
     try:
         current_mhz, max_mhz = _linux_cpu_mhz()

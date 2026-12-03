@@ -2,6 +2,21 @@
 
 ## Unreleased
 
+- Python脱却 (RUNTIME-001) moved from direction to READY: the design round
+  (ADR-047) decided on a C++20/Qt 6 native host that reuses the QML shell
+  unchanged, with a phased plan (P0 size/RSS spike → pipeline → storage →
+  periphery → ETW/WPR → packaging) and per-phase parity gates; ≈240
+  person-days per the module audit (32,907 lines: 22,350-line PySide6-free
+  core, 3,701-line GUI adapter layer, 3,258 QML lines reused 1:1). Rust
+  stays the documented fallback if the P0 spike fails. The Python product
+  remains the shipped application until P5 parity passes.
+- Fixed the Linux environment probe aborting with a `NameError`
+  (ENV-001): it silently returned an all-None snapshot (no memory, disks,
+  power, or CPU clock); it now collects real data with honest empty fields
+  where Linux has no one-shot probe, plus a regression test.
+- Recorded ENV-002 (READY): replacing the per-capture PowerShell WMI probe
+  with native PDH/NtQuerySystemInformation — the measured main lever for
+  capture-time disturbance (300–800 ms, 40–150 MB transient per capture).
 - Fixed overlapping text on the results screen (user report): the frame-time
   chart header description no longer overflows its column onto the inspector
   panel (right-anchored, width-capped, elided); the KPI value no longer

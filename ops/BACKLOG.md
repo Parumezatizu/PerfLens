@@ -22,12 +22,33 @@ starting point when no human decision is required.
   screen-bound fullscreen. 2026-12-03 (user decision): auto resolves to
   PresentMon in every case and never silently switches to RTSS; RTSS is
   manual-only, and capture failures point at the manual switch.
-- `RUNTIME-001` **DIRECTION (human decision 2026-12-03, not started)** —
-  long-term goal: remove the Python runtime dependency from the shipped
-  product (native/C++/Rust rewrite of the UI/pipeline, or a Python-free
-  packaging path). Requires a separate design round: UI toolkit, ETW/
-  PresentMon integration, analysis parity, packaging/signing. Do not start
-  without explicit approval; the current PySide6-based product continues.
+- `RUNTIME-001` **READY (human decision 2026-12-03, P0 not started)** —
+  remove the Python runtime from the shipped product: native rewrite decided
+  as C++20/Qt 6 with the QML shell reused unchanged (ADR-047 in
+  `docs/DECISIONS.md`, module audit behind it: core 22,350 lines is
+  PySide6-free, GUI adapters 3,701 lines, QML 3,258 lines reused 1:1).
+  Phases P0 spike (windeployqt size/startup/RSS measurements next to the
+  162.5 MB PyInstaller build) → P1 read-only pipeline → P2 collection +
+  storage → P3 periphery (PowerShell probe → PDH) → P4 ETW/WPR → P5 legacy
+  deletion + packaging. ≈240 person-days; parity gates per phase; Rust
+  re-evaluated only if the P0 spike fails. **P0 needs a toolchain decision
+  (Qt6+CMake+MSVC on Windows or Qt6 dev packages on Linux) before code
+  starts.**
+- `ENV-001` **COMPLETE** (2026-12-03) — the Linux environment probe aborted
+  with a `NameError` (undefined `temperature_source`/`performance`/
+  `load_percent`/`thermal_events`) and the fallback silently returned an
+  all-None snapshot (no memory/disk/power/clock). The probe now defines the
+  fields honestly (Linux has no one-shot CPU load/performance probe) and
+  collects real data; regression test
+  `test_linux_probe_collects_memory_instead_of_falling_back` added. Found
+  during the ADR-047 module audit.
+- `ENV-002` **READY** — replace the per-capture PowerShell WMI probe
+  (`environment.py` `_WINDOWS_PROBE_SCRIPT`: powershell.exe spawn, 300–800
+  ms, 40–150 MB transient) with native APIs (PDH counters /
+  `NtQuerySystemInformation` on Windows). The measured main "lightness"
+  lever for capture-time disturbance; ships in the current Python product
+  first, and the native port reuses the same design in P3. Needs Windows
+  real-machine verification (WMI vs PDH value parity for MHz/temp/load).
 - `RTSS-001` **COMPLETE** (2026-11-29) — manual PresentMon/RTSS capture mode.
   RTSS shared memory is polled for the selected PID, frame times are trimmed
   and analysed, environment findings/save/AI/hotkeys reuse the existing flow.

@@ -9,7 +9,33 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 results-screen text overlap fix)
+## Latest checkpoint (2026-12-03 RUNTIME-001 design round, ENV-001 fix)
+
+- User request 「pythonから言語変更して(RustとかC)軽量化しておいて」:
+  design round complete → ADR-047 in `docs/DECISIONS.md`. Decision: native
+  C++20/Qt 6 host reusing the QML shell unchanged; Rust documented as the
+  fallback. Module audit (delegated, deepseek-v4.1-flash, read-only)
+  established the boundaries: 22,350-line PySide6-free core, 3,701-line GUI
+  adapters, QML 3,258 lines reused 1:1, ETW/ETL = ~40% of ≈240 person-days,
+  PresentMon/RTSS/.NET-extractor process contracts stay.
+- Measured facts: PyInstaller onedir 162.5 MB vs windeployqt estimate
+  70–90 MB; PySide6 on disk 224 MB; B-shell RSS 127–131 MiB (Linux,
+  software rendering). The real heaviness is the per-capture PowerShell
+  probe (300–800 ms, 40–150 MB transient) → recorded as ENV-002 (READY,
+  ships in the Python product first).
+- Audit side-findings fixed/recorded: ENV-001 Linux probe `NameError`
+  (silently all-None snapshot) — fixed with honest fields + regression test
+  (15 passed in test_environment.py); automation.py confirmed scheduler-free;
+  pocket is a QML colour variant (legacy deletion scope = gui.py + dpg_* +
+  main.qml, 7,074 lines, P5).
+- **P0 spike (next):** needs a human toolchain decision (Qt 6 + CMake + MSVC
+  on the Windows box, or Qt 6 dev packages on this Linux box) before code —
+  asked the user.
+- Also this session: results-screen text-overlap fix (`c7729bf`, geometry
+  probe + independent review, Windows-verified 849/7) and the loading
+  spinner (`a83f4b9`).
+
+## Previous checkpoint (2026-12-03 results-screen text overlap fix)
 
 User report: 「解析完了時の文字がなんか重なってる。CPUとGPUの両方が高負荷の
 可能性の上」. A geometry probe (offscreen shell + QML item-rect comparison at

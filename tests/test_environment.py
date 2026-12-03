@@ -147,6 +147,22 @@ def test_probe_smoke() -> None:
     assert isinstance(report.findings, tuple)
 
 
+def test_linux_probe_collects_memory_instead_of_falling_back() -> None:
+    import sys
+
+    if sys.platform == "win32":
+        pytest.skip("Linux-only regression guard")
+
+    report = collect_environment(session_root=Path.cwd(), cpu_busy_percent=50.0)
+
+    # Regression guard: the Linux probe used to abort with a NameError on an
+    # undefined temperature_source, and the fallback snapshot reported no
+    # memory, disks, power, or clock at all.
+    assert report.snapshot.platform == "linux"
+    assert report.snapshot.memory_total_bytes is not None
+    assert report.snapshot.cpu_busy_percent == 50.0
+
+
 def test_background_cpu_heavy_process_survives_the_memory_sort() -> None:
     import json
 

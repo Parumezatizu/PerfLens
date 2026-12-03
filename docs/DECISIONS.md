@@ -772,3 +772,84 @@ Windows bundle keeps launching Tk because PySide6 is not bundled yet.
 - Before the installer can default to pocket, PySide6 (LGPL) must be
   reviewed for redistribution and added to the SBOM, NOTICE, installer, and
   package validator.
+
+## ADR-047: the shipped runtime moves off Python to a native C++20/Qt 6 host
+
+**Status: approved direction (human decision of 2026-12-03,
+「pythonから言語変更して(RustとかC)軽量化しておいて」). Design round done;
+implementation not started.** `RUNTIME-001` becomes READY with the phased
+plan below; the Python product stays the shipped application until the
+parity gates in P5 pass.
+
+### Facts the decision is based on (module audit of 2026-12-03)
+
+- `src/perflens` is 32,907 lines; the pure core (22,350 lines) never imports
+  PySide6. Only 8 modules touch it (`qml_app/qml_capture/qml_bridge/
+  qml_settings/qml_history/qml_games/qml_hotkeys/cli`) and they are a thin
+  3,701-line adapter layer. The QML shell (`qml/`, 3,258 lines, 22 files) is
+  toolkit-agnostic and is reused without changes.
+- Runtime third-party dependencies are stdlib + PySide6 only
+  (`pyproject.toml` `dependencies = []`). PresentMon is a subprocess with a
+  stdout-CSV contract (arguments + columns + exit code); RTSS is a
+  documented shared-memory layout read with `ctypes`; the WPR/ETL extractor
+  is a separate .NET 8 process consumed as `metadata.json` + JSONL — these
+  process boundaries stay untouched in the port.
+- History metadata is SQLite (`catalog.py`, `PRAGMA user_version=2`); the
+  artifact store is file-based with PID file locks; `automation.py` is
+  presets + threshold rules + JSON/Markdown exports (no scheduler).
+- Measured today: PyInstaller onedir bundle is 162.5 MB; PySide6 on disk is
+  224 MB (174 MB of that is bundled Qt); the B shell idles at 127–131 MiB
+  RSS with software rendering (Linux measurement). The biggest real
+  heaviness is per-capture, not idle: every capture spawns a PowerShell WMI
+  probe (300–800 ms, 40–150 MB transient) — that is measurement disturbance,
+  and it can also be fixed inside the current Python product (ENV-002).
+
+### Decision
+
+- **Target language/toolkit: C++20 + Qt 6 (QML unchanged).** Reasons: the
+  QML shell and the bridge patterns (QObject/Property/Signal/QThreadPool)
+  map 1:1; `QProcess` covers PresentMon/WPR/extractor; the Windows hotkey
+  listener thread becomes `QAbstractNativeEventFilter`; the artifact-store
+  lock becomes `QLockFile`; CMake + `windeployqt` replace PyInstaller;
+  `qmltestrunner` replaces the Python-driven QML tests. Official tooling,
+  no third-party language bridge.
+- **Rust stays the documented alternative**, not the default: `cxx-qt`/
+  `qmetaobject-rs` are small third-party bridges, and the crates that would
+  replace the Windows probes cannot deliver the current parity (temperature,
+  power plan, seek penalty are outside `sysinfo`; no NVML is used today, so
+  `nvml-wrapper` is YAGNI). If the P0 spike hits a wall, Rust is re-evaluated
+  with the same parity gates.
+- **Deletion scope (P5):** `gui.py` (4,758 lines), `dpg_*.py` (2,098), and
+  the legacy `qml/main.qml` (218) — 7,074 lines plus the tcl/tk bundle and
+  its license/SBOM entries. `pocket` is a colour variant of the same QML
+  shell and is kept.
+- **Parity contract:** for every phase, golden CSV inputs must produce
+  byte-identical analysis/diagnostic/presentation outputs vs the Python
+  implementation before it ships. On Linux the contract is "the fields the
+  probe actually collects" — the Linux environment probe used to abort with
+  a `NameError` and silently returned an all-None snapshot (fixed
+  2026-12-03, ENV-001), so there is no broken behavior worth preserving.
+
+### Phases (audit estimate ≈240 person-days; ETW/ETL is ~40% of the work)
+
+- **P0 spike (3–5):** embed `qml/` as a `.qrc`, minimal Qt 6 C++ shell with
+  stub bridges, `windeployqt` the result; measure bundle size, startup time,
+  idle RSS, and capture-time RSS next to the PyInstaller build. This either
+  confirms or kills the lightness premise before any porting starts, and it
+  validates the C++ choice. Toolchain (CMake + Qt 6 + MSVC on Windows, or
+  Qt 6 dev packages on the Linux dev box) needs a human go-ahead because it
+  installs system-wide packages.
+- **P1 read-only pipeline (45–55):** csv_reader → analysis → presentation →
+  events → diagnostics → ai_export → visualization → results bridge; QML
+  unchanged.
+- **P2 collection + storage (55–70):** processes → collector → clock_sync →
+  session → artifact_store/catalog/bundle.
+- **P3 periphery (35–45):** environment (replace the PowerShell probe with
+  PDH / `NtQuerySystemInformation` — the real lightness win) → rtss →
+  hotkeys → settings/status_reader/automation/legacy_import.
+- **P4 ETW/WPR (60–70):** ported last, keeping the .NET extractor process
+  boundary; direct ETW consumption (ferrisetw-style) is explicitly out of
+  scope for this ADR.
+- **P5 finish (30–40):** delete the legacy GUIs, `windeployqt` + Inno Setup,
+  SBOM/NOTICE/license updates (LGPL-3.0 dynamic-link compliance), full
+  parity comparison, then Python leaves the shipped product.
