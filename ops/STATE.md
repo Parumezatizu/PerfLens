@@ -36,7 +36,9 @@ review (deepseek-v4.1-flash) found the first ja wording always elided at the
 (shorter ja hint, right margin 14 + `Math.max(0, …)`), review otherwise
 green (no binding loops, session line / KPI / chip geometry all clean).
 Gates: Linux 812/26 plain, 854/2 PySide6; validator, compileall, diff-check.
-Windows re-transfer pending.
+Windows re-verified on the transferred tree (`C:\Work\PerfLens` @
+`c7729bf`): 849 passed / 7 skipped. User-side re-check of the results
+screen pending.
 
 ## Previous checkpoint (2026-12-03 loading spinner)
 
