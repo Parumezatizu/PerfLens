@@ -16,7 +16,7 @@ first-class path.
   Python 3.12.10, PySide6/Qt 6.10.3, PyInstaller 6.22.2, Tcl/Tk 8.6.15.
   `build_windows.ps1 -RunTests`: **853 passed / 8 skipped**, validator OK,
   `build-info.json` stamped.
-- Artifact: `PerfLens.exe` SHA-256 `AB971C9C…DB5E0`, 2.82 MB exe, 162.5 MiB
+- Artifact: `PerfLens.exe` SHA-256 `56AEEE11…FE46E`, 2.82 MB exe, 162.5 MiB
   bundle, 169 DLLs, QML in the bundle matches the repository, NOTICE and the
   6 license files are present.
 - PresentMon: SHA-256 `9BEC3083…C80A191` matches the manifest; Authenticode
@@ -25,7 +25,7 @@ first-class path.
   responds, and exits 0. The results screen was rendered on the same Qt 6.10.3
   (source run) and is correct.
 - Installer: Inno Setup 6.7.3 (user-scope, no admin) compiled
-  `PerfLens-Setup-0.2.0.exe` (44.2 MB, SHA-256 `F16D9082…A80E7`) after fixing
+  `PerfLens-Setup-0.2.0.exe` (44.2 MB, SHA-256 `1E63FACC…DF08`) after fixing
   a real bug in `PerfLens.iss:40` — the `Excludes` parameter was written as
   two quoted parameters, so the installer had never compiled. Silent install
   (non-elevated) → installed exe hash matches the build → launch/exit 0 →
