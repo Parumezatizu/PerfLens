@@ -97,3 +97,7 @@ logs/
 !tests/fixtures/presentmon_official.csv
 !tests/fixtures/presentmon_v2.csv
 !tests/fixtures/seconds.csv
+
+# Local probes and the PySide6 test overlay (never shipped)
+.tmp_qt/
+.tmp_probe_*.py

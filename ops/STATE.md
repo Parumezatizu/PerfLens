@@ -9,7 +9,36 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 loading spinner)
+## Latest checkpoint (2026-12-03 results-screen text overlap fix)
+
+User report: 「解析完了時の文字がなんか重なってる。CPUとGPUの両方が高負荷の
+可能性の上」. A geometry probe (offscreen shell + QML item-rect comparison at
+1707×912 / 1495×897 / 1280×820 / 960×700, the packaged logical size included)
+confirmed the frame-time chart header description (`chart.aria`) overflowed
+the report column horizontally and painted over the inspector panel, because
+the header Row reserved a fixed `parent.width - 220` spacer. Fixes in
+`qml/BResults.qml`:
+
+- Chart header: title anchored left, description anchored right with
+  `width: Math.min(260, parent.width - title.width - 16)` + elide → can no
+  longer cross the column edge at any window size.
+- KPI strip: value text `y: … : 40` (was 30) so the 2-column narrow layout no
+  longer overlaps the label.
+- Session line: `height: Math.max(64, column.height + 20)` so a long wrapped
+  verdict (e.g. MIXED) grows the line instead of spilling over the KPI strip.
+- `chart.aria` string changed from the sample-specific
+  「16ms前後の推移に3回の突出。」to a generic operation hint (wheel zoom /
+  double-click reset), ja+en.
+
+Verified zero visible-text overlaps at all four probed sizes. Independent
+review (deepseek-v4.1-flash) found the first ja wording always elided at the
+260px cap and the description touching the scrollbar band; both applied
+(shorter ja hint, right margin 14 + `Math.max(0, …)`), review otherwise
+green (no binding loops, session line / KPI / chip geometry all clean).
+Gates: Linux 812/26 plain, 854/2 PySide6; validator, compileall, diff-check.
+Windows re-transfer pending.
+
+## Previous checkpoint (2026-12-03 loading spinner)
 
 - Added `qml/BSpinner.qml`: an indeterminate rotating-arc indicator whose
   Canvas paints once and spins by item rotation (no per-frame repaints);

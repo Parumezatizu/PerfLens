@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed overlapping text on the results screen (user report): the frame-time
+  chart header description no longer overflows its column onto the inspector
+  panel (right-anchored, width-capped, elided); the KPI value no longer
+  touches its label in the narrow 2-column layout; and the session line grows
+  to fit a wrapped long verdict instead of spilling over the KPI strip. The
+  chart description text is now a generic operation hint instead of the
+  sample-specific "16ms前後の推移に3回の突出。" wording.
 - Added a loading spinner (`BSpinner`, rotating arc; static under
   PERFLENS_REDUCED_MOTION): the results screen shows 解析中… while results
   load, and the measure screen shows spinner + message while a capture

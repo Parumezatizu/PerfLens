@@ -50,8 +50,11 @@ Item {
                 // Session line
                 Item {
                     width: parent.width
-                    height: 64
+                    // Long verdicts wrap; the line grows instead of spilling
+                    // over the KPI strip below.
+                    height: Math.max(64, sessionColumn.height + 20)
                     Column {
+                        id: sessionColumn
                         anchors.left: parent.left
                         anchors.verticalCenter: parent.verticalCenter
                         spacing: 3
@@ -115,7 +118,7 @@ Item {
                             }
                             Text {
                                 x: 16
-                                y: parent.height === 88 ? 36 : 30
+                                y: parent.height === 88 ? 36 : 40
                                 width: parent.width - 24
                                 text: modelData.value
                                 color: page.c.text
@@ -141,20 +144,25 @@ Item {
                     width: parent.width
                     height: 300
 
-                    Row {
+                    Item {
                         width: parent.width
                         height: 30
+
                         Text {
+                            id: chartTitleLabel
+                            anchors.left: parent.left
                             anchors.verticalCenter: parent.verticalCenter
                             text: page.t["chart.title"]
                             color: page.c.text
                             font.pixelSize: 12
                             font.weight: Font.DemiBold
                         }
-                        Item { width: parent.width - 220; height: 1 }
                         Text {
-                            width: Math.min(260, parent.width - 120)
+                            anchors.right: parent.right
+                            anchors.rightMargin: 14
                             anchors.verticalCenter: parent.verticalCenter
+                            width: Math.max(0, Math.min(260, parent.width - chartTitleLabel.width - 30))
+                            horizontalAlignment: Text.AlignRight
                             text: page.t["chart.aria"]
                             color: page.c.sub
                             font.pixelSize: 10
