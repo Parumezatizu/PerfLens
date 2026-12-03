@@ -44,14 +44,18 @@ clear hierarchy, not a marketing page.
 
 ## Capture method
 
-The persisted modes are **自動 / PresentMon / RTSS**:
+PresentMon (ETW) stays the leading, most reliable capture path; RTSS is
+presented everywhere (settings description, inspector, measure note,
+anti-cheat hint) as the **lower-reliability fallback** that reads frame
+times only. The persisted modes are **自動 / PresentMon / RTSS**:
 
 - 自動: RTSS when not elevated (and RTSS is available), or when an EA/
   BattlEye/Vanguard service is running (and RTSS is available); otherwise
   PresentMon. Missing RTSS falls back to PresentMon and shows the setup
   guidance.
 - PresentMon: explicit; CPU/GPU busy available when ETW is permitted.
-- RTSS: explicit; frame times only; requires RTSS OSD.
+- RTSS: explicit; frame times only; requires RTSS OSD. The settings
+  description and RTSS guidance state the lower reliability.
 
 RTSS is a free external tool (bundled with MSI Afterburner). It is not
 redistributed in the PerfLens package; the inspector/settings show a
@@ -90,7 +94,8 @@ Order of information:
 
 Environment findings are flat rows (severity dot, title, detail,
 recommendation), not nested cards. RTSS results state explicitly that
-CPU/GPU busy time is unavailable.
+CPU/GPU busy time is unavailable and that RTSS is the lower-reliability
+fallback.
 
 ## Settings
 
@@ -122,6 +127,8 @@ the stop hotkey hint. The navigation rail and status bar are hidden.
 
 - Application icons are not available from the process provider, so the
   table shows names/executables/PIDs only.
-- CPU/GPU busy time is PresentMon-only. RTSS provides frame times only.
+- CPU/GPU busy time is PresentMon-only. RTSS provides frame times only and
+  stays the lower-reliability fallback; PresentMon (ETW) remains the
+  leading capture candidate.
 - The chart tooltip and zoom operate on the downsampled `results.xs/ys`
   series that the bridge already exposes.

@@ -3,6 +3,11 @@
 RTSS exposes the frame times of the applications it hooks through
 ``RTSSSharedMemoryV2``.  This module is Windows-only; every entry point
 degrades to :class:`RtssError` elsewhere so the UI can disable the mode.
+
+RTSS is the lower-reliability fallback capture source: it exposes frame
+times only (no CPU/GPU busy telemetry) and depends on RTSS actively
+hooking the target application with its OSD enabled.  PresentMon (ETW)
+stays the leading, most reliable capture path.
 """
 
 from __future__ import annotations

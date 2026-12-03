@@ -24,7 +24,9 @@ starting point when no human decision is required.
   RTSS shared memory is polled for the selected PID, frame times are trimmed
   and analysed, environment findings/save/AI/hotkeys reuse the existing flow.
   Limits: no CPU/GPU busy telemetry; RTSS OSD/profile must be active; optional
-  fallback only.
+  fallback only. 2026-12-03: UI/doc guidance updated to present RTSS as the
+  lower-reliability fallback (frame times only) while PresentMon (ETW) stays
+  the leading, most reliable capture candidate; auto resolution unchanged.
 
 
 - `THERMAL-002` **DEFERRED** (2026-11-26) — optional signed kernel driver for

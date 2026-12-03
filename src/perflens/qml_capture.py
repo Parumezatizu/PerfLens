@@ -561,8 +561,8 @@ class CaptureBridge:
                 self._elapsed = 0
                 self._set_state("capturing")
                 self._set_message(
-                    "RTSSで計測中です。CPU/GPU負荷は取得できません（FPS/フレーム時間のみ）。"
-                    "停止はボタンかホットキーで行います。"
+                    "RTSS（低信頼のフォールバック）で計測中です。CPU/GPU負荷は取得できません"
+                    "（FPS/フレーム時間のみ）。停止はボタンかホットキーで行います。"
                 )
                 self._start_hotkey()
                 self._timer.start()
@@ -622,7 +622,7 @@ class CaptureBridge:
                 except Exception:
                     LOGGER.exception("Environment collection for RTSS failed")
                 note = (
-                    "RTSS計測: CPU/GPUのBusy時間は取得できません。"
+                    "RTSS計測（低信頼のフォールバック）: CPU/GPUのBusy時間は取得できません。"
                     "FPS・フレーム時間のみを解析しています。"
                 )
                 try:

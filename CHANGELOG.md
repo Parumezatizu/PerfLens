@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Guided RTSS as the lower-reliability measurement method across the UI and
+  docs: the settings/inspector backend description, measure note, anti-cheat
+  hint, RTSS setup text, capture/recording messages and the saved-Run note
+  now state that RTSS is a fallback with frame times only, while
+  PresentMon (ETW) stays the leading, most reliable capture candidate.
+  `docs/MANUAL_JA.md` and `docs/UI_DESIGN.md` document the reliability
+  ranking and the measured RTSS shared-memory caveats (stale entries for
+  non-OSD apps, untrustworthy `dwStatFrameTime*` on RTSS 7.3.5 v2.21).
 - Added automatic backend selection (auto -> PresentMon/RTSS), RTSS
   launch/download guidance, a flat oscilloscope logo, screen-bound
   full-screen geometry, and an effective-backend admin warning fix.

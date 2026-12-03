@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-11-25
+Updated: 2026-12-03
 
 ## Current objective
 
@@ -9,7 +9,32 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-11-29 auto backend, RTSS setup, flat logo)
+## Latest checkpoint (2026-12-03 RTSS reliability guidance)
+
+Guidance-only change (no capture behavior change): RTSS is now presented as
+the **lower-reliability measurement method** and PresentMon (ETW) stays the
+leading, most reliable capture candidate.
+
+- `qml_settings` strings (ja/en) updated: the backend description says
+  PresentMon is the most reliable method and that auto switches to the
+  lower-reliability RTSS fallback when not elevated or when anti-cheat
+  blocks ETW; the RTSS setup text, anti-cheat hint and the measure-screen
+  note state the lower reliability and the frame-times-only limit.
+- `qml_capture` recording/saved-note messages for RTSS sessions now carry
+  the 低信頼フォールバック framing; `rtss.py` documents the fallback role.
+- `docs/MANUAL_JA.md` ("RTSSフォールバック（低信頼）") and `docs/UI_DESIGN.md`
+  describe the reliability ranking plus the measured shared-memory caveats
+  (stale entries for non-OSD apps, untrustworthy `dwStatFrameTime*` on
+  RTSS 7.3.5 v2.21, anti-cheat hook blocking).
+- `_select_backend` auto resolution is unchanged (RTSS only when not
+  elevated or anti-cheat runs, and RTSS is available).
+
+Verification: Linux 814/23 plain, 851/2 with PySide6;
+`packaging/validate_windows_package.py`, `compileall -q src` and
+`git diff --check` pass. Windows transfer of the updated tree to
+`100.90.196.126` and user-side interactive check follow this checkpoint.
+
+## Previous checkpoint (2026-11-29 auto backend, RTSS setup, flat logo)
 
 - Added **自動 / PresentMon / RTSS**. Auto resolves to RTSS when the app is
   not elevated and RTSS is available, or when an EA/BattlEye/Vanguard
