@@ -9,7 +9,27 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 results-screen stale layout fix)
+## Latest checkpoint (2026-12-03 PKG-001 Windows build and verification)
+
+- Built the Windows distribution at `437c315` on the Windows 11 Home box with
+  the pinned toolchain in an isolated venv (`C:\PerfLens-Build\.venv`):
+  Python 3.12.10, PySide6/Qt 6.10.3, PyInstaller 6.22.2, Tcl/Tk 8.6.15.
+  `build_windows.ps1 -RunTests`: **853 passed / 8 skipped**, validator OK,
+  `build-info.json` stamped.
+- Artifact: `PerfLens.exe` SHA-256 `AB971C9C…DB5E0`, 2.82 MB exe, 162.5 MiB
+  bundle, 169 DLLs, QML in the bundle matches the repository, NOTICE and the
+  6 license files are present.
+- PresentMon: SHA-256 `9BEC3083…C80A191` matches the manifest; Authenticode
+  Valid (`CN=Intel Corporation`).
+- Smoke: the packaged exe starts non-elevated, opens the PerfLens window,
+  responds, and exits 0. The results screen was rendered on the same Qt 6.10.3
+  (source run) and is correct.
+- Still open for PKG-001: Inno Setup installer (ISCC not installed), code
+  signing (no certificate), clean-machine install/measure/history/comparison/
+  uninstall, SBOM review, Windows 10. Record:
+  `docs/PKG-001-2026-12-03.md`.
+
+## Previous checkpoint (2026-12-03 results-screen stale layout fix)
 
 User report after c7729bf: the results screen still printed the KPI metrics
 and the analysis lists on top of each other, with a band of limitation text

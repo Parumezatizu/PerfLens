@@ -510,9 +510,13 @@ starting point when no human decision is required.
   source-level mode difference and actual logger flags. The official packaged
   binary remains unchanged. Redistribution and package verification remain;
   the exact competing ETW session/provider is unknown.
-- `PKG-001` **BLOCKED** (GitHub #4, unapproved) — Build and smoke-test the
-  Windows installer on a clean machine, then verify signature, DLL dependencies,
-  notices, and SBOM.
+- `PKG-001` **PARTIAL** (GitHub #4, unapproved) — 2026-12-03: PyInstaller
+  bundle built at `437c315` on Windows 11 with the pinned toolchain
+  (PySide6/Qt 6.10.3, PyInstaller 6.22.2); 853 passed / 8 skipped; validator
+  OK; artifact/QML hashes recorded; PresentMon hash + Authenticode verified;
+  packaged exe launches non-elevated. Remaining: Inno Setup installer
+  (ISCC not installed), code-signing certificate (none), clean-machine E2E,
+  SBOM review. Record: `docs/PKG-001-2026-12-03.md`.
 
 ## P1
 
