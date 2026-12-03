@@ -408,7 +408,7 @@ def validate_installer_script(repo_root: Path) -> None:
         "dist\\windows\\PerfLens",
         "recursesubdirs",
         "createallsubdirs",
-        '"\\licenses\\*"',
+        '"\\perflens\\components\\presentmon\\*,\\licenses\\*"',
         "PresentMon.exe",
         "LICENSE.txt",
         "THIRD_PARTY.txt",

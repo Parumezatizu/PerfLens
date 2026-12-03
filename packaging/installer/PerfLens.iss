@@ -37,7 +37,7 @@ UninstallDisplayName=PerfLens
 ; of being silently hidden by the recursive wildcard.  The licenses\ tree is
 ; also excluded and re-added explicitly from the repository (source of
 ; truth, hash-pinnable).
-Source: "{#DistRoot}\*"; DestDir: "{app}"; Excludes: "\perflens\components\presentmon\*","\licenses\*"; Flags: recursesubdirs createallsubdirs ignoreversion
+Source: "{#DistRoot}\*"; DestDir: "{app}"; Excludes: "\perflens\components\presentmon\*,\licenses\*"; Flags: recursesubdirs createallsubdirs ignoreversion
 Source: "{#DistRoot}\perflens\components\presentmon\PresentMon.exe"; DestDir: "{app}\perflens\components\presentmon"; Hash: "9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191"; Flags: ignoreversion
 Source: "{#DistRoot}\perflens\components\presentmon\LICENSE.txt"; DestDir: "{app}\perflens\components\presentmon"; Hash: "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6"; Flags: ignoreversion
 Source: "{#DistRoot}\perflens\components\presentmon\THIRD_PARTY.txt"; DestDir: "{app}\perflens\components\presentmon"; Hash: "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267"; Flags: ignoreversion
