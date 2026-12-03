@@ -38,8 +38,11 @@ Tests: new `load_csv_async` tests (environment + limitation + callback,
 busy rejection) and RTSS stop tests (async done path, failure path);
 `_select_backend` tests rewritten for auto=PresentMon. Gates in this round:
 Linux 812/25 plain, 853/2 with PySide6; validator, compileall and
-diff-check pass. Windows re-transfer and user-side interactive re-check
-follow this checkpoint.
+diff-check pass. Windows re-verified on the transferred tree
+(`C:\Work\PerfLens` @ `60cb136`, synced via
+`C:\Temp\PerfLens-60cb136.bundle`): **848 passed / 7 skipped**. User-side
+interactive re-check is pending (editable source run:
+`C:\Work\PerfLens\.venv\Scripts\python.exe -m perflens gui`).
 
 ## Previous checkpoint (2026-12-03 RTSS reliability guidance)
 
