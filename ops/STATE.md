@@ -21,8 +21,14 @@ first-class path.
   ready ≈70–170 ms vs ≈400 ms; **idle RSS ≈62 MiB vs 126 MiB (≈half)**;
   results screen ≈65 MiB vs 130 MiB. 445 QML issues (null stubs) captured
   to `native/spike-qml-issues.txt` as the P4 bridge-port checklist.
-- Remaining P0: Windows half (.qrc embed + windeployqt size vs the 162.5 MB
-  onedir; MSVC build on `C:\Work\PerfLens`) and higher stub fidelity.
+- Remaining P0: standalone deployed bundle on Windows (the QML plugin scan
+  rejects qml plugin copies outside the Qt install with
+  「信頼されていないマウントポイント」; windeployqt also aborts on
+  llvm-mingw) and higher stub fidelity. Windows numbers captured anyway:
+  build+run proven over SSH with the no-admin toolchain
+  (aqtinstall Qt 6.10.3 win64_llvm_mingw + LLVM-MinGW + pip cmake/ninja),
+  warm engine.load 129–142 ms (cold 413 ms), deployed subset bundle
+  **50.6 MB** vs 162.5 MB PyInstaller onedir.
 - Earlier today: ADR-047 design round (C++20/Qt 6, Rust fallback), ENV-001
   Linux probe fix (15 tests green), results-overlap fix (`c7729bf`,
   Windows-verified), loading spinner (`a83f4b9`). Gates after the spike:

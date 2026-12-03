@@ -73,10 +73,19 @@ qint64 resident_kib() {
 
 int main(int argc, char** argv) {
     qInstallMessageHandler(capture_message);
+    const bool debug = qEnvironmentVariable("SPIKE_DEBUG") == "1";
+    if (debug) {
+        std::printf("A:entry\n");
+        std::fflush(stdout);
+    }
     QGuiApplication app(argc, argv);
     const QString qmlDir = argc > 1 ? QString::fromUtf8(argv[1]) : QStringLiteral("qml");
 
     qmlRegisterType<FrameTimeChartStub>("PerfLens", 1, 0, "FrameTimeChart");
+    if (debug) {
+        std::printf("B:registered\n");
+        std::fflush(stdout);
+    }
 
     SpikeBridge bridge;
     SpikeResults results;
@@ -101,6 +110,10 @@ int main(int argc, char** argv) {
     timer.start();
     engine.load(QUrl::fromLocalFile(QDir(qmlDir).absoluteFilePath("PerfLens.qml")));
     const qint64 startup_ms = timer.elapsed();
+    if (debug) {
+        std::printf("D:loaded startup_ms=%lld\n", static_cast<long long>(startup_ms));
+        std::fflush(stdout);
+    }
     const bool loaded = !engine.rootObjects().isEmpty();
 
     // SPIKE_EXIT_EARLY=1: quit right after the shell is ready, so the whole

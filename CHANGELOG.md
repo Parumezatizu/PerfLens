@@ -2,12 +2,18 @@
 
 ## Unreleased
 
-- P0 native spike (RUNTIME-001/ADR-047, Linux half): the real QML shell now
-  loads from a minimal C++20/Qt 6 host (`native/`) with generated stub
-  bridges. Measured on the same box next to the PySide6 build: engine.load
-  101–121 ms vs 149 ms, process start → ready ≈70–170 ms vs ≈400 ms, and
-  idle RSS ≈62 MiB vs 126 MiB (≈half). The generated stub surface is the
-  P4 bridge-port checklist; Windows windeployqt sizing still pending.
+- P0 native spike (RUNTIME-001/ADR-047) — Linux AND Windows halves: the real
+  QML shell loads from a minimal C++20/Qt 6 host (`native/`) with generated
+  stub bridges. Linux (same box next to the PySide6 build): engine.load
+  101–121 ms vs 149 ms, process start → ready ≈70–170 ms vs ≈400 ms, idle
+  RSS ≈62 MiB vs 126 MiB (≈half). Windows: the full toolchain installed
+  user-side over SSH without admin rights (aqtinstall Qt 6.10.3
+  win64_llvm_mingw + LLVM-MinGW + pip cmake/ninja); the shell loads from the
+  native host (warm 129–142 ms), and the deployed subset bundle measures
+  50.6 MB vs the 162.5 MB PyInstaller onedir. Open: standalone deployed
+  bundle hits a Windows QML-plugin trust error outside the Qt install
+  (「信頼されていないマウントポイント」), windeployqt aborts on
+  llvm-mingw.
 - Python脱却 (RUNTIME-001) moved from direction to READY: the design round
   (ADR-047) decided on a C++20/Qt 6 native host that reuses the QML shell
   unchanged, with a phased plan (P0 size/RSS spike → pipeline → storage →
