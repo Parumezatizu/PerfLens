@@ -554,4 +554,32 @@ Item {
             }
         }
     }
+
+    // Loading overlay: parsing/analysis run on worker threads; the window
+    // stays responsive while this spinner shows.
+    Rectangle {
+        objectName: "resultsLoadingOverlay"
+        anchors.fill: parent
+        visible: results.busy
+        color: page.c.bg
+
+        Column {
+            anchors.centerIn: parent
+            spacing: 12
+
+            BSpinner {
+                objectName: "resultsLoadingSpinner"
+                anchors.horizontalCenter: parent.horizontalCenter
+                size: 28
+                arcColor: page.c.accent
+            }
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: page.t["loading"]
+                color: page.c.sub
+                font.pixelSize: 12
+            }
+        }
+    }
 }

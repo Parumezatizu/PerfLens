@@ -90,8 +90,32 @@ Item {
         anchors.bottomMargin: 20
         implicitWidth: 240
         implicitHeight: 48
+        visible: capture.state !== "starting" && capture.state !== "stopping"
         label: page.t["measure.stop"]
         onClicked: capture.stop()
+    }
+
+    // Starting/stopping run on worker threads; the spinner keeps the screen
+    // alive while the clock is not meaningful.
+    Row {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: hint.top
+        anchors.bottomMargin: 20
+        spacing: 8
+        visible: capture.state === "starting" || capture.state === "stopping"
+
+        BSpinner {
+            size: 16
+            arcColor: page.c.measureSub
+            anchors.verticalCenter: parent.verticalCenter
+        }
+
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: capture.message !== "" ? capture.message : page.t["loading"]
+            color: page.c.measureSub
+            font.pixelSize: 11
+        }
     }
 
     Text {

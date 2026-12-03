@@ -9,7 +9,20 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 heavy-after-capture fix, auto=PresentMon)
+## Latest checkpoint (2026-12-03 loading spinner)
+
+- Added `qml/BSpinner.qml`: an indeterminate rotating-arc indicator whose
+  Canvas paints once and spins by item rotation (no per-frame repaints);
+  static under `PERFLENS_REDUCED_MOTION=1`. The results screen shows a
+  full-page 解析中… overlay while `results.busy`, and the measure screen
+  swaps the stop button for spinner + capture message during
+  starting/stopping (which is exactly the RTSS analysis window now).
+- QML test covers the results overlay: busy shows the overlay, enabling
+  `animationsEnabled` turns the rotation, and the overlay hides when ready.
+- Gates: Linux 812/26 plain, 854/2 with PySide6; validator, compileall,
+  diff-check. Windows re-transfer and user-side check follow.
+
+## Previous checkpoint (2026-12-03 heavy-after-capture fix, auto=PresentMon)
 
 User feedback from the Windows interactive check drove three fixes:
 

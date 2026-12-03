@@ -213,3 +213,51 @@ def test_session_environment_findings_are_exposed(qt_app, tmp_path) -> None:
     assert findings[0]["code"] == "ON_BATTERY"
     assert findings[0]["severity"] == "error"
     bridge.wait_for_load()
+
+
+def test_b_results_shows_rotating_spinner_while_loading(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QObject
+    from PySide6.QtTest import QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.setProperty("screen", "results")
+        QTest.qWait(50)
+
+        overlay = root.findChild(QObject, "resultsLoadingOverlay")
+        spinner = root.findChild(QObject, "resultsLoadingSpinner")
+        assert overlay is not None
+        assert spinner is not None
+        assert overlay.property("visible") is False
+
+        rows = ["FrameTime,ProcessID"]
+        rows += ["16.6,1"] * 300
+        csv_path = tmp_path / "spinner.csv"
+        csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        assert results.load_csv_async(str(csv_path), note="spin") is True
+        assert results.qobject.property("busy") is True
+
+        for _ in range(25):
+            QTest.qWait(40)
+            if overlay.property("visible") is True:
+                break
+        assert overlay.property("visible") is True
+
+        # PERFLENS_REDUCED_MOTION=1 keeps the arc static until enabled.
+        root.setProperty("animationsEnabled", True)
+        QTest.qWait(80)
+        assert float(spinner.property("rotation")) != 0.0
+
+        for _ in range(50):
+            QTest.qWait(40)
+            if results.qobject.property("busy") is False:
+                break
+        assert results.qobject.property("busy") is False
+        assert overlay.property("visible") is False
+        assert results.qobject.property("ready") is True
+        assert "spin" in results.qobject.property("note")
+    finally:
+        del engine
+    results.wait_for_load()
+    games.wait_for_scan()

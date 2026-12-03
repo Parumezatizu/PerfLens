@@ -103,6 +103,12 @@ environment collection and result loading run on worker threads, and the
 hover crosshair is a lightweight overlay item instead of a full Canvas
 repaint per mouse move.
 
+Loading states show `BSpinner` (a rotating arc drawn once on a Canvas and
+spun by a cheap item rotation): the results screen overlays 解析中… on the
+page while `results.busy`, and the measure screen swaps the stop button for
+a spinner + message while a capture starts or stops. `PERFLENS_REDUCED_
+MOTION=1` keeps the arc static.
+
 ## Settings
 
 Section rail (表示 / 計測 / ホットキー / データ) plus dense rows:

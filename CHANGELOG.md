@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Added a loading spinner (`BSpinner`, rotating arc; static under
+  PERFLENS_REDUCED_MOTION): the results screen shows 解析中… while results
+  load, and the measure screen shows spinner + message while a capture
+  starts or stops.
 - Fixed the abnormally heavy app after a measurement: stopping an RTSS
   capture no longer runs CSV analysis and environment collection on the GUI
   thread (worker pool + async results load with a completion callback), and
