@@ -24,10 +24,18 @@ first-class path.
 - Smoke: the packaged exe starts non-elevated, opens the PerfLens window,
   responds, and exits 0. The results screen was rendered on the same Qt 6.10.3
   (source run) and is correct.
-- Still open for PKG-001: Inno Setup installer (ISCC not installed), code
-  signing (no certificate), clean-machine install/measure/history/comparison/
-  uninstall, SBOM review, Windows 10. Record:
-  `docs/PKG-001-2026-12-03.md`.
+- Installer: Inno Setup 6.7.3 (user-scope, no admin) compiled
+  `PerfLens-Setup-0.2.0.exe` (44.2 MB, SHA-256 `F16D9082…A80E7`) after fixing
+  a real bug in `PerfLens.iss:40` — the `Excludes` parameter was written as
+  two quoted parameters, so the installer had never compiled. Silent install
+  (non-elevated) → installed exe hash matches the build → launch/exit 0 →
+  same-version reinstall ×2 ok → silent uninstall removes app, registry entry
+  and shortcut; user data under `%LOCALAPPDATA%\PerfLens` is kept.
+- Still open for PKG-001: code signing (no certificate), clean-user/VM
+  measure/history/re-analysis/comparison E2E, Windows 10, legal SBOM review.
+  New blocker from the DLL inventory: the bundle ships OpenSSL 3.0.16,
+  SQLite 3.49.1, zlib 1.3.1, libffi and VC runtime DLLs with no NOTICE/
+  license texts and no SBOM entries. Record: `docs/PKG-001-2026-12-03.md`.
 
 ## Previous checkpoint (2026-12-03 results-screen stale layout fix)
 

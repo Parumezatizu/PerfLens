@@ -514,9 +514,14 @@ starting point when no human decision is required.
   bundle built at `437c315` on Windows 11 with the pinned toolchain
   (PySide6/Qt 6.10.3, PyInstaller 6.22.2); 853 passed / 8 skipped; validator
   OK; artifact/QML hashes recorded; PresentMon hash + Authenticode verified;
-  packaged exe launches non-elevated. Remaining: Inno Setup installer
-  (ISCC not installed), code-signing certificate (none), clean-machine E2E,
-  SBOM review. Record: `docs/PKG-001-2026-12-03.md`.
+  packaged exe launches non-elevated. Inno Setup 6.7.3 (user-scope) now
+  compiles `PerfLens-Setup-0.2.0.exe` after fixing a real `Excludes` quoting
+  bug; silent install/reinstall/uninstall pass non-elevated (user data kept).
+  Remaining: code-signing certificate (none), clean-user/VM E2E with
+  measure/history/re-analysis/comparison, Windows 10, legal SBOM review.
+  New blocker found: the bundle ships OpenSSL 3.0.16, SQLite 3.49.1,
+  zlib 1.3.1, libffi and the VC runtime DLLs without NOTICE/license texts or
+  SBOM entries. Record: `docs/PKG-001-2026-12-03.md`.
 
 ## P1
 

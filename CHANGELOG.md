@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed the Inno Setup definition (`Excludes` was written as two quoted
+  parameters) so the installer can be compiled at all; with Inno Setup 6.7.3
+  the installer now builds, installs non-elevated to
+  `%LOCALAPPDATA%\Programs\PerfLens`, launches, reinstalls over itself, and
+  uninstalls cleanly (user data under `%LOCALAPPDATA%\PerfLens` is kept).
+  Verified on Windows 11 x64; the artifact is unsigned because no
+  code-signing certificate exists yet.
 - Results inspector: captures are now named by application and time
   (`r5apex_dx12.exe · 2026-08-22 21:45`) instead of the raw
   `pmcap-…-260822-214519.csv` name; the application comes from the CSV
