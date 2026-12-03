@@ -261,3 +261,112 @@ def test_b_results_shows_rotating_spinner_while_loading(qt_app, tmp_path) -> Non
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def _text_rects(root, needles):
+    """Map needle -> (scene rect, full text) for visible Text items."""
+
+    from PySide6.QtCore import QRectF
+    from PySide6.QtQuick import QQuickItem
+
+    found: dict[str, tuple[QRectF, str]] = {}
+
+    def walk(item: QQuickItem) -> None:
+        for child in item.childItems():
+            if child.metaObject().className().startswith("QQuickText"):
+                text = str(child.property("text") or "")
+                for needle in needles:
+                    if needle in text and needle not in found:
+                        found[needle] = (
+                            child.mapRectToScene(
+                                QRectF(0, 0, child.width(), child.height())
+                            ),
+                            text,
+                        )
+            walk(child)
+
+    walk(root.contentItem())
+    return found
+
+
+def test_b_results_layout_does_not_wait_for_another_frame(qt_app, tmp_path) -> None:
+    """The KPI cells and the analysis lists must be positioned on their own.
+
+    The results page can be built while the window is hidden (a capture stop
+    still opens it), and a Grid/Column only lays out the children of its last
+    pass. That used to leave the four metrics stacked at x == 0 and the
+    evidence/limitation lists at y == 0, painting over the title.
+    """
+
+    from pathlib import Path
+    from types import SimpleNamespace
+
+    from PySide6.QtTest import QTest
+
+    from perflens.analysis import AnalysisPipeline
+    from perflens.diagnostics import BottleneckDiagnostic, DiagnosticEvidence
+    from perflens.presentation import build_demo_capture
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.setProperty("screen", "results")
+        QTest.qWait(50)
+
+        capture = build_demo_capture()
+        analysis = AnalysisPipeline().run(capture)
+        diagnostic = BottleneckDiagnostic(
+            kind="MIXED",
+            confidence="MEDIUM",
+            title="CPUとGPUの両方が高負荷の可能性",
+            summary="中程度の確信度で、CPUとGPUの両方に強い負荷が見られ、単一の原因に絞れません。",
+            evidence=(
+                DiagnosticEvidence(
+                    "BUSY_TIME_PRIMARY", "CPU/GPUのbusy時間を主な根拠にしています。"
+                ),
+            ),
+            limitations=(
+                "計測方法がRTSSのため、CPU/GPUの負荷（Busy時間・使用率）は取得できません。",
+                "PresentMonのms値はフレーム内のbusy時間であり、CPU/GPU全体の使用率ではありません。",
+            ),
+        )
+        results.load_session(
+            SimpleNamespace(
+                capture=capture,
+                analysis=analysis,
+                diagnostic=diagnostic,
+                warnings=(),
+                platform_manifest=None,
+                paths=SimpleNamespace(session_id="layout", capture_path=Path("demo.csv")),
+            )
+        )
+        for _ in range(80):
+            QTest.qWait(25)
+            if results.qobject.property("ready"):
+                break
+        assert results.qobject.property("ready") is True
+
+        labels = ("平均FPS", "1% Low", "95%フレーム時間", "スタッター候補")
+        rects = _text_rects(root, labels)
+        assert len(rects) == 4
+        # Narrow report: 2x2, so two distinct columns and two rows.
+        assert len({round(rect.left()) for rect, _ in rects.values()}) == 2
+        assert len({round(rect.top()) for rect, _ in rects.values()}) == 2
+
+        root.setWidth(1400)
+        QTest.qWait(80)
+        rects = _text_rects(root, labels)
+        assert len({round(rect.left()) for rect, _ in rects.values()}) == 4
+
+        blocks = _text_rects(root, ("根拠", "計測方法がRTSS", "注意点", "次に試すこと"))
+        evidence = blocks["根拠"][0]
+        limitations = blocks["計測方法がRTSS"][0]
+        caveats = blocks["注意点"][0]
+        assert caveats.top() > evidence.top()
+        assert limitations.top() > caveats.top()
+        # Both limitations share one Text instead of one unpositioned item each.
+        assert blocks["計測方法がRTSS"][1].count("\n") == 1
+    finally:
+        del engine
+    results.wait_for_load()
+    games.wait_for_scan()

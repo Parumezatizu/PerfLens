@@ -9,7 +9,38 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 P0 native spike, Linux half)
+## Latest checkpoint (2026-12-03 results-screen stale layout fix)
+
+User report after c7729bf: the results screen still printed the KPI metrics
+and the analysis lists on top of each other, with a band of limitation text
+above the title. Reproduced on the real Windows box over SSH: with the window
+not exposed (so no frame is painted) the four KPI cells were all at x=0 and
+every evidence/limitation/recommendation item sat at y=0. The page's layout
+pass had run once at zero width, and the `Grid`/`Column` only position the
+children of their last pass, so everything created after the asynchronous
+results load stayed at the origin. c7729bf removed real fixed-coordinate
+overlaps; it did not make the layout independent of a later paint.
+
+Fixes in `qml/BResults.qml` (QML only, no Python change):
+
+- KPI strip: plain `Item` + `Repeater` with explicit `x`/`y` from a
+  `columnCount` property (2 or 4) instead of `Grid` + `parent.columns`.
+- Analysis block: the verdict text and the three lists are one wrapped
+  `Text` each (bullets joined with newlines) inside an `Item` whose children
+  chain `y` from the previous height, so no positioner pass is required.
+- Regression test
+  `test_b_results_layout_does_not_wait_for_another_frame`: KPI cells occupy
+  distinct columns/rows at narrow and wide widths, and the evidence/caveat/
+  limitation blocks keep their order; no `grabWindow()` in the test.
+
+Verified on Windows (`C:\Work\PerfLens`, PySide6 6.10.1, D3D11, dpr 1.5)
+with the window unexposed: KPI x=240/422 at y=152/226 and the analysis
+blocks at y=682/709/726/798/815 (all at y=68 before). The capture-stop flow
+(busy overlay + async CSV analysis) at 1480x860 renders correctly, and a
+live interactive-session grab was inspected. Linux gates: 813/27 plain,
+856/2 PySide6; validator, compileall, diff-check. User-side check pending.
+
+## Previous checkpoint (2026-12-03 P0 native spike, Linux half)
 
 - P0 spike executed on this Linux box (user approved the toolchain here):
   `native/` = CMake + Qt 6.10.3 (installed to `~/Qt` via aqtinstall, no

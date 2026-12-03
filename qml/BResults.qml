@@ -21,6 +21,17 @@ Item {
         onTriggered: page.aiCopied = false
     }
 
+    // One wrapped text per list instead of one Text per entry: a Column only
+    // lays out the children it knew about, so Repeater delegates added after
+    // the page was shown could keep y == 0 and paint on top of the heading.
+    function bulletLines(lines, prefix) {
+        const list = lines || [];
+        const rows = [];
+        for (let index = 0; index < list.length; index += 1)
+            rows.push(prefix + list[index]);
+        return rows.join("\n");
+    }
+
     function severityColor(severity) {
         if (severity === "error")
             return page.c.error;
@@ -92,10 +103,17 @@ Item {
                 }
 
                 // KPI strip: four columns on wide windows, 2x2 on narrow ones.
-                Grid {
+                // The cells place themselves from the strip width instead of
+                // relying on a Grid positioner. A Grid keeps the x positions of
+                // its last layout pass: when the page was rebuilt while the
+                // window was not being painted (e.g. hidden during a capture),
+                // that pass ran at zero width, so all four metrics stayed
+                // stacked on one spot even though the strip was wide again.
+                Item {
+                    id: kpiStrip
                     width: parent.width
-                    height: columns === 4 ? 88 : 148
-                    columns: report.width < 760 ? 2 : 4
+                    height: columnCount === 4 ? 88 : 148
+                    readonly property int columnCount: width < 760 ? 2 : 4
 
                     Repeater {
                         model: [
@@ -105,8 +123,12 @@ Item {
                             { label: page.t["results.stutters"], value: results.stutterCount + " " + page.t["results.countSuffix"] }
                         ]
                         delegate: Item {
-                            width: report.width / parent.columns
-                            height: parent.columns === 4 ? 88 : 74
+                            readonly property int column: index % kpiStrip.columnCount
+                            readonly property int row: Math.floor(index / kpiStrip.columnCount)
+                            width: kpiStrip.width / kpiStrip.columnCount
+                            height: kpiStrip.columnCount === 4 ? 88 : 74
+                            x: column * width
+                            y: row * height
                             Text {
                                 x: 16
                                 y: 18
@@ -365,73 +387,93 @@ Item {
                     font.pixelSize: 12
                     font.weight: Font.DemiBold
                 }
-                Text {
+                // The verdict text and the three lists change after the page is
+                // built. A Column only positions the children it laid out
+                // during its last pass, so list items that appeared later kept
+                // y == 0 and printed on top of the title (and of each other).
+                // This block chains every y from the previous height instead,
+                // which is recomputed by the bindings themselves.
+                Item {
+                    id: analysisBlock
                     width: parent.width
-                    text: results.subtitle
-                    color: page.c.text
-                    font.pixelSize: 12
-                    wrapMode: Text.Wrap
-                }
+                    readonly property bool hasEvidence: results.evidence.length > 0
+                    readonly property bool hasLimitations: results.limitations.length > 0
+                    readonly property bool hasRecommendations: results.recommendations.length > 0
+                    height: (hasRecommendations
+                             ? recommendations.y + recommendations.height
+                             : recommendationsHeading.y + recommendationsHeading.height) + 16
 
-                Text {
-                    width: parent.width
-                    topPadding: 12
-                    text: page.t["details.evidence"]
-                    color: page.c.sub
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                }
-                Repeater {
-                    model: results.evidence
-                    delegate: Text {
+                    Text {
+                        id: summaryText
                         width: parent.width
-                        topPadding: 3
-                        text: "·  " + modelData
+                        text: results.subtitle
+                        color: page.c.text
+                        font.pixelSize: 12
+                        wrapMode: Text.Wrap
+                    }
+                    Text {
+                        id: evidenceHeading
+                        width: parent.width
+                        y: summaryText.y + summaryText.height + 12
+                        text: page.t["details.evidence"]
+                        color: page.c.sub
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        id: evidenceText
+                        width: parent.width
+                        y: evidenceHeading.y + evidenceHeading.height + 3
+                        visible: analysisBlock.hasEvidence
+                        text: page.bulletLines(results.evidence, "·  ")
                         color: page.c.text
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
-                }
-                Text {
-                    width: parent.width
-                    topPadding: 12
-                    text: page.t["details.caveats"]
-                    color: page.c.sub
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                    visible: results.limitations.length > 0
-                }
-                Repeater {
-                    model: results.limitations
-                    delegate: Text {
+                    Text {
+                        id: limitsHeading
                         width: parent.width
-                        topPadding: 3
-                        text: "·  " + modelData
+                        y: (analysisBlock.hasEvidence
+                            ? evidenceText.y + evidenceText.height
+                            : evidenceHeading.y + evidenceHeading.height) + 12
+                        visible: analysisBlock.hasLimitations
+                        text: page.t["details.caveats"]
+                        color: page.c.sub
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        id: limitsText
+                        width: parent.width
+                        y: limitsHeading.y + limitsHeading.height + 3
+                        visible: analysisBlock.hasLimitations
+                        text: page.bulletLines(results.limitations, "·  ")
                         color: page.c.sub
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
-                }
-                Text {
-                    width: parent.width
-                    topPadding: 12
-                    text: page.t["details.next"]
-                    color: page.c.sub
-                    font.pixelSize: 10
-                    font.weight: Font.DemiBold
-                }
-                Repeater {
-                    model: results.recommendations
-                    delegate: Text {
+                    Text {
+                        id: recommendationsHeading
                         width: parent.width
-                        topPadding: 3
-                        text: "→  " + modelData
+                        y: (analysisBlock.hasLimitations
+                            ? limitsText.y + limitsText.height
+                            : limitsHeading.y + limitsHeading.height) + 12
+                        text: page.t["details.next"]
+                        color: page.c.sub
+                        font.pixelSize: 10
+                        font.weight: Font.DemiBold
+                    }
+                    Text {
+                        id: recommendations
+                        width: parent.width
+                        y: recommendationsHeading.y + recommendationsHeading.height + 3
+                        visible: analysisBlock.hasRecommendations
+                        text: page.bulletLines(results.recommendations, "→  ")
                         color: page.c.text
                         font.pixelSize: 11
                         wrapMode: Text.Wrap
                     }
                 }
-                Item { width: 1; height: 16 }
             }
         }
 

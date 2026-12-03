@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Fixed the results screen re-breaking its layout while no frame was being
+  painted (user report after c7729bf): the KPI strip now places its cells with
+  explicit x/y bindings instead of a Grid, and the verdict plus the evidence/
+  limitation/recommendation lists are single wrapped texts chained below
+  their headings instead of Repeater children of a Column. A results page
+  built while the window was hidden had laid its children out once at zero
+  width, so the four metrics stacked at x=0 and the lists printed over the
+  title. The layout is now correct without another paint pass; regression
+  test added (`test_b_results_layout_does_not_wait_for_another_frame`).
 - P0 native spike (RUNTIME-001/ADR-047) — Linux AND Windows halves: the real
   QML shell loads from a minimal C++20/Qt 6 host (`native/`) with generated
   stub bridges. Linux (same box next to the PySide6 build): engine.load
