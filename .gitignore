@@ -104,3 +104,5 @@ logs/
 native/build/
 native/spike-report.json
 native/spike-qml-issues.txt
+native/build-win/
+native/deploy/
