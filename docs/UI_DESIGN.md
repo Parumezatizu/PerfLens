@@ -49,12 +49,12 @@ presented everywhere (settings description, inspector, measure note,
 anti-cheat hint) as the **lower-reliability fallback** that reads frame
 times only. The persisted modes are **自動 / PresentMon / RTSS**:
 
-- 自動: RTSS when not elevated (and RTSS is available), or when an EA/
-  BattlEye/Vanguard service is running (and RTSS is available); otherwise
-  PresentMon. Missing RTSS falls back to PresentMon and shows the setup
-  guidance.
+- 自動: always PresentMon (2026-12-03 user decision). Auto never silently
+  switches to RTSS. A non-elevated session shows the administrator warning
+  and the restart-as-administrator action; when a capture fails (anti-cheat
+  blocks ETW), the error hint points at the manual RTSS switch.
 - PresentMon: explicit; CPU/GPU busy available when ETW is permitted.
-- RTSS: explicit; frame times only; requires RTSS OSD. The settings
+- RTSS: explicit only; frame times only; requires RTSS OSD. The settings
   description and RTSS guidance state the lower reliability.
 
 RTSS is a free external tool (bundled with MSI Afterburner). It is not
@@ -95,7 +95,13 @@ Order of information:
 Environment findings are flat rows (severity dot, title, detail,
 recommendation), not nested cards. RTSS results state explicitly that
 CPU/GPU busy time is unavailable and that RTSS is the lower-reliability
-fallback.
+fallback: the method limitation is a real entry in the limitations list
+(「計測方法がRTSSのため…」), not only a small note.
+
+Stopping a capture never blocks the GUI thread: CSV writing, analysis,
+environment collection and result loading run on worker threads, and the
+hover crosshair is a lightweight overlay item instead of a full Canvas
+repaint per mouse move.
 
 ## Settings
 

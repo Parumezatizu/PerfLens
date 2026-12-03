@@ -171,6 +171,20 @@ Item {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 6
 
+                        // Map the hovered sample to plot coordinates (same
+                        // geometry as the Canvas paint: left 48, right 10).
+                        function hoverX() {
+                            const left = 48, right = 10;
+                            const plotW = chartArea.width - left - right;
+                            if (plotW <= 0 || page.hoverIndex < 0
+                                    || page.hoverIndex >= results.xs.length)
+                                return left;
+                            const value = results.xs[page.hoverIndex];
+                            const span = Math.max(1e-9, results.window_end - results.window_start);
+                            const offset = (value - results.window_start) / span * plotW;
+                            return left + Math.max(0, Math.min(plotW, offset));
+                        }
+
                         Canvas {
                             id: chart
                             anchors.fill: parent
@@ -234,16 +248,6 @@ Item {
                                     ctx.arc(px(spikes[index]), py(spikeValues[index]), 3, 0, Math.PI * 2);
                                     ctx.fill();
                                 }
-
-                                if (page.hoverIndex >= 0 && page.hoverIndex < xs.length) {
-                                    ctx.strokeStyle = page.c.text;
-                                    ctx.globalAlpha = 0.4;
-                                    ctx.beginPath();
-                                    ctx.moveTo(px(xs[page.hoverIndex]), top);
-                                    ctx.lineTo(px(xs[page.hoverIndex]), top + plotH);
-                                    ctx.stroke();
-                                    ctx.globalAlpha = 1;
-                                }
                             }
                             Connections {
                                 target: results
@@ -276,10 +280,9 @@ Item {
                                 }
                                 if (page.hoverIndex !== best) {
                                     page.hoverIndex = best;
-                                    chart.requestPaint();
                                 }
                             }
-                            onExited: { page.hoverIndex = -1; chart.requestPaint(); }
+                            onExited: { page.hoverIndex = -1; }
                             onWheel: {
                                 if (results.xs.length < 2)
                                     return;
@@ -289,6 +292,20 @@ Item {
                                 results.zoom_at(fraction, wheel.angleDelta.y > 0 ? 0.7 : 1.4);
                             }
                             onDoubleClicked: results.reset_window()
+                        }
+
+                        // Hover crosshair as a lightweight item: repainting the
+                        // whole Canvas on every mouse move was too heavy on
+                        // high-DPI screens.
+                        Rectangle {
+                            visible: page.hoverIndex >= 0
+                                     && page.hoverIndex < results.xs.length
+                            x: chartArea.hoverX()
+                            y: 8
+                            width: 1
+                            height: chartArea.height - 8 - 24
+                            color: page.c.text
+                            opacity: 0.4
                         }
 
                         Rectangle {

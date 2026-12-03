@@ -11,7 +11,6 @@ import logging
 import os
 import subprocess
 import sys
-import time
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Callable, Protocol
@@ -36,6 +35,13 @@ FRAME_GENERATION_LABELS: tuple[tuple[str, str], ...] = (
     ("unknown", "不明"),
     ("on", "あり"),
     ("off", "なし"),
+)
+
+# Shown on RTSS results: the capture method itself limits what the analysis
+# can conclude, so the report states the missing evidence explicitly.
+_RTSS_METHOD_LIMITATION = (
+    "計測方法がRTSSのため、CPU/GPUの負荷（Busy時間・使用率）は取得できません。"
+    "ボトルネックの原因特定はできず、FPS/フレーム時間の記録が根拠です。"
 )
 
 
@@ -112,53 +118,17 @@ class WindowsCaptureController:
         return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
 
 
-_ANTICHEAT_SERVICES = (
-    "EAAntiCheatService",
-    "EABackgroundService",
-    "EasyAntiCheat",
-    "EasyAntiCheat_EOS",
-    "BEService",
-    "vgk",
-)
-_ANTICHEAT_CACHE: tuple[float, bool] | None = None
+def _select_backend(setting: str) -> str:
+    """Resolve the persisted mode (auto/presentmon/rtss) to a backend.
 
-
-def _anticheat_running() -> bool:
-    """Best-effort check for kernel anti-cheat services (cached briefly)."""
-
-    global _ANTICHEAT_CACHE
-    if sys.platform != "win32":
-        return False
-    now = time.monotonic()
-    if _ANTICHEAT_CACHE is not None and now - _ANTICHEAT_CACHE[0] < 15.0:
-        return _ANTICHEAT_CACHE[1]
-    running = False
-    flags = getattr(subprocess, "CREATE_NO_WINDOW", 0)
-    for name in _ANTICHEAT_SERVICES:
-        try:
-            completed = subprocess.run(
-                ["sc", "query", name], capture_output=True, text=True,
-                timeout=1.5, creationflags=flags,
-            )
-        except (OSError, subprocess.SubprocessError):
-            continue
-        output = (completed.stdout or "").upper()
-        if completed.returncode == 0 and ("RUNNING" in output or " 4 " in output):
-            running = True
-            break
-    _ANTICHEAT_CACHE = (now, running)
-    return running
-
-
-def _select_backend(
-    setting: str, *, elevated: bool, rtss_available: bool, anticheat: bool
-) -> str:
-    """Resolve the persisted mode (auto/presentmon/rtss) to a backend."""
+    Auto stays PresentMon in every case: RTSS is the lower-reliability
+    fallback and is only used when the user selects it explicitly. When
+    PresentMon fails (anti-cheat blocks ETW), the capture-failure guidance
+    points at the manual RTSS switch instead of switching silently.
+    """
 
     if setting == "presentmon" or setting == "rtss":
         return setting
-    if rtss_available and (not elevated or anticheat):
-        return "rtss"
     return "presentmon"
 
 
@@ -529,12 +499,7 @@ class CaptureBridge:
                         setting = str(settings_sink.qobject.property("captureBackend") or "auto")
                     except Exception:
                         setting = "auto"
-                return _select_backend(
-                    setting,
-                    elevated=_is_elevated(),
-                    rtss_available=_rtss_is_available(),
-                    anticheat=_anticheat_running(),
-                )
+                return _select_backend(setting)
 
             @Slot()
             def start_rtss(self) -> None:
@@ -611,34 +576,44 @@ class CaptureBridge:
                     self._set_message(f"RTSS結果を保存できません: {exc}")
                     return
                 environment = None
-                try:
-                    from .environment import collect_environment
-
-                    environment = collect_environment(
-                        identity=identity,
-                        session_root=directory,
-                        cpu_busy_percent=None,
-                    )
-                except Exception:
-                    LOGGER.exception("Environment collection for RTSS failed")
                 note = (
                     "RTSS計測（低信頼のフォールバック）: CPU/GPUのBusy時間は取得できません。"
                     "FPS・フレーム時間のみを解析しています。"
                 )
-                try:
-                    loaded = results_sink.load_csv(str(path), environment=environment, note=note)
-                except Exception as exc:
-                    LOGGER.exception("Could not load the RTSS CSV")
-                    self._set_state("error")
-                    self._set_message(f"RTSS結果を表示できません: {exc}")
-                    return
-                if not loaded:
+
+                def _collect_environment():
+                    try:
+                        from .environment import collect_environment
+
+                        return collect_environment(
+                            identity=identity,
+                            session_root=directory,
+                            cpu_busy_percent=None,
+                        )
+                    except Exception:
+                        LOGGER.exception("Environment collection for RTSS failed")
+                        return None
+
+                started = results_sink.load_csv_async(
+                    str(path),
+                    environment_loader=_collect_environment,
+                    method_limitation=_RTSS_METHOD_LIMITATION,
+                    note=note,
+                    on_finished=self._rtss_load_finished,
+                )
+                if not started:
                     self._set_state("error")
                     self._set_message("RTSS結果を表示できませんでした。")
-                    return
-                self._set_state("done")
-                self._set_message("RTSS計測の解析が完了しました。")
-                self.completed.emit()
+
+            def _rtss_load_finished(self, success: bool, error: str) -> None:
+                if success:
+                    self._set_state("done")
+                    self._set_message("RTSS計測の解析が完了しました。")
+                    self.completed.emit()
+                else:
+                    self._set_state("error")
+                    detail = f" ({error})" if error else ""
+                    self._set_message(f"RTSS結果を表示できませんでした{detail}。")
 
             def _begin_start(self) -> None:
                 if self._state != "starting" or self._pending_identity is None or factory is None:

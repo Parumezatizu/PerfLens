@@ -9,7 +9,39 @@ readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
 
-## Latest checkpoint (2026-12-03 RTSS reliability guidance)
+## Latest checkpoint (2026-12-03 heavy-after-capture fix, auto=PresentMon)
+
+User feedback from the Windows interactive check drove three fixes:
+
+- **Heavy app after measurement**: `_stop_rtss` ran environment collection
+  and the full CSV analysis synchronously on the GUI thread. The stop path
+  now writes the CSV (fast) and hands everything heavy to the worker pool:
+  `ResultsBridge.load_csv_async(path, environment_loader=..., note=...,
+  on_finished=...)` runs environment collection + analysis off-thread and
+  reports back via a queued completion callback that sets the final capture
+  state. The results-chart hover crosshair is now a lightweight overlay
+  item instead of a full QML Canvas repaint per mouse move (2000-point
+  window repaints on every hover were the persistent sluggishness).
+- **Method-insufficient evidence is stated**: RTSS results append an
+  explicit limitations entry (`_RTSS_METHOD_LIMITATION`:
+  「計測方法がRTSSのため、CPU/GPUの負荷（Busy時間・使用率）は取得できません…」)
+  next to the session note.
+- **Auto never becomes RTSS** (user decision): `_select_backend` resolves
+  auto to PresentMon in every case; RTSS is manual-only. The non-elevated
+  session shows the administrator warning + restart-as-admin action, and a
+  capture failure shows the anti-cheat hint pointing at the manual switch.
+  `_anticheat_running`/service probing was removed (unused).
+- **Python脱却** recorded as direction only: BACKLOG `RUNTIME-001`
+  (design round required; no code change).
+
+Tests: new `load_csv_async` tests (environment + limitation + callback,
+busy rejection) and RTSS stop tests (async done path, failure path);
+`_select_backend` tests rewritten for auto=PresentMon. Gates in this round:
+Linux 812/25 plain, 853/2 with PySide6; validator, compileall and
+diff-check pass. Windows re-transfer and user-side interactive re-check
+follow this checkpoint.
+
+## Previous checkpoint (2026-12-03 RTSS reliability guidance)
 
 Guidance-only change (no capture behavior change): RTSS is now presented as
 the **lower-reliability measurement method** and PresentMon (ETW) stays the

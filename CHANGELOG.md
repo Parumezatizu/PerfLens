@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- Fixed the abnormally heavy app after a measurement: stopping an RTSS
+  capture no longer runs CSV analysis and environment collection on the GUI
+  thread (worker pool + async results load with a completion callback), and
+  the results chart hover crosshair became a lightweight overlay item instead
+  of repainting the whole Canvas on every mouse move.
+- Auto capture method now resolves to PresentMon in every case (user
+  decision): it never silently switches to RTSS. RTSS is manual-only, the
+  non-elevated session shows the administrator warning/restart action, and
+  capture failures point at the manual RTSS switch.
+- RTSS results now carry an explicit limitations entry stating that the
+  capture method itself prevents CPU/GPU busy/utilization evidence
+  (「計測方法がRTSSのため…」), in addition to the session note.
+- Recorded the long-term direction to remove the Python runtime dependency
+  (BACKLOG RUNTIME-001; design round required, not started).
 - Guided RTSS as the lower-reliability measurement method across the UI and
   docs: the settings/inspector backend description, measure note, anti-cheat
   hint, RTSS setup text, capture/recording messages and the saved-Run note

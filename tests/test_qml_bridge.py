@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import pytest
@@ -64,6 +65,63 @@ def test_bridge_rejects_missing_csv(tmp_path: Path) -> None:
     assert bridge.qobject.property("note") == ""
     assert bridge.load_csv(str(tmp_path / "nope.csv")) is False
     assert bridge.qobject.property("xs") == old_points
+
+
+def test_bridge_loads_csv_async_with_environment_and_limitation(qt_app, tmp_path: Path) -> None:
+    from types import SimpleNamespace
+
+    from PySide6.QtCore import QElapsedTimer
+    from PySide6.QtTest import QTest
+
+    from perflens.qml_bridge import ResultsBridge
+
+    results = ResultsBridge()
+    loader_calls = []
+
+    def environment_loader():
+        loader_calls.append(True)
+        return SimpleNamespace(
+            findings=(SimpleNamespace(to_payload=lambda: {"title": "環境", "detail": "d"}),)
+        )
+
+    finished = []
+    started = results.load_csv_async(
+        str(_csv(tmp_path)),
+        environment_loader=environment_loader,
+        method_limitation="計測方法がRTSSのための限定テスト",
+        note="方式メモ",
+        on_finished=lambda ok, err: finished.append((ok, err)),
+    )
+    assert started is True
+    assert results.qobject.property("busy") is True
+    timer = QElapsedTimer()
+    timer.start()
+    while results.qobject.property("busy") is not False and timer.elapsed() < 5000:
+        qt_app.processEvents()
+        QTest.qWait(5)
+    results.wait_for_load()
+    assert loader_calls == [True]
+    assert finished == [(True, "")]
+    assert results.qobject.property("ready") is True
+    assert results.qobject.property("environmentChecked") is True
+    assert results.qobject.property("environmentFindings")
+    assert "計測方法がRTSSのための限定テスト" in results.qobject.property("limitations")
+    assert "方式メモ" in results.qobject.property("note")
+
+
+def test_bridge_load_csv_async_rejects_when_busy(qt_app, tmp_path: Path) -> None:
+    from perflens.qml_bridge import ResultsBridge
+
+    results = ResultsBridge()
+    assert results.load_csv_async(str(_csv(tmp_path)), note="1本目") is True
+    assert results.load_csv_async(str(_csv(tmp_path))) is False
+    timer_start = time.monotonic()
+    while results.qobject.property("busy") is not False and (
+        time.monotonic() - timer_start
+    ) < 5:
+        qt_app.processEvents()
+    results.wait_for_load()
+    assert results.qobject.property("note") == "1本目"
 
 
 def test_bridge_window_selection_uses_lod(tmp_path: Path) -> None:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import math
 import os
 import shutil
@@ -13,6 +14,8 @@ from .analysis import AnalysisPipeline
 from .diagnostics import BottleneckAnalyzer
 from .presentation import analyze_capture_file_with_data, build_demo_capture, build_presentation
 from .qml_viewmodels import ChartSeries, ChartWindow, results_summary
+
+LOGGER = logging.getLogger(__name__)
 
 _SAMPLE_LABEL = "サンプルデータ（ゲーム不要）"
 
@@ -226,6 +229,22 @@ class ResultsBridge:
                 else:
                     self.done.emit(loaded, "")
 
+        class _EnvReadJob(QRunnable):
+            """CSV read that also collects worker-side environment findings."""
+
+            def __init__(self, read: Callable[[], tuple[_LoadedResults, Any]], done):
+                super().__init__()
+                self.read = read
+                self.done = done
+
+            def run(self) -> None:
+                try:
+                    loaded, environment = self.read()
+                except Exception as exc:
+                    self.done.emit(None, None, f"読み込めませんでした: {exc}")
+                else:
+                    self.done.emit(loaded, environment, "")
+
         root_directory = platform_root
 
         class _SaveJob(QRunnable):
@@ -254,6 +273,7 @@ class ResultsBridge:
             busyChanged = Signal()
             runSaved = Signal()
             _readDone = Signal(object, str)
+            _envReadDone = Signal(object, object, str)
             _saveDone = Signal(object, object)
 
             def __init__(self) -> None:
@@ -272,8 +292,13 @@ class ResultsBridge:
                 self._ai_prompt = ""
                 self._environment = None
                 self._environment_checked = False
+                self._pending_limitation = ""
+                self._load_callback: Callable[[bool, str], None] | None = None
                 self._pool = QThreadPool(self)
                 self._readDone.connect(self._finish_load, Qt.ConnectionType.QueuedConnection)
+                self._envReadDone.connect(
+                    self._finish_env_load, Qt.ConnectionType.QueuedConnection
+                )
                 self._saveDone.connect(self._finish_save, Qt.ConnectionType.QueuedConnection)
 
             title = Property(str, lambda self: self._summary.get("title", ""), notify=changed)
@@ -396,6 +421,8 @@ class ResultsBridge:
                 self._environment = environment
                 self._environment_checked = environment is not None
                 self._note = note
+                self._pending_limitation = ""
+                self._load_callback = None
 
             def _clear_chart(self) -> None:
                 self._window = ChartWindow(0.0, 1.0, [], [], [], [])
@@ -432,6 +459,62 @@ class ResultsBridge:
                     return False
                 self._finish_load(loaded, "")
                 return True
+
+            def load_csv_async(
+                self, path: str, *, environment_loader: Callable[[], Any] | None = None,
+                method_limitation: str = "", note: str = "",
+                on_finished: Callable[[bool, str], None] | None = None,
+            ) -> bool:
+                """Asynchronous CSV load for the capture bridge.
+
+                The read job runs on the worker pool: CSV parsing, analysis and
+                the optional environment collection all stay off the GUI
+                thread, so stopping a capture never freezes the window.
+                ``on_finished(success, error)`` runs on the GUI thread after
+                the result (or the error note) is applied.
+                """
+
+                if self._busy:
+                    return False
+                self._prepare_load(
+                    Path(path).name or "CSV", save_path=Path(path),
+                    save_label=Path(path).stem, note=note,
+                )
+                self._pending_limitation = method_limitation
+                self._load_callback = on_finished
+                self._busy = True
+                self.changed.emit()
+                self.busyChanged.emit()
+                self._clear_chart()
+
+                def read() -> tuple[_LoadedResults, Any]:
+                    environment = (
+                        environment_loader() if environment_loader is not None else None
+                    )
+                    return _read_results(path), environment
+
+                self._pool.start(_EnvReadJob(read, self._envReadDone))
+                return True
+
+            @Slot(object, object, str)
+            def _finish_env_load(self, loaded, environment, error_note: str) -> None:
+                self._environment = environment
+                self._environment_checked = environment is not None
+                limitation, self._pending_limitation = self._pending_limitation, ""
+                callback, self._load_callback = self._load_callback, None
+                if loaded is not None and limitation:
+                    limitations = loaded.summary.get("limitations")
+                    if isinstance(limitations, list) and limitation not in limitations:
+                        limitations.append(limitation)
+                self._finish_load(loaded, error_note)
+                if callback is not None:
+                    try:
+                        callback(
+                            loaded is not None,
+                            "" if loaded is not None else error_note,
+                        )
+                    except Exception:
+                        LOGGER.exception("Results load callback failed")
 
             @Slot(result=bool)
             def copyAiPrompt(self) -> bool:
@@ -514,6 +597,19 @@ class ResultsBridge:
 
     def load_csv(self, path: str, environment=None, note: str = "") -> bool:
         return self._impl.load_csv(path, environment=environment, note=note)
+
+    def load_csv_async(
+        self, path: str, *, environment_loader: Callable[[], Any] | None = None,
+        method_limitation: str = "", note: str = "",
+        on_finished: Callable[[bool, str], None] | None = None,
+    ) -> bool:
+        return self._impl.load_csv_async(
+            path,
+            environment_loader=environment_loader,
+            method_limitation=method_limitation,
+            note=note,
+            on_finished=on_finished,
+        )
 
     def load_session(self, result: object, note: str = "") -> None:
         self._impl.load_session(result, note)

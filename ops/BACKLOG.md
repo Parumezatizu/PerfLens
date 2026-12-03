@@ -19,7 +19,15 @@ starting point when no human decision is required.
   permits ETW (e.g. if APEX/EAC allows it) and RTSS otherwise.
 - `AUTO-001` **COMPLETE** (2026-11-29) — automatic backend resolution
   (auto/ PresentMon / RTSS), RTSS launch/download guidance, flat logo,
-  screen-bound fullscreen.
+  screen-bound fullscreen. 2026-12-03 (user decision): auto resolves to
+  PresentMon in every case and never silently switches to RTSS; RTSS is
+  manual-only, and capture failures point at the manual switch.
+- `RUNTIME-001` **DIRECTION (human decision 2026-12-03, not started)** —
+  long-term goal: remove the Python runtime dependency from the shipped
+  product (native/C++/Rust rewrite of the UI/pipeline, or a Python-free
+  packaging path). Requires a separate design round: UI toolkit, ETW/
+  PresentMon integration, analysis parity, packaging/signing. Do not start
+  without explicit approval; the current PySide6-based product continues.
 - `RTSS-001` **COMPLETE** (2026-11-29) — manual PresentMon/RTSS capture mode.
   RTSS shared memory is polled for the selected PID, frame times are trimmed
   and analysed, environment findings/save/AI/hotkeys reuse the existing flow.

@@ -254,3 +254,106 @@ def test_b_capture_button_starts_and_stops(qt_app, tmp_path) -> None:
             del engine
     finally:
         monkeypatch.undo()
+
+
+def test_rtss_stop_loads_results_off_the_gui_thread(qt_app, tmp_path, monkeypatch) -> None:
+    """Stopping an RTSS capture must not run analysis on the GUI thread."""
+
+    from types import SimpleNamespace
+
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_capture import _RTSS_METHOD_LIMITATION, CaptureBridge
+
+    stopped: list[int] = []
+
+    class _Recorder:
+        def __init__(self, pid: int) -> None:
+            self.pid = pid
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> list[float]:
+            stopped.append(self.pid)
+            return [16.6] * 300 + [400.0, 16.6, 16.6]
+
+    monkeypatch.setattr("perflens.rtss.RtssRecorder", _Recorder)
+    monkeypatch.setattr("perflens.session.default_platform_root", lambda: tmp_path)
+
+    def _fake_collect_environment(*args, **kwargs):
+        return SimpleNamespace(findings=())
+
+    monkeypatch.setattr(
+        "perflens.environment.collect_environment", _fake_collect_environment
+    )
+
+    results = ResultsBridge()
+    bridge = CaptureBridge(
+        lambda: _identity(), results,
+        controller_factory=lambda: _FakeController(), prepare_delay_ms=0,
+    )
+    obj = bridge.qobject
+    try:
+        obj.start_rtss()
+        assert obj.property("state") == "capturing"
+        obj.stop()
+        assert _pump(qt_app, lambda: obj.property("state") == "done")
+        assert stopped == [4242]
+        assert _pump(qt_app, lambda: results.qobject.property("busy") is False)
+        assert results.qobject.property("ready") is True
+        assert _RTSS_METHOD_LIMITATION in results.qobject.property("limitations")
+        assert "低信頼のフォールバック" in results.qobject.property("note")
+        assert results.qobject.property("environmentChecked") is True
+        assert obj.property("message") == "RTSS計測の解析が完了しました。"
+        assert list((tmp_path / "rtss").glob("rtss-*.csv"))
+    finally:
+        bridge.shutdown()
+        bridge.wait_for_work()
+        results.wait_for_load()
+
+
+def test_rtss_stop_reports_load_failure(qt_app, tmp_path, monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_capture import CaptureBridge
+
+    class _Recorder:
+        def __init__(self, pid: int) -> None:
+            pass
+
+        def start(self) -> None:
+            pass
+
+        def stop(self) -> list[float]:
+            return [16.6] * 10
+
+    monkeypatch.setattr("perflens.rtss.RtssRecorder", _Recorder)
+    monkeypatch.setattr("perflens.session.default_platform_root", lambda: tmp_path)
+    monkeypatch.setattr(
+        "perflens.environment.collect_environment",
+        lambda *args, **kwargs: SimpleNamespace(findings=()),
+    )
+
+    def _boom(path):
+        raise RuntimeError("no analysis")
+
+    monkeypatch.setattr("perflens.qml_bridge._read_results", _boom)
+
+    results = ResultsBridge()
+    bridge = CaptureBridge(
+        lambda: _identity(), results,
+        controller_factory=lambda: _FakeController(), prepare_delay_ms=0,
+    )
+    obj = bridge.qobject
+    try:
+        obj.start_rtss()
+        assert obj.property("state") == "capturing"
+        obj.stop()
+        assert _pump(qt_app, lambda: obj.property("state") == "error")
+        assert "RTSS結果を表示できませんでした" in obj.property("message")
+        assert results.qobject.property("ready") is False
+    finally:
+        bridge.shutdown()
+        bridge.wait_for_work()
+        results.wait_for_load()
