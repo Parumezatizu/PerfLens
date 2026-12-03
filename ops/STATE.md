@@ -29,10 +29,12 @@ leading, most reliable capture candidate.
 - `_select_backend` auto resolution is unchanged (RTSS only when not
   elevated or anti-cheat runs, and RTSS is available).
 
-Verification: Linux 814/23 plain, 851/2 with PySide6;
-`packaging/validate_windows_package.py`, `compileall -q src` and
-`git diff --check` pass. Windows transfer of the updated tree to
-`100.90.196.126` and user-side interactive check follow this checkpoint.
+Verification: Linux 814/23 plain, 851/2 with PySide6; Windows 846/7 on the
+transferred tree (`C:\Work\PerfLens` @ `744081e`, synced via
+`C:\Temp\PerfLens-744081e.bundle`); validator/compileall/diff-check pass.
+User-side interactive check of the RTSS guidance wording is pending (the
+user chose the editable source run:
+`C:\Work\PerfLens\.venv\Scripts\python.exe -m perflens gui`).
 
 ## Previous checkpoint (2026-11-29 auto backend, RTSS setup, flat logo)
 
