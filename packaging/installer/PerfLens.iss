@@ -55,6 +55,14 @@ Source: "{#RepoRoot}\licenses\pyinstaller\SOURCE.txt"; DestDir: "{app}\licenses\
 Source: "{#RepoRoot}\licenses\tcltk\tcl-license.terms"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\tcltk\tk-license.terms"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\tcltk\SOURCE.txt"; DestDir: "{app}\licenses\tcltk"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\openssl\LICENSE.txt"; DestDir: "{app}\licenses\openssl"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\openssl\SOURCE.txt"; DestDir: "{app}\licenses\openssl"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\zlib\LICENSE.txt"; DestDir: "{app}\licenses\zlib"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\zlib\SOURCE.txt"; DestDir: "{app}\licenses\zlib"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\sqlite\PUBLIC-DOMAIN.txt"; DestDir: "{app}\licenses\sqlite"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\sqlite\SOURCE.txt"; DestDir: "{app}\licenses\sqlite"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\libffi\LICENSE.txt"; DestDir: "{app}\licenses\libffi"; Flags: ignoreversion
+Source: "{#RepoRoot}\licenses\libffi\SOURCE.txt"; DestDir: "{app}\licenses\libffi"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\pyside6\LICENSE.LGPLv3"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\pyside6\GPL-3.0.txt"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion
 Source: "{#RepoRoot}\licenses\pyside6\QT-NOTICE.txt"; DestDir: "{app}\licenses\pyside6"; Flags: ignoreversion

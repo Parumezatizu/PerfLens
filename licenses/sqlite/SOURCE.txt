@@ -1,0 +1,13 @@
+# SQLite public-domain statement (sqlite3.dll bundled with CPython)
+
+Component: SQLite 3.49.1 (sqlite3.dll, FileVersion 3.49.1.0 read from the
+built bundle on 2026-12-03). The SQLite library is compiled into the CPython
+Windows runtime and shipped inside the bundle.
+License: public domain (SQLite dedication). SPDX: blessing.
+Obligation: none; the dedication is shipped so recipients can see it.
+
+Upstream page (fetched 2026-12-03):
+  https://www.sqlite.org/copyright.html
+Local copy: PUBLIC-DOMAIN.txt
+  SHA-256: 999ed9834cc55d4698d3a4a754ff8428f981fbb8cdb56f8a566756960f75f9be
+The file quotes the page's "SQLite Is Public Domain" section verbatim.

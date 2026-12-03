@@ -1,0 +1,18 @@
+# OpenSSL license snapshot (libcrypto-3.dll bundled with PySide6)
+
+Component: OpenSSL 3.0.16 (libcrypto-3.dll, 10,175 bytes upstream license
+file). Shipped inside the PySide6 Windows wheel for Qt Network TLS and copied
+into the PyInstaller onedir bundle; FileVersion 3.0.16.0 was read from the
+built bundle on 2026-12-03.
+License: Apache License 2.0. SPDX: Apache-2.0.
+Obligation: ship this license text with the distribution (Apache-2.0 §4(a))
+and keep the OpenSSL copyright notices intact. OpenSSL ships no separate
+NOTICE file for this tag, so nothing else is required by §4(d).
+
+Upstream file (fetched 2026-12-03):
+  https://raw.githubusercontent.com/openssl/openssl/openssl-3.0.16/LICENSE.txt
+  SHA-256: 7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a
+  Size: 10175 bytes -> local copy: LICENSE.txt
+
+Re-verify the hash when the PySide6 pin (and therefore its OpenSSL build)
+changes.

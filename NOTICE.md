@@ -66,6 +66,30 @@ eventtracing-processing GitHub repo).
   trademark names, not an indication that PerfLens is an official or
   endorsed product.
 
+## Native runtime libraries bundled with the distribution
+
+These DLLs arrive inside the PySide6 / CPython runtime that PyInstaller copies
+into the onedir bundle. Their versions were read from the built Windows bundle
+on 2026-12-03; each component's verbatim license and provenance is under
+`licenses/<component>/`.
+
+- **OpenSSL 3.0.16** (`libcrypto-3.dll`, Apache-2.0; `licenses/openssl/`):
+  the Apache-2.0 text ships with the distribution.
+- **zlib 1.3.1** (`zlib1.dll`, Zlib license; `licenses/zlib/`): the notice is
+  retained.
+- **SQLite 3.49.1** (`sqlite3.dll`, public domain / blessing;
+  `licenses/sqlite/`): the dedication statement ships for completeness.
+- **libffi** (`libffi-8.dll`, MIT; `licenses/libffi/`): the copyright and
+  permission notice ships.
+- **Microsoft Visual C++ runtime 14.42.34438** (`VCRUNTIME140.dll`,
+  `VCRUNTIME140_1.dll`): redistributed as part of the CPython runtime under
+  Microsoft's Visual Studio redistribution terms; no license text is
+  reproduced here. See the Microsoft redistributable page referenced by the
+  SBOM entry.
+
+If the PySide6 or CPython pins move, re-read the DLL versions from the built
+bundle and re-check the `licenses/*/SOURCE.txt` hashes.
+
 This file is a packaging checklist, not legal advice.
 
 ## Runtimes bundled by PyInstaller (always distributed)

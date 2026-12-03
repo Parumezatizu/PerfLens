@@ -33,9 +33,14 @@ first-class path.
   and shortcut; user data under `%LOCALAPPDATA%\PerfLens` is kept.
 - Still open for PKG-001: code signing (no certificate), clean-user/VM
   measure/history/re-analysis/comparison E2E, Windows 10, legal SBOM review.
-  New blocker from the DLL inventory: the bundle ships OpenSSL 3.0.16,
-  SQLite 3.49.1, zlib 1.3.1, libffi and VC runtime DLLs with no NOTICE/
-  license texts and no SBOM entries. Record: `docs/PKG-001-2026-12-03.md`.
+  The DLL-inventory gap is now closed: OpenSSL 3.0.16, zlib 1.3.1,
+  SQLite 3.49.1 and libffi have verbatim license snapshots with provenance
+  and hashes, NOTICE entries, SBOM components, and PyInstaller/installer
+  shipping entries; the VC++ runtime is recorded as a Microsoft redistribution
+  notice (no text reproduced). Validator and packaging tests cover the new
+  snapshots. Still open: code signing (no certificate), clean-user/VM E2E,
+  Windows 10, legal review of the SBOM/notices. Record:
+  `docs/PKG-001-2026-12-03.md`.
 
 ## Previous checkpoint (2026-12-03 results-screen stale layout fix)
 

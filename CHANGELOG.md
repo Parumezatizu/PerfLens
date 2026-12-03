@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Closed the third-party notice gap found by the PKG-001 DLL inventory: the
+  bundle ships OpenSSL 3.0.16, zlib 1.3.1, SQLite 3.49.1, libffi and the
+  Microsoft VC++ runtime, none of which had a license snapshot or an SBOM
+  entry. Added verbatim snapshots with provenance and hashes
+  (`licenses/openssl|zlib|sqlite|libffi/`), NOTICE entries, SBOM components,
+  PyInstaller/installer shipping entries, and validator checks. The VC++
+  runtime is recorded as a notice (Microsoft redistribution terms) rather
+  than a reproduced license.
 - Fixed the Inno Setup definition (`Excludes` was written as two quoted
   parameters) so the installer can be compiled at all; with Inno Setup 6.7.3
   the installer now builds, installs non-elevated to

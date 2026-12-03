@@ -228,6 +228,154 @@
       "version": "2.5.1"
     },
     {
+      "bom-ref": "pkg:generic/openssl@3.0.16",
+      "copyright": "Copyright 1995-2025 The OpenSSL Project Authors",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.openssl.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Apache-2.0"
+          }
+        }
+      ],
+      "name": "OpenSSL",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "libcrypto-3.dll copied from the PySide6 wheel (Qt Network TLS) into the onedir bundle"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/openssl/LICENSE.txt (Apache-2.0 text from the OpenSSL 3.0.16 tag)"
+        }
+      ],
+      "publisher": "The OpenSSL Project",
+      "type": "library",
+      "version": "3.0.16"
+    },
+    {
+      "bom-ref": "pkg:generic/zlib@1.3.1",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://zlib.net/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "Zlib"
+          }
+        }
+      ],
+      "name": "zlib",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "zlib1.dll arrives with the CPython/PySide6 runtime in the onedir bundle"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/zlib/LICENSE.txt"
+        }
+      ],
+      "publisher": "Jean-loup Gailly and Mark Adler",
+      "type": "library",
+      "version": "1.3.1"
+    },
+    {
+      "bom-ref": "pkg:generic/sqlite@3.49.1",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://www.sqlite.org/"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "blessing"
+          }
+        }
+      ],
+      "name": "SQLite",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "sqlite3.dll compiled into the CPython Windows runtime and shipped in the onedir bundle"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/sqlite/PUBLIC-DOMAIN.txt"
+        }
+      ],
+      "publisher": "SQLite authors (public domain)",
+      "type": "library",
+      "version": "3.49.1"
+    },
+    {
+      "bom-ref": "pkg:generic/libffi@8",
+      "copyright": "Copyright (c) 1996-2025 Anthony Green, Red Hat, Inc and others",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://github.com/libffi/libffi"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "id": "MIT"
+          }
+        }
+      ],
+      "name": "libffi",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "libffi-8.dll arrives with the CPython runtime (ctypes) in the onedir bundle"
+        },
+        {
+          "name": "perflens:license-snapshot",
+          "value": "licenses/libffi/LICENSE.txt"
+        }
+      ],
+      "publisher": "libffi contributors",
+      "type": "library",
+      "version": "8 (ABI)"
+    },
+    {
+      "bom-ref": "pkg:generic/microsoft-vcruntime@14.42.34438",
+      "externalReferences": [
+        {
+          "type": "website",
+          "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist"
+        }
+      ],
+      "licenses": [
+        {
+          "license": {
+            "name": "Microsoft Visual Studio redistributable license (proprietary)"
+          }
+        }
+      ],
+      "name": "Microsoft Visual C++ Redistributable runtime",
+      "properties": [
+        {
+          "name": "perflens:distribution",
+          "value": "VCRUNTIME140.dll and VCRUNTIME140_1.dll are redistributed as part of the CPython runtime under Microsoft's Visual Studio redistribution terms; no license text is reproduced here"
+        }
+      ],
+      "publisher": "Microsoft Corporation",
+      "type": "library",
+      "version": "14.42.34438.0"
+    },
+    {
       "bom-ref": "pkg:generic/microsoft-windows-eventtracing-traceprocessing@1.12.10",
       "licenses": [
         {

@@ -1,0 +1,14 @@
+# zlib license snapshot (zlib1.dll bundled with CPython/PySide6)
+
+Component: zlib 1.3.1 (zlib1.dll). FileVersion 1.3.1 was read from the built
+bundle on 2026-12-03; the DLL arrives with the CPython/PySide6 runtime.
+License: zlib License (permissive; retain the notice verbatim). SPDX: Zlib.
+Obligation: the notice must not be removed from a distribution and the origin
+of the software must not be misrepresented (zlib license clauses 1-3).
+
+Upstream file (fetched 2026-12-03):
+  https://raw.githubusercontent.com/madler/zlib/v1.3.1/LICENSE
+  SHA-256: 845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243
+  Size: 1002 bytes -> local copy: LICENSE.txt
+
+Re-verify the hash when the zlib version shipped by the runtime changes.

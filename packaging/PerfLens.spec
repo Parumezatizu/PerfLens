@@ -59,6 +59,14 @@ REQUIRED_SNAPSHOT_FILES = (
     "licenses/pyside6/GPL-3.0.txt",
     "licenses/pyside6/QT-NOTICE.txt",
     "licenses/pyside6/SOURCE.txt",
+    "licenses/openssl/LICENSE.txt",
+    "licenses/openssl/SOURCE.txt",
+    "licenses/zlib/LICENSE.txt",
+    "licenses/zlib/SOURCE.txt",
+    "licenses/sqlite/PUBLIC-DOMAIN.txt",
+    "licenses/sqlite/SOURCE.txt",
+    "licenses/libffi/LICENSE.txt",
+    "licenses/libffi/SOURCE.txt",
 )
 # Third-party licenses that are part of the executable itself and must ship
 # in the distribution's licenses\ directory next to NOTICE.md.
@@ -74,6 +82,14 @@ DISTRIBUTED_LICENSE_FILES = (
     "licenses/pyside6/GPL-3.0.txt",
     "licenses/pyside6/QT-NOTICE.txt",
     "licenses/pyside6/SOURCE.txt",
+    "licenses/openssl/LICENSE.txt",
+    "licenses/openssl/SOURCE.txt",
+    "licenses/zlib/LICENSE.txt",
+    "licenses/zlib/SOURCE.txt",
+    "licenses/sqlite/PUBLIC-DOMAIN.txt",
+    "licenses/sqlite/SOURCE.txt",
+    "licenses/libffi/LICENSE.txt",
+    "licenses/libffi/SOURCE.txt",
 )
 for relative in REQUIRED_SNAPSHOT_FILES:
     if not (REPOSITORY_ROOT / relative).is_file():

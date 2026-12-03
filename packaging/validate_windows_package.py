@@ -165,6 +165,18 @@ LICENSE_SNAPSHOT_HASHES = {
     "licenses/dotnet/THIRD-PARTY-NOTICES.txt": (
         "b60b2912da28eaa6518593c9e2efb5334ee062d3c42e80d8fdfa806b3dc52977"
     ),
+    "licenses/openssl/LICENSE.txt": (
+        "7d5450cb2d142651b8afa315b5f238efc805dad827d91ba367d8516bc9d49e7a"
+    ),
+    "licenses/zlib/LICENSE.txt": (
+        "845efc77857d485d91fb3e0b884aaa929368c717ae8186b66fe1ed2495753243"
+    ),
+    "licenses/sqlite/PUBLIC-DOMAIN.txt": (
+        "999ed9834cc55d4698d3a4a754ff8428f981fbb8cdb56f8a566756960f75f9be"
+    ),
+    "licenses/libffi/LICENSE.txt": (
+        "d5699fa516968e3a1550e6c902b7441c78856f2603d61bedd0b0662a26655366"
+    ),
 }
 
 # Component versions the SBOM must report. Kept here (not imported from the
@@ -429,6 +441,10 @@ def validate_installer_script(repo_root: Path) -> None:
         "licenses\\python\\SOURCE.txt",
         "licenses\\pyinstaller\\SOURCE.txt",
         "licenses\\tcltk\\SOURCE.txt",
+        "licenses\\openssl\\LICENSE.txt",
+        "licenses\\zlib\\LICENSE.txt",
+        "licenses\\sqlite\\PUBLIC-DOMAIN.txt",
+        "licenses\\libffi\\LICENSE.txt",
         "PrivilegesRequired=lowest",
         "ArchitecturesAllowed=x64",
     )
@@ -464,6 +480,14 @@ DISTRIBUTED_LICENSE_FILES = (
     "licenses/python/SOURCE.txt",
     "licenses/pyinstaller/SOURCE.txt",
     "licenses/tcltk/SOURCE.txt",
+    "licenses/openssl/LICENSE.txt",
+    "licenses/openssl/SOURCE.txt",
+    "licenses/zlib/LICENSE.txt",
+    "licenses/zlib/SOURCE.txt",
+    "licenses/sqlite/PUBLIC-DOMAIN.txt",
+    "licenses/sqlite/SOURCE.txt",
+    "licenses/libffi/LICENSE.txt",
+    "licenses/libffi/SOURCE.txt",
 )
 
 

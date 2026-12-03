@@ -253,6 +253,106 @@ def build_sbom() -> dict[str, object]:
                 },
             ],
         },
+        {
+            "type": "library",
+            "bom-ref": "pkg:generic/openssl@3.0.16",
+            "name": "OpenSSL",
+            "version": "3.0.16",
+            "publisher": "The OpenSSL Project",
+            "licenses": [{"license": {"id": "Apache-2.0"}}],
+            "copyright": "Copyright 1995-2025 The OpenSSL Project Authors",
+            "externalReferences": [{"type": "website", "url": "https://www.openssl.org/"}],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "libcrypto-3.dll copied from the PySide6 wheel (Qt Network TLS) into the onedir bundle",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/openssl/LICENSE.txt (Apache-2.0 text from the OpenSSL 3.0.16 tag)",
+                },
+            ],
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:generic/zlib@1.3.1",
+            "name": "zlib",
+            "version": "1.3.1",
+            "publisher": "Jean-loup Gailly and Mark Adler",
+            "licenses": [{"license": {"id": "Zlib"}}],
+            "externalReferences": [{"type": "website", "url": "https://zlib.net/"}],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "zlib1.dll arrives with the CPython/PySide6 runtime in the onedir bundle",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/zlib/LICENSE.txt",
+                },
+            ],
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:generic/sqlite@3.49.1",
+            "name": "SQLite",
+            "version": "3.49.1",
+            "publisher": "SQLite authors (public domain)",
+            "licenses": [{"license": {"id": "blessing"}}],
+            "externalReferences": [{"type": "website", "url": "https://www.sqlite.org/"}],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "sqlite3.dll compiled into the CPython Windows runtime and shipped in the onedir bundle",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/sqlite/PUBLIC-DOMAIN.txt",
+                },
+            ],
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:generic/libffi@8",
+            "name": "libffi",
+            "version": "8 (ABI)",
+            "publisher": "libffi contributors",
+            "licenses": [{"license": {"id": "MIT"}}],
+            "copyright": "Copyright (c) 1996-2025 Anthony Green, Red Hat, Inc and others",
+            "externalReferences": [{"type": "website", "url": "https://github.com/libffi/libffi"}],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "libffi-8.dll arrives with the CPython runtime (ctypes) in the onedir bundle",
+                },
+                {
+                    "name": "perflens:license-snapshot",
+                    "value": "licenses/libffi/LICENSE.txt",
+                },
+            ],
+        },
+        {
+            "type": "library",
+            "bom-ref": "pkg:generic/microsoft-vcruntime@14.42.34438",
+            "name": "Microsoft Visual C++ Redistributable runtime",
+            "version": "14.42.34438.0",
+            "publisher": "Microsoft Corporation",
+            "licenses": [
+                {"license": {"name": "Microsoft Visual Studio redistributable license (proprietary)"}}
+            ],
+            "externalReferences": [
+                {
+                    "type": "website",
+                    "url": "https://learn.microsoft.com/cpp/windows/latest-supported-vc-redist",
+                },
+            ],
+            "properties": [
+                {
+                    "name": "perflens:distribution",
+                    "value": "VCRUNTIME140.dll and VCRUNTIME140_1.dll are redistributed as part of the CPython runtime under Microsoft's Visual Studio redistribution terms; no license text is reproduced here",
+                },
+            ],
+        },
     ]
     components.extend(EXCLUDED_COMPONENTS)
 

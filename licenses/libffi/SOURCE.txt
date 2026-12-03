@@ -1,0 +1,16 @@
+# libffi license snapshot (libffi-8.dll bundled with CPython)
+
+Component: libffi (libffi-8.dll, used by CPython ctypes). The DLL carries no
+FileVersion resource, so the exact upstream release cannot be read from the
+bundle; the ABI name is libffi-8. The license text below is the unchanged MIT
+text used by libffi 3.4/3.5.
+License: MIT. SPDX: MIT.
+Obligation: include the copyright notice and permission notice in the
+distribution (MIT).
+
+Upstream file (fetched 2026-12-03):
+  https://raw.githubusercontent.com/libffi/libffi/v3.5.2/LICENSE
+  SHA-256: d5699fa516968e3a1550e6c902b7441c78856f2603d61bedd0b0662a26655366
+  Size: 1132 bytes -> local copy: LICENSE.txt
+
+Re-check when the CPython pin moves and the bundled libffi changes.

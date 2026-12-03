@@ -519,9 +519,11 @@ starting point when no human decision is required.
   bug; silent install/reinstall/uninstall pass non-elevated (user data kept).
   Remaining: code-signing certificate (none), clean-user/VM E2E with
   measure/history/re-analysis/comparison, Windows 10, legal SBOM review.
-  New blocker found: the bundle ships OpenSSL 3.0.16, SQLite 3.49.1,
-  zlib 1.3.1, libffi and the VC runtime DLLs without NOTICE/license texts or
-  SBOM entries. Record: `docs/PKG-001-2026-12-03.md`.
+  The notice/SBOM gap for OpenSSL 3.0.16, zlib 1.3.1, SQLite 3.49.1 and
+  libffi is closed (verbatim snapshots + hashes + NOTICE + SBOM + installer
+  entries); the VC runtime is a Microsoft redistribution notice only.
+  Remaining: code-signing certificate, clean-user/VM E2E, Windows 10, legal
+  review. Record: `docs/PKG-001-2026-12-03.md`.
 
 ## P1
 
