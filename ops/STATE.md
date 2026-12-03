@@ -20,7 +20,9 @@ first-class path.
 - QML test covers the results overlay: busy shows the overlay, enabling
   `animationsEnabled` turns the rotation, and the overlay hides when ready.
 - Gates: Linux 812/26 plain, 854/2 with PySide6; validator, compileall,
-  diff-check. Windows re-transfer and user-side check follow.
+  diff-check. Windows re-verified on the transferred tree
+  (`C:\Work\PerfLens` @ `a83f4b9`): 849 passed / 7 skipped. User-side
+  check of the spinner pending.
 
 ## Previous checkpoint (2026-12-03 heavy-after-capture fix, auto=PresentMon)
 
