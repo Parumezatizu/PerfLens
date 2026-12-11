@@ -41,9 +41,9 @@ if not NOTICE_FILE.is_file():
 
 # Verbatim license snapshots checked to exist in the repository. The first
 # four ship with the distribution (see below); the TraceProcessing EULA and
-# .NET notices document components that are NOT distributed (the extractor
-# is opt-in and unbundled by human decision), so only their provenance
-# records stay in the repository.
+# .NET notices document components that are NOT part of a redistributable
+# package. The extractor is available only in an explicitly named developer
+# onedir build, so only provenance records ship.
 REQUIRED_SNAPSHOT_FILES = (
     "licenses/python/LICENSE.cpython",
     "licenses/pyinstaller/COPYING.txt",
@@ -111,7 +111,9 @@ datas.extend(
     (str(WPR_ROOT / filename), "perflens/components/wpr")
     for filename in WPR_FILES
 )
-TRACEPROCESSING_PUBLISH_ROOT = REPOSITORY_ROOT / "tools" / "wpr_etl" / "windows" / "publish" / "win-x64"
+TRACEPROCESSING_PUBLISH_ROOT = (
+    REPOSITORY_ROOT / "tools" / "wpr_etl" / "windows" / "publish" / "win-x64"
+)
 INCLUDE_TRACEPROCESSING = os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1"
 if INCLUDE_TRACEPROCESSING and not (TRACEPROCESSING_PUBLISH_ROOT / "WprEtlExtractor.exe").is_file():
     raise FileNotFoundError(
@@ -193,6 +195,8 @@ exe = EXE(
     contents_directory=".",
 )
 
+APPLICATION_DIRECTORY_NAME = "PerfLens-Developer" if INCLUDE_TRACEPROCESSING else "PerfLens"
+
 coll = COLLECT(
     exe,
     a.binaries,
@@ -202,5 +206,5 @@ coll = COLLECT(
     strip=False,
     upx=False,
     upx_exclude=[],
-    name="PerfLens",
+    name=APPLICATION_DIRECTORY_NAME,
 )

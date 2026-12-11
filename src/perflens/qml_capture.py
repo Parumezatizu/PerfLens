@@ -13,6 +13,7 @@ import subprocess
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
+from threading import Event, Lock
 from typing import Any, Callable, Protocol
 
 from .processes import ProcessIdentity
@@ -214,7 +215,8 @@ class CaptureBridge:
         class _StartJob(QRunnable):
             def __init__(
                 self, controller: CaptureController, identity: ProcessIdentity,
-                preset_id: str, frame_generation: str, edge_trim_seconds: float, done,
+                preset_id: str, frame_generation: str, edge_trim_seconds: float,
+                closing: Event, handoff: Callable[[Any], bool], done,
             ) -> None:
                 super().__init__()
                 self.controller = controller
@@ -222,9 +224,13 @@ class CaptureBridge:
                 self.preset_id = preset_id
                 self.frame_generation = frame_generation
                 self.edge_trim_seconds = edge_trim_seconds
+                self.closing = closing
+                self.handoff = handoff
                 self.done = done
 
             def run(self) -> None:
+                if self.closing.is_set():
+                    return
                 try:
                     handle = self.controller.start(
                         self.identity,
@@ -234,9 +240,18 @@ class CaptureBridge:
                     )
                 except Exception as exc:
                     LOGGER.exception("Capture start failed")
-                    self.done.emit(None, exc)
+                    self.done.emit(exc)
                 else:
-                    self.done.emit(handle, None)
+                    if self.handoff(handle):
+                        self.done.emit(None)
+                    else:
+                        _stop_for_shutdown(self.controller, handle)
+
+        def _stop_for_shutdown(controller: CaptureController, handle: Any) -> None:
+            try:
+                controller.stop(handle, timeout_seconds=5.0)
+            except Exception:
+                LOGGER.exception("Could not stop the capture during shutdown")
 
         class _StopJob(QRunnable):
             def __init__(self, controller: CaptureController, handle: Any, done) -> None:
@@ -246,6 +261,9 @@ class CaptureBridge:
                 self.done = done
 
             def run(self) -> None:
+                if self.done is None:
+                    _stop_for_shutdown(self.controller, self.handle)
+                    return
                 try:
                     result = self.controller.stop(self.handle)
                 except Exception as exc:
@@ -260,7 +278,7 @@ class CaptureBridge:
             elapsedChanged = Signal()
             completed = Signal()
             restoreRequested = Signal()
-            _startDone = Signal(object, object)
+            _startDone = Signal(object)
             _stopDone = Signal(object, object)
             _stopRequested = Signal()
 
@@ -276,6 +294,9 @@ class CaptureBridge:
                 self._focus_warning = ""
                 self._controller: CaptureController | None = None
                 self._handle: Any = None
+                self._closing = Event()
+                self._start_lock = Lock()
+                self._started_handle: Any = None
                 self._hotkey: Any = None
                 self._hotkey_active = False
                 self._rtss_mode = False
@@ -393,11 +414,15 @@ class CaptureBridge:
 
             @Property(bool, notify=stateChanged)
             def can_start(self) -> bool:
-                return self._state in {"idle", "done", "error"} and self.supported
+                return (
+                    not self._closing.is_set()
+                    and self._state in {"idle", "done", "error"}
+                    and self.supported
+                )
 
             @Property(bool, notify=stateChanged)
             def can_stop(self) -> bool:
-                return self._state == "capturing"
+                return not self._closing.is_set() and self._state == "capturing"
 
             @Property(bool, notify=stateChanged)
             def hotkeyActive(self) -> bool:
@@ -486,11 +511,7 @@ class CaptureBridge:
                 self._elapsed = 0
                 self._set_state("starting")
                 self._set_message("PresentMonを起動しています…")
-                self._controller = factory()
-                self._pool.start(_StartJob(
-                    self._controller, identity, self._preset_id,
-                    self._frame_generation, self._edge_trim_seconds(), self._startDone,
-                ))
+                self._queue_start(identity)
 
             def _capture_backend(self) -> str:
                 setting = "auto"
@@ -631,24 +652,46 @@ class CaptureBridge:
                     except Exception:
                         LOGGER.exception("Foreground check failed")
                 self._set_message("PresentMonを起動しています…")
+                self._queue_start(identity)
+
+            def _queue_start(self, identity: ProcessIdentity) -> None:
+                if self._closing.is_set() or factory is None:
+                    return
                 self._controller = factory()
                 self._pool.start(_StartJob(
                     self._controller, identity, self._preset_id,
-                    self._frame_generation, self._edge_trim_seconds(), self._startDone,
+                    self._frame_generation, self._edge_trim_seconds(),
+                    self._closing, self._handoff_started_handle, self._startDone,
                 ))
 
-            @Slot(object, object)
-            def _finish_start(self, handle: object, error: object) -> None:
+            def _handoff_started_handle(self, handle: Any) -> bool:
+                # Shutdown can take ownership even when Qt never delivers the
+                # queued start notification.
+                with self._start_lock:
+                    if self._closing.is_set():
+                        return False
+                    self._started_handle = handle
+                    return True
+
+            @Slot(object)
+            def _finish_start(self, error: object) -> None:
+                if self._closing.is_set():
+                    return
                 if error is not None:
                     self._controller = None
                     self._set_state("error")
                     self._set_message(f"計測を開始できません: {error}")
                     return
-                self._handle = handle
+                with self._start_lock:
+                    self._handle = self._started_handle
+                    self._started_handle = None
                 self._elapsed = 0
-                self.elapsedChanged.emit()
                 self._start_hotkey()
+                self._timer.start()
                 self._set_state("capturing")
+                self.elapsedChanged.emit()
+                if not self.can_stop:
+                    return
                 message = "計測中です。ゲームを操作し、停止はボタンかホットキーで行います。"
                 stop_enabled = settings_sink is None or settings_sink.qobject.property(
                     "stopHotkeyEnabled"
@@ -657,7 +700,6 @@ class CaptureBridge:
                     message += "（ホットキーを登録できませんでした。ボタンで停止してください）"
                     self.restoreRequested.emit()
                 self._set_message(message)
-                self._timer.start()
 
             def _edge_trim_seconds(self) -> float:
                 from .settings import CAPTURE_EDGE_TRIM_SECONDS
@@ -695,21 +737,25 @@ class CaptureBridge:
 
             @Slot()
             def stop(self) -> None:
-                if self._state != "capturing":
+                if not self.can_stop:
                     return
                 if self._rtss_mode:
                     self._stop_rtss()
                     return
                 if self._controller is None:
                     return
+                job = _StopJob(self._controller, self._handle, self._stopDone)
+                self._handle = None
                 self._timer.stop()
                 self._stop_hotkey()
                 self._set_state("stopping")
                 self._set_message("PresentMonを停止し、CSVを解析しています…")
-                self._pool.start(_StopJob(self._controller, self._handle, self._stopDone))
+                self._pool.start(job)
 
             @Slot(object, object)
             def _finish_stop(self, result: object, error: object) -> None:
+                if self._closing.is_set():
+                    return
                 self._controller = None
                 self._handle = None
                 self._pending_identity = None
@@ -731,6 +777,18 @@ class CaptureBridge:
                 return self._pool.waitForDone(timeout_ms)
 
             def shutdown(self) -> None:
+                with self._start_lock:
+                    if self._closing.is_set():
+                        return
+                    self._closing.set()
+                    handle = self._started_handle
+                    self._started_handle = None
+                if handle is None:
+                    handle = self._handle
+                if self._controller is not None and handle is not None:
+                    self._pool.start(_StopJob(self._controller, handle, None))
+                self._controller = None
+                self._handle = None
                 self._timer.stop()
                 self._stop_hotkey()
                 if self._rtss_recorder is not None:
@@ -740,13 +798,7 @@ class CaptureBridge:
                         LOGGER.exception("Could not stop the RTSS recorder during shutdown")
                     self._rtss_recorder = None
                     self._rtss_mode = False
-                if self._state == "capturing" and self._controller is not None and self._handle is not None:
-                    try:
-                        self._controller.stop(self._handle, timeout_seconds=5.0)
-                    except Exception:
-                        LOGGER.exception("Could not stop the capture during shutdown")
-                self._controller = None
-                self._handle = None
+                self.stateChanged.emit()
 
         self._impl = _Bridge()
 

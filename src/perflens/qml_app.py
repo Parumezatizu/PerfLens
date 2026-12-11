@@ -569,9 +569,13 @@ def run_qml_gui(*, pocket: bool = False, shell: str | None = None) -> int:
             return 1
         return app.exec()
     finally:
-        hotkeys.shutdown()
-        capture.shutdown()
-        capture.wait_for_work()
+        try:
+            hotkeys.shutdown()
+        finally:
+            capture.shutdown()
+            # A start finishing after the event loop exits may still own a live
+            # capture. Keep the bridge alive through the worker's cleanup.
+            capture.wait_for_work(-1)
         history.wait_for_work()
         games.wait_for_scan()
         results.wait_for_load()

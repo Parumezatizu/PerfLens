@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import shutil
+import subprocess
 import sys
 import tomllib
 from pathlib import Path
@@ -131,6 +132,14 @@ def _make_minimal_dist(root: Path) -> Path:
         REPO_ROOT / "src" / "perflens" / "components" / "wpr" / "StutterLight.wprp",
         wpr / "StutterLight.wprp",
     )
+    shutil.copytree(REPO_ROOT / "qml", dist / "qml")
+    qt_qml = dist / "PySide6" / "qml"
+    for candidates in validate_windows_package.REQUIRED_QT_QML_MODULES.values():
+        relative, module = candidates[-1]
+        qmldir = qt_qml / relative
+        qmldir.parent.mkdir(parents=True, exist_ok=True)
+        qmldir.write_text(f"module {module}\nplugin testplugin\ndesignersupported\n", encoding="utf-8")
+        (qmldir.parent / "testplugin.dll").write_bytes(b"placeholder-QML-plugin")
     (dist / "licenses" / "PerfLens").mkdir(parents=True)
     shutil.copy(REPO_ROOT / "LICENSE", dist / "licenses" / "PerfLens" / "LICENSE")
     shutil.copy(REPO_ROOT / "NOTICE.md", dist / "NOTICE.md")
@@ -163,6 +172,87 @@ def _make_minimal_dist(root: Path) -> Path:
 
 def test_dist_validation_accepts_a_complete_bundle(tmp_path: Path) -> None:
     validate_windows_package.validate_distribution(REPO_ROOT, _make_minimal_dist(tmp_path))
+
+
+@pytest.mark.parametrize(("relative", "message"), [
+    ("qml/PerfLens.qml", "application QML PerfLens.qml"),
+    ("qml/BResults.qml", "application QML BResults.qml"),
+    ("PySide6/qml/QtQuick/Controls/Basic/qmldir", "Qt QML import module QtQuick.Controls.Basic"),
+    ("PySide6/qml/QtQuick/Dialogs/quickimpl/testplugin.dll", "missing its plugin DLL"),
+])
+def test_dist_validation_rejects_missing_required_qml(tmp_path: Path, relative: str, message: str) -> None:
+    dist = _make_minimal_dist(tmp_path)
+    (dist / relative).unlink()
+    with pytest.raises(validate_windows_package.ValidationError, match=message):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+
+@pytest.mark.parametrize("option", [None, "1"])
+@pytest.mark.parametrize("relative", [
+    "perflens/components/wpr/WprEtlExtractor.exe",
+    "perflens/components/wpr/wpt/perf.dll",
+    "perflens/components/wpr/hostfxr.dll",
+    "tools/wpr_etl/windows/publish/win-x64/runtime.dll",
+    "WprEtlExtractor.runtimeconfig.json",
+])
+def test_release_dist_rejects_traceprocessing_payload(tmp_path: Path, monkeypatch, option, relative: str) -> None:
+    if option is None:
+        monkeypatch.delenv("PERFLENS_INCLUDE_TRACEPROCESSING", raising=False)
+    else:
+        monkeypatch.setenv("PERFLENS_INCLUDE_TRACEPROCESSING", option)
+    dist = _make_minimal_dist(tmp_path)
+    payload = dist / relative
+    payload.parent.mkdir(parents=True, exist_ok=True)
+    payload.write_bytes(b"developer payload")
+    with pytest.raises(validate_windows_package.ValidationError, match="TraceProcessing"):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+
+def test_developer_dist_requires_explicit_validator_option(tmp_path: Path, monkeypatch) -> None:
+    monkeypatch.setenv("PERFLENS_INCLUDE_TRACEPROCESSING", "1")
+    dist = _make_minimal_dist(tmp_path)
+    assert validate_windows_package.main(["--dist", str(dist)]) == 0
+    repo = tmp_path / "repo"
+    repo.mkdir()
+    for name in ("packaging", "src", "licenses", "qml"):
+        shutil.copytree(REPO_ROOT / name, repo / name)
+    for name in ("LICENSE", "NOTICE.md", "pyproject.toml"):
+        shutil.copyfile(REPO_ROOT / name, repo / name)
+    staged = repo / validate_windows_package.TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "win-x64"
+    (staged / "wpt").mkdir(parents=True)
+    for name in ("WprEtlExtractor.exe", "WprEtlExtractor.deps.json",
+                 "WprEtlExtractor.runtimeconfig.json", "hostfxr.dll", "hostpolicy.dll", "wpt/perf.dll"):
+        (staged / name).write_bytes(b"developer payload")
+    wpr = dist / validate_windows_package.WPR_RELATIVE_PATH
+    shutil.copytree(staged, wpr, dirs_exist_ok=True)
+    args = ["--repo-root", str(repo), "--dist", str(dist)]
+    assert validate_windows_package.main(args) == 1
+    assert validate_windows_package.main([*args, "--developer-build"]) == 0
+    for relative in ("hostfxr.dll", "wpt/perf.dll"):
+        (wpr / relative).unlink()
+        assert validate_windows_package.main([*args, "--developer-build"]) == 1
+        shutil.copyfile(staged / relative, wpr / relative)
+
+
+def test_installer_build_guard_precedes_build_steps(tmp_path: Path, monkeypatch) -> None:
+    path = REPO_ROOT / "packaging/build_windows.ps1"
+    script = path.read_text(encoding="utf-8")
+    guard = 'if ($IncludeTraceProcessing -and $BuildInstaller) {\n    throw '
+    assert '$IncludeTraceProcessing = $env:PERFLENS_INCLUDE_TRACEPROCESSING -eq "1"' in script
+    assert script.index(guard) < script.index("-m pip install") < script.index("-m PyInstaller")
+    validate_windows_package.validate_installer_script(REPO_ROOT)
+    if sys.platform == "win32":
+        monkeypatch.setenv("PERFLENS_INCLUDE_TRACEPROCESSING", "1")
+        result = subprocess.run(
+            [
+                "powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass",
+                "-File", str(path), "-BuildInstaller",
+                "-PythonCommand", str(tmp_path / "unavailable-python.exe"),
+            ],
+            capture_output=True, text=True, timeout=30,
+        )
+        assert result.returncode != 0
+        assert "-BuildInstaller is not allowed with PERFLENS_INCLUDE_TRACEPROCESSING=1" in result.stderr
 
 
 def test_dist_validation_rejects_missing_or_corrupted_shipped_files(tmp_path: Path) -> None:

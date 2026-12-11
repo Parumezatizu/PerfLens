@@ -11,7 +11,6 @@ import argparse
 import ast
 import hashlib
 import json
-import os
 import re
 import sys
 import tomllib
@@ -30,7 +29,35 @@ PRESENTMON_RELATIVE_PATH = Path("perflens") / "components" / "presentmon"
 WPR_RELATIVE_PATH = Path("perflens") / "components" / "wpr"
 WPR_PROFILE_NAME = "StutterLight.wprp"
 TRACEPROCESSING_RELATIVE_PATH = WPR_RELATIVE_PATH / "WprEtlExtractor.exe"
-TRACEPROCESSING_PUBLISH_RELATIVE_PATH = Path("tools") / "wpr_etl" / "windows" / "publish" / "win-x64"
+TRACEPROCESSING_PUBLISH_RELATIVE_PATH = Path("tools") / "wpr_etl" / "windows" / "publish"
+QML_RELATIVE_PATH = Path("qml")
+PYSIDE_QML_RELATIVE_PATH = Path("PySide6") / "qml"
+REQUIRED_QT_QML_MODULES = {
+    # Direct imports in the application QML tree. QtQuick's built-in module
+    # uses a versioned directory in some PySide builds.
+    "QtQml": ((Path("QtQml/qmldir"), "QtQml"),),
+    "QtQml.Models": ((Path("QtQml/Models/qmldir"), "QtQml.Models"),),
+    "QtQml.WorkerScript": ((Path("QtQml/WorkerScript/qmldir"), "QtQml.WorkerScript"),),
+    "QtQuick": (
+        (Path("QtQuick.2/qmldir"), "QtQuick"),
+        (Path("QtQuick/qmldir"), "QtQuick"),
+    ),
+    "QtQuick.Controls": ((Path("QtQuick/Controls/qmldir"), "QtQuick.Controls"),),
+    "QtQuick.Dialogs": ((Path("QtQuick/Dialogs/qmldir"), "QtQuick.Dialogs"),),
+    "QtQuick.Layouts": ((Path("QtQuick/Layouts/qmldir"), "QtQuick.Layouts"),),
+    "QtQuick.Window": ((Path("QtQuick/Window/qmldir"), "QtQuick.Window"),),
+    # Runtime modules used by the default Basic Controls style and Dialogs.
+    "QtQuick.Controls.Basic": (
+        (Path("QtQuick/Controls/Basic/qmldir"), "QtQuick.Controls.Basic"),
+    ),
+    "QtQuick.Templates": (
+        (Path("QtQuick/Templates/qmldir"), "QtQuick.Templates"),
+    ),
+    "QtQuick.Controls.impl": ((Path("QtQuick/Controls/impl/qmldir"), "QtQuick.Controls.impl"),),
+    "QtQuick.Dialogs.quickimpl": (
+        (Path("QtQuick/Dialogs/quickimpl/qmldir"), "QtQuick.Dialogs.quickimpl"),
+    ),
+}
 SHA256_PATTERN = re.compile(r"^[0-9a-fA-F]{64}$")
 
 
@@ -51,7 +78,14 @@ def main(argv: list[str] | None = None) -> int:
         type=Path,
         help="Generated onedir directory, e.g. dist/windows/PerfLens",
     )
+    parser.add_argument(
+        "--developer-build",
+        action="store_true",
+        help="Explicitly validate a developer-only onedir containing the TraceProcessing extractor",
+    )
     args = parser.parse_args(argv)
+    if args.developer_build and args.dist is None:
+        parser.error("--developer-build requires --dist")
 
     repo_root = args.repo_root.expanduser().resolve()
     try:
@@ -62,14 +96,19 @@ def main(argv: list[str] | None = None) -> int:
         validate_license_groundwork(repo_root)
         validate_sbom(repo_root)
         if args.dist is not None:
-            validate_distribution(repo_root, args.dist.expanduser().resolve())
+            validate_distribution(
+                repo_root,
+                args.dist.expanduser().resolve(),
+                allow_developer_traceprocessing=args.developer_build,
+            )
     except ValidationError as exc:
         print(f"FAIL: {exc}", file=sys.stderr)
         return 1
 
     print("OK: source assets, PyInstaller spec, and Inno Setup definition are consistent")
     if args.dist is not None:
-        print(f"OK: generated bundle verified: {args.dist.expanduser().resolve()}")
+        label = "developer-only bundle" if args.developer_build else "generated bundle"
+        print(f"OK: {label} verified: {args.dist.expanduser().resolve()}")
     return 0
 
 
@@ -137,6 +176,92 @@ def validate_source_tree(repo_root: Path) -> None:
     if not notice_path.is_file():
         raise ValidationError(f"Packaging notice is missing: {notice_path}")
     _validate_wpr_profile(repo_root / "src" / "perflens" / "components" / "wpr" / WPR_PROFILE_NAME)
+    _application_qml_files(repo_root)
+
+
+def _application_qml_files(repo_root: Path) -> tuple[Path, ...]:
+    """Return the complete QML tree packaged by the PyInstaller spec."""
+
+    qml_root = repo_root / QML_RELATIVE_PATH
+    entry_point = qml_root / "PerfLens.qml"
+    if not entry_point.is_file():
+        raise ValidationError(f"Required B shell QML entry point is missing: {entry_point}")
+    files = tuple(sorted(path for path in qml_root.rglob("*.qml") if path.is_file()))
+    if not files:
+        raise ValidationError(f"Application QML tree is empty: {qml_root}")
+    return files
+
+
+def _application_qt_imports(repo_root: Path) -> set[str]:
+    imports: set[str] = set()
+    for qml_file in _application_qml_files(repo_root):
+        for line in _read_text(qml_file).splitlines():
+            tokens = line.strip().split()
+            if len(tokens) >= 2 and tokens[0] == "import" and tokens[1].startswith("Qt"):
+                imports.add(tokens[1])
+    return imports
+
+
+def _validate_qml_modules(distribution_root: Path) -> None:
+    module_root = distribution_root / PYSIDE_QML_RELATIVE_PATH
+    if not module_root.is_dir():
+        raise ValidationError(f"Generated bundle is missing PySide6 QML modules: {module_root}")
+
+    for module, candidates in REQUIRED_QT_QML_MODULES.items():
+        found = next(
+            ((module_root / relative, declared_module)
+             for relative, declared_module in candidates
+             if (module_root / relative).is_file()),
+            None,
+        )
+        if found is None:
+            expected = module_root / candidates[0][0]
+            raise ValidationError(
+                f"Generated bundle is missing Qt QML import module {module}: {expected}"
+            )
+        qmldir, declared_module = found
+        qmldir_text = _read_text(qmldir)
+        if not qmldir_text.strip():
+            raise ValidationError(f"Generated Qt QML module has an empty qmldir: {qmldir}")
+        module_declaration = re.search(r"(?m)^[ \t]*module[ \t]+([^ \t\r\n#]+)[ \t]*$", qmldir_text)
+        if module_declaration is None or module_declaration.group(1) != declared_module:
+            raise ValidationError(
+                f"Generated Qt QML module has an invalid qmldir declaration for "
+                f"{declared_module}: {qmldir}"
+            )
+        for plugin in re.finditer(
+            r"(?m)^[ \t]*(?:optional[ \t]+)?plugin[ \t]+([^ \t\r\n#]+)"
+            r"(?:[ \t]+([^ \t\r\n#]+))?[ \t]*(?:#.*)?$",
+            qmldir_text,
+        ):
+            plugin_name, plugin_subdir = plugin.groups()
+            plugin_root = qmldir.parent / plugin_subdir if plugin_subdir else qmldir.parent
+            plugin_path = plugin_root / f"{plugin_name}.dll"
+            if not plugin_path.is_file():
+                raise ValidationError(
+                    f"Generated Qt QML module {module} is missing its plugin DLL: {plugin_path}"
+                )
+
+
+def _validate_application_qml(repo_root: Path, distribution_root: Path) -> None:
+    unexpected_imports = _application_qt_imports(repo_root) - REQUIRED_QT_QML_MODULES.keys()
+    if unexpected_imports:
+        raise ValidationError(
+            "Application QML imports modules not covered by packaging validation: "
+            f"{sorted(unexpected_imports)}"
+        )
+    for source in _application_qml_files(repo_root):
+        relative = source.relative_to(repo_root / QML_RELATIVE_PATH)
+        repo_relative = (QML_RELATIVE_PATH / relative).as_posix()
+        dist_relative = (QML_RELATIVE_PATH / relative).as_posix()
+        _verify_dist_copy(
+            distribution_root,
+            repo_root,
+            repo_relative,
+            dist_relative,
+            label=f"application QML {relative.as_posix()}",
+        )
+    _validate_qml_modules(distribution_root)
 
 
 # Verbatim license snapshots that must exist in the repository, mapped to the
@@ -344,9 +469,11 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "StutterLight.wprp",
         "perflens/components/wpr",
         "PERFLENS_INCLUDE_TRACEPROCESSING",
+        "PerfLens-Developer",
         "win-x64",
         "WprEtlExtractor.exe",
         "rglob",
+        "PySide6/qml",
         "NOTICE.md",
         "LICENSE.cpython",
         "COPYING.txt",
@@ -395,17 +522,6 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         notice = repo_root / "licenses" / "dotnet" / name
         if not notice.is_file():
             raise ValidationError(f".NET redistribution notice is missing: {notice}")
-    if os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1":
-        extractor = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "WprEtlExtractor.exe"
-        if not extractor.is_file() or extractor.stat().st_size == 0:
-            raise ValidationError(
-                f"TraceProcessing packaging was requested but the staged extractor is missing: {extractor}"
-            )
-        wpt_dir = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "wpt"
-        if not wpt_dir.is_dir():
-            raise ValidationError(
-                f"TraceProcessing packaging was requested but the staged wpt/ natives are missing: {wpt_dir}"
-            )
 
 
 def validate_installer_script(repo_root: Path) -> None:
@@ -420,7 +536,11 @@ def validate_installer_script(repo_root: Path) -> None:
         "dist\\windows\\PerfLens",
         "recursesubdirs",
         "createallsubdirs",
-        '"\\perflens\\components\\presentmon\\*,\\licenses\\*"',
+        '\\perflens\\components\\wpr\\*',
+        '\\tools\\wpr_etl\\windows\\publish\\*',
+        'WprEtlExtractor.*',
+        'Source: "{#DistRoot}\\perflens\\components\\wpr\\StutterLight.wprp"',
+        'DestDir: "{app}\\perflens\\components\\wpr"',
         "PresentMon.exe",
         "LICENSE.txt",
         "THIRD_PARTY.txt",
@@ -527,7 +647,12 @@ def _verify_dist_copy(
         raise ValidationError(f"Generated bundle {label} differs from repository source: {path}")
 
 
-def validate_distribution(repo_root: Path, distribution_root: Path) -> None:
+def validate_distribution(
+    repo_root: Path,
+    distribution_root: Path,
+    *,
+    allow_developer_traceprocessing: bool = False,
+) -> None:
     if not distribution_root.is_dir():
         raise ValidationError(f"Generated distribution directory is missing: {distribution_root}")
     executable = distribution_root / "PerfLens.exe"
@@ -616,14 +741,42 @@ def validate_distribution(repo_root: Path, distribution_root: Path) -> None:
                 f"actual {actual_hash}"
             )
     _validate_wpr_profile(distribution_root / WPR_RELATIVE_PATH / WPR_PROFILE_NAME)
+    _validate_traceprocessing_payload(repo_root, distribution_root, allow_developer_traceprocessing)
+    _validate_application_qml(repo_root, distribution_root)
+
+
+def _validate_traceprocessing_payload(repo_root: Path, distribution_root: Path, developer_build: bool) -> None:
     extractor = distribution_root / TRACEPROCESSING_RELATIVE_PATH
-    if os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1":
-        if not extractor.is_file() or extractor.stat().st_size == 0:
-            raise ValidationError(f"Requested TraceProcessing extractor is missing from bundle: {extractor}")
-    elif extractor.exists():
-        raise ValidationError(
-            "TraceProcessing extractor appeared in a package without explicit PERFLENS_INCLUDE_TRACEPROCESSING=1 opt-in"
-        )
+    wpr_root = extractor.parent
+    if developer_build:
+        staged = repo_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH / "win-x64"
+        required = ("WprEtlExtractor.exe", "WprEtlExtractor.deps.json",
+                    "WprEtlExtractor.runtimeconfig.json", "hostfxr.dll", "hostpolicy.dll")
+        for name in required:
+            source = staged / name
+            if not source.is_file() or source.stat().st_size == 0:
+                raise ValidationError(f"Staged TraceProcessing publish output is missing {source}")
+        if not any(path.is_file() and path.stat().st_size > 0 for path in (staged / "wpt").rglob("*.dll")):
+            raise ValidationError(f"Staged TraceProcessing publish output has no WPT DLLs: {staged / 'wpt'}")
+        for source in staged.rglob("*"):
+            if source.is_file() and source.suffix.casefold() != ".pdb":
+                relative = source.relative_to(staged)
+                _verify_dist_copy(
+                    wpr_root, staged, relative.as_posix(), relative.as_posix(),
+                    label=f"TraceProcessing payload {relative.as_posix()}",
+                )
+        return
+
+    publish_tree = distribution_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH
+    if publish_tree.exists() or publish_tree.is_symlink():
+        raise ValidationError(f"Release bundle contains a TraceProcessing publish tree: {publish_tree}")
+    for path in wpr_root.iterdir():
+        if path.name != WPR_PROFILE_NAME:
+            raise ValidationError(f"Release bundle contains unexpected WPR/TraceProcessing payload: {path}")
+    for path in distribution_root.rglob("*"):
+        name = path.name.casefold()
+        if name.startswith(("wpretlextractor.", "microsoft.windows.eventtracing.processing")):
+            raise ValidationError(f"Release bundle contains a TraceProcessing payload: {path}")
 
 
 def _read_manifest(path: Path) -> dict[str, Any]:

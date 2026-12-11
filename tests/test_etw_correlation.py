@@ -136,6 +136,62 @@ def test_stutter_correlation_refuses_missing_clock_mapping() -> None:
     assert report.candidates == ()
 
 
+def test_correlation_counts_boundary_crossing_io_once_and_assigns_boundary_points() -> None:
+    center = BASE_UTC_NS + 1_000_000_000
+    frame_end = center + 67_000_000
+    point_times = (center - 1, center, frame_end, center + 250_000_000)
+    event = correlate_stutter_candidates(
+        (_candidate(),),
+        (
+            EtwNormalizedRecord(
+                "disk_io", center + 4_000_000,
+                start_utc_ns=center - 3_000_000, duration_ns=7_000_000,
+                metrics={"service_time_ns": 7_000_000},
+            ),
+            *(EtwNormalizedRecord("hard_fault", point) for point in point_times),
+        ),
+        _alignment(),
+        capture_start_utc_ns=BASE_UTC_NS,
+        capture_stop_utc_ns=BASE_UTC_NS + 2_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    ).candidates[0]
+
+    obs = event.observation
+    assert obs["disk_io_count"] == obs["disk_io_over_5ms_count"] == 1
+    assert obs["disk_io_over_5ms_before_count"] == obs["disk_io_over_5ms_during_frame_count"] == 1
+    assert obs["disk_io_over_5ms_after_count"] == 0
+    assert obs["hard_fault_count"] == 4
+    assert (obs["hard_fault_before_count"], obs["hard_fault_during_frame_count"], obs["hard_fault_after_count"]) == (1, 1, 2)
+    assert any(text.startswith("1 disk I/O operation") for text in event.supporting_evidence)
+    assert any(text.startswith("2 hard fault(s)") for text in event.supporting_evidence)
+
+
+def test_correlation_uses_dpc_elapsed_union_for_evidence() -> None:
+    center = BASE_UTC_NS + 1_000_000_000
+    event = correlate_stutter_candidates(
+        (_candidate(),),
+        (
+            EtwNormalizedRecord("dpc_isr", center - 2_000_000, duration_ns=3_000_000),
+            EtwNormalizedRecord("dpc_isr", center - 1_000_000, duration_ns=3_000_000),
+            EtwNormalizedRecord("hard_fault", center - 1),
+        ),
+        _alignment(),
+        capture_start_utc_ns=BASE_UTC_NS,
+        capture_stop_utc_ns=BASE_UTC_NS + 2_000_000_000,
+        trace_coverage_status="complete",
+        trace_loss_status="verified_zero",
+    ).candidates[0]
+
+    obs = event.observation
+    assert obs["dpc_isr_overlap_ms"] == 4.0
+    assert obs["dpc_isr_cpu_time_ms"] == 6.0
+    assert obs["dpc_isr_before_overlap_ms"] == obs["dpc_isr_during_frame_overlap_ms"] == 2.0
+    assert obs["dpc_isr_before_cpu_time_ms"] == obs["dpc_isr_during_frame_cpu_time_ms"] == 3.0
+    assert event.confidence == "low"
+    assert all("DPC/ISR" not in text for text in event.supporting_evidence)
+
+
 def test_stutter_correlation_distinguishes_empty_window_and_outside_trace() -> None:
     center = BASE_UTC_NS + 1_000_000_000
     available = {"cpu_sample", "disk_io", "hard_fault", "dpc_isr", "memory"}

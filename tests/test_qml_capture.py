@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from threading import Event, get_ident
 from types import SimpleNamespace
 
 import pytest
@@ -119,6 +120,82 @@ def test_capture_bridge_transitions(qt_app) -> None:
 
     bridge.wait_for_work()
     bridge.shutdown()
+
+
+@pytest.mark.parametrize("close_while_entering_starting", [False, True])
+def test_capture_shutdown_before_start_prevents_controller_start(qt_app, close_while_entering_starting) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    def unexpected_controller():
+        pytest.fail("shutdown allowed creation of a capture controller")
+
+    bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=unexpected_controller)
+    if close_while_entering_starting:
+        bridge.qobject.stateChanged.connect(bridge.shutdown)
+    else:
+        bridge.shutdown()
+    bridge.qobject.start()
+    assert not bridge.qobject.property("can_start")
+    assert bridge.wait_for_work()
+
+
+def test_capture_shutdown_during_start_stops_on_start_worker(qt_app) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    entered = Event()
+    release = Event()
+
+    class BlockingController(_FakeController):
+        def start(self, *args, **kwargs):
+            self.start_thread = get_ident()
+            entered.set()
+            assert release.wait(5)
+            return super().start(*args, **kwargs)
+
+        def stop(self, *args, **kwargs):
+            self.stop_thread = get_ident()
+            return super().stop(*args, **kwargs)
+
+    controller = BlockingController()
+    results = _FakeResults()
+    bridge = CaptureBridge(_identity, results, controller_factory=lambda: controller)
+    bridge.qobject.start()
+    try:
+        assert entered.wait(5)
+        assert bridge.qobject.property("state") == "starting"
+        bridge.shutdown()
+    finally:
+        release.set()
+        assert bridge.wait_for_work()
+    qt_app.processEvents()
+    assert controller.stopped == ["handle-1"]
+    assert controller.stop_thread == controller.start_thread != get_ident()
+    assert not bridge.qobject.property("can_stop")
+    assert results.sessions == []
+
+
+@pytest.mark.parametrize("deliver_notification", [False, True])
+def test_capture_shutdown_stops_completed_start_once(qt_app, deliver_notification) -> None:
+    from perflens.qml_capture import CaptureBridge
+
+    controller = _FakeController()
+    results = _FakeResults()
+    bridge = CaptureBridge(_identity, results, controller_factory=lambda: controller)
+    bridge.qobject.start()
+    assert bridge.wait_for_work()
+    assert bridge.qobject.property("state") == "starting"
+    if deliver_notification:
+        assert _pump(qt_app, lambda: bridge.qobject.property("state") == "capturing")
+
+    bridge.shutdown()
+    bridge.shutdown()
+    assert bridge.wait_for_work()
+    qt_app.processEvents()
+    assert controller.stopped == ["handle-1"]
+    assert not bridge.qobject.property("can_stop")
+    assert results.sessions == []
+    if not deliver_notification:
+        assert bridge.qobject.property("state") != "capturing"
 
 
 def test_capture_bridge_exposes_and_applies_presets(qt_app) -> None:

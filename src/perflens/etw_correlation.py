@@ -42,6 +42,7 @@ _MAX_EXTRACTOR_OUTPUT_BYTES = 64 * 1024
 _RESOURCE_GUARD_EXIT_CODES = frozenset({42, 43})
 _TRACE_COVERAGE_STATUSES = frozenset({"complete", "partial", "unknown"})
 _TRACE_LOSS_STATUSES = frozenset({"verified_zero", "loss_detected", "unknown"})
+_CorrelationRow = tuple[int, int, int | None, int | None, int | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -749,7 +750,12 @@ def correlate_stutter_candidates(
     trace_coverage_status: str = "unknown",
     trace_loss_status: str = "unknown",
 ) -> CorrelationReport:
-    """Compare captured ETW observations around each candidate, without causality claims."""
+    """Compare ETW observations around each candidate, without causality claims.
+
+    A duration can intersect multiple segments. Full-window counts count each
+    row once. DPC overlap is elapsed coverage, while CPU time adds the clipped
+    duration of each recorded interval.
+    """
 
     candidates = tuple(candidates)
     available = frozenset(available_categories)
@@ -776,8 +782,7 @@ def correlate_stutter_candidates(
         return CorrelationReport("insufficient_trace_bounds", pre_window_ms, post_window_ms, (),
                                  ("ETW capture bounds are invalid.",))
 
-    row_type = tuple[int, int, int | None, int | None, int | None]
-    indexed: dict[str, list[row_type]] = {category: [] for category in _SOURCE_FILES}
+    indexed: dict[str, list[_CorrelationRow]] = {category: [] for category in _SOURCE_FILES}
     for record in records:
         if not isinstance(record, EtwNormalizedRecord) or record.category not in indexed:
             continue
@@ -785,18 +790,6 @@ def correlate_stutter_candidates(
         stop_ns = start_ns + (record.duration_ns or 0)
         service_time = _optional_int((record.metrics or {}).get("service_time_ns"))
         indexed[record.category].append((start_ns, stop_ns, record.process_id, record.duration_ns, service_time))
-    indexes: dict[str, tuple[list[row_type], list[int], list[int]]] = {}
-    for values in indexed.values():
-        values.sort(key=lambda item: item[0])
-    for category, values in indexed.items():
-        starts = [row[0] for row in values]
-        prefix_max_stop: list[int] = []
-        maximum = -1
-        for _start, stop, _pid, _duration, _service in values:
-            maximum = max(maximum, stop)
-            prefix_max_stop.append(maximum)
-        indexes[category] = values, starts, prefix_max_stop
-
     valid_times: list[tuple[StutterCandidate, int]] = []
     for candidate in candidates:
         try:
@@ -842,6 +835,7 @@ def correlate_stutter_candidates(
         ]
     for category, values in indexed.items():
         values.sort(key=lambda item: item[0])
+    indexes: dict[str, tuple[list[_CorrelationRow], list[int], list[int]]] = {}
     for category, values in indexed.items():
         indexes[category] = values, [row[0] for row in values], _prefix_max_stops(values)
     for candidate, event_ns in valid_times:
@@ -857,24 +851,24 @@ def correlate_stutter_candidates(
             unavailable.append("The ETW trace does not cover the complete before/after correlation window.")
         support: list[str] = []
         counter: list[str] = []
-        event_counts: dict[str, int] = {}
         during_stop = min(right, event_ns + round(candidate.frame_time_ms * 1_000_000))
+        # A point belongs to the segment starting at its timestamp. The
+        # final segment also owns the outer right endpoint of the window.
         segments = (
-            ("before", left, event_ns),
-            ("during_frame", event_ns, during_stop),
-            ("after", during_stop, right),
+            ("before", left, event_ns, False),
+            ("during_frame", event_ns, during_stop, False),
+            ("after", during_stop, right, True),
         )
         corroborating_categories = 0
         for category in _SOURCE_FILES:
             values, starts, prefix_max_stop = indexes[category]
             matching = _overlapping(values, starts, prefix_max_stop, left, right)
-            event_counts[category] = len(matching)
             observation[f"{category}_count"] = len(matching)
-            segment_matches: dict[str, list[row_type]] = {}
-            for segment, segment_start, segment_stop in segments:
-                matched = (
-                    _overlapping(values, starts, prefix_max_stop, segment_start, segment_stop)
-                    if segment_stop >= segment_start else []
+            segment_matches: dict[str, list[_CorrelationRow]] = {}
+            for segment, segment_start, segment_stop, include_stop in segments:
+                matched = _overlapping(
+                    values, starts, prefix_max_stop, segment_start, segment_stop,
+                    include_stop=include_stop,
                 )
                 segment_matches[segment] = matched
                 observation[f"{category}_{segment}_count"] = len(matched)
@@ -883,16 +877,17 @@ def correlate_stutter_candidates(
             if not matching and absence_evidence_allowed and not partial_window:
                 counter.append(f"No {category.replace('_', ' ')} observation overlapped the correlation window.")
             if category == "disk_io":
+                slow_rows = [row for row in matching if (row[4] or 0) >= 5_000_000]
+                observation["disk_io_over_5ms_count"] = len(slow_rows)
                 slow_by_segment = {
                     segment: sum((service or 0) >= 5_000_000 for _start, _stop, _pid, _duration, service in matched)
                     for segment, matched in segment_matches.items()
                 }
-                slow = sum(slow_by_segment.values())
-                observation["disk_io_over_5ms_count"] = slow
                 for segment, count in slow_by_segment.items():
                     observation[f"disk_io_over_5ms_{segment}_count"] = count
-                if slow_by_segment["before"] + slow_by_segment["during_frame"]:
-                    support.append(f"{slow_by_segment['before'] + slow_by_segment['during_frame']} disk I/O operation(s) lasted at least 5 ms before or during the candidate frame.")
+                relevant = sum(_overlaps_window(row, left, during_stop, include_stop=False) for row in slow_rows)
+                if relevant:
+                    support.append(f"{relevant} disk I/O operation(s) lasted at least 5 ms before or during the candidate frame.")
                     corroborating_categories += 1
             elif category == "hard_fault":
                 relevant = len(segment_matches["before"]) + len(segment_matches["during_frame"])
@@ -900,19 +895,20 @@ def correlate_stutter_candidates(
                     support.append(f"{relevant} hard fault(s) occurred before or during the candidate frame.")
                     corroborating_categories += 1
             elif category == "dpc_isr":
-                total_duration = sum(max(0, min(stop, right) - max(start, left)) for start, stop, _pid, _duration, _service in matching)
-                observation["dpc_isr_overlap_ms"] = total_duration / 1_000_000
+                elapsed_ns, cpu_ns = _interval_durations(matching, left, right)
+                observation["dpc_isr_overlap_ms"] = elapsed_ns / 1_000_000
+                observation["dpc_isr_cpu_time_ms"] = cpu_ns / 1_000_000
                 relevant_overlap = 0
-                for segment, segment_start, segment_stop in segments:
-                    duration_ns = sum(
-                        max(0, min(stop, segment_stop) - max(start, segment_start))
-                        for start, stop, _pid, _duration, _service in segment_matches[segment]
-                    ) if segment_stop >= segment_start else 0
+                for segment, segment_start, segment_stop, _include_stop in segments:
+                    duration_ns, segment_cpu_ns = _interval_durations(
+                        segment_matches[segment], segment_start, segment_stop,
+                    )
                     observation[f"dpc_isr_{segment}_overlap_ms"] = duration_ns / 1_000_000
+                    observation[f"dpc_isr_{segment}_cpu_time_ms"] = segment_cpu_ns / 1_000_000
                     if segment in {"before", "during_frame"}:
                         relevant_overlap += duration_ns
-                if total_duration >= 5_000_000:
-                    support.append(f"DPC/ISR intervals overlapped {total_duration / 1_000_000:.2f} ms of the window.")
+                if elapsed_ns >= 5_000_000:
+                    support.append(f"DPC/ISR intervals overlapped {elapsed_ns / 1_000_000:.2f} ms of the window.")
                 if relevant_overlap >= 5_000_000:
                     corroborating_categories += 1
             elif category == "cpu_sample":
@@ -1010,22 +1006,49 @@ def _optional_int(value: object) -> int | None:
 
 
 def _overlapping(
-    rows: list[tuple[int, int, int | None, int | None, int | None]],
+    rows: list[_CorrelationRow],
     starts: list[int],
     prefix_max_stop: list[int],
     start_ns: int,
     stop_ns: int,
-) -> list[tuple[int, int, int | None, int | None, int | None]]:
+    *,
+    include_stop: bool = True,
+) -> list[_CorrelationRow]:
     first = bisect_left(prefix_max_stop, start_ns)
-    last = bisect_left(starts, stop_ns + 1)
-    result = []
-    for row in rows[first:last]:
-        if row[1] >= start_ns:
-            result.append(row)
-    return result
+    last = bisect_left(starts, stop_ns + int(include_stop))
+    return [
+        row for row in rows[first:last]
+        if _overlaps_window(row, start_ns, stop_ns, include_stop=include_stop)
+    ]
 
 
-def _prefix_max_stops(values: list[tuple[int, int, int | None, int | None, int | None]]) -> list[int]:
+def _overlaps_window(row: _CorrelationRow, start_ns: int, stop_ns: int, *, include_stop: bool) -> bool:
+    start, stop, _, duration, _ = row
+    if not duration:
+        if include_stop:
+            return start_ns <= start <= stop_ns
+        return start_ns <= start < stop_ns
+    return max(start, start_ns) < min(stop, stop_ns)
+
+
+def _interval_durations(rows: list[_CorrelationRow], start_ns: int, stop_ns: int) -> tuple[int, int]:
+    """Return elapsed union and accumulated CPU time for rows sorted by start.
+
+    The CPU total adds recorded durations and has no per-CPU attribution.
+    """
+    elapsed_ns = cpu_ns = 0
+    covered_until = start_ns
+    for start, stop, _pid, _duration, _service in rows:
+        start, stop = max(start, start_ns), min(stop, stop_ns)
+        if stop <= start:
+            continue
+        cpu_ns += stop - start
+        elapsed_ns += max(0, stop - max(start, covered_until))
+        covered_until = max(covered_until, stop)
+    return elapsed_ns, cpu_ns
+
+
+def _prefix_max_stops(values: list[_CorrelationRow]) -> list[int]:
     maximum = -1
     result: list[int] = []
     for _start, stop, _pid, _duration, _service in values:
