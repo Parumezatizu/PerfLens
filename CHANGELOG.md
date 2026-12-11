@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Hardened Windows packaging against TraceProcessing payloads in release
+  bundles and installers. Distribution validation now checks the QML shell
+  files and required runtime imports.
+- Closing the Qt app while PresentMon is starting now stops the capture
+  even when Qt has yet to deliver the start notification.
+- ETW correlation counts each slow I/O operation once per full window,
+  assigns boundary point events to one segment, and reports elapsed
+  DPC/ISR coverage separately from accumulated CPU time.
 - Closed the third-party notice gap found by the PKG-001 DLL inventory: the
   bundle ships OpenSSL 3.0.16, zlib 1.3.1, SQLite 3.49.1, libffi and the
   Microsoft VC++ runtime, none of which had a license snapshot or an SBOM

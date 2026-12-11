@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-12-03
+Updated: 2026-12-11
 
 ## Current objective
 
@@ -8,6 +8,22 @@ Audit and harden PerfLens for efficient long-capture analysis and release
 readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
+
+## 2026-12-11 scoped audit fixes
+
+- P-01/P-03 isolate the TraceProcessing developer bundle and check required
+  application QML and Qt imports during release bundle validation. Developer
+  validation checks the staged runtime and WPT files against the built bundle.
+- T-01 synchronizes PresentMon handle ownership across start and Qt shutdown,
+  including an undelivered start notification.
+- D-04 counts slow I/O from the full-window matches and uses elapsed DPC/ISR
+  interval coverage for correlation evidence. The sum of recorded CPU time is
+  exposed separately.
+- Linux gates passed: 882 tests with Qt, 2 skipped (real CSV and Windows
+  PowerShell); 798 core tests without Qt, 33 skipped; 35 standalone ETL
+  tests. Package definition validation, Python compileall, and diff check
+  passed. The recorded Windows onedir QML tree passes the new QML checks.
+  A new Windows installer build and live PresentMon verification are pending.
 
 ## Latest checkpoint (2026-12-03 PKG-001 Windows build and verification)
 

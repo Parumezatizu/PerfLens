@@ -714,6 +714,11 @@ hash and add the next task to `READY`.
 
 ## Completed
 
+- Audit P-01/P-03/T-01/D-04 (`6783d91`) — isolate the developer extractor from release
+  bundles and installers, validate shipped QML, close captures during Qt
+  startup/shutdown races, and correct ETW boundary and overlap accounting.
+  Windows build and live-capture verification remain pending.
+
 - `GITHUB-ISSUE-WORKFLOW-E2E-001` (GitHub #15) — Verified the approved-Issue
   intake, backlog mapping, local documentation work, review, normal Push, result
   comment, and Close. At intake, #15 was the only approved Issue among 15 open
