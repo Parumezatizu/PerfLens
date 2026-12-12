@@ -6,13 +6,17 @@ import hashlib
 import json
 import os
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from io import BytesIO
 from pathlib import Path
 from typing import Any, Mapping
 
+from .analysis import AnalysisResult
+from .analysis_engine import DeterministicAnalysisEngine
 from .artifact_store import FilesystemArtifactStore, RunManifest
 from .domain import AnalysisReport, Artifact, Environment, NormalizedDataset
+from .models import CaptureData
+from .normalizer import PresentMonNormalizer
 from .reanalysis import ReanalysisResult, ReanalysisService
 
 
@@ -125,15 +129,40 @@ class DerivedArtifactService:
             raise TypeError("storeはread_manifest、open、putを提供する必要があります")
         self._store = store
 
+    def persist_capture(
+        self, manifest: RunManifest, capture: CaptureData, analysis: AnalysisResult, digest: str
+    ) -> DerivedArtifactResult:
+        """Reuse only a completed session whose stored raw bytes match the analyzed CSV."""
+        raw = [a for a in manifest.artifacts if a.role == "raw_capture" and a.source == "presentmon"]
+        if len(raw) != 1 or not digest or raw[0].sha256 != digest:
+            raise DerivedArtifactError("計測後にCSVが変更されたため解析結果を保存できません")
+        dataset = PresentMonNormalizer().from_capture(manifest.run, raw[0], capture)
+        # Raw frame IDs survive edge trimming. Report events address dataset positions.
+        if analysis.stutter_candidates and manifest.environment and manifest.environment.attributes.get("edge_trim_seconds"):
+            wanted = {item.frame_index for item in analysis.stutter_candidates}
+            positions = {s.frame_index: i for i, s in enumerate(capture.samples) if s.frame_index in wanted}
+            analysis = replace(analysis, stutter_candidates=tuple(
+                replace(item, frame_index=positions[item.frame_index]) for item in analysis.stutter_candidates
+            ))
+        report = DeterministicAnalysisEngine().build_report(manifest.run, dataset, analysis)
+        return self._persist(manifest.run.run_id, None, ReanalysisResult(manifest, dataset, report))
+
     def persist(
         self, run_id: str, environment: Environment | None = None
+    ) -> DerivedArtifactResult:
+        return self._persist(run_id, environment, None)
+
+    def _persist(
+        self, run_id: str, environment: Environment | None, prepared: ReanalysisResult | None
     ) -> DerivedArtifactResult:
         created: list[Artifact] = []
         original_ids: set[str] = set()
         try:
             original_manifest = self._store.read_manifest(run_id)
             original_ids = set(original_manifest.run.artifact_ids)
-            result = ReanalysisService(self._store).analyze(run_id, environment=environment)
+            if prepared is not None and prepared.manifest != original_manifest:
+                raise DerivedArtifactError("解析中にRunが変更されました")
+            result = prepared or ReanalysisService(self._store).analyze(run_id, environment=environment)
             normalized_digest: str | None = None
             temporary_path: Path | None = None
             fd, temporary_name = tempfile.mkstemp(

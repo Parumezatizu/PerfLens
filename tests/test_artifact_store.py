@@ -56,6 +56,60 @@ def test_list_manifests_keeps_newest_runs_when_truncated(tmp_path: Path) -> None
     )
 
 
+def test_manifest_index_reuses_unchanged_files_and_reloads_top_page(tmp_path: Path, monkeypatch) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    for hour in range(1, 6):
+        store.register_run(Run(
+            f"run:{hour}",
+            started_at=datetime(2026, 9, 8, hour, 0, tzinfo=timezone.utc),
+        ))
+
+    original_read_path = FilesystemArtifactStore._read_path
+    reads: list[Path] = []
+
+    def counted_read_path(self, path, expected_run_id=None):
+        reads.append(path)
+        return original_read_path(self, path, expected_run_id)
+
+    monkeypatch.setattr(FilesystemArtifactStore, "_read_path", counted_read_path)
+
+    first = store.list_manifests(limit=2)
+    assert tuple(item.run.run_id for item in first) == ("run:5", "run:4")
+    assert len(reads) == 5  # Each manifest is parsed once on the initial scan.
+
+    reads.clear()
+    second = FilesystemArtifactStore(tmp_path).list_manifests(limit=2)
+    assert tuple(item.run.run_id for item in second) == ("run:5", "run:4")
+    assert len(reads) == 2  # Cached index plus full reads for the visible page.
+
+    changed_path = store._manifest_path("run:1")
+    payload = json.loads(changed_path.read_text(encoding="utf-8"))
+    payload["run"]["started_at"] = datetime(
+        2026, 9, 8, 6, 0, tzinfo=timezone.utc
+    ).isoformat()
+    changed_path.write_text(json.dumps(payload), encoding="utf-8")
+    changed_stat = changed_path.stat()
+    os.utime(changed_path, ns=(changed_stat.st_atime_ns, changed_stat.st_mtime_ns + 1_000_000_000))
+
+    reads.clear()
+    refreshed = FilesystemArtifactStore(tmp_path).list_manifests(limit=2)
+    assert tuple(item.run.run_id for item in refreshed) == ("run:1", "run:5")
+    assert len(reads) == 2  # The edited entry and the other visible manifest.
+
+
+def test_lenient_manifest_listing_keeps_skipped_count_with_cached_valid_entries(
+    tmp_path: Path,
+) -> None:
+    store = FilesystemArtifactStore(tmp_path)
+    store.register_run(Run("run:good"))
+    store.register_run(Run("run:broken"))
+    broken_path = store._manifest_path("run:broken")
+    broken_path.write_text("not-json", encoding="utf-8")
+
+    assert tuple(item.run.run_id for item in store.list_manifests_lenient()[0]) == ("run:good",)
+    assert store.list_manifests_lenient()[1] == 1
+
+
 @pytest.mark.parametrize("limit", [True, 0, 10001, "1"])
 def test_list_manifests_rejects_invalid_limit(tmp_path: Path, limit: object) -> None:
     store = FilesystemArtifactStore(tmp_path)

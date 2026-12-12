@@ -1,6 +1,6 @@
 # PerfLens State
 
-Updated: 2026-12-11
+Updated: 2026-12-12
 
 ## Current objective
 
@@ -8,6 +8,16 @@ Audit and harden PerfLens for efficient long-capture analysis and release
 readiness on Windows and Linux: remove measured pipeline hot spots, protect
 concurrent Run writes, make history robust, and make CSV-only Linux history a
 first-class path.
+
+## 2026-12-12 capture and history review
+
+- New sessions record the analysis window and QPC frequency. Saved Runs from
+  earlier versions without a recorded window still use the full capture.
+- The standard session path reuses the parsed frames and analysis after checking
+  the stored CSV digest. History and comparison rebuild from the original CSV.
+- Linux synthetic verification covers session completion, stored analysis,
+  comparison input and the QML history projection. Windows live capture and
+  installer verification remain outstanding.
 
 ## 2026-12-11 scoped audit fixes
 

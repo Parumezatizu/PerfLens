@@ -281,17 +281,27 @@ def build_frame_time_view(manifest: RunManifest, dataset: NormalizedDataset, rep
     if downsampled and max_points <= 1:
         selected = [0]
     elif downsampled:
-        indices = {
-            (i * (total - 1)) // (max_points - 1)
-            for i in range(max_points)
-        }
-        # Keep the chart bounded while retaining stutter markers.
-        remaining = max(0, max_points - len(indices))
-        stutters = sorted(index for index in flags if 0 <= index < total)
-        if len(stutters) > remaining:
-            step = max(1, math.ceil(len(stutters) / remaining)) if remaining else 1
-            stutters = stutters[::step][:remaining]
-        indices.update(stutters)
+        indices = {0, total - 1}
+        strongest_stutters = sorted(
+            flags,
+            key=lambda index: (-float(dataset.samples[index].values["frame_time"]), index),
+        )
+        for index in strongest_stutters:
+            if len(indices) >= max_points:
+                break
+            indices.add(index)
+
+        # Fill remaining slots from a regular grid after reserving the
+        # endpoints and strongest stutter candidates.
+        grid = tuple((i * (total - 1)) // (max_points - 1) for i in range(max_points))
+        available = [index for index in grid if index not in indices]
+        remaining = max_points - len(indices)
+        if remaining:
+            available_count = len(available)
+            indices.update(
+                available[((2 * slot + 1) * available_count) // (2 * remaining)]
+                for slot in range(remaining)
+            )
         selected = sorted(indices)
     else:
         selected = range(total)

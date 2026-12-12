@@ -3,16 +3,19 @@
 from __future__ import annotations
 
 import hashlib
+import heapq
 import json
 import os
 import re
+import stat
 import tempfile
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime
 from pathlib import Path
-from typing import BinaryIO
+from typing import BinaryIO, Iterator
 
 from .domain import Artifact, Environment, Machine, Run
 
@@ -27,6 +30,15 @@ _MANIFEST_LOCKS_GUARD = threading.Lock()
 _PROCESS_LOCK_TIMEOUT_SECONDS = 30.0
 _PROCESS_LOCK_STALE_SECONDS = 600.0
 _PROCESS_LOCK_RETRY_SECONDS = 0.01
+
+# History refreshes construct a new FilesystemArtifactStore each time. Keep a
+# small process-wide cache so unchanged manifests can be reused across those
+# instances without making the on-disk catalog authoritative.
+_MANIFEST_CACHE_MAX_ENTRIES = 50_000
+_MANIFEST_CACHE_GUARD = threading.Lock()
+_MANIFEST_CACHE: OrderedDict[
+    str, tuple[tuple[int, int, int, int, int], str, float | None]
+] = OrderedDict()
 
 
 def _manifest_lock(root: Path, run_id: str) -> threading.RLock:
@@ -550,6 +562,55 @@ class FilesystemArtifactStore:
     def read_manifest(self, run_id: str) -> RunManifest:
         return self._read(run_id)
 
+    @staticmethod
+    def _manifest_signature(file_stat: os.stat_result) -> tuple[int, int, int, int, int]:
+        """Return file identity and timestamps used to invalidate cached metadata."""
+
+        return (
+            file_stat.st_dev,
+            file_stat.st_ino,
+            file_stat.st_size,
+            file_stat.st_mtime_ns,
+            file_stat.st_ctime_ns,
+        )
+
+    def _cached_manifest_index(
+        self,
+        path: Path,
+        signature: tuple[int, int, int, int, int],
+    ) -> tuple[str, float | None] | None:
+        """Return cached Run metadata, or None if the file changed."""
+
+        cache_key = os.path.normcase(os.fspath(path))
+        with _MANIFEST_CACHE_GUARD:
+            cached = _MANIFEST_CACHE.get(cache_key)
+            if cached is not None and cached[0] == signature:
+                _MANIFEST_CACHE.move_to_end(cache_key)
+                return cached[1:]
+            if cached is not None:
+                del _MANIFEST_CACHE[cache_key]
+        return None
+
+    @staticmethod
+    def _remember_manifest_index(
+        path: Path,
+        signature: tuple[int, int, int, int, int],
+        run_id: str,
+        started_at_timestamp: float | None,
+    ) -> None:
+        """Cache only the small fields needed to sort and count skipped Runs."""
+
+        cache_key = os.path.normcase(os.fspath(path))
+        with _MANIFEST_CACHE_GUARD:
+            _MANIFEST_CACHE[cache_key] = (
+                signature,
+                run_id,
+                started_at_timestamp,
+            )
+            _MANIFEST_CACHE.move_to_end(cache_key)
+            while len(_MANIFEST_CACHE) > _MANIFEST_CACHE_MAX_ENTRIES:
+                _MANIFEST_CACHE.popitem(last=False)
+
     def list_manifests(self, limit: int = 1000) -> tuple[RunManifest, ...]:
         manifests, _skipped = self._scan_manifests(limit, strict=True)
         return manifests
@@ -583,38 +644,61 @@ class FilesystemArtifactStore:
     ) -> tuple[tuple[RunManifest, ...], int]:
         if isinstance(limit, bool) or not isinstance(limit, int) or not 1 <= limit <= 10000:
             raise ArtifactStoreError("manifest一覧のlimitが不正です")
-        manifests: list[RunManifest] = []
         skipped = 0
         try:
-            entries = sorted(self._runs_root.iterdir(), key=lambda item: item.name)
+            entries = list(self._runs_root.iterdir())
         except OSError as exc:
             raise ArtifactStoreError("Run一覧を読み込めません") from exc
-        for directory in entries:
+
+        def candidates() -> Iterator[tuple[float, str, Path, RunManifest | None]]:
+            nonlocal skipped
+            for directory in entries:
+                try:
+                    if directory.is_symlink():
+                        raise ArtifactStoreError("Runの保存先にsymlinkが含まれています")
+                    if not directory.is_dir() or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None:
+                        continue
+                    path = directory / "run.manifest.json"
+                    try:
+                        info = path.lstat()
+                    except FileNotFoundError:
+                        continue
+                    if stat.S_ISLNK(info.st_mode):
+                        raise ArtifactStoreError("manifest pathがsymlinkです")
+                    if not stat.S_ISREG(info.st_mode):
+                        raise ArtifactStoreError("manifest pathが通常ファイルではありません")
+                    signature = self._manifest_signature(info)
+                    cached = self._cached_manifest_index(path, signature)
+                    manifest = None
+                    if cached is None:
+                        manifest = self._read_path(path)
+                        run_id = manifest.run.run_id
+                        if hashlib.sha256(run_id.encode("utf-8")).hexdigest() != directory.name:
+                            raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
+                        started = manifest.run.started_at
+                        timestamp = started.timestamp() if started is not None else None
+                        self._remember_manifest_index(path, signature, run_id, timestamp)
+                    else:
+                        run_id, timestamp = cached
+                    yield (-timestamp if timestamp is not None else float("inf"), run_id, path, manifest)
+                except (ArtifactStoreError, OSError, ValueError):
+                    if strict:
+                        raise
+                    skipped += 1
+
+        # Retain at most limit parsed manifests on the first scan. On subsequent
+        # scans only the selected entries and changed files require JSON reads.
+        manifests: list[RunManifest] = []
+        for _, run_id, path, manifest in heapq.nsmallest(limit, candidates(), key=lambda row: row[:2]):
             try:
-                if directory.is_symlink():
-                    raise ArtifactStoreError("Runの保存先にsymlinkが含まれています")
-                if not directory.is_dir() or re.fullmatch(r"[0-9a-f]{64}", directory.name) is None:
-                    continue
-                manifest_path = directory / "run.manifest.json"
-                if not manifest_path.exists() and not manifest_path.is_symlink():
-                    continue
-                if manifest_path.is_symlink():
-                    raise ArtifactStoreError("manifest pathがsymlinkです")
-                manifest = self._read_path(manifest_path)
-                expected_directory = hashlib.sha256(manifest.run.run_id.encode("utf-8")).hexdigest()
-                if expected_directory != directory.name:
-                    raise ArtifactStoreError("manifestのrun_idと保存先hashが不一致です")
+                if manifest is None:
+                    manifest = self._read_path(path, run_id)
+                manifests.append(manifest)
             except (ArtifactStoreError, OSError, ValueError):
                 if strict:
                     raise
                 skipped += 1
-                continue
-            manifests.append(manifest)
-        ordered = tuple(sorted(manifests, key=lambda item: (
-            -(item.run.started_at.timestamp() if item.run.started_at is not None else float("-inf")),
-            item.run.run_id,
-        ))[:limit])
-        return ordered, skipped
+        return tuple(manifests), skipped
 
     def put(self, artifact: Artifact, source: BinaryIO) -> Artifact:
         if not isinstance(artifact, Artifact) or not hasattr(source, "read"):

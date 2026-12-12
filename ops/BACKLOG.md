@@ -7,6 +7,12 @@ starting point when no human decision is required.
 プロジェクトの現状と仕様を人向けに説明した文書は
 [`docs/PROJECT_STATUS_JA.md`](../docs/PROJECT_STATUS_JA.md)を参照。
 
+## 2026-12-12 review
+
+- Verify the saved analysis window against a live Windows capture with trimming
+  enabled and disabled. Compare the initial result, reopened history and
+  comparison metrics. The synthetic regression runs in `tests/test_session.py`.
+
 ## Future / blocked
 
 - `UI-REDESIGN-002` **COMPLETE** (2026-11-29) — desktop workbench UI:

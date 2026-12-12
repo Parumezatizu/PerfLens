@@ -219,3 +219,18 @@ def test_import_derives_display_name_from_executable_path(tmp_path: Path) -> Non
 
     assert manifest.environment is not None
     assert manifest.environment.attributes["display_name"] == "Wuthering Waves Game"
+
+
+def test_legacy_qpc_timing_is_restored_without_trim_setting(tmp_path: Path) -> None:
+    source = _write_session(tmp_path / "legacy")
+    path = source / "manifest.json"
+    data = json.loads(path.read_text())
+    data["artifact"] = {"qpc_frequency": 1000}
+    path.write_text(json.dumps(data))
+    (source / "capture.csv").write_text(
+        "ProcessID,CPUStartQPC,MsBetweenPresents\n1234,1000,15\n1234,1250,15\n"
+    )
+    store = FilesystemArtifactStore(tmp_path / "target")
+    manifest = LegacySessionImporter(store).import_session(source)
+    result = ReanalysisService(store).analyze(manifest.run.run_id)
+    assert [frame.timestamp_ns for frame in result.dataset.samples] == [0, 250_000_000]

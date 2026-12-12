@@ -4,9 +4,6 @@ from __future__ import annotations
 
 import logging
 import math
-import os
-import shutil
-import tempfile
 from pathlib import Path
 from typing import Any, Callable, NamedTuple
 
@@ -80,32 +77,28 @@ def _manifest_label(manifest: Any) -> str:
 
 
 def _read_manifest_run(manifest: Any) -> _LoadedResults:
-    """Re-analyze a stored Run by materializing its Raw CSV."""
+    """Read the same analysis window used by comparison and initial capture."""
 
     from .artifact_store import FilesystemArtifactStore
+    from .normalizer import PresentMonNormalizer
+    from .presentation import MAX_CSV_BYTES
     from .session import default_platform_root
 
-    artifacts = getattr(manifest, "artifacts", ())
-    artifact = next((item for item in artifacts if getattr(item, "role", "") == "raw_capture"), None)
-    if artifact is None:
-        raise ValueError("Rawデータが見つかりません")
+    raw = [item for item in manifest.artifacts if item.role == "raw_capture" and item.source == "presentmon"]
+    if len(raw) != 1:
+        raise ValueError("PresentMonのRawデータが一意に特定できません")
+    if raw[0].size_bytes is None or raw[0].size_bytes > MAX_CSV_BYTES:
+        raise ValueError("CSVのサイズが不明または上限を超えています")
     store = FilesystemArtifactStore(default_platform_root())
-    handle, name = tempfile.mkstemp(suffix=".csv", prefix="perflens-run-")
-    try:
-        with os.fdopen(handle, "wb") as target, store.open(artifact) as source:
-            shutil.copyfileobj(source, target)
-        presentation, capture, analysis = analyze_capture_file_with_data(
-            name, source_label=_manifest_label(manifest)
-        )
-        diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
-        return _map_results(
-            presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
-        )
-    finally:
-        try:
-            os.unlink(name)
-        except OSError:
-            pass
+    capture = PresentMonNormalizer().read_capture(raw[0], store, manifest.artifacts)
+    analysis = AnalysisPipeline().run(capture)
+    diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
+    trim = manifest.environment.attributes.get("edge_trim_seconds") if manifest.environment else None
+    notes = (f"前後{float(trim):g}秒を計測対象から除外しました。",) if trim else ()
+    presentation = build_presentation(
+        capture, analysis, diagnostic, source_label=_manifest_label(manifest), notes=notes, kind="csv"
+    )
+    return _map_results(presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic))
 
 
 def _session_label(result: Any) -> str:

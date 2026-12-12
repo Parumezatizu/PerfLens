@@ -96,6 +96,7 @@ def import_csv_run(
         source="presentmon",
         uri="placeholder",
         content_type="text/csv",
+        size_bytes=size,
         producer="CSV import",
     )
     try:

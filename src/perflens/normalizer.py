@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import hashlib
+import json
 
+from .analysis import trim_capture_edges
 from .csv_reader import CsvReadError, CsvReader
 from .domain import Artifact, Event, NormalizedDataset, Run, Sample
 from .domain_compat import sample_from_frame
@@ -52,6 +54,27 @@ class PresentMonNormalizer:
         if artifact.artifact_id not in run.artifact_ids:
             raise NormalizationError("raw artifactがRun.artifact_idsから参照されていません")
 
+        return self.from_capture(run, artifact, self.read_capture(artifact, store, artifacts))
+
+    def read_capture(
+        self, artifact: Artifact, store: ArtifactStore, artifacts: tuple[Artifact, ...]
+    ) -> CaptureData:
+        # Timing and process identity belong to the capture, not comparison
+        # settings. Older imports already retain them in the original manifest.
+        trim_seconds = 0.0
+        frequency = pid = None
+        for item in artifacts:
+            if (item.role, item.source, item.schema_version) == ("manifest", "legacy-session", "legacy-session-v1"):
+                if item.run_id != artifact.run_id:
+                    raise NormalizationError("計測設定のRunが一致しません")
+                with store.open(item) as stream:
+                    metadata = json.load(stream)
+                recorded = metadata.get("artifact")
+                if isinstance(recorded, dict):
+                    frequency = recorded.get("qpc_frequency")
+                pid = metadata["process"]["pid"]
+                trim_seconds = metadata["capture"].get("edge_trim_seconds", 0.0)
+                break
         try:
             stream = store.open(artifact)
         except Exception as exc:
@@ -60,12 +83,17 @@ class PresentMonNormalizer:
             capture = CsvReader(allow_truncated_final_row=True).read_stream(
                 stream,
                 source_path=artifact.uri,
+                qpc_frequency=frequency,
+                expected_process_id=pid,
             )
         except CsvReadError as exc:
             raise NormalizationError("PresentMon CSVの読み取りに失敗しました") from exc
         except Exception as exc:
             raise NormalizationError("PresentMon CSVのストリーム処理に失敗しました") from exc
 
+        return trim_capture_edges(capture, trim_seconds)
+
+    def from_capture(self, run: Run, artifact: Artifact, capture: CaptureData) -> NormalizedDataset:
         samples = tuple(self._sample(run, artifact, capture, index) for index in range(len(capture.samples)))
         quality_event = self._quality_event(run, artifact, capture)
         return NormalizedDataset(

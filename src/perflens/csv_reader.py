@@ -358,6 +358,15 @@ class CsvReader:
                 if None in row:
                     raise CsvReadError(f"CSVの{row_number}行目にヘッダー数を超えるフィールドがあります")
                 raise CsvReadError(f"CSVの{row_number}行目はヘッダー数よりフィールドが少なくなっています")
+            if qpc_range_ticks is not None:
+                raw_qpc = row.get(qpc_column) if qpc_column is not None else None
+                if not isinstance(raw_qpc, str) or re.fullmatch(r"[0-9]+", raw_qpc.strip()) is None:
+                    raise CsvReadError(f"CSVの{row_number}行目のCPUStartQPCが無効です")
+                qpc_value = int(raw_qpc.strip())
+                if not qpc_range_ticks[0] <= qpc_value <= qpc_range_ticks[1]:
+                    # Crop first so excluded rows cannot affect PID/swap-chain
+                    # identity checks or their quality diagnostics.
+                    continue
             pid = row[detected.process_id].strip() if detected.process_id else None
             swap = row[detected.swap_chain].strip().casefold() if detected.swap_chain else None
             if detected.process_id and (
@@ -383,15 +392,6 @@ class CsvReader:
                         f"CSVの{row_number}行目のProcessIDが計測対象PID"
                         f" {expected_process_id}と一致しません"
                     )
-            if qpc_range_ticks is not None:
-                raw_qpc = row.get(qpc_column) if qpc_column is not None else None
-                if not isinstance(raw_qpc, str) or re.fullmatch(r"[0-9]+", raw_qpc.strip()) is None:
-                    raise CsvReadError(f"CSVの{row_number}行目のCPUStartQPCが無効です")
-                qpc_value = int(raw_qpc.strip())
-                if not qpc_range_ticks[0] <= qpc_value <= qpc_range_ticks[1]:
-                    # Intentional crop: these rows are outside the requested
-                    # QPC window, not malformed frames.
-                    continue
             reason, raw_frame_time = _frame_value(row.get(frame_column))
             if reason is not None:
                 skipped += 1

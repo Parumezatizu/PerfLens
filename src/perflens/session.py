@@ -14,7 +14,7 @@ from pathlib import Path, PureWindowsPath
 from typing import Any, Literal
 
 from .ai_export import AiAnalysisPromptBuilder
-from .analysis import AnalysisPipeline, AnalysisResult
+from .analysis import AnalysisPipeline, AnalysisResult, trim_capture_edges as _trim_capture_edges
 from .automation import CapturePreset
 from .artifact_store import FilesystemArtifactStore, RunManifest
 from .collector import (
@@ -278,40 +278,10 @@ class SessionStore:
 
 
 def trim_capture_edges(capture: CaptureData, seconds: float) -> CaptureData:
-    """Drop the first and last ``seconds`` of frame samples.
-
-    The raw CSV artifact is never modified; only the analysis input is
-    trimmed.  The caller is expected to surface the exclusion in warnings.
-    """
-
-    if (
-        isinstance(seconds, bool)
-        or not isinstance(seconds, (int, float))
-        or not math.isfinite(seconds)
-        or seconds < 0
-    ):
-        raise SessionError("除外秒数は0以上の有限値である必要があります")
-    if seconds == 0 or not capture.samples:
-        return capture
-    first = capture.samples[0].time_seconds
-    last = capture.samples[-1].time_seconds
-    start = first + float(seconds)
-    end = last - float(seconds)
-    if end <= start:
-        raise SessionError(
-            f"前後{seconds:g}秒を除外すると計測データが残りません。"
-            f"{(float(seconds) * 2):g}秒以上計測してください。"
-        )
-    samples = tuple(
-        sample for sample in capture.samples
-        if start <= sample.time_seconds <= end
-    )
-    if len(samples) < 2:
-        raise SessionError(
-            f"前後{seconds:g}秒を除外すると計測データが残りません。"
-            f"{(float(seconds) * 2):g}秒以上計測してください。"
-        )
-    return replace(capture, samples=samples)
+    try:
+        return _trim_capture_edges(capture, seconds)
+    except ValueError as exc:
+        raise SessionError(str(exc)) from exc
 
 
 class SessionOrchestrator:
@@ -338,6 +308,7 @@ class SessionOrchestrator:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
         self.collector = collector
+        self._reuse_analysis = csv_reader is None and analysis_pipeline is None
         self.csv_reader = csv_reader or CsvReader(allow_truncated_final_row=True)
         self.analysis_pipeline = analysis_pipeline or AnalysisPipeline()
         self.bottleneck_analyzer = bottleneck_analyzer or BottleneckAnalyzer()
@@ -609,7 +580,7 @@ class SessionOrchestrator:
                     f"計測停止前の状態を保存できませんでした: {stopping_status_error}"
                 ) from stopping_status_error
             self._validate_artifact(artifact)
-            self._persist_live_metadata(handle, artifact)
+            raw_digest = self._persist_live_metadata(handle, artifact)
             try:
                 self._process_etw(handle, artifact)
             except Exception as exc:
@@ -788,7 +759,11 @@ class SessionOrchestrator:
                     imported = LegacySessionImporter(self.platform_store).import_session(
                         handle.paths.directory
                     )
-                    persisted = DerivedArtifactService(self.platform_store).persist(imported.run.run_id)
+                    derived = DerivedArtifactService(self.platform_store)
+                    if self._reuse_analysis and raw_digest:
+                        persisted = derived.persist_capture(imported, capture, analysis, raw_digest)
+                    else:
+                        persisted = derived.persist(imported.run.run_id)
                     platform_manifest = persisted.manifest
                     platform_reanalysis = persisted.reanalysis
                     wpr_artifacts = tuple(
@@ -962,7 +937,7 @@ class SessionOrchestrator:
             pass
         return quality, None
 
-    def _persist_live_metadata(self, handle: SessionHandle, artifact: CaptureArtifact) -> None:
+    def _persist_live_metadata(self, handle: SessionHandle, artifact: CaptureArtifact) -> str | None:
         capture_sha256, capture_size = _file_digest(handle.paths.capture_path)
         if handle.request.diagnostics_mode == "stutter_light" and handle.wpr_handle is None:
             try:
@@ -1043,6 +1018,7 @@ class SessionOrchestrator:
                 "quality": asdict(artifact.live_quality) if artifact.live_quality else None,
             },
         )
+        return capture_sha256
 
     def _process_etw(self, handle: SessionHandle, artifact: CaptureArtifact) -> None:
         if handle.request.diagnostics_mode != "stutter_light":
@@ -1237,6 +1213,7 @@ class SessionOrchestrator:
                     "output_path": paths.capture_path.name,
                     "session_name": request.session_name,
                     "frame_generation": request.frame_generation,
+                    "edge_trim_seconds": request.edge_trim_seconds,
                     "v2_metrics": request.v2_metrics,
                     "terminate_on_process_exit": request.terminate_on_process_exit,
                     "preset_id": request.preset_id,

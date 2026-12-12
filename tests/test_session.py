@@ -845,3 +845,46 @@ def test_session_caps_display_name_length(tmp_path: Path) -> None:
 
     manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
     assert len(manifest["process"]["display_name"]) <= 128
+
+
+def test_trimmed_session_matches_history_and_uses_one_analysis(tmp_path, monkeypatch):
+    from perflens.analysis import AnalysisPipeline
+    from perflens.csv_reader import CsvReader
+    from perflens.qml_bridge import _read_manifest_run, _read_session
+    from perflens.reanalysis import ReanalysisService
+
+    source = tmp_path / "capture.csv"
+    source.write_text("ProcessID,CPUStartQPC,MsBetweenPresents\n" + "".join(
+        f"{identity().pid},{i * 100},{100 if i in (0, 1200, 2000) else 10}\n"
+        for i in range(2001)
+    ))
+    store = FilesystemArtifactStore(tmp_path / "platform")
+    monkeypatch.setattr("perflens.session.default_platform_root", lambda: store.root)
+    counts = []
+    for cls, name in ((AnalysisPipeline, "run"), (CsvReader, "read_stream")):
+        original = getattr(cls, name)
+
+        def counted(*args, method=original, **kwargs):
+            counts.append(method.__name__)
+            return method(*args, **kwargs)
+
+        monkeypatch.setattr(cls, name, counted)
+    orchestrator = SessionOrchestrator(
+        tmp_path / "sessions", FakeProvider(), LiveFakeCollector(source), platform_store=store
+    )
+    result = orchestrator.stop(orchestrator.start(identity(), edge_trim_seconds=5))
+    assert counts == ["read_stream", "run"]
+    assert result.analysis.summary.frame_count == 1001
+    assert result.platform_reanalysis is not None, result.warnings
+    assert result.frame_time_view.total_samples == 1001
+    assert [p.sample_index for p in result.frame_time_view.points if p.stutter_candidate] == [700]
+    manifest = result.platform_manifest
+    reopened = ReanalysisService(store).analyze(manifest.run.run_id)
+    assert reopened.dataset == result.platform_reanalysis.dataset
+    assert reopened.report == result.platform_reanalysis.report
+    initial = _read_session(result)
+    history = _read_manifest_run(manifest)
+    for key in ("sample_count", "average_fps", "one_percent_low", "stutter_count", "duration_text"):
+        assert history.summary[key] == initial.summary[key]
+    assert history.window == initial.window
+    assert result.paths.capture_path.read_bytes() == source.read_bytes()

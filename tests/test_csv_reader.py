@@ -276,6 +276,30 @@ def test_qpc_window_filters_rows_using_raw_cpu_start_qpc(tmp_path: Path) -> None
     assert capture.columns.time_reference == "capture_relative"
 
 
+def test_qpc_window_excludes_rows_before_pid_and_swap_chain_checks(tmp_path: Path) -> None:
+    path = tmp_path / "qpc-window-identity.csv"
+    path.write_text(
+        "MsBetweenPresents,TimeInSeconds,CPUStartQPC,ProcessID,SwapChainAddress\n"
+        "100,0.0,1000,not-a-pid,\n"
+        "10,0.1,1100,7,0x10\n"
+        "20,0.2,1200,7,0x10\n"
+        "200,0.3,1300,9,0x20\n",
+        encoding="utf-8",
+    )
+
+    capture = CsvReader().read(
+        path,
+        expected_process_id=7,
+        qpc_frequency=1000,
+        qpc_range_ticks=(1100, 1200),
+    )
+
+    assert [sample.frame_time_ms for sample in capture.samples] == [10.0, 20.0]
+    assert capture.quality.identity_status == "single_process_and_swap_chain"
+    assert capture.quality.mixed_swap_chain is False
+    assert all(issue.code != "mixed_swap_chain" for issue in capture.quality.issues)
+
+
 def test_qpc_window_requires_qpc_column_and_valid_bounds(tmp_path: Path) -> None:
     path = tmp_path / "relative-time.csv"
     path.write_text("MsBetweenPresents,TimeInSeconds\n16,0\n", encoding="utf-8")

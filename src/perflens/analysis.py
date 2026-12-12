@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from statistics import fmean
 from typing import Literal
 
@@ -72,6 +72,43 @@ class AnalysisResult:
     stutter_candidates: tuple[StutterCandidate, ...]
     missing_telemetry: tuple[str, ...]
     metadata: dict[str, str | None] = field(default_factory=dict)
+
+
+def trim_capture_edges(capture: CaptureData, seconds: float) -> CaptureData:
+    """Drop the first and last ``seconds`` of frame samples.
+
+    The raw CSV artifact is never modified; only the analysis input is
+    trimmed.  The caller is expected to surface the exclusion in warnings.
+    """
+
+    if (
+        isinstance(seconds, bool)
+        or not isinstance(seconds, (int, float))
+        or not math.isfinite(seconds)
+        or seconds < 0
+    ):
+        raise ValueError("除外秒数は0以上の有限値である必要があります")
+    if seconds == 0 or not capture.samples:
+        return capture
+    first = capture.samples[0].time_seconds
+    last = capture.samples[-1].time_seconds
+    start = first + float(seconds)
+    end = last - float(seconds)
+    if end <= start:
+        raise ValueError(
+            f"前後{seconds:g}秒を除外すると計測データが残りません。"
+            f"{(float(seconds) * 2):g}秒以上計測してください。"
+        )
+    samples = tuple(
+        sample for sample in capture.samples
+        if start <= sample.time_seconds <= end
+    )
+    if len(samples) < 2:
+        raise ValueError(
+            f"前後{seconds:g}秒を除外すると計測データが残りません。"
+            f"{(float(seconds) * 2):g}秒以上計測してください。"
+        )
+    return replace(capture, samples=samples)
 
 
 class AnalysisPipeline:

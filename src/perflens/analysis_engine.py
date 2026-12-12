@@ -6,7 +6,7 @@ import hashlib
 from pathlib import Path
 from typing import Mapping
 
-from .analysis import AnalysisPipeline
+from .analysis import AnalysisPipeline, AnalysisResult
 from .domain import AnalysisReport, DerivedMetric, Environment, Event, NormalizedDataset, Run
 from .metrics import ANALYSIS_DEFINITION_VERSION, get_metric_definition
 from .models import CaptureData, DetectedColumns, FrameSample
@@ -25,15 +25,21 @@ class DeterministicAnalysisEngine:
         self._validate_inputs(run, dataset, environment)
         capture = self._to_capture_data(dataset)
         result = self._pipeline.run(capture)
+        return self.build_report(run, dataset, result)
+
+    def build_report(
+        self, run: Run, dataset: NormalizedDataset, result: AnalysisResult
+    ) -> AnalysisReport:
+        """Serialize the analysis of this dataset without sorting the frames again."""
         stutter_events = tuple(
             Event(
                 event_id=_stable_id("event", f"{run.run_id}:stutter:{candidate.frame_index}"),
                 run_id=run.run_id,
                 kind="stutter_candidate",
-                timestamp_ns=round(candidate.time_seconds * 1_000_000_000),
+                timestamp_ns=dataset.samples[candidate.frame_index].timestamp_ns,
                 attributes={
                     "frame_index": str(candidate.frame_index),
-                    "time_seconds": str(candidate.time_seconds),
+                    "time_seconds": str(dataset.samples[candidate.frame_index].timestamp_ns / 1_000_000_000),
                     "frame_time_ms": str(candidate.frame_time_ms),
                     "threshold_ms": str(result.summary.stutter_threshold_ms),
                 },

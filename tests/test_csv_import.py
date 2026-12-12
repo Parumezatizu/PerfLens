@@ -4,6 +4,7 @@ from pathlib import Path
 
 import pytest
 
+import perflens.csv_import as csv_import
 from perflens.artifact_store import ArtifactStoreError, FilesystemArtifactStore
 from perflens.csv_import import CsvImportError, import_csv_run
 
@@ -71,6 +72,26 @@ def test_import_csv_rolls_back_the_run_when_put_fails(tmp_path: Path) -> None:
     source = FIXTURES / "presentmon_v2.csv"
 
     with pytest.raises(CsvImportError, match="保存できません"):
+        import_csv_run(store, source)
+
+    assert store.list_manifests() == ()
+    assert store.count_run_directories() == 0
+
+
+def test_import_csv_rejects_source_size_change_after_validation(tmp_path: Path, monkeypatch) -> None:
+    store = FilesystemArtifactStore(tmp_path / "platform")
+    source = tmp_path / "changed-after-validation.csv"
+    source.write_text("FrameTime\n16\n", encoding="utf-8")
+    validate_header = csv_import._validate_csv_header
+
+    def validate_then_grow(path: Path) -> None:
+        validate_header(path)
+        with path.open("ab") as stream:
+            stream.write(b"extra")
+
+    monkeypatch.setattr(csv_import, "_validate_csv_header", validate_then_grow)
+
+    with pytest.raises(CsvImportError, match="宣言されたsize_bytes"):
         import_csv_run(store, source)
 
     assert store.list_manifests() == ()

@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- New Runs retain edge trimming and QPC timing when reopened or compared.
+  Saving a standard capture now reuses the first analysis.
+- Frame-time charts prioritize stutter markers during downsampling. QPC crops
+  ignore process and swap-chain changes outside the selection.
+- CSV import rejects size changes before publishing the raw artifact. History
+  refreshes reuse ordering metadata for unchanged manifests.
+
 - Hardened Windows packaging against TraceProcessing payloads in release
   bundles and installers. Distribution validation now checks the QML shell
   files and required runtime imports.

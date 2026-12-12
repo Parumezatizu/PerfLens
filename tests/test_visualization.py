@@ -46,6 +46,50 @@ def test_downsampling_is_deterministic_and_keeps_endpoints():
     assert view.downsampled and view.total_samples == 10
 
 
+def test_downsampling_reserves_endpoints_and_strongest_stutters():
+    manifest = _manifest()
+    run_id = manifest.run.run_id
+    aid = manifest.artifacts[0].artifact_id
+    frame_times = (16, 40, 120, 16, 16, 16, 16, 16, 80, 16)
+    samples = tuple(
+        Sample(
+            f"sample:{index}",
+            run_id,
+            index * 1_000_000,
+            values={"frame_time": frame_time},
+            units={"frame_time": "ms"},
+        )
+        for index, frame_time in enumerate(frame_times)
+    )
+    data = NormalizedDataset(run_id, samples=samples, source_artifact_ids=(aid,))
+    events = tuple(
+        Event(
+            f"event:{index}",
+            run_id,
+            "stutter_candidate",
+            index * 1_000_000,
+            attributes={"frame_index": str(index)},
+        )
+        for index in (1, 2, 8)
+    )
+
+    view = build_frame_time_view(manifest, data, AnalysisReport(run_id, events=events), 4)
+
+    assert [point.sample_index for point in view.points] == [0, 2, 8, 9]
+    assert [point.stutter_candidate for point in view.points] == [False, True, True, False]
+
+
+def test_downsampling_spreads_remaining_slots_across_the_window():
+    manifest = _manifest()
+    run_id = manifest.run.run_id
+    data = _data(manifest, 10)
+    event = Event("event:stutter", run_id, "stutter_candidate", 2_000_000, attributes={"frame_index": "2"})
+
+    view = build_frame_time_view(manifest, data, AnalysisReport(run_id, events=(event,)), 4)
+
+    assert [point.sample_index for point in view.points] == [0, 2, 6, 9]
+
+
 def test_invalid_values_provenance_and_event_index_fail():
     manifest = _manifest()
     bad = _data(manifest)

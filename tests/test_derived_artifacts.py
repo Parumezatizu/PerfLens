@@ -136,3 +136,16 @@ def test_manifest_write_failure_does_not_leave_an_unregistered_derived_file(tmp_
     assert tuple((run_directory / "artifacts").glob("*.bin")) == (
         run_directory / "artifacts" / f"{hashlib.sha256(raw_artifact.artifact_id.encode()).hexdigest()}.bin",
     )
+
+
+def test_session_reuse_rejects_changed_raw_before_writing(tmp_path: Path) -> None:
+    from perflens.analysis import AnalysisPipeline
+    from perflens.csv_reader import CsvReader
+
+    store, run, _, _, raw = _stored_run(tmp_path)
+    manifest = store.read_manifest(run.run_id)
+    capture = CsvReader().read_stream(BytesIO(raw))
+    analysis = AnalysisPipeline().run(capture)
+    with pytest.raises(DerivedArtifactError, match="CSVが変更"):
+        DerivedArtifactService(store).persist_capture(manifest, capture, analysis, "0" * 64)
+    assert store.read_manifest(run.run_id) == manifest

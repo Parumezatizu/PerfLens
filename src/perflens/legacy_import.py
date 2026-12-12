@@ -218,6 +218,11 @@ class LegacySessionImporter:
         frame_generation = capture.get("frame_generation")
         if frame_generation in ("on", "off"):
             attributes["frame_generation"] = frame_generation
+        trim = capture.get("edge_trim_seconds", 0)
+        if isinstance(trim, bool) or not isinstance(trim, (int, float)) or not 0 <= trim <= 600:
+            raise LegacyImportError("旧manifestの除外秒数が不正です")
+        if trim:
+            attributes["edge_trim_seconds"] = str(float(trim))
         environment = Environment(environment_id, name.strip(), attributes=attributes)
         return (
             Run(
