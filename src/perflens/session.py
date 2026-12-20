@@ -29,6 +29,7 @@ from .clock_sync import ClockAlignment, fit_qpc_utc_alignment
 from .csv_reader import CsvReadError, CsvReader
 from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .derived_artifacts import DerivedArtifactService
+from .edition import supports_wpr_diagnostics
 from .environment import EnvironmentReport, collect_environment
 from .etl_analysis import EtlAnalysisOutcome, EtlAnalysisService, skipped_outcome
 from .foreground import ForegroundMonitor, ForegroundTimeline
@@ -376,6 +377,11 @@ class SessionOrchestrator:
             or edge_trim_seconds > 600
         ):
             raise SessionError("edge_trim_secondsは0〜600の有限値である必要があります")
+        if (
+            self.capture_preset.diagnostics_mode == "stutter_light"
+            and not supports_wpr_diagnostics()
+        ):
+            raise SessionError("WPR診断は製品版では利用できません")
         if window_title is not None:
             # A window title is display-only metadata; never fail a capture
             # because of it.  Normalize empties away and truncate long titles.

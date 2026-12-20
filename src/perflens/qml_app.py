@@ -864,10 +864,11 @@ def run_qml_gui(*, pocket: bool = False, shell: str | None = None) -> int:
     from .qml_capture import CaptureBridge
     from .qml_games import GamesBridge
     from .qml_history import HistoryBridge
+    from .edition import edition_label
     from .qml_settings import SettingsBridge
 
     app = QGuiApplication(sys.argv[:1])
-    app.setApplicationName("PerfLens")
+    app.setApplicationName(edition_label())
     app.setOrganizationName("parumezatizu")
     app.setWindowIcon(_window_icon())
     bridge, results = PerfLensBridge(), ResultsBridge()

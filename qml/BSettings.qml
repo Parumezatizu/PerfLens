@@ -199,11 +199,7 @@ Item {
             BSegment {
                 width: parent.width
                 height: 46
-                options: [
-                    {id: "standard", label: page.t["preset.standard"]},
-                    {id: "compatibility", label: page.t["preset.compat"]},
-                    {id: "stutter_light", label: page.t["preset.wpr"]}
-                ]
+                options: settings.presetOptions
                 value: settings.preset
                 onPicked: id => settings.setPreset(id)
             }

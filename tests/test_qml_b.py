@@ -43,8 +43,10 @@ def test_b_shell_loads_and_exposes_theme(qt_app, tmp_path) -> None:
         roots = engine.rootObjects()
         assert len(roots) == 1
         root = roots[0]
+        from perflens.edition import edition_label
+
         assert root.property("screen") == "select"
-        assert root.property("title") == "PerfLens"
+        assert root.property("title") == edition_label()
         colors = root.property("c")
         strings = root.property("t")
         assert colors["accent"] == "#DC2626"

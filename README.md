@@ -23,12 +23,20 @@ Windows実機での検証手順は
 
 ### Windows（配布版）
 
-1. `PerfLens-Setup-*.exe` を実行します。
-2. 画面の案内に従ってインストールします。
-3. デスクトップの `PerfLens` ショートカットから起動します。
+配布版は **製品版** と **開発版** の2種類です。
+
+| エディション | インストーラー | 内容 |
+| --- | --- | --- |
+| 製品版（Product） | `PerfLens-Setup-0.3.0.exe` | PresentMon/RTSSによる計測と解析。WPR診断・WPR/ETL解析は搭載しません（一度没） |
+| 開発版（Developer） | `PerfLens-Developer-Setup-0.3.0.exe` | 製品版の機能に加えて、実験的なWPR診断（ETW/ETL保存）を有効化。WPRのETL分類にはTraceProcessing抽出器を別途ローカルで用意する必要があります（公開配布物には同梱しません） |
+
+1. 使うエディションのインストーラーを実行します。
+2. 画面の案内に従ってインストールします（インストーラーはスタートメニューとデスクトップにショートカットを作成します）。
+3. デスクトップの `PerfLens`（開発版は `PerfLens Developer`）ショートカットから起動します。
 
 Python、PowerShell、PresentMonを別途インストールする必要はありません。
 起動時にWindowsの確認（UAC）が表示された場合は、「はい」を選んで管理者権限で起動してください（PresentMonのETW計測に必要です）。
+最新版は [GitHub Releases](https://github.com/Parumezatizu/PerfLens/releases) で公開しています。
 
 ### Linux / ソースから
 
@@ -98,7 +106,7 @@ perflens analyze capture.csv --json result.json --markdown report.md
 | 履歴 | 保存済みRunの再解析、2件比較、JSON書き出し |
 | レポート | 判定・指標・根拠・次に試すことをMarkdownで保存 |
 | AI分析文 | 詳細分析の依頼文をコピー・保存（自動送信なし） |
-| WPR診断（既定） | WindowsでWPR/ETLを保存（ETL分類は追加コンポーネント） |
+| WPR診断（開発版のみ） | WindowsでWPR/ETLを保存（実験的。ETL分類は別途抽出器が必要） |
 
 ![使い方](docs/images/help.png)
 
@@ -145,13 +153,11 @@ AI分析文は、利用者が任意のAIへ手動で貼り付けるための文�
 | --- | --- |
 | 軽量（PresentMon） | PresentMonのみ。フレーム時間/FPS/CPU/GPU負荷を記録。ETW/ETLは保存せず追加負荷は最小。原因分類はできません |
 | 旧環境（簡易メトリクス） | v2メトリクス非対応の古い環境向け。簡易フレーム時間のみ。CPU/GPU負荷や原因分類は取得できません |
-| WPR診断（既定・Windows） | PresentMonに加えてWPR/ETLを保存。停止後にCPU/ディスク/DPC等から原因候補を分析。Windowsのみ・管理者権限が必要。計測中の追加負荷とディスク使用が増えます |
+| WPR診断（開発版のみ・Windows） | PresentMonに加えてWPR/ETLを保存。停止後にCPU/ディスク/DPC等から原因候補を分析。Windowsのみ・管理者権限が必要。計測中の追加負荷とディスク使用が増えます |
 
-既定は **WPR診断** です。軽量化したいときだけ「軽量」、古い環境で動かない場合だけ「旧環境」を選んでください。
-配布版のWindowsビルドにはTraceProcessing抽出器を同梱していません。WPR診断で
-ETLは保存されますが、ETL分類は「抽出器を利用できません」と表示されます。
-抽出器の再配布条件と同梱手順は [ADR-040](docs/DECISIONS.md) と
-[ETL統合文書](docs/ETL_ANALYSIS_INTEGRATION.md) を参照してください。
+製品版の既定は **軽量（PresentMon）** で、設定には「軽量」「旧環境」だけが表示されます。WPR診断は製品版では一度没にしたため、製品版のバンドルにはWPRプロファイルもWPR解析UIも含まれません。開発版のソース実行・開発版ビルドでは従来どおりWPR診断を既定として利用できます。
+
+公開配布物（製品版・開発版とも）にはTraceProcessing抽出器を同梱していません。開発版でWPR診断を使うとETLは保存されますが、ETL分類は「抽出器を利用できません」と表示されます。抽出器をローカルでビルドして開発版の `perflens/components/wpr` に配置した場合のみETL分類が有効になります。抽出器の再配布条件と同梱手順は [ADR-040](docs/DECISIONS.md) と [ETL統合文書](docs/ETL_ANALYSIS_INTEGRATION.md) を参照してください。
 
 ## 開発者向け
 
@@ -217,8 +223,7 @@ perflens gui --toolkit qml    # 既存のQMLプレビュー
 ```
 
 `pocket` はライブ計測（Windows）、CSV解析、サンプル、履歴、2件比較に対応します。
-計測設定は軽量／旧環境／WPR診断（既定）から選べ、CSV結果は「計測として保存」で履歴へ
-追加できます。計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
+計測設定は製品版では軽量／旧環境、開発版では軽量／旧環境／WPR診断から選べます。CSV結果は「計測として保存」で履歴へ追加できます。計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
 
 > 現在、Markdownレポート保存、Raw-free JSON書き出し、AIプロンプトのファイル保存、
 > 履歴フィルタ、停止区間の質問（通常プレイ性能）はTk版のみで、pocketでは未提供です。
@@ -293,15 +298,23 @@ Windows x64上で、Python 3.12の仮想環境とInno Setup 6を用意した後:
 ```powershell
 Set-Location C:\Work\PerfLens  # 例: clone先に読み替えてください
 .\.venv\Scripts\python.exe -m pip install -r .\packaging\requirements-build.txt
+
+# 製品版
 PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
-  -PythonCommand ".\.venv\Scripts\python.exe" -RunTests -BuildInstaller
+  -PythonCommand ".\.venv\Scripts\python.exe" -Edition product -RunTests -BuildInstaller
+
+# 開発版
+PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
+  -PythonCommand ".\.venv\Scripts\python.exe" -Edition developer -BuildInstaller
 ```
 
 成果物:
 
 ```text
 dist\windows\PerfLens\PerfLens.exe
-dist\installer\PerfLens-Setup-0.2.0.exe
+dist\windows-developer\PerfLens-Developer\PerfLens.exe
+dist\installer\PerfLens-Setup-0.3.0.exe
+dist\installer\PerfLens-Developer-Setup-0.3.0.exe
 ```
 
 Linux上では、リポジトリの構文・相対パス・同梱元ファイル・ハッシュ・Installer定義を

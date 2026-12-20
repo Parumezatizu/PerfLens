@@ -2,7 +2,7 @@
 ; Compile this script from the repository checkout after build_windows.ps1.
 
 #define MyAppName "PerfLens"
-#define MyAppVersion "0.2.0"
+#define MyAppVersion "0.3.0"
 #define RepoRoot AddBackslash(SourcePath) + "..\.."
 #define DistRoot AddBackslash(RepoRoot) + "dist\windows\PerfLens"
 #define PresentMonSource AddBackslash(RepoRoot) + "src\perflens\components\presentmon"
@@ -42,9 +42,6 @@ Source: "{#DistRoot}\perflens\components\presentmon\PresentMon.exe"; DestDir: "{
 Source: "{#DistRoot}\perflens\components\presentmon\LICENSE.txt"; DestDir: "{app}\perflens\components\presentmon"; Hash: "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6"; Flags: ignoreversion
 Source: "{#DistRoot}\perflens\components\presentmon\THIRD_PARTY.txt"; DestDir: "{app}\perflens\components\presentmon"; Hash: "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267"; Flags: ignoreversion
 Source: "{#DistRoot}\perflens\components\presentmon\manifest.json"; DestDir: "{app}\perflens\components\presentmon"; Hash: "c087007f4880deb56e04e013e97aadc21aac97bd8db6e6126b00bfe8369a6bca"; Flags: ignoreversion
-
-; Ship only the WPR profile from this component directory.
-Source: "{#DistRoot}\perflens\components\wpr\StutterLight.wprp"; DestDir: "{app}\perflens\components\wpr"; Flags: ignoreversion
 
 ; Keep the legal notices visible outside the private PyInstaller tree too.
 Source: "{#RepoRoot}\NOTICE.md"; DestDir: "{app}"; Flags: ignoreversion

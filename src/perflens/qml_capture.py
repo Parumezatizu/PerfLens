@@ -17,6 +17,7 @@ from threading import Event, Lock
 from typing import Any, Callable, Protocol
 
 from .processes import ProcessIdentity
+from .settings import available_presets, default_preset
 
 LOGGER = logging.getLogger(__name__)
 
@@ -31,6 +32,11 @@ CAPTURE_PRESETS: tuple[tuple[str, str], ...] = (
     ("compatibility", "旧環境"),
     ("stutter_light", "WPR診断"),
 )
+
+
+def available_capture_presets() -> tuple[tuple[str, str], ...]:
+    allowed = set(available_presets())
+    return tuple(item for item in CAPTURE_PRESETS if item[0] in allowed)
 
 FRAME_GENERATION_LABELS: tuple[tuple[str, str], ...] = (
     ("unknown", "不明"),
@@ -54,7 +60,7 @@ class CaptureController(Protocol):
         identity: ProcessIdentity,
         *,
         frame_generation: str = "unknown",
-        preset_id: str = "stutter_light",
+        preset_id: str = "standard",
         edge_trim_seconds: float = 0.0,
     ) -> Any: ...
 
@@ -73,7 +79,7 @@ class WindowsCaptureController:
         identity: ProcessIdentity,
         *,
         frame_generation: str = "unknown",
-        preset_id: str = "stutter_light",
+        preset_id: str = "standard",
         edge_trim_seconds: float = 0.0,
     ) -> Any:
         from .artifact_store import FilesystemArtifactStore
@@ -98,7 +104,7 @@ class WindowsCaptureController:
         try:
             preset = get_capture_preset(preset_id)
         except Exception:
-            preset = get_capture_preset("stutter_light")
+            preset = get_capture_preset(default_preset())
         provider = WindowsProcessProvider()
         resolved = _resolve_live_identity(provider, identity)
         if resolved is None:
@@ -342,11 +348,11 @@ class CaptureBridge:
                 self._message = ""
                 self._elapsed = 0
                 self._target = ""
-                self._preset_id = "stutter_light"
+                self._preset_id = default_preset()
                 if settings_sink is not None:
                     try:
                         configured = str(settings_sink.qobject.property("preset") or "")
-                        if configured in {"standard", "compatibility", "stutter_light"}:
+                        if configured in set(available_presets()):
                             self._preset_id = configured
                     except (AttributeError, TypeError, ValueError):
                         pass
@@ -490,11 +496,11 @@ class CaptureBridge:
 
             @Property("QVariantList", constant=True)
             def presets(self):
-                return [{"id": preset_id, "label": label} for preset_id, label in CAPTURE_PRESETS]
+                return [{"id": preset_id, "label": label} for preset_id, label in available_capture_presets()]
 
             @Property(int, notify=stateChanged)
             def presetIndex(self) -> int:
-                ids = [preset_id for preset_id, _ in CAPTURE_PRESETS]
+                ids = [preset_id for preset_id, _ in available_capture_presets()]
                 return ids.index(self._preset_id) if self._preset_id in ids else 0
 
             @Property(int, notify=stateChanged)
@@ -521,8 +527,9 @@ class CaptureBridge:
             def setPreset(self, index: int) -> None:
                 if self._state in {"starting", "capturing", "stopping"}:
                     return
-                if 0 <= index < len(CAPTURE_PRESETS):
-                    self._preset_id = CAPTURE_PRESETS[index][0]
+                choices = available_capture_presets()
+                if 0 <= index < len(choices):
+                    self._preset_id = choices[index][0]
                     self.stateChanged.emit()
 
             def _set_state(self, state: str) -> None:

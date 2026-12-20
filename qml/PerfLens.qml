@@ -9,7 +9,7 @@ ApplicationWindow {
     id: root
 
     objectName: "perfLensWindow"
-    title: "PerfLens"
+    title: settings.appName
     readonly property int currentScreenWidth: Screen.width > 0 ? Screen.width : 1280
     readonly property int currentScreenHeight: Screen.height > 0 ? Screen.height : 800
     readonly property bool fullScreen: visibility === Window.FullScreen
@@ -230,7 +230,7 @@ ApplicationWindow {
             anchors.leftMargin: 24
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 20
-            text: "PerfLens  " + settings.version
+            text: settings.appName + "  " + settings.version
             color: root.c.sub
             font.family: root.monoFont
             font.pixelSize: 11

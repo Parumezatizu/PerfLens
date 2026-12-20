@@ -20,6 +20,7 @@ from typing import Literal
 
 from .comparison import ComparisonWarning, MetricComparison
 from .domain import AnalysisReport, DerivedMetric, Environment, Event, Machine, Run
+from .edition import supports_wpr_diagnostics
 from .reanalysis import ReanalysisResult
 from .visualization import ComparisonView
 
@@ -121,18 +122,24 @@ class RuleEvaluation:
 
 
 def builtin_capture_presets() -> tuple[CapturePreset, ...]:
-    """Return immutable presets shipped with PerfLens."""
+    """Return immutable presets available in the active edition."""
 
-    return (
+    presets = [
         CapturePreset("standard", "軽量（PresentMon）"),
         CapturePreset("compatibility", "旧環境（簡易メトリクス）", v2_metrics=False),
-        CapturePreset("stutter_light", "WPR診断（ETW/ETL）", diagnostics_mode="stutter_light"),
-    )
+    ]
+    if supports_wpr_diagnostics():
+        presets.append(
+            CapturePreset("stutter_light", "WPR診断（ETW/ETL）", diagnostics_mode="stutter_light")
+        )
+    return tuple(presets)
 
 
 def get_capture_preset(preset_id: str) -> CapturePreset:
     """Resolve one built-in preset by stable ID."""
 
+    if preset_id == "stutter_light" and not supports_wpr_diagnostics():
+        raise AutomationError("WPR診断は製品版では利用できません")
     for preset in builtin_capture_presets():
         if preset.preset_id == preset_id:
             return preset
@@ -147,11 +154,14 @@ def load_capture_preset(path: str | Path) -> CapturePreset:
     if set(payload) - allowed:
         raise AutomationError("CapturePresetに未対応の項目があります")
     try:
-        return CapturePreset(**payload)  # type: ignore[arg-type]
+        preset = CapturePreset(**payload)  # type: ignore[arg-type]
     except (TypeError, AutomationError) as exc:
         if isinstance(exc, AutomationError):
             raise
         raise AutomationError("CapturePresetの項目が不正です") from exc
+    if preset.diagnostics_mode == "stutter_light" and not supports_wpr_diagnostics():
+        raise AutomationError("WPR診断は製品版では利用できません")
+    return preset
 
 
 def load_threshold_rules(path: str | Path) -> tuple[ThresholdRule, ...]:

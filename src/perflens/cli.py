@@ -30,6 +30,8 @@ from .presentation import (
 )
 from .analysis import AnalysisResult
 from .diagnostics import detect_frame_generation_alternation, frame_generation_consistency_note
+from .edition import edition_label, supports_wpr_diagnostics
+from .settings import default_preset
 from .events import (
     EventAnswersError,
     compute_gameplay_performance,
@@ -56,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--version",
         action="version",
-        version=f"PerfLens {__version__} / {__copyright__} / {__license__} License",
+        version=f"{edition_label()} {__version__} / {__copyright__} / {__license__} License",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
 
@@ -86,10 +88,16 @@ def build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Run/Artifact保存先（Windows既定: %%LOCALAPPDATA%%\\PerfLens\\platform）",
     )
+    preset_help = (
+        "組み込みCapturePreset（standard=軽量 / compatibility=旧環境 / "
+        "stutter_light=WPR診断・開発版のみ）"
+        if supports_wpr_diagnostics()
+        else "組み込みCapturePreset（standard=軽量 / compatibility=旧環境）"
+    )
     capture.add_argument(
         "--preset",
-        default="stutter_light",
-        help="組み込みCapturePreset（standard=軽量 / compatibility=旧環境 / stutter_light=WPR診断・既定）",
+        default=default_preset(),
+        help=preset_help,
     )
     capture.add_argument(
         "--preset-file",
@@ -414,11 +422,12 @@ def _capture(
     presentmon_path: Path | None,
     session_root: Path | None,
     platform_root: Path | None = None,
-    preset_name: str = "stutter_light",
+    preset_name: str | None = None,
     preset_file: Path | None = None,
     frame_generation: str | None = None,
 ) -> int:
     frame_generation = frame_generation or "unknown"
+    preset_name = preset_name or default_preset()
     # An explicit PID is an intentional user choice, so include low-score
     # candidates for that lookup while keeping automatic selection restricted
     # to the normal game-candidate threshold.
@@ -439,7 +448,7 @@ def _capture(
     else:
         collector = PresentMonCliCollector(presentmon_path)
     if preset_file is not None:
-        if preset_name != "stutter_light":
+        if preset_name != default_preset():
             raise AutomationError("--preset-fileと--presetは併用できません")
         preset = load_capture_preset(preset_file)
     else:

@@ -389,6 +389,7 @@ class SpikeSettings : public QObject {
 public:
     Q_PROPERTY(QVariant accent READ accent CONSTANT)
     Q_PROPERTY(QVariant accentOptions READ accentOptions CONSTANT)
+    Q_PROPERTY(QVariant appName READ appName CONSTANT)
     Q_PROPERTY(bool autoOpenResults READ autoOpenResults CONSTANT)
     Q_PROPERTY(QVariant background READ background CONSTANT)
     Q_PROPERTY(QVariant backgroundOptions READ backgroundOptions CONSTANT)
@@ -397,6 +398,7 @@ public:
     Q_PROPERTY(QVariant frameGeneration READ frameGeneration CONSTANT)
     Q_PROPERTY(QString language READ language CONSTANT)
     Q_PROPERTY(QVariant preset READ preset CONSTANT)
+    Q_PROPERTY(QVariant presetOptions READ presetOptions CONSTANT)
     Q_PROPERTY(QVariant startHotkeyEnabled READ startHotkeyEnabled CONSTANT)
     Q_PROPERTY(QVariant startHotkeyLabel READ startHotkeyLabel CONSTANT)
     Q_PROPERTY(QVariant stopHotkeyEnabled READ stopHotkeyEnabled CONSTANT)
@@ -423,6 +425,10 @@ private:
     QVariant m_accentOptions{};
 public:
     QVariant accentOptions() const { return m_accentOptions; }
+private:
+    QVariant m_appName{};
+public:
+    QVariant appName() const { return m_appName; }
 private:
     bool m_autoOpenResults{};
 public:
@@ -455,6 +461,10 @@ private:
     QVariant m_preset{};
 public:
     QVariant preset() const { return m_preset; }
+private:
+    QVariant m_presetOptions{};
+public:
+    QVariant presetOptions() const { return m_presetOptions; }
 private:
     QVariant m_startHotkeyEnabled{};
 public:

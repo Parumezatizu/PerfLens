@@ -10,6 +10,11 @@ from pathlib import Path
 import os
 
 
+EDITION = os.environ.get("PERFLENS_EDITION", "product").strip().lower()
+if EDITION not in {"product", "developer"}:
+    raise ValueError(f"Unsupported PERFLENS_EDITION: {EDITION!r}")
+IS_DEVELOPER_EDITION = EDITION == "developer"
+
 SPEC_DIRECTORY = Path(
     globals().get("SPECPATH") or Path(__file__).resolve().parent
 ).resolve()
@@ -30,10 +35,15 @@ for filename in PRESENTMON_FILES:
     if not path.is_file():
         raise FileNotFoundError(f"Required PresentMon file is missing: {path}")
 
-for filename in WPR_FILES:
-    path = WPR_ROOT / filename
-    if not path.is_file():
-        raise FileNotFoundError(f"Required WPR profile is missing: {path}")
+if IS_DEVELOPER_EDITION:
+    for filename in WPR_FILES:
+        path = WPR_ROOT / filename
+        if not path.is_file():
+            raise FileNotFoundError(f"Required WPR profile is missing: {path}")
+
+EDITION_MARKER = REPOSITORY_ROOT / "packaging" / f"edition-{EDITION}.json"
+if not EDITION_MARKER.is_file():
+    raise FileNotFoundError(f"Required edition marker is missing: {EDITION_MARKER}")
 
 NOTICE_FILE = REPOSITORY_ROOT / "NOTICE.md"
 if not NOTICE_FILE.is_file():
@@ -111,14 +121,18 @@ datas = [
     (str(PRESENTMON_ROOT / filename), "perflens/components/presentmon")
     for filename in PRESENTMON_FILES
 ]
-datas.extend(
-    (str(WPR_ROOT / filename), "perflens/components/wpr")
-    for filename in WPR_FILES
-)
+datas.append((str(EDITION_MARKER), "."))
+if IS_DEVELOPER_EDITION:
+    datas.extend(
+        (str(WPR_ROOT / filename), "perflens/components/wpr")
+        for filename in WPR_FILES
+    )
 TRACEPROCESSING_PUBLISH_ROOT = (
     REPOSITORY_ROOT / "tools" / "wpr_etl" / "windows" / "publish" / "win-x64"
 )
 INCLUDE_TRACEPROCESSING = os.environ.get("PERFLENS_INCLUDE_TRACEPROCESSING") == "1"
+if INCLUDE_TRACEPROCESSING and not IS_DEVELOPER_EDITION:
+    raise ValueError("PERFLENS_INCLUDE_TRACEPROCESSING is only allowed in the developer edition")
 if INCLUDE_TRACEPROCESSING and not (TRACEPROCESSING_PUBLISH_ROOT / "WprEtlExtractor.exe").is_file():
     raise FileNotFoundError(
         "TraceProcessing packaging was requested, but the self-contained extractor is missing. "
@@ -202,7 +216,7 @@ exe = EXE(
     contents_directory=".",
 )
 
-APPLICATION_DIRECTORY_NAME = "PerfLens-Developer" if INCLUDE_TRACEPROCESSING else "PerfLens"
+APPLICATION_DIRECTORY_NAME = "PerfLens-Developer" if IS_DEVELOPER_EDITION else "PerfLens"
 
 coll = COLLECT(
     exe,

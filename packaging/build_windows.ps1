@@ -7,6 +7,10 @@ param(
     [string]$InnoCompiler = "",
 
     [Parameter()]
+    [ValidateSet("product", "developer")]
+    [string]$Edition = "product",
+
+    [Parameter()]
     [switch]$RunTests,
 
     [Parameter()]
@@ -17,9 +21,13 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $IncludeTraceProcessing = $env:PERFLENS_INCLUDE_TRACEPROCESSING -eq "1"
+if ($IncludeTraceProcessing -and $Edition -ne "developer") {
+    throw "PERFLENS_INCLUDE_TRACEPROCESSING=1 is only allowed with -Edition developer."
+}
 if ($IncludeTraceProcessing -and $BuildInstaller) {
     throw "-BuildInstaller is not allowed with PERFLENS_INCLUDE_TRACEPROCESSING=1. TraceProcessing developer bundles are not redistributable."
 }
+$env:PERFLENS_EDITION = $Edition
 
 if ([System.Environment]::OSVersion.Platform -ne [System.PlatformID]::Win32NT) {
     throw "This script must be run on Windows. PyInstaller does not cross-compile Windows executables."
@@ -29,22 +37,32 @@ $RepositoryRoot = (Resolve-Path (Join-Path $PSScriptRoot "..")).Path
 $SpecFile = Join-Path $RepositoryRoot "packaging\PerfLens.spec"
 $BuildRequirements = Join-Path $RepositoryRoot "packaging\requirements-build.txt"
 $Validator = Join-Path $RepositoryRoot "packaging\validate_windows_package.py"
-$DistributionParent = if ($IncludeTraceProcessing) {
+$DistributionParent = if ($Edition -eq "developer") {
     Join-Path $RepositoryRoot "dist\windows-developer"
 } else {
     Join-Path $RepositoryRoot "dist\windows"
 }
-$ApplicationDirectoryName = if ($IncludeTraceProcessing) { "PerfLens-Developer" } else { "PerfLens" }
+$ApplicationDirectoryName = if ($Edition -eq "developer") { "PerfLens-Developer" } else { "PerfLens" }
 $ApplicationDistribution = Join-Path $DistributionParent $ApplicationDirectoryName
 $WorkPath = Join-Path $RepositoryRoot "build\windows"
-$InstallerScript = Join-Path $RepositoryRoot "packaging\installer\PerfLens.iss"
-$InstallerOutput = Join-Path $RepositoryRoot "dist\installer\PerfLens-Setup-0.2.0.exe"
+$InstallerScript = if ($Edition -eq "developer") {
+    Join-Path $RepositoryRoot "packaging\installer\PerfLens-Developer.iss"
+} else {
+    Join-Path $RepositoryRoot "packaging\installer\PerfLens.iss"
+}
+$InstallerOutput = if ($Edition -eq "developer") {
+    Join-Path $RepositoryRoot "dist\installer\PerfLens-Developer-Setup-0.3.0.exe"
+} else {
+    Join-Path $RepositoryRoot "dist\installer\PerfLens-Setup-0.3.0.exe"
+}
 
 if (-not (Test-Path -LiteralPath $SpecFile -PathType Leaf)) {
     throw "PyInstaller spec file was not found: $SpecFile"
 }
 if ($IncludeTraceProcessing) {
     Write-Warning "PERFLENS_INCLUDE_TRACEPROCESSING=1: building a developer-only TraceProcessing bundle at $ApplicationDistribution. Installer creation is prohibited."
+} else {
+    Write-Host "Building edition: $Edition"
 }
 if (-not (Test-Path -LiteralPath $BuildRequirements -PathType Leaf)) {
     throw "Build requirements were not found: $BuildRequirements"
@@ -92,7 +110,7 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Verifying the executable bundle and PresentMon notices..."
-$ValidationArguments = @("--dist", $ApplicationDistribution)
+$ValidationArguments = @("--dist", $ApplicationDistribution, "--edition", $Edition)
 if ($IncludeTraceProcessing) {
     $ValidationArguments += "--developer-build"
 }

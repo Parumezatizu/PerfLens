@@ -10,10 +10,11 @@ from __future__ import annotations
 import json
 import os
 import tempfile
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from .edition import supports_wpr_diagnostics
 from .hotkeys import HotkeyError, parse_hotkey
 
 LANGUAGES: tuple[str, ...] = ("ja", "en")
@@ -22,10 +23,23 @@ BACKGROUNDS: tuple[str, ...] = ("paper", "white", "warm", "cool", "black", "blue
 PRESETS: tuple[str, ...] = ("standard", "compatibility", "stutter_light")
 FRAME_GENERATIONS: tuple[str, ...] = ("unknown", "on", "off")
 
+
+def available_presets() -> tuple[str, ...]:
+    """Return selectable presets for the active product/developer edition."""
+
+    if supports_wpr_diagnostics():
+        return PRESETS
+    return ("standard", "compatibility")
+
+
+def default_preset() -> str:
+    return "stutter_light" if supports_wpr_diagnostics() else "standard"
+
+
 DEFAULT_LANGUAGE = "ja"
 DEFAULT_ACCENT = "red"
 DEFAULT_BACKGROUND = "black"
-DEFAULT_PRESET = "stutter_light"
+DEFAULT_PRESET = default_preset()
 DEFAULT_FRAME_GENERATION = "unknown"
 DEFAULT_START_HOTKEY = "ctrl+shift+f11"
 CAPTURE_EDGE_TRIM_SECONDS = 5.0
@@ -56,7 +70,7 @@ class Preferences:
     language: str = DEFAULT_LANGUAGE
     accent: str = DEFAULT_ACCENT
     background: str = DEFAULT_BACKGROUND
-    preset: str = DEFAULT_PRESET
+    preset: str = field(default_factory=default_preset)
     frame_generation: str = DEFAULT_FRAME_GENERATION
     start_hotkey: str = DEFAULT_START_HOTKEY
     start_hotkey_enabled: bool = True
@@ -70,7 +84,7 @@ class Preferences:
             language=_choice(self.language, LANGUAGES, DEFAULT_LANGUAGE),
             accent=_choice(self.accent, ACCENTS, DEFAULT_ACCENT),
             background=_choice(self.background, BACKGROUNDS, DEFAULT_BACKGROUND),
-            preset=_choice(self.preset, PRESETS, DEFAULT_PRESET),
+            preset=_choice(self.preset, available_presets(), default_preset()),
             frame_generation=_choice(
                 self.frame_generation, FRAME_GENERATIONS, DEFAULT_FRAME_GENERATION
             ),
@@ -97,7 +111,7 @@ class Preferences:
             language=data.get("language", DEFAULT_LANGUAGE),
             accent=data.get("accent", DEFAULT_ACCENT),
             background=data.get("background", DEFAULT_BACKGROUND),
-            preset=data.get("preset", DEFAULT_PRESET),
+            preset=data.get("preset", default_preset()),
             frame_generation=data.get("frame_generation", DEFAULT_FRAME_GENERATION),
             start_hotkey=data.get("start_hotkey", DEFAULT_START_HOTKEY),
             start_hotkey_enabled=data.get("start_hotkey_enabled", True),

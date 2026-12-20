@@ -2,6 +2,18 @@
 
 ## Unreleased
 
+- Split Windows releases into **Product** (`PerfLens`, installer
+  `PerfLens-Setup-0.3.0.exe`) and **Developer** (`PerfLens Developer`,
+  installer `PerfLens-Developer-Setup-0.3.0.exe`). Product edition shelves
+  WPR analysis for now: it defaults to PresentMon (`standard`), hides the WPR
+  diagnostics preset, and ships without the WPR profile/extractor. Developer
+  edition keeps the experimental WPR diagnostics preset and profile; neither
+  public bundle distributes the TraceProcessing extractor. Both installers
+  create Start-menu and desktop shortcuts and launch a working `PerfLens.exe`.
+  The build script/validator/installer definitions now validate the edition
+  marker, edition-specific payloads, and version consistency; source checkouts
+  default to the developer edition (`PERFLENS_EDITION=product` overrides).
+
 - Added automatic non-gameplay frame exclusion with an auditable record.
   Live Windows captures record a best-effort foreground-window timeline
   (`foreground_timeline.json`, 200 ms polling) and exclude intervals where the

@@ -14,13 +14,14 @@ from typing import Any
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
 from . import __version__
+from .edition import edition_label
 from .hotkeys import HotkeyError, parse_hotkey
 from .settings import (
     ACCENTS,
     BACKGROUNDS,
     FRAME_GENERATIONS,
-    PRESETS,
     Preferences,
+    available_presets,
     load_preferences,
     save_preferences,
 )
@@ -44,7 +45,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "measure.stop": "停止して解析する",
         "measure.hint": "Ctrl + Shift + F12 でも停止できます",
         "result.verdict": "GPU側の負荷が高い可能性",
-        "result.meta": "ELDEN RING · 60.0秒 · 3,584フレーム · WPR診断設定",
+        "result.meta": "ELDEN RING · 60.0秒 · 3,584フレーム · 軽量設定",
         "chip.confidence": "確信度 中",
         "metric.avg": "平均FPS",
         "metric.low": "1% Low",
@@ -99,7 +100,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "bg.blue": "ダークブルー",
         "group.measure": "計測",
         "settings.preset": "計測プリセット",
-        "settings.presetDesc": "計測方法と追加解析の組み合わせ。既定はWPR診断。",
+        "settings.presetDesc": "計測方法と追加解析の組み合わせです。",
         "preset.standard": "軽量（PresentMon）",
         "preset.compat": "旧環境（簡易メトリクス）",
         "preset.wpr": "WPR診断（ETW/ETL）",
@@ -202,7 +203,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "bg.blue": "Dark blue",
         "group.measure": "Measurement",
         "settings.preset": "Capture preset",
-        "settings.presetDesc": "Capture method plus extra diagnostics. WPR diagnostics is the default.",
+        "settings.presetDesc": "Capture method plus optional extra diagnostics.",
         "preset.standard": "Light (PresentMon)",
         "preset.compat": "Legacy (basic metrics)",
         "preset.wpr": "WPR diagnostics (ETW/ETL)",
@@ -664,6 +665,23 @@ class SettingsBridge:
         @Property(str, notify=changed)
         def saveError(self) -> str:
             return self._save_error
+
+        @Property("QVariantList", notify=stringsChanged)
+        def presetOptions(self) -> list[dict[str, str]]:
+            labels = self._strings
+            keys = {
+                "standard": "preset.standard",
+                "compatibility": "preset.compat",
+                "stutter_light": "preset.wpr",
+            }
+            return [
+                {"id": preset_id, "label": labels.get(keys.get(preset_id, preset_id), preset_id)}
+                for preset_id in available_presets()
+            ]
+
+        @Property(str, constant=True)
+        def appName(self) -> str:
+            return edition_label()
 
         @Property("QVariantList", notify=stringsChanged)
         def accentOptions(self) -> list[dict[str, str]]:

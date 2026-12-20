@@ -106,12 +106,12 @@ def test_cli_version_reports_license(capsys) -> None:
     assert __license__ in output
     # The version string itself is f-string interpolated from the constants;
     # check the constants carry the decided values (independent of the parser).
-    assert __version__ == "0.2.0"
+    assert __version__ == "0.3.0"
     assert __license__ == "MIT"
     assert __copyright__ == "Copyright (c) 2026 parumezatizu"
 
 
-def _make_minimal_dist(root: Path) -> Path:
+def _make_minimal_dist(root: Path, *, edition: str = "product") -> Path:
     """Assemble a dist tree from the real repository files (plus placeholders).
 
     PresentMon files are the real ones so manifest hash checks pass; the
@@ -122,16 +122,20 @@ def _make_minimal_dist(root: Path) -> Path:
     dist = root / "dist"
     dist.mkdir(parents=True, exist_ok=True)
     (dist / "PerfLens.exe").write_bytes(b"placeholder-executable")
+    (dist / f"edition-{edition}.json").write_text(
+        json.dumps({"edition": edition}) + "\n", encoding="utf-8"
+    )
     presentmon = dist / "perflens" / "components" / "presentmon"
     presentmon.mkdir(parents=True)
     for name in ("PresentMon.exe", "LICENSE.txt", "THIRD_PARTY.txt", "manifest.json"):
         shutil.copy(REPO_ROOT / "src" / "perflens" / "components" / "presentmon" / name, presentmon / name)
-    wpr = dist / "perflens" / "components" / "wpr"
-    wpr.mkdir(parents=True)
-    shutil.copy(
-        REPO_ROOT / "src" / "perflens" / "components" / "wpr" / "StutterLight.wprp",
-        wpr / "StutterLight.wprp",
-    )
+    if edition == "developer":
+        wpr = dist / "perflens" / "components" / "wpr"
+        wpr.mkdir(parents=True)
+        shutil.copy(
+            REPO_ROOT / "src" / "perflens" / "components" / "wpr" / "StutterLight.wprp",
+            wpr / "StutterLight.wprp",
+        )
     shutil.copytree(REPO_ROOT / "qml", dist / "qml")
     qt_qml = dist / "PySide6" / "qml"
     for candidates in validate_windows_package.REQUIRED_QT_QML_MODULES.values():
@@ -204,14 +208,14 @@ def test_release_dist_rejects_traceprocessing_payload(tmp_path: Path, monkeypatc
     payload = dist / relative
     payload.parent.mkdir(parents=True, exist_ok=True)
     payload.write_bytes(b"developer payload")
-    with pytest.raises(validate_windows_package.ValidationError, match="TraceProcessing"):
+    with pytest.raises(validate_windows_package.ValidationError, match="TraceProcessing|WPR"):
         validate_windows_package.validate_distribution(REPO_ROOT, dist)
 
 
 def test_developer_dist_requires_explicit_validator_option(tmp_path: Path, monkeypatch) -> None:
     monkeypatch.setenv("PERFLENS_INCLUDE_TRACEPROCESSING", "1")
-    dist = _make_minimal_dist(tmp_path)
-    assert validate_windows_package.main(["--dist", str(dist)]) == 0
+    dist = _make_minimal_dist(tmp_path, edition="developer")
+    assert validate_windows_package.main(["--dist", str(dist), "--edition", "developer"]) == 0
     repo = tmp_path / "repo"
     repo.mkdir()
     for name in ("packaging", "src", "licenses", "qml", "assets"):
@@ -225,7 +229,7 @@ def test_developer_dist_requires_explicit_validator_option(tmp_path: Path, monke
         (staged / name).write_bytes(b"developer payload")
     wpr = dist / validate_windows_package.WPR_RELATIVE_PATH
     shutil.copytree(staged, wpr, dirs_exist_ok=True)
-    args = ["--repo-root", str(repo), "--dist", str(dist)]
+    args = ["--repo-root", str(repo), "--dist", str(dist), "--edition", "developer"]
     assert validate_windows_package.main(args) == 1
     assert validate_windows_package.main([*args, "--developer-build"]) == 0
     for relative in ("hostfxr.dll", "wpt/perf.dll"):
@@ -308,3 +312,15 @@ def test_qml_does_not_hardcode_the_project_version() -> None:
 def test_windows_bundle_requests_administrator_privileges() -> None:
     text = (REPO_ROOT / "packaging" / "PerfLens.spec").read_text(encoding="utf-8")
     assert "uac_admin=True" in text
+
+
+def test_product_dist_rejects_wpr_profile(tmp_path: Path) -> None:
+    dist = _make_minimal_dist(tmp_path)
+    wpr = dist / "perflens" / "components" / "wpr"
+    wpr.mkdir(parents=True)
+    shutil.copy(
+        REPO_ROOT / "src" / "perflens" / "components" / "wpr" / "StutterLight.wprp",
+        wpr / "StutterLight.wprp",
+    )
+    with pytest.raises(validate_windows_package.ValidationError, match="WPR"):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)

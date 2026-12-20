@@ -79,13 +79,22 @@ def main(argv: list[str] | None = None) -> int:
         help="Generated onedir directory, e.g. dist/windows/PerfLens",
     )
     parser.add_argument(
+        "--edition",
+        choices=("product", "developer"),
+        default=None,
+        help="Bundle edition to validate (default: product, or developer with --developer-build)",
+    )
+    parser.add_argument(
         "--developer-build",
         action="store_true",
-        help="Explicitly validate a developer-only onedir containing the TraceProcessing extractor",
+        help="Explicitly validate a developer onedir containing the TraceProcessing extractor",
     )
     args = parser.parse_args(argv)
     if args.developer_build and args.dist is None:
         parser.error("--developer-build requires --dist")
+    edition = args.edition or ("developer" if args.developer_build else "product")
+    if args.developer_build and edition != "developer":
+        parser.error("--developer-build requires the developer edition")
 
     repo_root = args.repo_root.expanduser().resolve()
     try:
@@ -99,6 +108,7 @@ def main(argv: list[str] | None = None) -> int:
             validate_distribution(
                 repo_root,
                 args.dist.expanduser().resolve(),
+                edition=edition,
                 allow_developer_traceprocessing=args.developer_build,
             )
     except ValidationError as exc:
@@ -107,7 +117,7 @@ def main(argv: list[str] | None = None) -> int:
 
     print("OK: source assets, PyInstaller spec, and Inno Setup definition are consistent")
     if args.dist is not None:
-        label = "developer-only bundle" if args.developer_build else "generated bundle"
+        label = "developer bundle" if args.developer_build else f"{edition} bundle"
         print(f"OK: {label} verified: {args.dist.expanduser().resolve()}")
     return 0
 
@@ -116,22 +126,32 @@ def validate_version_consistency(repo_root: Path) -> None:
     """Keep pyproject, perflens.__version__, Inno Setup, and the build in sync."""
 
     pyproject = repo_root / "pyproject.toml"
-    installer = repo_root / "packaging" / "installer" / "PerfLens.iss"
+    installers = (
+        repo_root / "packaging" / "installer" / "PerfLens.iss",
+        repo_root / "packaging" / "installer" / "PerfLens-Developer.iss",
+    )
     build_script = repo_root / "packaging" / "build_windows.ps1"
     try:
         version = tomllib.loads(pyproject.read_text(encoding="utf-8"))["project"]["version"]
     except (OSError, KeyError, TypeError, tomllib.TOMLDecodeError) as exc:
         raise ValidationError(f"pyproject.tomlのversionを読み取れません: {pyproject}") from exc
-    installer_text = _read_text(installer)
     build_text = _read_text(build_script)
-    installer_match = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', installer_text)
-    build_match = re.search(r"PerfLens-Setup-([0-9A-Za-z.+-]+)\.exe", build_text)
-    if installer_match is None or build_match is None:
-        raise ValidationError("インストーラーまたはビルドスクリプトのversionを検出できません")
-    if not (version == installer_match.group(1) == build_match.group(1)):
+    for installer in installers:
+        installer_text = _read_text(installer)
+        installer_match = re.search(r'#define\s+MyAppVersion\s+"([^"]+)"', installer_text)
+        if installer_match is None:
+            raise ValidationError(f"インストーラーのversionを検出できません: {installer}")
+        if installer_match.group(1) != version:
+            raise ValidationError(
+                f"versionが一致しません: pyproject={version}, {installer.name}={installer_match.group(1)}"
+            )
+    build_versions = re.findall(
+        r"PerfLens(?:-Developer)?-Setup-([0-9A-Za-z.+-]+)\.exe", build_text
+    )
+    if not build_versions or any(item != version for item in build_versions):
         raise ValidationError(
-            "versionが一致しません: "
-            f"pyproject={version}, iss={installer_match.group(1)}, build={build_match.group(1)}"
+            "ビルドスクリプトのインストーラーversionが一致しません: "
+            f"pyproject={version}, build={build_versions}"
         )
     init_match = re.search(
         r'^__version__\s*=\s*"([^"]+)"',
@@ -468,6 +488,9 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "perflens/components/presentmon",
         "StutterLight.wprp",
         "perflens/components/wpr",
+        "PERFLENS_EDITION",
+        "IS_DEVELOPER_EDITION",
+        "edition-",
         "PERFLENS_INCLUDE_TRACEPROCESSING",
         "PerfLens-Developer",
         "win-x64",
@@ -528,22 +551,18 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
 
 
 def validate_installer_script(repo_root: Path) -> None:
-    script_path = repo_root / "packaging" / "installer" / "PerfLens.iss"
-    text = _read_text(script_path)
-    for section in ("[Setup]", "[Files]", "[Icons]", "[Run]"):
-        if section not in text:
-            raise ValidationError(f"Inno Setup script is missing section {section}")
+    product_path = repo_root / "packaging" / "installer" / "PerfLens.iss"
+    developer_path = repo_root / "packaging" / "installer" / "PerfLens-Developer.iss"
+    product_text = _read_text(product_path)
+    developer_text = _read_text(developer_path)
 
-    required_tokens = (
+    common_tokens = (
         "SourcePath",
-        "dist\\windows\\PerfLens",
         "recursesubdirs",
         "createallsubdirs",
         '\\perflens\\components\\wpr\\*',
         '\\tools\\wpr_etl\\windows\\publish\\*',
         'WprEtlExtractor.*',
-        'Source: "{#DistRoot}\\perflens\\components\\wpr\\StutterLight.wprp"',
-        'DestDir: "{app}\\perflens\\components\\wpr"',
         "PresentMon.exe",
         "LICENSE.txt",
         "THIRD_PARTY.txt",
@@ -557,9 +576,6 @@ def validate_installer_script(repo_root: Path) -> None:
         "licenses\\pyinstaller\\COPYING.txt",
         "licenses\\tcltk\\tcl-license.terms",
         "licenses\\tcltk\\tk-license.terms",
-        # The project LICENSE reaches installed users only through the
-        # explicit licenses\PerfLens installer entry; deleting that line
-        # must fail validation.
         "licenses\\PerfLens",
         "licenses\\python\\SOURCE.txt",
         "licenses\\pyinstaller\\SOURCE.txt",
@@ -571,24 +587,52 @@ def validate_installer_script(repo_root: Path) -> None:
         "PrivilegesRequired=lowest",
         "ArchitecturesAllowed=x64",
     )
-    for token in required_tokens:
-        if token not in text:
-            raise ValidationError(f"Inno Setup script is missing required token {token!r}")
-
-    # Relative source expressions are expected.  Absolute machine-local paths
-    # would make the installer unreproducible on another Windows checkout.
-    if re.search(r"(?i)(?:[A-Z]:\\|/home/|/users/)", text):
-        raise ValidationError("Inno Setup script contains an absolute machine-local path")
-
     presentmon_hashes = {
         "9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191",
         "4c949341b1893c8c6ad82f7fb4eedf622cd1fd9c22a9af8f19b2dac19d1947b6",
         "e039937f1a2fc2eb8f24a25b4229551a5a8056026d2da878507e20269eb56267",
         "c087007f4880deb56e04e013e97aadc21aac97bd8db6e6126b00bfe8369a6bca",
     }
-    for digest in presentmon_hashes:
-        if digest not in text:
-            raise ValidationError(f"Inno Setup script is missing required hash {digest}")
+    for path, text in ((product_path, product_text), (developer_path, developer_text)):
+        for section in ("[Setup]", "[Files]", "[Icons]", "[Run]"):
+            if section not in text:
+                raise ValidationError(f"Inno Setup script is missing section {section}: {path}")
+        for token in common_tokens:
+            if token not in text:
+                raise ValidationError(f"Inno Setup script is missing required token {token!r}: {path}")
+        for digest in presentmon_hashes:
+            if digest not in text:
+                raise ValidationError(f"Inno Setup script is missing required hash {digest}: {path}")
+        if re.search(r"(?i)(?:[A-Z]:\\|/home/|/users/)", text):
+            raise ValidationError("Inno Setup script contains an absolute machine-local path")
+        if "Name: \"{autodesktop}\\" not in text:
+            raise ValidationError(f"Inno Setup script does not create a desktop shortcut: {path}")
+
+    product_tokens = (
+        "dist\\windows\\PerfLens",
+        "OutputBaseFilename=PerfLens-Setup-{#MyAppVersion}",
+        'Name: "{autodesktop}\\PerfLens"',
+        "DefaultDirName={localappdata}\\Programs\\PerfLens",
+    )
+    for token in product_tokens:
+        if token not in product_text:
+            raise ValidationError(f"Product installer is missing required token {token!r}")
+    if "StutterLight.wprp" in product_text:
+        raise ValidationError("Product installer must not ship the WPR profile")
+    if "Source: \"{#DistRoot}\\perflens\\components\\wpr\\StutterLight.wprp\"" in product_text:
+        raise ValidationError("Product installer must not copy WPR files")
+
+    developer_tokens = (
+        "dist\\windows-developer\\PerfLens-Developer",
+        "OutputBaseFilename=PerfLens-Developer-Setup-{#MyAppVersion}",
+        'Name: "{autodesktop}\\PerfLens Developer"',
+        "DefaultDirName={localappdata}\\Programs\\PerfLens Developer",
+        'Source: "{#DistRoot}\\perflens\\components\\wpr\\StutterLight.wprp"',
+        'DestDir: "{app}\\perflens\\components\\wpr"',
+    )
+    for token in developer_tokens:
+        if token not in developer_text:
+            raise ValidationError(f"Developer installer is missing required token {token!r}")
 
 
 # Third-party license files that must ship in the distribution's licenses\
@@ -654,8 +698,13 @@ def validate_distribution(
     repo_root: Path,
     distribution_root: Path,
     *,
+    edition: str = "product",
     allow_developer_traceprocessing: bool = False,
 ) -> None:
+    if edition not in {"product", "developer"}:
+        raise ValidationError(f"Unknown edition: {edition!r}")
+    if allow_developer_traceprocessing and edition != "developer":
+        raise ValidationError("TraceProcessing validation is only allowed for the developer edition")
     if not distribution_root.is_dir():
         raise ValidationError(f"Generated distribution directory is missing: {distribution_root}")
     executable = distribution_root / "PerfLens.exe"
@@ -743,12 +792,38 @@ def validate_distribution(
                 f"Generated bundle hash mismatch for {filename}: expected {expected_hash}, "
                 f"actual {actual_hash}"
             )
-    _validate_wpr_profile(distribution_root / WPR_RELATIVE_PATH / WPR_PROFILE_NAME)
-    _validate_traceprocessing_payload(repo_root, distribution_root, allow_developer_traceprocessing)
+    marker = distribution_root / f"edition-{edition}.json"
+    try:
+        marker_payload = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, UnicodeError, json.JSONDecodeError, ValueError) as exc:
+        raise ValidationError(f"Generated bundle is missing its edition marker: {marker}") from exc
+    if not isinstance(marker_payload, dict) or marker_payload.get("edition") != edition:
+        raise ValidationError(f"Generated bundle edition marker is invalid: {marker}")
+    other_marker = distribution_root / f"edition-{'developer' if edition == 'product' else 'product'}.json"
+    if other_marker.exists():
+        raise ValidationError(f"Generated bundle contains a conflicting edition marker: {other_marker}")
+    if edition == "product":
+        wpr_root = distribution_root / WPR_RELATIVE_PATH
+        if wpr_root.exists() and any(wpr_root.iterdir()):
+            raise ValidationError(f"Product bundle contains WPR payload: {wpr_root}")
+    else:
+        _validate_wpr_profile(distribution_root / WPR_RELATIVE_PATH / WPR_PROFILE_NAME)
+    _validate_traceprocessing_payload(
+        repo_root,
+        distribution_root,
+        edition=edition,
+        developer_build=allow_developer_traceprocessing,
+    )
     _validate_application_qml(repo_root, distribution_root)
 
 
-def _validate_traceprocessing_payload(repo_root: Path, distribution_root: Path, developer_build: bool) -> None:
+def _validate_traceprocessing_payload(
+    repo_root: Path,
+    distribution_root: Path,
+    *,
+    edition: str = "product",
+    developer_build: bool = False,
+) -> None:
     extractor = distribution_root / TRACEPROCESSING_RELATIVE_PATH
     wpr_root = extractor.parent
     if developer_build:
@@ -773,13 +848,16 @@ def _validate_traceprocessing_payload(repo_root: Path, distribution_root: Path, 
     publish_tree = distribution_root / TRACEPROCESSING_PUBLISH_RELATIVE_PATH
     if publish_tree.exists() or publish_tree.is_symlink():
         raise ValidationError(f"Release bundle contains a TraceProcessing publish tree: {publish_tree}")
-    for path in wpr_root.iterdir():
-        if path.name != WPR_PROFILE_NAME:
-            raise ValidationError(f"Release bundle contains unexpected WPR/TraceProcessing payload: {path}")
+    if edition == "developer":
+        for path in wpr_root.iterdir():
+            if path.name != WPR_PROFILE_NAME:
+                raise ValidationError(f"Developer bundle contains unexpected WPR/TraceProcessing payload: {path}")
     for path in distribution_root.rglob("*"):
         name = path.name.casefold()
         if name.startswith(("wpretlextractor.", "microsoft.windows.eventtracing.processing")):
             raise ValidationError(f"Release bundle contains a TraceProcessing payload: {path}")
+        if edition == "product" and name == WPR_PROFILE_NAME.casefold():
+            raise ValidationError(f"Product bundle contains a WPR profile: {path}")
 
 
 def _read_manifest(path: Path) -> dict[str, Any]:
