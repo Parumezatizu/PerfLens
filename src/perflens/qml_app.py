@@ -417,6 +417,91 @@ def _preload_qt_dlls() -> None:
                 continue
 
 
+_WINDOWS_ICON_HANDLES: dict[str, tuple[object, object]] = {}
+
+
+def _apply_windows_native_icon(window: object) -> None:
+    """Set WM_SETICON explicitly for the Windows taskbar button.
+
+    The Windows taskbar can keep showing pythonw.exe's icon even when the
+    QWindow icon/titlebar icon is set (and when the process is a venv
+    redirector spawning the base pythonw child). Loading the .ico and sending
+    WM_SETICON from inside this process covers that case.
+    """
+
+    if sys.platform != "win32":
+        return
+    try:
+        from PySide6.QtGui import QGuiApplication
+
+        if QGuiApplication.platformName() in {"offscreen", "minimal"}:
+            return
+        hwnd = int(window.winId())
+        if not hwnd:
+            return
+        icon_path = QML_DIR.parent / "assets" / "perflens.ico"
+        if not icon_path.is_file():
+            return
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.WinDLL("user32", use_last_error=True)
+        user32.LoadImageW.argtypes = [
+            wintypes.HINSTANCE,
+            wintypes.LPCWSTR,
+            wintypes.UINT,
+            ctypes.c_int,
+            ctypes.c_int,
+            wintypes.UINT,
+        ]
+        user32.LoadImageW.restype = wintypes.HANDLE
+        user32.SendMessageW.argtypes = [
+            wintypes.HWND,
+            wintypes.UINT,
+            wintypes.WPARAM,
+            wintypes.LPARAM,
+        ]
+        user32.SendMessageW.restype = ctypes.c_void_p
+        key = str(icon_path)
+        handles = _WINDOWS_ICON_HANDLES.get(key)
+        if handles is None:
+            big = user32.LoadImageW(None, key, 1, 256, 256, 0x10)
+            small = user32.LoadImageW(None, key, 1, 32, 32, 0x10)
+            handles = (big, small)
+            _WINDOWS_ICON_HANDLES[key] = handles
+        big, small = handles
+        if big:
+            user32.SendMessageW(hwnd, 0x80, 1, big)
+        if small:
+            user32.SendMessageW(hwnd, 0x80, 0, small)
+    except (AttributeError, OSError, TypeError, ValueError):
+        pass
+
+
+def _apply_window_icon(engine: object) -> None:
+    """Apply the PerfLens icon to the actual top-level QML windows.
+
+    QGuiApplication.setWindowIcon() alone was not enough on Windows taskbars:
+    the taskbar button kept showing pythonw.exe's Python icon. Setting the
+    QWindow icon explicitly makes the branded mark show for every window.
+    """
+
+    try:
+        icon = _window_icon()
+    except (AttributeError, OSError, RuntimeError, TypeError):
+        return
+    try:
+        roots = engine.rootObjects()
+    except AttributeError:
+        return
+    for root in roots:
+        try:
+            root.setIcon(icon)
+        except (AttributeError, TypeError):
+            continue
+        _apply_windows_native_icon(root)
+
+
 def _configure_qml_theme(colors: dict[str, str]) -> None:
     from PySide6.QtGui import QColor, QGuiApplication, QPalette
     from PySide6.QtQuickControls2 import QQuickStyle
@@ -504,6 +589,7 @@ def _create_engine(
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
     })
     engine.load(_qml_url(shell or ("PerfLens.qml" if pocket else "main.qml")))
+    _apply_window_icon(engine)
     _install_windows_title_bar(engine, settings, colors)
     return engine
 
@@ -600,6 +686,7 @@ def _install_windows_title_bar(engine: object, settings: object, fallback: dict[
         roots = engine.rootObjects()
         if not roots:
             return
+        _apply_window_icon(engine)
         colors = fallback
         try:
             live = settings.qobject.property("colors")
@@ -611,6 +698,7 @@ def _install_windows_title_bar(engine: object, settings: object, fallback: dict[
 
     sync()
     QTimer.singleShot(0, sync)
+    QTimer.singleShot(150, sync)
     try:
         settings.qobject.colorsChanged.connect(sync)
     except (AttributeError, TypeError):

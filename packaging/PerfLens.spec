@@ -103,6 +103,10 @@ if not SBOM_FILE.is_file():
         f"Required SBOM is missing (run packaging/generate_sbom.py first): {SBOM_FILE}"
     )
 
+ICON_FILE = REPOSITORY_ROOT / "assets/perflens.ico"
+if not ICON_FILE.is_file():
+    raise FileNotFoundError(f"Required application icon is missing: {ICON_FILE}")
+
 datas = [
     (str(PRESENTMON_ROOT / filename), "perflens/components/presentmon")
     for filename in PRESENTMON_FILES
@@ -136,6 +140,7 @@ if INCLUDE_TRACEPROCESSING:
     )
 datas.append((str(NOTICE_FILE), "."))
 datas.append((str(SBOM_FILE), "."))
+datas.append((str(ICON_FILE), "assets"))
 # The project LICENSE ships in the onedir tree (so direct folder
 # distribution still carries the MIT notice) and is re-installed by the
 # Inno Setup script as licenses\PerfLens\LICENSE.txt (the wildcard copy is
@@ -145,10 +150,6 @@ datas.extend(
     (str(REPOSITORY_ROOT / relative), str(Path(relative).parent).replace("\\", "/"))
     for relative in DISTRIBUTED_LICENSE_FILES
 )
-
-ICON_FILE = REPOSITORY_ROOT / "assets/perflens.ico"
-if not ICON_FILE.is_file():
-    raise FileNotFoundError(f"Required application icon is missing: {ICON_FILE}")
 
 QML_ROOT = REPOSITORY_ROOT / "qml"
 if not (QML_ROOT / "PerfLens.qml").is_file():
