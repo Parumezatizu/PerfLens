@@ -4,6 +4,7 @@
 // are captured to native/spike-qml-issues.txt as the P4 bridge-port
 // checklist.
 
+#include <QCoreApplication>
 #include <QGuiApplication>
 #include <QMetaType>
 #include <QObject>
@@ -79,7 +80,12 @@ int main(int argc, char** argv) {
         std::fflush(stdout);
     }
     QGuiApplication app(argc, argv);
-    const QString qmlDir = argc > 1 ? QString::fromUtf8(argv[1]) : QStringLiteral("qml");
+    // Standalone deploy: default to <exe>/qml so double-clicking the shipped
+    // executable works from any working directory.
+    const QString qmlDir = argc > 1
+        ? QString::fromUtf8(argv[1])
+        : QDir(QCoreApplication::applicationDirPath()).filePath(QStringLiteral("qml"));
+    const QDir qmlDirectory(qmlDir);
 
     qmlRegisterType<FrameTimeChartStub>("PerfLens", 1, 0, "FrameTimeChart");
     if (debug) {
@@ -105,10 +111,14 @@ int main(int argc, char** argv) {
     context->setContextProperty("settings", &settings);
     context->setContextProperty("hotkeys", &hotkeys);
     context->setContextProperty("uiColors", QVariantMap{});
+    // Make the bundled qml/ tree (QtQuick modules + application QML) an
+    // explicit import root; this is what lets the windeployqt bundle load
+    // without a machine-wide Qt installation.
+    engine.addImportPath(qmlDirectory.absolutePath());
 
     QElapsedTimer timer;
     timer.start();
-    engine.load(QUrl::fromLocalFile(QDir(qmlDir).absoluteFilePath("PerfLens.qml")));
+    engine.load(QUrl::fromLocalFile(qmlDirectory.absoluteFilePath("PerfLens.qml")));
     const qint64 startup_ms = timer.elapsed();
     if (debug) {
         std::printf("D:loaded startup_ms=%lld\n", static_cast<long long>(startup_ms));

@@ -49,13 +49,27 @@ def qml_files() -> list[Path]:
     return sorted(QML_DIR.glob("*.qml"))
 
 
+_STRING_OR_COMMENT = re.compile(
+    r'"(?:\\.|[^"\\])*"|\'(?:\\.|[^\'\\])*\'|//[^\n]*|/\*.*?\*/',
+    re.DOTALL,
+)
+
+
+def _strip_strings_and_comments(text: str) -> str:
+    """Keep line numbers while ignoring string keys like ``t["history.x"]``."""
+
+    return _STRING_OR_COMMENT.sub(
+        lambda match: "\n" * match.group(0).count("\n"), text
+    )
+
+
 def extract(files: list[Path]) -> dict[str, tuple[set[str], dict[str, int]]]:
     properties: dict[str, set[str]] = {name: set() for name in OBJECTS}
     methods: dict[str, dict[str, int]] = {name: {} for name in OBJECTS}
     names = "|".join(OBJECTS)
     member = re.compile(rf"\b(?:{names})\.([A-Za-z_][A-Za-z0-9_]*)")
     for path in files:
-        text = path.read_text(encoding="utf-8")
+        text = _strip_strings_and_comments(path.read_text(encoding="utf-8"))
         for match in member.finditer(text):
             obj, member_name = match.group(0).split(".", 1)
             rest = text[match.end():]

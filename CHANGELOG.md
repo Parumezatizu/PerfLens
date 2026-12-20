@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Completed P0 Windows native spike standalone launch: added
+  `native/build_windows.ps1` (stub regeneration, CMake/Ninja build,
+  `windeployqt --qmldir qml`, application QML copy, clean-PATH smoke) and
+  `native/README.md`. Fixed the hand-deploy omission of Qt Quick runtime
+  modules, defaulted the native host to `<exe>/qml` with an explicit import
+  root, and regenerated `native/stubs_generated.h` with string/comment
+  stripping. Clean-PATH smoke `loaded=1` (101.6 MiB bundle, warm startup
+  261–271 ms; interactive startup 438 ms).
 - Thinned the pocket process picker: it now requests only confident Windows
   candidates, drops hidden/low-score processes below the confidence threshold,
   and excludes PerfLens's own process while keeping visible/foreground windows

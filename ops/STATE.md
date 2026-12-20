@@ -4,6 +4,16 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- P0 native spike Windows standalone completed: `native/build_windows.ps1`
+  reproduces CMake/Ninja build + `windeployqt --qmldir qml` + app QML copy +
+  clean-PATH smoke (`loaded=1`). Full deploy is 101.6 MiB vs 162.5 MiB
+  PyInstaller; warm startup 261–271 ms (offscreen) and interactive launch
+  `loaded=1 startup_ms=438` with 458 expected stub warnings. Root cause of
+  the old failure was the hand-copied deploy missing Qt Quick modules and
+  `libc++.dll`; `windeployqt` succeeds with Qt/LLVM-MinGW `bin` on PATH.
+  `native/main.cpp` now defaults to `<exe>/qml` and adds it to import paths;
+  `native/generate_stubs.py` strips QML strings/comments; stubs regenerated
+  and sync-tested; `native/README.md` added.
 - Pocket process picker trimmed to confident, window-backed candidates
   (provider called with `include_low_confidence=False`; `qml_games` also
   enforces score >= 50, excludes hidden helpers and PerfLens's own PID);
@@ -42,7 +52,7 @@ Updated: 2026-12-20
 - User-facing docs and SPECIFICATION now describe the actual shipped GUI
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
-- Linux gates with PySide6: 900 passed, 2 skipped; package consistency,
+- Linux gates with PySide6: 901 passed, 2 skipped; package consistency,
   compileall, and diff check passed. Windows verification on the real host
   (`100.90.196.126`, commit `81ba371` archive): interactive-session render of
   the History/comparison screen passed (2100x1290 at DPI scaling), full suite

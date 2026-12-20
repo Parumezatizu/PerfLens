@@ -22,18 +22,13 @@ private:
 class SpikeResults : public QObject {
     Q_OBJECT
 public:
-    Q_PROPERTY(QVariant actions READ actions CONSTANT)
-    Q_PROPERTY(QVariant analysis READ analysis CONSTANT)
     Q_PROPERTY(double average_fps READ average_fps CONSTANT)
     Q_PROPERTY(bool busy READ busy CONSTANT)
     Q_PROPERTY(QVariant canCopyAiPrompt READ canCopyAiPrompt CONSTANT)
     Q_PROPERTY(QVariant canSaveRun READ canSaveRun CONSTANT)
     Q_PROPERTY(QVariant confidence READ confidence CONSTANT)
-    Q_PROPERTY(QVariant countSuffix READ countSuffix CONSTANT)
-    Q_PROPERTY(QVariant duration READ duration CONSTANT)
     Q_PROPERTY(QString durationText READ durationText CONSTANT)
     Q_PROPERTY(QVariant end_label READ end_label CONSTANT)
-    Q_PROPERTY(QVariant environment READ environment CONSTANT)
     Q_PROPERTY(bool environmentChecked READ environmentChecked CONSTANT)
     Q_PROPERTY(QVariantList environmentFindings READ environmentFindings CONSTANT)
     Q_PROPERTY(QVariantList evidence READ evidence CONSTANT)
@@ -46,9 +41,8 @@ public:
     Q_PROPERTY(bool ready READ ready CONSTANT)
     Q_PROPERTY(QVariantList recommendations READ recommendations CONSTANT)
     Q_PROPERTY(QVariant sampleCount READ sampleCount CONSTANT)
-    Q_PROPERTY(QVariant samples READ samples CONSTANT)
     Q_PROPERTY(QVariant savedRun READ savedRun CONSTANT)
-    Q_PROPERTY(QVariant session READ session CONSTANT)
+    Q_PROPERTY(QVariant sessionFile READ sessionFile CONSTANT)
     Q_PROPERTY(QString sessionId READ sessionId CONSTANT)
     Q_PROPERTY(QString sessionNote READ sessionNote CONSTANT)
     Q_PROPERTY(QString source READ source CONSTANT)
@@ -57,7 +51,6 @@ public:
     Q_PROPERTY(QVariant start_label READ start_label CONSTANT)
     Q_PROPERTY(QString status READ status CONSTANT)
     Q_PROPERTY(QVariant stutterCount READ stutterCount CONSTANT)
-    Q_PROPERTY(QVariant stutters READ stutters CONSTANT)
     Q_PROPERTY(QString subtitle READ subtitle CONSTANT)
     Q_PROPERTY(QString title READ title CONSTANT)
     Q_PROPERTY(double window_end READ window_end CONSTANT)
@@ -72,14 +65,6 @@ public:
     Q_INVOKABLE QVariant reset_window(QVariant a0) { return {}; }
     Q_INVOKABLE QVariant save_run(QVariant a0) { return {}; }
     Q_INVOKABLE QVariant zoom_at(QVariant a0, QVariant a1) { return {}; }
-private:
-    QVariant m_actions{};
-public:
-    QVariant actions() const { return m_actions; }
-private:
-    QVariant m_analysis{};
-public:
-    QVariant analysis() const { return m_analysis; }
 private:
     double m_average_fps{};
 public:
@@ -101,14 +86,6 @@ private:
 public:
     QVariant confidence() const { return m_confidence; }
 private:
-    QVariant m_countSuffix{};
-public:
-    QVariant countSuffix() const { return m_countSuffix; }
-private:
-    QVariant m_duration{};
-public:
-    QVariant duration() const { return m_duration; }
-private:
     QString m_durationText{};
 public:
     QString durationText() const { return m_durationText; }
@@ -116,10 +93,6 @@ private:
     QVariant m_end_label{};
 public:
     QVariant end_label() const { return m_end_label; }
-private:
-    QVariant m_environment{};
-public:
-    QVariant environment() const { return m_environment; }
 private:
     bool m_environmentChecked{};
 public:
@@ -169,17 +142,13 @@ private:
 public:
     QVariant sampleCount() const { return m_sampleCount; }
 private:
-    QVariant m_samples{};
-public:
-    QVariant samples() const { return m_samples; }
-private:
     QVariant m_savedRun{};
 public:
     QVariant savedRun() const { return m_savedRun; }
 private:
-    QVariant m_session{};
+    QVariant m_sessionFile{};
 public:
-    QVariant session() const { return m_session; }
+    QVariant sessionFile() const { return m_sessionFile; }
 private:
     QString m_sessionId{};
 public:
@@ -212,10 +181,6 @@ private:
     QVariant m_stutterCount{};
 public:
     QVariant stutterCount() const { return m_stutterCount; }
-private:
-    QVariant m_stutters{};
-public:
-    QVariant stutters() const { return m_stutters; }
 private:
     QString m_subtitle{};
 public:
@@ -351,6 +316,71 @@ private:
 class SpikeHistory : public QObject {
     Q_OBJECT
 public:
+    Q_PROPERTY(bool busy READ busy CONSTANT)
+    Q_PROPERTY(QVariant canCompare READ canCompare CONSTANT)
+    Q_PROPERTY(QVariant comparisonCompatible READ comparisonCompatible CONSTANT)
+    Q_PROPERTY(QVariant comparisonRows READ comparisonRows CONSTANT)
+    Q_PROPERTY(QVariant comparisonTitle READ comparisonTitle CONSTANT)
+    Q_PROPERTY(QVariant comparisonVerdict READ comparisonVerdict CONSTANT)
+    Q_PROPERTY(QVariant comparisonVisible READ comparisonVisible CONSTANT)
+    Q_PROPERTY(QVariant comparisonWarnings READ comparisonWarnings CONSTANT)
+    Q_PROPERTY(QVariant count READ count CONSTANT)
+    Q_PROPERTY(QVariant model READ model CONSTANT)
+    Q_PROPERTY(QVariant selectedCount READ selectedCount CONSTANT)
+    Q_PROPERTY(QString status READ status CONSTANT)
+    Q_INVOKABLE QVariant compare(QVariant a0) { return {}; }
+    Q_INVOKABLE QVariant dismissComparison(QVariant a0) { return {}; }
+    Q_INVOKABLE QVariant open(QVariant a0) { return {}; }
+    Q_INVOKABLE QVariant refresh(QVariant a0) { return {}; }
+    Q_INVOKABLE QVariant toggle(QVariant a0) { return {}; }
+private:
+    bool m_busy{};
+public:
+    bool busy() const { return m_busy; }
+private:
+    QVariant m_canCompare{};
+public:
+    QVariant canCompare() const { return m_canCompare; }
+private:
+    QVariant m_comparisonCompatible{};
+public:
+    QVariant comparisonCompatible() const { return m_comparisonCompatible; }
+private:
+    QVariant m_comparisonRows{};
+public:
+    QVariant comparisonRows() const { return m_comparisonRows; }
+private:
+    QVariant m_comparisonTitle{};
+public:
+    QVariant comparisonTitle() const { return m_comparisonTitle; }
+private:
+    QVariant m_comparisonVerdict{};
+public:
+    QVariant comparisonVerdict() const { return m_comparisonVerdict; }
+private:
+    QVariant m_comparisonVisible{};
+public:
+    QVariant comparisonVisible() const { return m_comparisonVisible; }
+private:
+    QVariant m_comparisonWarnings{};
+public:
+    QVariant comparisonWarnings() const { return m_comparisonWarnings; }
+private:
+    QVariant m_count{};
+public:
+    QVariant count() const { return m_count; }
+private:
+    QVariant m_model{};
+public:
+    QVariant model() const { return m_model; }
+private:
+    QVariant m_selectedCount{};
+public:
+    QVariant selectedCount() const { return m_selectedCount; }
+private:
+    QString m_status{};
+public:
+    QString status() const { return m_status; }
 private:
 };
 
@@ -358,42 +388,20 @@ class SpikeSettings : public QObject {
     Q_OBJECT
 public:
     Q_PROPERTY(QVariant accent READ accent CONSTANT)
-    Q_PROPERTY(QVariant accentDesc READ accentDesc CONSTANT)
     Q_PROPERTY(QVariant accentOptions READ accentOptions CONSTANT)
-    Q_PROPERTY(QVariant autoOpen READ autoOpen CONSTANT)
-    Q_PROPERTY(QVariant autoOpenDesc READ autoOpenDesc CONSTANT)
     Q_PROPERTY(bool autoOpenResults READ autoOpenResults CONSTANT)
-    Q_PROPERTY(QVariant backend READ backend CONSTANT)
-    Q_PROPERTY(QVariant backendDesc READ backendDesc CONSTANT)
     Q_PROPERTY(QVariant background READ background CONSTANT)
     Q_PROPERTY(QVariant backgroundOptions READ backgroundOptions CONSTANT)
-    Q_PROPERTY(QVariant bg READ bg CONSTANT)
-    Q_PROPERTY(QVariant bgDesc READ bgDesc CONSTANT)
-    Q_PROPERTY(QVariant cancel READ cancel CONSTANT)
     Q_PROPERTY(QString captureBackend READ captureBackend CONSTANT)
     Q_PROPERTY(QVariantMap colors READ colors CONSTANT)
-    Q_PROPERTY(QVariant edit READ edit CONSTANT)
-    Q_PROPERTY(QVariant fg READ fg CONSTANT)
-    Q_PROPERTY(QVariant fgDesc READ fgDesc CONSTANT)
     Q_PROPERTY(QVariant frameGeneration READ frameGeneration CONSTANT)
     Q_PROPERTY(QString language READ language CONSTANT)
-    Q_PROPERTY(QVariant languageDesc READ languageDesc CONSTANT)
     Q_PROPERTY(QVariant preset READ preset CONSTANT)
-    Q_PROPERTY(QVariant presetDesc READ presetDesc CONSTANT)
-    Q_PROPERTY(QVariant reset READ reset CONSTANT)
-    Q_PROPERTY(QVariant section READ section CONSTANT)
-    Q_PROPERTY(QVariant start READ start CONSTANT)
-    Q_PROPERTY(QVariant startDesc READ startDesc CONSTANT)
     Q_PROPERTY(QVariant startHotkeyEnabled READ startHotkeyEnabled CONSTANT)
     Q_PROPERTY(QVariant startHotkeyLabel READ startHotkeyLabel CONSTANT)
-    Q_PROPERTY(QVariant stop READ stop CONSTANT)
-    Q_PROPERTY(QVariant stopDesc READ stopDesc CONSTANT)
     Q_PROPERTY(QVariant stopHotkeyEnabled READ stopHotkeyEnabled CONSTANT)
-    Q_PROPERTY(QVariant storage READ storage CONSTANT)
     Q_PROPERTY(QVariantMap strings READ strings CONSTANT)
-    Q_PROPERTY(QVariant sub READ sub CONSTANT)
     Q_PROPERTY(QVariant trimEdges READ trimEdges CONSTANT)
-    Q_PROPERTY(QVariant trimEdgesDesc READ trimEdgesDesc CONSTANT)
     Q_PROPERTY(QVariant version READ version CONSTANT)
     Q_INVOKABLE QVariant resetDefaults(QVariant a0) { return {}; }
     Q_INVOKABLE QVariant setAccent(QVariant a0) { return {}; }
@@ -412,33 +420,13 @@ private:
 public:
     QVariant accent() const { return m_accent; }
 private:
-    QVariant m_accentDesc{};
-public:
-    QVariant accentDesc() const { return m_accentDesc; }
-private:
     QVariant m_accentOptions{};
 public:
     QVariant accentOptions() const { return m_accentOptions; }
 private:
-    QVariant m_autoOpen{};
-public:
-    QVariant autoOpen() const { return m_autoOpen; }
-private:
-    QVariant m_autoOpenDesc{};
-public:
-    QVariant autoOpenDesc() const { return m_autoOpenDesc; }
-private:
     bool m_autoOpenResults{};
 public:
     bool autoOpenResults() const { return m_autoOpenResults; }
-private:
-    QVariant m_backend{};
-public:
-    QVariant backend() const { return m_backend; }
-private:
-    QVariant m_backendDesc{};
-public:
-    QVariant backendDesc() const { return m_backendDesc; }
 private:
     QVariant m_background{};
 public:
@@ -448,18 +436,6 @@ private:
 public:
     QVariant backgroundOptions() const { return m_backgroundOptions; }
 private:
-    QVariant m_bg{};
-public:
-    QVariant bg() const { return m_bg; }
-private:
-    QVariant m_bgDesc{};
-public:
-    QVariant bgDesc() const { return m_bgDesc; }
-private:
-    QVariant m_cancel{};
-public:
-    QVariant cancel() const { return m_cancel; }
-private:
     QString m_captureBackend{};
 public:
     QString captureBackend() const { return m_captureBackend; }
@@ -467,18 +443,6 @@ private:
     QVariantMap m_colors{};
 public:
     QVariantMap colors() const { return m_colors; }
-private:
-    QVariant m_edit{};
-public:
-    QVariant edit() const { return m_edit; }
-private:
-    QVariant m_fg{};
-public:
-    QVariant fg() const { return m_fg; }
-private:
-    QVariant m_fgDesc{};
-public:
-    QVariant fgDesc() const { return m_fgDesc; }
 private:
     QVariant m_frameGeneration{};
 public:
@@ -488,33 +452,9 @@ private:
 public:
     QString language() const { return m_language; }
 private:
-    QVariant m_languageDesc{};
-public:
-    QVariant languageDesc() const { return m_languageDesc; }
-private:
     QVariant m_preset{};
 public:
     QVariant preset() const { return m_preset; }
-private:
-    QVariant m_presetDesc{};
-public:
-    QVariant presetDesc() const { return m_presetDesc; }
-private:
-    QVariant m_reset{};
-public:
-    QVariant reset() const { return m_reset; }
-private:
-    QVariant m_section{};
-public:
-    QVariant section() const { return m_section; }
-private:
-    QVariant m_start{};
-public:
-    QVariant start() const { return m_start; }
-private:
-    QVariant m_startDesc{};
-public:
-    QVariant startDesc() const { return m_startDesc; }
 private:
     QVariant m_startHotkeyEnabled{};
 public:
@@ -524,37 +464,17 @@ private:
 public:
     QVariant startHotkeyLabel() const { return m_startHotkeyLabel; }
 private:
-    QVariant m_stop{};
-public:
-    QVariant stop() const { return m_stop; }
-private:
-    QVariant m_stopDesc{};
-public:
-    QVariant stopDesc() const { return m_stopDesc; }
-private:
     QVariant m_stopHotkeyEnabled{};
 public:
     QVariant stopHotkeyEnabled() const { return m_stopHotkeyEnabled; }
-private:
-    QVariant m_storage{};
-public:
-    QVariant storage() const { return m_storage; }
 private:
     QVariantMap m_strings{};
 public:
     QVariantMap strings() const { return m_strings; }
 private:
-    QVariant m_sub{};
-public:
-    QVariant sub() const { return m_sub; }
-private:
     QVariant m_trimEdges{};
 public:
     QVariant trimEdges() const { return m_trimEdges; }
-private:
-    QVariant m_trimEdgesDesc{};
-public:
-    QVariant trimEdgesDesc() const { return m_trimEdgesDesc; }
 private:
     QVariant m_version{};
 public:

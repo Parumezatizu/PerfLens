@@ -847,23 +847,19 @@ parity gates in P5 pass.
   engine.load 101–121 ms native vs 149 ms Python; full process start →
   shell ready ≈70–170 ms native vs ≈400 ms Python (warm cache); idle RSS
   ≈62 MiB and ≈65 MiB with the results screen vs 126–131 MiB Python. The
-  memory premise holds. **P0 Windows half — toolchain + build + run proven
-  (2026-12-03, no admin rights needed):** Qt 6.10.3 `win64_llvm_mingw` plus
-  the matching LLVM-MinGW toolchain were installed user-side over SSH via
-  `aqtinstall` + pip (`cmake`/`ninja`); the spike builds with Ninja and the
-  real shell loads from the native host (warm `engine.load` 129–142 ms,
-  cold 413 ms). A manually deployed bundle (9 Qt DLLs + platforms +
-  `qml/QtQuick` subset) measures **50.6 MB** vs the 162.5 MB PyInstaller
-  onedir (≈3× smaller; the windeployqt estimate of 70–90 MB was even
-  conservative for this subset — final numbers need the full P5 packaging
-  with codegen/signing). **Open P0 item:** the standalone deployed bundle
-  still fails the QML plugin scan with 「信頼されていないマウントポイント」
-  when the qml plugin copies load outside the Qt installation (byte-identical
-  files load fine from the install dir; windeployqt on llvm-mingw also
-  aborts with "Unable to find the platform plugin"). Needs one focused
-  debugging round (suspect: Windows 24H2 DLL trust check vs copied qml
-  plugins / windeployqt llvm-mingw bug), plus MSVC for the P5 shipping
-  toolchain.
+  memory premise holds. **P0 Windows half — standalone build/launch completed
+  (2026-12-03 toolchain, standalone fixed 2026-12-20):** Qt 6.10.3
+  `win64_llvm_mingw` + LLVM-MinGW + pip `cmake`/`ninja` build with Ninja.
+  The earlier 50.6 MB hand-copied deploy failed because it omitted required
+  Qt Quick modules (`Qt6QuickControls2`, Layouts/Templates/Dialogs and
+  `libc++.dll`); running `windeployqt --qmldir qml` with Qt bin and LLVM-MinGW
+  bin on PATH succeeds and produces a **101.6 MiB** standalone bundle vs
+  162.5 MiB PyInstaller onedir. `native/build_windows.ps1` reproduces the
+  build, copies application QML into `deploy/qml`, and verifies a clean-PATH
+  launch (`loaded=1`, warm startup 261–271 ms; interactive desktop launch
+  `loaded=1`, startup 438 ms, 458 expected stub warnings). `native/main.cpp`
+  now defaults to `<exe>/qml` and adds it as an explicit QML import root.
+  Remaining P0 note: MSVC remains the intended P5 shipping toolchain.
 - **P1 read-only pipeline (45–55):** csv_reader → analysis → presentation →
   events → diagnostics → ai_export → visualization → results bridge; QML
   unchanged.
