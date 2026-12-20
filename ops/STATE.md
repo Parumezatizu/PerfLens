@@ -7,9 +7,12 @@ Updated: 2026-12-20
 - Added `FPS_LIMIT` diagnostic classification: both CPU/GPU busy ratios below
   80% (or both percentages below 85/90% when busy time is absent) with no
   pacing signal reports "FPS上限が定められている可能性" at MEDIUM-capped
-  confidence and lists possible causes without asserting one. Pacing signal
-  keeps `FRAME_PACING` priority. Tests cover busy/percent headroom, percent
-  conflict and pacing precedence.
+  confidence. Also detects a stable median frame interval near common caps
+  (60/120/144Hz etc.) and overrides high CPUBusy ratios, since PresentMon
+  CPUBusy includes frame-limiter wait before Present; user's 144Hz/143FPS
+  WarThunder capture now classifies FPS_LIMIT instead of CPU. Tests cover
+  headroom, cap-pattern override, jitter non-override, percent conflict and
+  pacing precedence.
 - Delegated the pocket UI redesign to GPT-6.3 Astra (Codex, high reasoning)
   and verified its work: lazy-loaded pages/dialogs, simplified selection and
   results hierarchy, cached chart LOD + binary-search hover, local AI prompt
@@ -78,7 +81,7 @@ Updated: 2026-12-20
 - User-facing docs and SPECIFICATION now describe the actual shipped GUI
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
-- Linux gates with PySide6: 910 passed, 2 skipped; package consistency,
+- Linux gates with PySide6: 912 passed, 2 skipped; package consistency,
   compileall, and diff check passed. Windows verification on the real host
   (`100.90.196.126`, commit `81ba371` archive): interactive-session render of
   the History/comparison screen passed (2100x1290 at DPI scaling), full suite

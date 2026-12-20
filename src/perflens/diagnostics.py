@@ -27,6 +27,12 @@ _P95_P50_RATIO_THRESHOLD = 1.50
 _P99_P50_RATIO_THRESHOLD = 2.00
 _SHORT_CAPTURE_FRAME_COUNT = 30
 _MEDIUM_CAPTURE_FRAME_COUNT = 60
+_FPS_LIMIT_MIN_FRAMES = 30
+_FPS_LIMIT_P50_TOLERANCE = 0.02
+_FPS_LIMIT_AVG_TOLERANCE = 0.03
+_FPS_LIMIT_P95_P50_MAX = 1.25
+_FPS_LIMIT_P99_P50_MAX = 1.50
+_COMMON_FPS_LIMITS = (24, 30, 48, 50, 60, 72, 75, 90, 100, 120, 144, 165, 180, 200, 240, 300, 360)
 
 _CONFIDENCE_RANK: dict[DiagnosticConfidence, int] = {
     "LOW": 0,
@@ -206,6 +212,23 @@ class BottleneckAnalyzer:
             frame_count,
         )
 
+        fps_limit = self._detect_fps_limit(summary, frame_count)
+        if fps_limit is not None:
+            cap_fps, p50_fps, average_fps, p95_p50, p99_p50 = fps_limit
+            evidence.append(
+                DiagnosticEvidence(
+                    code="FPS_LIMIT_PATTERN",
+                    message=(
+                        f"フレーム時間の中央値は{summary.frame_time_p50_ms:.2f}ms"
+                        f"（約{p50_fps:.1f}FPS）で、{cap_fps}Hz/FPS付近の上限に一致します。"
+                        f"平均{average_fps:.1f}FPS、p95/p50={p95_p50:.2f}、p99/p50={p99_p50:.2f}で"
+                        "フレーム間隔は安定しています。"
+                    ),
+                    value=float(cap_fps),
+                    unit="FPS",
+                )
+            )
+
         if summary.bottleneck != "UNDETERMINED":
             evidence.append(
                 DiagnosticEvidence(
@@ -283,7 +306,22 @@ class BottleneckAnalyzer:
             )
 
         ms_kind, ms_evidence_count = self._classify_duration_metrics(ms_ratios)
-        if ms_kind is not None:
+        if fps_limit is not None:
+            kind = "FPS_LIMIT"
+            confidence = self._cap_confidence(
+                self._confidence_for_metric(frame_count, frame_count, provisional=False),
+                "MEDIUM",
+            )
+            limitations.append(
+                "PresentMonのCPUBusyはフレーム開始からPresent呼び出しまでの時間で、"
+                "フレーム上限待ちを含む場合があります。フレーム間隔が特定の上限付近で"
+                "安定しているため、CPU/GPUのbusy比率が高くてもFPS上限の可能性を優先しました。"
+            )
+            limitations.append(
+                "FPS上限はV-Sync、ゲーム内設定、GPUドライバ、Windowsの省電力機能など"
+                "複数の原因が考えられ、この解析だけでは特定できません。"
+            )
+        elif ms_kind is not None:
             # CPU/GPU busy time is the primary signal; utilization percentages
             # are only supporting evidence when busy time is available.
             kind = ms_kind
@@ -396,7 +434,7 @@ class BottleneckAnalyzer:
                 "スタッター候補も検出されていますが、フレームペーシングの乱れだけでは原因を特定できません。"
             )
 
-        if ms_available:
+        if ms_available and kind != "FPS_LIMIT":
             limitations.extend(
                 (
                     "使用率(%)ではなく、busy時間の比率を主な根拠にしています。",
@@ -413,14 +451,51 @@ class BottleneckAnalyzer:
             # a high-confidence root-cause attribution.
             confidence = self._cap_confidence(confidence, "MEDIUM")
 
+        fps_limit_cap = fps_limit[0] if fps_limit is not None and kind == "FPS_LIMIT" else None
         return BottleneckDiagnostic(
             kind=kind,
             confidence=confidence,
             title=self._title(kind),
-            summary=self._summary(kind, confidence),
+            summary=self._summary(kind, confidence, fps_limit_cap=fps_limit_cap),
             evidence=tuple(evidence),
             limitations=self._unique_strings(limitations),
         )
+
+    @staticmethod
+    def _detect_fps_limit(summary: object, frame_count: int) -> tuple[int, float, float, float, float] | None:
+        """Detect a stable frame interval near a common FPS cap/refresh rate."""
+
+        if frame_count < _FPS_LIMIT_MIN_FRAMES:
+            return None
+        p50 = BottleneckAnalyzer._finite_value(getattr(summary, "frame_time_p50_ms", None))
+        p95 = BottleneckAnalyzer._finite_value(getattr(summary, "frame_time_p95_ms", None))
+        p99 = BottleneckAnalyzer._finite_value(getattr(summary, "frame_time_p99_ms", None))
+        average_fps = BottleneckAnalyzer._finite_value(getattr(summary, "average_fps", None))
+        if (
+            p50 is None or p50 <= 0.0
+            or p95 is None or p95 <= 0.0
+            or p99 is None or p99 <= 0.0
+            or average_fps is None or average_fps <= 0.0
+        ):
+            return None
+        p50_fps = 1000.0 / p50
+        if not math.isfinite(p50_fps) or p50_fps <= 0.0:
+            return None
+        cap_fps = min(
+            _COMMON_FPS_LIMITS,
+            key=lambda cap: abs(p50_fps - cap) / cap,
+        )
+        if abs(p50_fps - cap_fps) / cap_fps > _FPS_LIMIT_P50_TOLERANCE:
+            return None
+        if abs(average_fps - cap_fps) / cap_fps > _FPS_LIMIT_AVG_TOLERANCE:
+            return None
+        p95_p50 = p95 / p50
+        p99_p50 = p99 / p50
+        if not math.isfinite(p95_p50) or not math.isfinite(p99_p50):
+            return None
+        if p95_p50 > _FPS_LIMIT_P95_P50_MAX or p99_p50 > _FPS_LIMIT_P99_P50_MAX:
+            return None
+        return cap_fps, p50_fps, average_fps, p95_p50, p99_p50
 
     @staticmethod
     def _validate_capture(capture: CaptureData) -> None:
@@ -744,12 +819,24 @@ class BottleneckAnalyzer:
         }[kind]
 
     @staticmethod
-    def _summary(kind: DiagnosticKind, confidence: DiagnosticConfidence) -> str:
+    def _summary(
+        kind: DiagnosticKind,
+        confidence: DiagnosticConfidence,
+        *,
+        fps_limit_cap: int | None = None,
+    ) -> str:
         confidence_text = {
             "HIGH": "高い確度",
             "MEDIUM": "中程度の確度",
             "LOW": "低い確度",
         }[confidence]
+        if kind == "FPS_LIMIT" and fps_limit_cap is not None:
+            return (
+                f"{confidence_text}で、フレーム間隔が{fps_limit_cap}Hz/FPS付近で安定しています。"
+                "CPU/GPUのbusy比率が高くてもフレーム上限待ちを含む場合があるため、"
+                "ゲーム内のFPS上限、V-Sync、ドライバ設定、省電力機能など、"
+                "何らかの原因でFPS上限が定められている可能性があります。"
+            )
         return {
             "CPU": f"{confidence_text}で、CPU側がフレーム生成の律速になっている可能性があります。",
             "GPU": f"{confidence_text}で、GPU側がフレーム生成の律速になっている可能性があります。",

@@ -328,3 +328,35 @@ def test_clear_busy_gap_keeps_high_confidence() -> None:
 
     assert diagnostic.kind == "GPU"
     assert diagnostic.confidence == "HIGH"
+
+def test_stable_common_fps_cap_overrides_high_cpu_busy_ratio() -> None:
+    capture = _capture(
+        count=60,
+        frame_times=[6.94] * 60,
+        cpu_busy_ms=6.8,
+        gpu_busy_ms=4.9,
+    )
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "FPS_LIMIT"
+    assert diagnostic.confidence == "MEDIUM"
+    assert "FPS_LIMIT_PATTERN" in _codes(diagnostic)
+    assert any("144" in item.message for item in diagnostic.evidence)
+    assert "144Hz/FPS" in diagnostic.summary
+    assert "余裕" not in diagnostic.summary
+    assert any("CPUBusy" in limitation for limitation in diagnostic.limitations)
+
+
+def test_jittery_frame_time_near_cap_does_not_override_cpu_busy() -> None:
+    capture = _capture(
+        count=60,
+        frame_times=[6.94] * 55 + [9.0] * 5,
+        cpu_busy_ms=6.8,
+        gpu_busy_ms=4.9,
+    )
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "CPU"
+    assert "FPS_LIMIT_PATTERN" not in _codes(diagnostic)

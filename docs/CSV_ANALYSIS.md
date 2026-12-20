@@ -25,7 +25,7 @@ Windowsの実ゲーム計測を検証した証拠ではない。
 | CPUStartTime / CPUStartTimeInMs / TimeInMs | ms、記録開始基準 | /1000 → time_seconds |
 | CPUStartQPCTime / CPUStartQPCTimeInMs | ms、QPC基準 | /1000、qpc_millisecondsを明示 |
 | CPUStartQPC / QPCTime / TimeInQPC / DateTime系 | tickの周波数または日時処理が必要 | 未対応として補完・品質記録 |
-| CPUBusy / MsCPUBusy | ms、CPU処理時間 | cpu_busy_ms |
+| CPUBusy / MsCPUBusy | ms、フレーム開始からPresent呼び出しまでの時間（フレーム上限待ちを含み得る） | cpu_busy_ms |
 | GPUBusy / MsGPUBusy / msGPUActive | ms、GPU活動時間 | gpu_busy_ms |
 | GPUWait / MsGPUWait | ms、GPU処理内の待ち時間 | gpu_wait_ms |
 | CPU/GPU Busyの明示的%列 | percent | cpu/gpu_busy_percent |
