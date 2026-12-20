@@ -267,7 +267,7 @@ def _recommendations(
             )
         else:
             items.append(
-                "CPU/GPU使用率が記録されていません。計測設定を「標準」にすると、次回は負荷の内訳まで表示できます。"
+                "CPU/GPU使用率が記録されていません。計測設定を「軽量（PresentMon）」または「WPR診断」にすると、次回は負荷の内訳まで表示できます。"
             )
     if summary.frame_count < 60:
         items.append(
@@ -288,6 +288,11 @@ def _recommendations(
     elif diagnostic.kind == "FRAME_PACING":
         items.append(
             "フレーム時間が周期的に乱れています。V-Sync、可変リフレッシュ、フレーム上限、シェーダーコンパイルの有無を確認してください。"
+        )
+    elif diagnostic.kind == "FPS_LIMIT":
+        items.append(
+            "CPU/GPUには負荷の余裕があります。ゲーム内のFPS上限、V-Sync、GPUドライバのフレームレート制限、"
+            "Windowsの電源・省電力設定を確認し、上限を外して同じ場面で再計測してください。"
         )
     else:
         items.append(

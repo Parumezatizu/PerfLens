@@ -19,6 +19,7 @@ def verdict_tone(kind: str, confidence: str) -> tuple[str, str]:
         "CPU": ("CPUが忙しそうです", "ゲーム以外のアプリを閉じると変わるかもしれません。"),
         "MIXED": ("CPUもGPUも忙しめ", "まず画質を1段下げて、もう一度計測してみましょう。"),
         "FRAME_PACING": ("カクつきのリズムが乱れています", "一定間隔で引っかかる感じはありませんか？設定の見直しが効くかもしれません。"),
+        "FPS_LIMIT": ("FPS上限がかかっているかも", "CPU/GPUには余裕がありそうです。ゲーム内のFPS上限やV-Sync、ドライバ設定を確認してみましょう。"),
         "UNDETERMINED": ("はっきりした原因はつかめませんでした", "データ不足かもしれません。同じ場面でもう一度計測してみましょう。"),
     }
     title, subtitle = titles.get(kind, titles["UNDETERMINED"])

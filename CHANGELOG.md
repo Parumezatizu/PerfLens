@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added an `FPS_LIMIT` bottleneck classification ("FPS上限が定められている
+  可能性") when both CPU and GPU busy-time ratios (or utilization percentages
+  when busy time is unavailable) have headroom below their thresholds. The
+  summary lists possible causes (in-game FPS cap, V-Sync, driver limit, power
+  saving) without claiming one; frame-pacing signals still take precedence.
 - Fixed capture start after a game restart: if the selected process PID/start
   time is stale, PerfLens re-resolves the current process for the same
   executable path (preferring foreground/visible/highest-score candidate)

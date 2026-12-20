@@ -115,10 +115,49 @@ def test_low_busy_time_does_not_fall_back_to_percentages() -> None:
 
     diagnostic = BottleneckAnalyzer().analyze(capture)
 
-    assert diagnostic.kind == "UNDETERMINED"
-    assert diagnostic.confidence == "LOW"
+    # Busy time is the primary signal: both sides have headroom even though
+    # utilization percentages look high, so this is an FPS-limit pattern.
+    assert diagnostic.kind == "FPS_LIMIT"
+    assert diagnostic.confidence == "MEDIUM"
+    assert "CPU_GPU_HEADROOM" in _codes(diagnostic)
     assert any("80%未満" in limitation for limitation in diagnostic.limitations)
     assert any("使用率(%)が高くても" in limitation for limitation in diagnostic.limitations)
+
+
+def test_both_busy_times_have_headroom_classifies_fps_limit() -> None:
+    capture = _capture(count=60, cpu_busy_ms=4.0, gpu_busy_ms=5.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "FPS_LIMIT"
+    assert diagnostic.confidence == "MEDIUM"
+    assert diagnostic.title == "FPS上限が定められている可能性"
+    assert "FPS上限" in diagnostic.summary
+    assert "CPU_GPU_HEADROOM" in _codes(diagnostic)
+    assert any("V-Sync" in limitation for limitation in diagnostic.limitations)
+
+
+def test_both_percentages_have_headroom_classifies_fps_limit_without_busy_time() -> None:
+    capture = _capture(count=60, cpu_percent=30.0, gpu_percent=40.0)
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "FPS_LIMIT"
+    assert diagnostic.confidence == "MEDIUM"
+    assert "CPU_GPU_HEADROOM" in _codes(diagnostic)
+    assert any("V-Sync" in limitation for limitation in diagnostic.limitations)
+
+
+def test_pacing_signal_takes_priority_over_fps_limit_but_records_headroom() -> None:
+    frame_times = [16.0] * 55 + [50.0] * 5
+    capture = _capture(
+        frame_times=frame_times, cpu_busy_ms=4.0, gpu_busy_ms=5.0
+    )
+
+    diagnostic = BottleneckAnalyzer().analyze(capture)
+
+    assert diagnostic.kind == "FRAME_PACING"
+    assert "CPU_GPU_HEADROOM" in _codes(diagnostic)
 
 
 def test_busy_time_can_reach_high_confidence_with_enough_frames() -> None:

@@ -11,7 +11,7 @@ from .analysis import AnalysisPipeline, AnalysisResult
 from .models import CaptureData
 
 
-DiagnosticKind = Literal["CPU", "GPU", "MIXED", "FRAME_PACING", "UNDETERMINED"]
+DiagnosticKind = Literal["CPU", "GPU", "MIXED", "FRAME_PACING", "FPS_LIMIT", "UNDETERMINED"]
 DiagnosticConfidence = Literal["HIGH", "MEDIUM", "LOW"]
 
 _CPU_PERCENT_THRESHOLD = 85.0
@@ -238,6 +238,50 @@ class BottleneckAnalyzer:
             percent_kind = "GPU"
             percent_evidence_count = gpu_percent_count
 
+        both_ms_headroom = (
+            ms_ratios.cpu is not None
+            and ms_ratios.gpu is not None
+            and ms_ratios.cpu_count >= _MS_RATIO_MIN_SAMPLES
+            and ms_ratios.gpu_count >= _MS_RATIO_MIN_SAMPLES
+            and ms_ratios.cpu < _MS_BUSY_RATIO_THRESHOLD
+            and ms_ratios.gpu < _MS_BUSY_RATIO_THRESHOLD
+        )
+        both_percent_headroom = (
+            cpu_percent is not None
+            and gpu_percent is not None
+            and cpu_percent_count > 0
+            and gpu_percent_count > 0
+            and cpu_percent < _CPU_PERCENT_THRESHOLD
+            and gpu_percent < _GPU_PERCENT_THRESHOLD
+        )
+        if both_ms_headroom:
+            assert ms_ratios.cpu is not None and ms_ratios.gpu is not None
+            evidence.append(
+                DiagnosticEvidence(
+                    code="CPU_GPU_HEADROOM",
+                    message=(
+                        "CPU/GPUのbusy時間はどちらもフレーム時間の80%未満です"
+                        f"（CPU {ms_ratios.cpu * 100.0:.1f}%、GPU {ms_ratios.gpu * 100.0:.1f}%）。"
+                        "両方に負荷の余裕があります。"
+                    ),
+                    value=max(ms_ratios.cpu, ms_ratios.gpu) * 100.0,
+                    unit="percent_of_frame_time",
+                )
+            )
+        elif not ms_available and both_percent_headroom:
+            assert cpu_percent is not None and gpu_percent is not None
+            evidence.append(
+                DiagnosticEvidence(
+                    code="CPU_GPU_HEADROOM",
+                    message=(
+                        f"CPU/GPU使用率の平均はCPU {cpu_percent:.1f}%（85%未満）、"
+                        f"GPU {gpu_percent:.1f}%（90%未満）で、両方に負荷の余裕があります。"
+                    ),
+                    value=max(cpu_percent, gpu_percent),
+                    unit="percent",
+                )
+            )
+
         ms_kind, ms_evidence_count = self._classify_duration_metrics(ms_ratios)
         if ms_kind is not None:
             # CPU/GPU busy time is the primary signal; utilization percentages
@@ -282,6 +326,16 @@ class BottleneckAnalyzer:
             if pacing_signal:
                 kind = "FRAME_PACING"
                 confidence = pacing_confidence
+            elif both_ms_headroom:
+                kind = "FPS_LIMIT"
+                confidence = self._cap_confidence(
+                    self._confidence_for_metric(
+                        frame_count,
+                        min(ms_ratios.cpu_count, ms_ratios.gpu_count),
+                        provisional=False,
+                    ),
+                    "MEDIUM",
+                )
             else:
                 kind = "UNDETERMINED"
                 confidence = "LOW"
@@ -290,6 +344,20 @@ class BottleneckAnalyzer:
             )
             if percent_kind is not None:
                 limitations.append("使用率(%)が高くても、busy時間を優先しました。")
+        elif both_percent_headroom:
+            if pacing_signal:
+                kind = "FRAME_PACING"
+                confidence = pacing_confidence
+            else:
+                kind = "FPS_LIMIT"
+                confidence = self._cap_confidence(
+                    self._confidence_for_metric(
+                        frame_count,
+                        min(cpu_percent_count, gpu_percent_count),
+                        provisional=False,
+                    ),
+                    "MEDIUM",
+                )
         elif percent_kind is not None:
             kind = percent_kind
             confidence = self._confidence_for_metric(
@@ -318,6 +386,11 @@ class BottleneckAnalyzer:
 
         if kind == "FRAME_PACING":
             limitations.append("フレームペーシングの乱れは症状であり、根本原因とは限りません。")
+        elif kind == "FPS_LIMIT":
+            limitations.append(
+                "FPS上限はV-Sync、ゲーム内設定、GPUドライバ、Windowsの省電力機能など"
+                "複数の原因が考えられ、この解析だけでは特定できません。"
+            )
         elif pacing_signal and kind in {"CPU", "GPU", "MIXED"}:
             limitations.append(
                 "スタッター候補も検出されていますが、フレームペーシングの乱れだけでは原因を特定できません。"
@@ -666,6 +739,7 @@ class BottleneckAnalyzer:
             "GPU": "GPU側の負荷が高い可能性",
             "MIXED": "CPUとGPUの両方が高負荷の可能性",
             "FRAME_PACING": "フレームペーシングの乱れ",
+            "FPS_LIMIT": "FPS上限が定められている可能性",
             "UNDETERMINED": "ボトルネックを特定できません",
         }[kind]
 
@@ -681,6 +755,7 @@ class BottleneckAnalyzer:
             "GPU": f"{confidence_text}で、GPU側がフレーム生成の律速になっている可能性があります。",
             "MIXED": f"{confidence_text}で、CPUとGPUの両方に強い負荷が見られ、単一の原因に絞れません。",
             "FRAME_PACING": f"{confidence_text}で、一部のフレームだけ時間が長く、スタッターの可能性があります。",
+            "FPS_LIMIT": f"{confidence_text}で、CPUとGPUの両方に負荷の余裕があります。ゲーム内のFPS上限、V-Sync、ドライバ設定、省電力機能など、何らかの原因でFPS上限が定められている可能性があります。",
             "UNDETERMINED": "取得できたデータだけでは、CPU/GPUのどちらが主因か判断できません。",
         }[kind]
 
