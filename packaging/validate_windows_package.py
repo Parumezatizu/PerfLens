@@ -484,6 +484,7 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "Analysis(",
         "COLLECT(",
         'console=False',
+        'uac_admin=True',
         'contents_directory="."',
     )
     for token in required_spec_tokens:

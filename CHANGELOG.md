@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Windows pocket launches now request administrator rights by default (UAC):
+  source runs relaunch themselves through ShellExecuteW `runas` with their
+  arguments/paths preserved (`PERFLENS_NO_ELEVATE=1` opts out), the restart
+  button works for source runs too, and the PyInstaller bundle embeds a
+  requireAdministrator manifest (`uac_admin=True`).
 - Matched the Windows native title bar to the Qt Quick theme using DWM dark
   mode and caption/text/border colours. The white caption strip above the
   pocket shell is gone and follows accent/background theme changes.

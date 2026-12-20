@@ -28,6 +28,7 @@ Windows実機での検証手順は
 3. デスクトップの `PerfLens` ショートカットから起動します。
 
 Python、PowerShell、PresentMonを別途インストールする必要はありません。
+起動時にWindowsの確認（UAC）が表示された場合は、「はい」を選んで管理者権限で起動してください（PresentMonのETW計測に必要です）。
 
 ### Linux / ソースから
 

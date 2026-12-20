@@ -304,3 +304,7 @@ def test_qml_does_not_hardcode_the_project_version() -> None:
         text = path.read_text(encoding="utf-8")
         assert f'"{version}"' not in text, f"{path.relative_to(REPO_ROOT)} hardcodes {version}"
         assert f"'{version}'" not in text, f"{path.relative_to(REPO_ROOT)} hardcodes {version}"
+
+def test_windows_bundle_requests_administrator_privileges() -> None:
+    text = (REPO_ROOT / "packaging" / "PerfLens.spec").read_text(encoding="utf-8")
+    assert "uac_admin=True" in text

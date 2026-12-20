@@ -369,22 +369,9 @@ class CaptureBridge:
             def relaunchAsAdministrator(self) -> None:
                 if sys.platform != "win32":
                     return
-                if not getattr(sys, "frozen", False):
-                    self._set_message(
-                        "管理者としての再起動はパッケージ版で利用できます。"
-                        "右クリック→「管理者として実行」で起動してください。"
-                    )
-                    return
-                try:
-                    import ctypes
+                from .qml_app import _relaunch_elevated
 
-                    result = ctypes.windll.shell32.ShellExecuteW(
-                        None, "runas", sys.executable, None, None, 1
-                    )
-                except Exception as exc:
-                    self._set_message(f"管理者として再起動できませんでした: {exc}")
-                    return
-                if result <= 32:
+                if not _relaunch_elevated():
                     self._set_message(
                         "管理者として再起動できませんでした。"
                         "右クリック→「管理者として実行」で起動してください。"

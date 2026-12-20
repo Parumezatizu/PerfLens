@@ -617,6 +617,68 @@ def _install_windows_title_bar(engine: object, settings: object, fallback: dict[
         pass
 
 
+def _is_windows_elevated() -> bool:
+    """Return whether the current process is running with Windows admin rights."""
+
+    if sys.platform != "win32":
+        return False
+    try:
+        import ctypes
+
+        return bool(ctypes.windll.shell32.IsUserAnAdmin())
+    except (AttributeError, OSError):
+        return False
+
+
+def _relaunch_elevated() -> bool:
+    """Relaunch the current command through UAC, preserving source paths/args.
+
+    The frozen launcher already carries a requireAdministrator manifest; this
+    helper covers source runs (`python -m perflens gui`) and the explicit
+    restart button when UAC was previously declined. Set
+    ``PERFLENS_NO_ELEVATE=1`` to opt out for diagnostics.
+    """
+
+    if sys.platform != "win32":
+        return False
+    if _is_windows_elevated():
+        return False
+    try:
+        import ctypes
+        import subprocess
+        from ctypes import wintypes
+
+        if getattr(sys, "frozen", False):
+            executable = sys.executable
+            parameters = subprocess.list2cmdline(sys.argv[1:])
+        else:
+            executable = sys.executable
+            paths = [os.getcwd() if entry == "" else entry for entry in sys.path]
+            bootstrap = (
+                "import sys; "
+                f"sys.path[:0] = {paths!r}; "
+                "from perflens.cli import main; "
+                f"raise SystemExit(main({sys.argv[1:]!r}))"
+            )
+            parameters = subprocess.list2cmdline(["-c", bootstrap])
+        shell32 = ctypes.WinDLL("shell32", use_last_error=True)
+        shell32.ShellExecuteW.argtypes = [
+            wintypes.HWND,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            wintypes.LPCWSTR,
+            ctypes.c_int,
+        ]
+        shell32.ShellExecuteW.restype = ctypes.c_void_p
+        result = shell32.ShellExecuteW(
+            None, "runas", executable, parameters or None, os.getcwd(), 1
+        )
+        return result is not None and int(result) > 32
+    except (AttributeError, OSError, TypeError, ValueError):
+        return False
+
+
 def _set_windows_app_id(pocket: bool = False) -> None:
     """Give the taskbar our own identity instead of python.exe's.
 
@@ -640,6 +702,12 @@ def _set_windows_app_id(pocket: bool = False) -> None:
 def run_qml_gui(*, pocket: bool = False, shell: str | None = None) -> int:
     """Start the independent QML desktop UI and return its exit code."""
 
+    if (
+        sys.platform == "win32"
+        and os.environ.get("PERFLENS_NO_ELEVATE") != "1"
+        and _relaunch_elevated()
+    ):
+        return 0
     _set_windows_app_id(pocket)
     from PySide6.QtGui import QGuiApplication
 
