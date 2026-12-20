@@ -669,6 +669,7 @@ class SessionOrchestrator:
             foreground_mapping_missing = (
                 handle.foreground_timeline is not None
                 and handle.foreground_timeline.supported
+                and artifact.live_quality is not None
                 and any(item.state == "background" for item in handle.foreground_timeline.intervals)
                 and (
                     first_sample_qpc is None
