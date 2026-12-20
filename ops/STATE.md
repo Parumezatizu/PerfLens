@@ -22,9 +22,13 @@ Updated: 2026-12-20
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
 - Linux gates with PySide6: 896 passed, 2 skipped; package consistency,
-  compileall, and diff check passed. Remaining product gaps: pocket lacks
-  Markdown/JSON/prompt export, history filters, and stop-episode questions;
-  Windows live/installer verification remains outstanding.
+  compileall, and diff check passed. Windows verification on the real host
+  (`100.90.196.126`, commit `81ba371` archive): interactive-session render of
+  the History/comparison screen passed (2100x1290 at DPI scaling), full suite
+  890 passed / 8 skipped, package consistency OK. Remaining product gaps:
+  pocket lacks Markdown/JSON/prompt export, history filters, and
+  stop-episode questions; Windows live capture/installer verification remains
+  outstanding.
 
 ## Current objective
 
