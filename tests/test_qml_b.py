@@ -627,11 +627,11 @@ def test_filter_keeps_visible_keyboard_and_hotkey_target_in_sync(qt_app, tmp_pat
         toggle.forceActiveFocus(Qt.TabFocusReason)
         QTest.keyClick(root, Qt.Key_Space)
         assert not settings.qobject.trimEdges
-        import sys
-        if sys.platform != "win32":
-            # Offscreen Windows font metrics make the capture section fit
-            # without scrolling; the toggle is still focused and applied.
-            assert root.findChild(QObject, "bSettingsScroll").property("contentY") > 0
+        scroll = root.findChild(QObject, "bSettingsScroll")
+        # Offscreen font metrics differ by platform; scrolling is only needed
+        # when the capture section is actually taller than the viewport.
+        if scroll.property("contentHeight") > scroll.property("height"):
+            assert scroll.property("contentY") > 0
         settings.qobject.setTrimEdges(True)
         assert toggle.property("checked")
         page.setProperty("section", "help")
