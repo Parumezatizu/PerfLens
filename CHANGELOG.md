@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Thinned the pocket process picker: it now requests only confident Windows
+  candidates and drops hidden/low-score processes (including background
+  helpers) below the confidence threshold while keeping visible/foreground
+  windows selectable.
+- Changed default appearance to black background + red accent (`red` added to
+  accent choices); reset-to-defaults uses the same theme.
+- The Results navigation entry is visibly disabled before any result exists
+  (dimmed row, forbidden cursor, explanatory tooltip) and becomes active once
+  a capture/CSV result is ready.
 - Windows pocket launches now request administrator rights by default (UAC):
   source runs relaunch themselves through ShellExecuteW `runas` with their
   arguments/paths preserved (`PERFLENS_NO_ELEVATE=1` opts out), the restart

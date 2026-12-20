@@ -86,6 +86,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "accent.blue": "青",
         "accent.indigo": "藍",
         "accent.purple": "紫",
+        "accent.red": "赤",
         "accent.orange": "橙",
         "accent.rose": "桃",
         "settings.bg": "背景",
@@ -185,6 +186,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "accent.blue": "Blue",
         "accent.indigo": "Indigo",
         "accent.purple": "Purple",
+        "accent.red": "Red",
         "accent.orange": "Orange",
         "accent.rose": "Rose",
         "settings.bg": "Background",
@@ -244,6 +246,8 @@ STRINGS["ja"].update({
     "measure.recording": "記録中",
     "measure.elapsed": "経過時間",
     "nav.results": "結果",
+    "nav.resultsDisabled": "計測結果がまだありません（計測またはCSV解析後に開けます）",
+    "nav.unavailable": "現在は開けません",
     "nav.history": "履歴",
     "nav.settings": "設定",
     "nav.backend": "計測方法",
@@ -323,6 +327,8 @@ STRINGS["en"].update({
     "measure.recording": "RECORDING",
     "measure.elapsed": "ELAPSED",
     "nav.results": "Results",
+    "nav.resultsDisabled": "No measurement result yet (measure or analyse a CSV first)",
+    "nav.unavailable": "Not available yet",
     "nav.history": "History",
     "nav.settings": "Settings",
     "nav.backend": "Method",
@@ -386,6 +392,7 @@ STRINGS["en"].update({
 })
 
 ACCENT_COLORS: dict[str, tuple[str, str]] = {
+    "red": ("#DC2626", "#B91C1C"),
     "teal": ("#0E7C86", "#0B6A72"),
     "blue": ("#2563EB", "#1D4ED8"),
     "indigo": ("#4F46E5", "#4338CA"),

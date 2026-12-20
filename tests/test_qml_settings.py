@@ -21,10 +21,10 @@ def test_defaults_expose_the_adopted_theme(tmp_path) -> None:
     strings = obj.property("strings")
 
     assert obj.property("language") == "ja"
-    assert obj.property("accent") == "orange"
-    assert obj.property("background") == "blue"
-    assert colors["accent"] == "#C2410C"
-    assert colors["bg"] == "#0E1626"
+    assert obj.property("accent") == "red"
+    assert obj.property("background") == "black"
+    assert colors["accent"] == "#DC2626"
+    assert colors["bg"] == "#0B0C0E"
     assert colors["dark"] == "1"
     assert strings["settings.title"] == "設定"
     assert strings["result.verdict"] == "GPU側の負荷が高い可能性"
@@ -94,12 +94,12 @@ def test_toggles_and_reset_persist(tmp_path) -> None:
     obj.resetDefaults()
     restored = load_preferences(path)
     assert restored == Preferences()
-    assert obj.property("accent") == "orange"
-    assert obj.property("background") == "blue"
+    assert obj.property("accent") == "red"
+    assert obj.property("background") == "black"
 
 
 def test_palette_is_deterministic() -> None:
-    assert build_palette(Preferences())["accent"] == "#C2410C"
+    assert build_palette(Preferences())["accent"] == "#DC2626"
 
 
 def test_trim_edges_property_and_setter(tmp_path) -> None:

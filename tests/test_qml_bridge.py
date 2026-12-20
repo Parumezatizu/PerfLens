@@ -284,17 +284,17 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
         assert games.wait_for_scan()
         qt_app.processEvents()
         assert scans[0][0] != caller
-        assert [include_low for _, include_low in scans] == [True]
-        assert status.property("text") == "3件の候補"
+        assert [include_low for _, include_low in scans] == [False]
+        assert status.property("text") == "2件の候補"
         assert refresh.property("enabled")
 
-        labels = ["<b>Borderless</b>", "Windowed Game", "hidden"]
-        assert [obj.data(obj.index(row, 0)) for row in range(3)] == labels
+        labels = ["<b>Borderless</b>", "Windowed Game"]
+        assert [obj.data(obj.index(row, 0)) for row in range(2)] == labels
         role = Qt.ItemDataRole.UserRole + 1
         roles = obj.roleNames()
         assert roles[role] == b"gameLabel"
         assert {bytes(value) for value in roles.values()} >= {b"gameLabel", b"exeName", b"processId", b"executablePath"}
-        assert [obj.data(obj.index(row, 0), role) for row in range(3)] == labels
+        assert [obj.data(obj.index(row, 0), role) for row in range(2)] == labels
         view = root.findChild(QtCore.QObject, "gameList")
         assert QtCore.QMetaObject.invokeMethod(view, "forceLayout")
         # ListView delegates are visual children of its content item.
@@ -303,11 +303,11 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
         for index, label in enumerate(labels):
             text = rows[f"gameRow{index}"].property("contentItem")
             assert text.property("text") == label
-        click(rows["gameRow2"])
-        assert games.selected_identity == low
-        assert selection.property("text") == "選択中: hidden"
-        QTest.keyClick(root, Qt.Key.Key_Up)
+        click(rows["gameRow1"])
         assert games.selected_identity == windowed
+        assert selection.property("text") == "選択中: Windowed Game"
+        QTest.keyClick(root, Qt.Key.Key_Up)
+        assert games.selected_identity == borderless
         assert not start.property("enabled")
 
         click(refresh)

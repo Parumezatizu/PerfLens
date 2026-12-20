@@ -38,7 +38,7 @@ clear hierarchy, not a marketing page.
 | brand | flat oscilloscope mark (ring + frame-time trace), no letter tile |
 | body font | Yu Gothic UI on Windows, Noto Sans CJK JP elsewhere |
 | numeric font | Consolas / DejaVu Sans Mono |
-| accent | orange, used for the active nav bar, primary action, chart line |
+| accent | red (default; selectable accents include teal/blue/indigo/purple/orange/rose), used for the active nav bar, primary action, chart line |
 | severity | error red, warning amber, muted sub for info |
 | borders | 1 px, one surface level; no card-inside-card |
 

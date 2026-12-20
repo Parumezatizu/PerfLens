@@ -14,6 +14,10 @@ from .processes import (
 )
 
 _EXCLUDED_REASONS = {"system process", "PerfLens process", "PresentMon process"}
+# Match the provider's confident threshold: hidden/background processes without
+# a visible or foreground window fall below this and should not clutter the
+# game picker. (A visible window outside system directories scores >= 95.)
+_MIN_CANDIDATE_SCORE = 50
 
 
 def _monitor_filling_pids(pids: set[int]) -> set[int]:
@@ -76,10 +80,10 @@ def _ordered_rows(
     candidates: tuple[ProcessCandidate, ...],
     monitor_filling: Callable[[set[int]], set[int]],
 ) -> list[tuple[ProcessIdentity, str]]:
-    # Preserve the Tk exclusions and keep its low-confidence fallback visible.
     eligible = [
         candidate for candidate in candidates
-        if candidate.score >= 0 and _EXCLUDED_REASONS.isdisjoint(candidate.reasons)
+        if candidate.score >= _MIN_CANDIDATE_SCORE
+        and _EXCLUDED_REASONS.isdisjoint(candidate.reasons)
     ]
     filling = monitor_filling({c.identity.pid for c in eligible if c.is_visible})
     # Stable partition: all ties retain the provider's score/PID order.
@@ -97,7 +101,9 @@ def _ordered_rows(
 
 
 def _read_windows_games() -> list[tuple[ProcessIdentity, str]]:
-    candidates = WindowsProcessProvider().list_candidates(include_low_confidence=True)
+    # Only show confident, window-backed candidates; hidden helpers and
+    # background apps are omitted so the picker stays usable.
+    candidates = WindowsProcessProvider().list_candidates(include_low_confidence=False)
 
     def monitor_filling(pids: set[int]) -> set[int]:
         if not pids:

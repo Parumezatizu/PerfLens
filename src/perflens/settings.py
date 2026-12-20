@@ -17,14 +17,14 @@ from typing import Any
 from .hotkeys import HotkeyError, parse_hotkey
 
 LANGUAGES: tuple[str, ...] = ("ja", "en")
-ACCENTS: tuple[str, ...] = ("teal", "blue", "indigo", "purple", "orange", "rose")
+ACCENTS: tuple[str, ...] = ("red", "teal", "blue", "indigo", "purple", "orange", "rose")
 BACKGROUNDS: tuple[str, ...] = ("paper", "white", "warm", "cool", "black", "blue")
 PRESETS: tuple[str, ...] = ("standard", "compatibility", "stutter_light")
 FRAME_GENERATIONS: tuple[str, ...] = ("unknown", "on", "off")
 
 DEFAULT_LANGUAGE = "ja"
-DEFAULT_ACCENT = "orange"
-DEFAULT_BACKGROUND = "blue"
+DEFAULT_ACCENT = "red"
+DEFAULT_BACKGROUND = "black"
 DEFAULT_PRESET = "standard"
 DEFAULT_FRAME_GENERATION = "unknown"
 DEFAULT_START_HOTKEY = "ctrl+shift+f11"

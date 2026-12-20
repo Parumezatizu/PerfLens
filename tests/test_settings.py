@@ -25,8 +25,8 @@ def test_defaults_match_the_adopted_ui() -> None:
     preferences = Preferences()
 
     assert preferences.language == DEFAULT_LANGUAGE == "ja"
-    assert preferences.accent == DEFAULT_ACCENT == "orange"
-    assert preferences.background == DEFAULT_BACKGROUND == "blue"
+    assert preferences.accent == DEFAULT_ACCENT == "red"
+    assert preferences.background == DEFAULT_BACKGROUND == "black"
     assert preferences.preset == DEFAULT_PRESET == "standard"
     assert preferences.frame_generation == DEFAULT_FRAME_GENERATION == "unknown"
     assert preferences.start_hotkey == DEFAULT_START_HOTKEY == "ctrl+shift+f11"
@@ -49,8 +49,8 @@ def test_validation_falls_back_for_invalid_values() -> None:
     ).validated()
 
     assert preferences.language == "ja"
-    assert preferences.accent == "orange"
-    assert preferences.background == "blue"
+    assert preferences.accent == "red"
+    assert preferences.background == "black"
     assert preferences.preset == "standard"
     assert preferences.frame_generation == "unknown"
     assert preferences.start_hotkey == "ctrl+shift+f11"
@@ -89,7 +89,7 @@ def test_load_returns_defaults_for_missing_or_broken_files(tmp_path) -> None:
     partial.write_text(json.dumps({"language": "en", "unknown": 1}), encoding="utf-8")
     loaded = load_preferences(partial)
     assert loaded.language == "en"
-    assert loaded.accent == "orange"
+    assert loaded.accent == "red"
 
 
 def test_from_dict_ignores_non_mapping() -> None:

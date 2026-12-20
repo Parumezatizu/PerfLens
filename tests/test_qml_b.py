@@ -47,8 +47,8 @@ def test_b_shell_loads_and_exposes_theme(qt_app, tmp_path) -> None:
         assert root.property("title") == "PerfLens"
         colors = root.property("c")
         strings = root.property("t")
-        assert colors["accent"] == "#C2410C"
-        assert colors["bg"] == "#0E1626"
+        assert colors["accent"] == "#DC2626"
+        assert colors["bg"] == "#0B0C0E"
         assert strings["settings.title"] == "設定"
     finally:
         del engine
@@ -505,5 +505,60 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
     finally:
         del engine
     history.wait_for_work()
+    results.wait_for_load()
+    games.wait_for_scan()
+
+def _find_quick_item(root, name):
+    from PySide6.QtQuick import QQuickItem
+
+    found = None
+
+    def walk(item) -> None:
+        nonlocal found
+        if found is not None:
+            return
+        if isinstance(item, QQuickItem) and item.objectName() == name:
+            found = item
+            return
+        for child in item.childItems():
+            walk(child)
+
+    walk(root.contentItem())
+    return found
+
+
+def test_results_nav_is_visibly_disabled_until_a_result_exists(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        nav = _find_quick_item(root, "bNavItem_results")
+        assert nav is not None
+        assert float(nav.property("opacity")) < 0.6
+        assert "計測結果がまだありません" in settings.qobject.property("strings")["nav.resultsDisabled"]
+
+        point = nav.mapToScene(QPointF(nav.width() / 2, nav.height() / 2)).toPoint()
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        QTest.qWait(20)
+        assert root.property("screen") == "select"
+
+        rows = ["FrameTime,ProcessID"] + ["16.6,1"] * 10
+        csv_path = tmp_path / "nav-result.csv"
+        csv_path.write_text("\n".join(rows) + "\n", encoding="utf-8")
+        assert results.load_csv(str(csv_path)) is True
+        assert results.qobject.property("ready") is True
+        QTest.qWait(60)
+        nav = _find_quick_item(root, "bNavItem_results")
+        assert nav is not None
+        assert float(nav.property("opacity")) == 1.0
+
+        point = nav.mapToScene(QPointF(nav.width() / 2, nav.height() / 2)).toPoint()
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        QTest.qWait(40)
+        assert root.property("screen") == "results"
+    finally:
+        del engine
     results.wait_for_load()
     games.wait_for_scan()

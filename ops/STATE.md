@@ -4,6 +4,13 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Pocket process picker trimmed to confident, window-backed candidates
+  (provider called with `include_low_confidence=False`; `qml_games` also
+  enforces score >= 50 and excludes hidden helpers); regression test updated.
+- Defaults changed to black background + red accent (`red` accent added,
+  reset defaults updated, tests/docs synced). Results nav is visibly disabled
+  until `results.ready` (dimmed, forbidden cursor, tooltip) with a regression
+  test.
 - Windows pocket launches request administrator rights by default: source
   runs self-elevate via ShellExecuteW `runas` (preserving sys.path/args,
   opt-out `PERFLENS_NO_ELEVATE=1`) and the explicit restart button uses the
@@ -30,7 +37,7 @@ Updated: 2026-12-20
 - User-facing docs and SPECIFICATION now describe the actual shipped GUI
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
-- Linux gates with PySide6: 899 passed, 2 skipped; package consistency,
+- Linux gates with PySide6: 900 passed, 2 skipped; package consistency,
   compileall, and diff check passed. Windows verification on the real host
   (`100.90.196.126`, commit `81ba371` archive): interactive-session render of
   the History/comparison screen passed (2100x1290 at DPI scaling), full suite

@@ -110,8 +110,10 @@ ApplicationWindow {
                     { id: "settings", label: root.t["nav.settings"], enabled: true }
                 ]
                 delegate: Item {
+                    objectName: "bNavItem_" + modelData.id
                     width: rail.width
                     height: 38
+                    opacity: modelData.enabled ? 1.0 : 0.38
                     readonly property bool active: root.screen === modelData.id && !root.measuring
                     Rectangle {
                         anchors.fill: parent
@@ -120,7 +122,6 @@ ApplicationWindow {
                         radius: 4
                         color: active ? root.c.hover
                                       : (area.containsMouse && modelData.enabled ? root.c.hover : "transparent")
-                        opacity: modelData.enabled ? 1.0 : 0.45
                     }
                     Rectangle {
                         x: 12
@@ -145,12 +146,17 @@ ApplicationWindow {
                         id: area
                         anchors.fill: parent
                         hoverEnabled: true
-                        cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                        cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ForbiddenCursor
                         onClicked: {
                             if (modelData.enabled)
                                 root.screen = modelData.id;
                         }
                     }
+                    ToolTip.visible: area.containsMouse && !modelData.enabled
+                    ToolTip.delay: 200
+                    ToolTip.text: modelData.id === "results"
+                                  ? root.t["nav.resultsDisabled"]
+                                  : root.t["nav.unavailable"]
                 }
             }
 
