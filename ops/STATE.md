@@ -6,7 +6,12 @@ Updated: 2026-12-20
 
 - Pocket process picker trimmed to confident, window-backed candidates
   (provider called with `include_low_confidence=False`; `qml_games` also
-  enforces score >= 50 and excludes hidden helpers); regression test updated.
+  enforces score >= 50, excludes hidden helpers and PerfLens's own PID);
+  regression test updated. Windows interactive probe showed 5 candidates
+  including the app's own Python process, which is now excluded.
+- Re-applied Windows DWM caption colours on `visibilityChanged` so the white
+  title bar does not return after fullscreen/maximize; disabled-nav hint uses
+  a dark theme-matched box instead of the bright native ToolTip.
 - Defaults changed to black background + red accent (`red` accent added,
   reset defaults updated, tests/docs synced). Results nav is visibly disabled
   until `results.ready` (dimmed, forbidden cursor, tooltip) with a regression

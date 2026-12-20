@@ -596,7 +596,7 @@ def _install_windows_title_bar(engine: object, settings: object, fallback: dict[
     except ImportError:
         return
 
-    def sync() -> None:
+    def sync(*_args: object) -> None:
         roots = engine.rootObjects()
         if not roots:
             return
@@ -614,6 +614,15 @@ def _install_windows_title_bar(engine: object, settings: object, fallback: dict[
     try:
         settings.qobject.colorsChanged.connect(sync)
     except (AttributeError, TypeError):
+        pass
+    try:
+        roots = engine.rootObjects()
+        if roots:
+            # Fullscreen/maximize transitions can recreate or restyle the
+            # native frame. Re-apply the DWM caption colours whenever the
+            # visibility state changes so the white caption never returns.
+            roots[0].visibilityChanged.connect(sync)
+    except (AttributeError, TypeError, RuntimeError):
         pass
 
 

@@ -219,6 +219,7 @@ def test_qml_opens_renders_and_navigates_csv(tmp_path: Path, qt_app) -> None:
 
 
 def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
+    import os
     from threading import Event, get_ident
 
     from PySide6.QtCore import QPointF, Qt
@@ -249,6 +250,8 @@ def test_qml_games_scan_and_select(qt_app, monkeypatch) -> None:
                     ProcessCandidate(ProcessIdentity(9, "system.exe"), None, False, False, 10,
                                      ("system process",)),
                     ProcessCandidate(ProcessIdentity(99, "negative.exe"), None, False, False, -1, ()),
+                    ProcessCandidate(ProcessIdentity(os.getpid(), "pythonw.exe"), "PerfLens", True, True, 150,
+                                     ("foreground window",)),
                 )
             if len(scans) == 2:
                 raise OSError("test discovery failure")

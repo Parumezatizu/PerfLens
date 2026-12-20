@@ -3,9 +3,13 @@
 ## Unreleased
 
 - Thinned the pocket process picker: it now requests only confident Windows
-  candidates and drops hidden/low-score processes (including background
-  helpers) below the confidence threshold while keeping visible/foreground
-  windows selectable.
+  candidates, drops hidden/low-score processes below the confidence threshold,
+  and excludes PerfLens's own process while keeping visible/foreground windows
+  selectable.
+- Re-applied the DWM caption colours on window visibility changes so the
+  white native title bar does not return after fullscreen/maximize transitions;
+  replaced the bright native disabled-nav tooltip with a dark theme-matched
+  hint.
 - Changed default appearance to black background + red accent (`red` added to
   accent choices); reset-to-defaults uses the same theme.
 - The Results navigation entry is visibly disabled before any result exists

@@ -33,6 +33,11 @@ ApplicationWindow {
                                       || capture.state === "stopping"
     property string screen: "select"
     property bool animationsEnabled: true
+    property string navHint: ""
+    property real navHintX: 0
+    property real navHintY: 0
+
+    onScreenChanged: navHint = ""
 
     Shortcut {
         sequence: "F11"
@@ -151,12 +156,19 @@ ApplicationWindow {
                             if (modelData.enabled)
                                 root.screen = modelData.id;
                         }
+                        onContainsMouseChanged: {
+                            if (containsMouse && !modelData.enabled) {
+                                const origin = mapToItem(root.contentItem, 0, 0);
+                                root.navHint = modelData.id === "results"
+                                               ? root.t["nav.resultsDisabled"]
+                                               : root.t["nav.unavailable"];
+                                root.navHintX = origin.x + width + 8;
+                                root.navHintY = origin.y + 4;
+                            } else if (!containsMouse && !modelData.enabled) {
+                                root.navHint = "";
+                            }
+                        }
                     }
-                    ToolTip.visible: area.containsMouse && !modelData.enabled
-                    ToolTip.delay: 200
-                    ToolTip.text: modelData.id === "results"
-                                  ? root.t["nav.resultsDisabled"]
-                                  : root.t["nav.unavailable"]
                 }
             }
 
@@ -362,5 +374,30 @@ ApplicationWindow {
     Component {
         id: measurePage
         BMeasure {}
+    }
+
+    // Dark, theme-matched hint for disabled navigation entries (avoids the
+    // bright default native tooltip against the dark shell).
+    Rectangle {
+        id: navHintBox
+        objectName: "bNavHint"
+        visible: root.navHint !== ""
+        x: root.navHintX
+        y: root.navHintY
+        z: 1000
+        width: navHintText.implicitWidth + 20
+        height: navHintText.implicitHeight + 12
+        radius: 4
+        color: root.c.surface
+        border.width: 1
+        border.color: root.c.border
+        Text {
+            id: navHintText
+            anchors.centerIn: parent
+            text: root.navHint
+            color: root.c.text
+            font.family: root.uiFont
+            font.pixelSize: 10
+        }
     }
 }

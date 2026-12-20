@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import ctypes
 import logging
+import os
 import sys
 from ctypes import wintypes
 from pathlib import PureWindowsPath
@@ -80,9 +81,11 @@ def _ordered_rows(
     candidates: tuple[ProcessCandidate, ...],
     monitor_filling: Callable[[set[int]], set[int]],
 ) -> list[tuple[ProcessIdentity, str]]:
+    own_pid = os.getpid()
     eligible = [
         candidate for candidate in candidates
-        if candidate.score >= _MIN_CANDIDATE_SCORE
+        if candidate.identity.pid != own_pid
+        and candidate.score >= _MIN_CANDIDATE_SCORE
         and _EXCLUDED_REASONS.isdisjoint(candidate.reasons)
     ]
     filling = monitor_filling({c.identity.pid for c in eligible if c.is_visible})
