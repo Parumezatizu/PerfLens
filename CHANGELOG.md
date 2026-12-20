@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Fixed capture start after a game restart: if the selected process PID/start
+  time is stale, PerfLens re-resolves the current process for the same
+  executable path (preferring foreground/visible/highest-score candidate)
+  instead of failing immediately with "selected process cannot be revalidated".
 - Redesigned the pocket UI for a lighter, easier workflow (implemented by the
   delegated GPT-6.3 Astra UI task): the selection screen centers target choice
   and one start action, advanced capture settings move to Settings, results put

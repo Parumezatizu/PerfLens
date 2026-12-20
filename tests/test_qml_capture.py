@@ -441,3 +441,29 @@ def test_rtss_stop_reports_load_failure(qt_app, tmp_path, monkeypatch) -> None:
         bridge.shutdown()
         bridge.wait_for_work()
         results.wait_for_load()
+
+
+def test_resolve_live_identity_replaces_stale_pid_for_same_executable() -> None:
+    from perflens.processes import ProcessCandidate, ProcessIdentity
+    from perflens.qml_capture import _resolve_live_identity
+
+    stale = ProcessIdentity(100, "game.exe", r"C:\Games\game.exe")
+    fresh = ProcessIdentity(200, "game.exe", r"C:\Games\game.exe")
+    other = ProcessIdentity(300, "other.exe", r"C:\Other\other.exe")
+
+    class Provider:
+        def validate_identity(self, identity):
+            return identity == fresh
+
+        def list_candidates(self, include_low_confidence=False):
+            return (
+                ProcessCandidate(other, None, False, False, 25, ()),
+                ProcessCandidate(fresh, "Game", True, True, 140, ("foreground window",)),
+            )
+
+    provider = Provider()
+    assert _resolve_live_identity(provider, stale) == fresh
+    assert _resolve_live_identity(provider, fresh) == fresh
+    assert _resolve_live_identity(
+        provider, ProcessIdentity(999, "missing.exe", r"C:\Games\missing.exe")
+    ) is None

@@ -99,15 +99,21 @@ class WindowsCaptureController:
             preset = get_capture_preset(preset_id)
         except Exception:
             preset = get_capture_preset("stutter_light")
+        provider = WindowsProcessProvider()
+        resolved = _resolve_live_identity(provider, identity)
+        if resolved is None:
+            raise CaptureBridgeError(
+                "選択したプロセスを再確認できません。ゲームを起動して候補を更新してください"
+            )
         self._orchestrator = SessionOrchestrator(
             default_session_root(),
-            WindowsProcessProvider(),
+            provider,
             collector,
             platform_store=FilesystemArtifactStore(default_platform_root()),
             capture_preset=preset,
         )
         self._handle = self._orchestrator.start(
-            identity,
+            resolved,
             frame_generation=frame_generation,
             edge_trim_seconds=edge_trim_seconds,
         )
@@ -117,6 +123,54 @@ class WindowsCaptureController:
         if self._orchestrator is None or self._handle is not handle:
             raise CaptureBridgeError("有効な計測セッションがありません")
         return self._orchestrator.stop(handle, timeout_seconds=timeout_seconds)
+
+
+def _resolve_live_identity(provider: Any, identity: ProcessIdentity) -> ProcessIdentity | None:
+    """Resolve a stale picker entry to the same executable's current process.
+
+    The candidate list can be minutes old while the game is restarted (new PID
+    and start time). Re-resolve by executable path before failing the capture,
+    so pressing Start after a game restart still works.
+    """
+
+    try:
+        if provider.validate_identity(identity):
+            return identity
+    except Exception:
+        pass
+    try:
+        candidates = provider.list_candidates(include_low_confidence=True)
+    except Exception:
+        return None
+    target_path = (identity.executable_path or "").replace("/", "\\").casefold()
+    target_name = identity.name.casefold()
+    matches = []
+    for candidate in candidates:
+        path = (candidate.identity.executable_path or "").replace("/", "\\").casefold()
+        if target_path:
+            if path == target_path:
+                matches.append(candidate)
+        elif candidate.identity.name.casefold() == target_name:
+            matches.append(candidate)
+    if not matches and not target_path:
+        name_matches = [
+            candidate for candidate in candidates
+            if candidate.identity.name.casefold() == target_name
+        ]
+        if len(name_matches) == 1:
+            matches = name_matches
+    if not matches:
+        return None
+    matches.sort(
+        key=lambda candidate: (
+            candidate.is_foreground,
+            candidate.is_visible,
+            candidate.score,
+            -candidate.identity.pid,
+        ),
+        reverse=True,
+    )
+    return matches[0].identity
 
 
 def _select_backend(setting: str) -> str:
