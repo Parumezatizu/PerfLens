@@ -499,7 +499,10 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
         assert close is not None
         close_point = close.mapToScene(QPointF(close.width() / 2, close.height() / 2)).toPoint()
         QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=close_point)
-        QTest.qWait(40)
+        for _ in range(150):
+            if not history.qobject.property("comparisonVisible"):
+                break
+            QTest.qWait(20)
         assert history.qobject.property("comparisonVisible") is False
 
         listing.forceActiveFocus(Qt.TabFocusReason)
