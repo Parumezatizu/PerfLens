@@ -1,9 +1,10 @@
 import QtQuick
 import QtQuick.Controls
 
-// Settings workbench: section rail on the left, dense rows on the right.
+// Only the selected settings section is instantiated.
 Item {
     id: page
+    property var controls: null
 
     objectName: "bSettingsPage"
     anchors.fill: parent
@@ -11,7 +12,6 @@ Item {
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
-    readonly property string uiFont: Qt.platform.os === "windows" ? "Yu Gothic UI" : "Noto Sans CJK JP"
     property string section: "display"
     property bool capturing: false
     property string captureError: ""
@@ -27,332 +27,326 @@ Item {
         page.captureError = "";
     }
 
-    Keys.onEscapePressed: page.cancelHotkey()
 
-    Row {
-        anchors.fill: parent
-        anchors.margins: 16
-        spacing: 16
+    onSectionChanged: {
+        cancelHotkey()
+        settingsScroll.contentY = 0
+    }
 
+    component Heading: Text {
+        width: parent.width
+        color: page.c.text
+        font.pixelSize: 14
+        font.weight: Font.DemiBold
+        wrapMode: Text.Wrap
+    }
+    component Detail: Text {
+        width: parent.width
+        color: page.c.sub
+        font.pixelSize: 12
+        wrapMode: Text.Wrap
+        textFormat: Text.PlainText
+    }
+    component Divider: Rectangle {
+        width: parent.width
+        height: 1
+        color: page.c.border
+    }
+    component Swatches: Row {
+        id: swatches
+        required property bool accent
+        width: parent.width
+        spacing: 8
+        Repeater {
+            id: samples
+            model: swatches.accent ? settings.accentOptions : settings.backgroundOptions
+            delegate: AbstractButton {
+                id: swatch
+                width: (swatches.width + swatches.spacing) / samples.count - swatches.spacing
+                height: 42
+                text: modelData.label
+                focusPolicy: Qt.StrongFocus
+                readonly property bool selected: modelData.id === (swatches.accent ? settings.accent : settings.background)
+                Accessible.role: Accessible.RadioButton
+                Accessible.checked: selected
+                Accessible.name: text
+                onClicked: swatches.accent ? settings.setAccent(modelData.id) : settings.setBackground(modelData.id)
+                Keys.onReturnPressed: click()
+                Keys.onEnterPressed: click()
+                background: Rectangle {
+                    radius: 6
+                    color: swatches.accent ? modelData.color : modelData.bg
+                    border.width: swatch.visualFocus ? 3 : swatch.selected ? 2 : 1
+                    border.color: swatch.visualFocus ? page.c.accentTextHover : swatch.selected ? page.c.text : page.c.border
+                }
+                contentItem: Text {
+                    text: (swatch.selected ? "✓  " : "") + swatch.text
+                    color: swatches.accent ? "#ffffff" : modelData.text
+                    font.pixelSize: 12
+                    horizontalAlignment: Text.AlignHCenter
+                    verticalAlignment: Text.AlignVCenter
+                }
+                HoverHandler { cursorShape: Qt.PointingHandCursor }
+            }
+        }
+    }
+
+    BSegment {
+        id: sections
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: Math.min(parent.width - 40, 920)
+        y: 16
+        options: ["display", "capture", "hotkey", "data", "help"].map(
+            key => ({id: key, label: page.t["settings.section." + key]}))
+        value: page.section
+        onPicked: id => page.section = id
+    }
+
+    Text {
+        id: saveError
+        anchors.top: sections.bottom
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: sections.width
+        text: page.controls ? page.controls.settingsError : ""
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        font.pixelSize: 12
+        color: page.c.error
+        height: text ? implicitHeight : 0
+    }
+    Flickable {
+        id: settingsScroll
+        objectName: "bSettingsScroll"
+        anchors.top: saveError.bottom
+        anchors.topMargin: 16
+        anchors.bottom: back.top
+        anchors.bottomMargin: 12
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: sections.width
+        contentHeight: form.height + 12
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        ScrollBar.vertical: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
+        Loader {
+            id: form
+            width: settingsScroll.width - 12
+            focus: true
+            sourceComponent: page.section === "capture" ? captureForm
+                           : page.section === "hotkey" ? hotkeyForm
+                           : page.section === "data" ? dataForm
+                           : page.section === "help" ? helpForm : displayForm
+        }
+    }
+    BButton {
+        id: back
+        objectName: "bBackToMeasure"
+        anchors.right: sections.right
+        anchors.bottom: parent.bottom
+        anchors.bottomMargin: 16
+        implicitHeight: 36
+        label: page.t["results.back"]
+        primary: false
+        onClicked: page.measurementRequested()
+    }
+
+    Component {
+        id: displayForm
         Column {
-            width: 160
-            spacing: 2
-            Repeater {
-                model: [
-                    { id: "display", label: page.t["settings.section.display"] },
-                    { id: "capture", label: page.t["settings.section.capture"] },
-                    { id: "hotkey", label: page.t["settings.section.hotkey"] },
-                    { id: "data", label: page.t["settings.section.data"] }
+            spacing: 10
+            Heading { text: page.t["settings.language"] }
+            BSegment {
+                options: [{id: "ja", label: "日本語"}, {id: "en", label: "English"}]
+                value: settings.language
+                onPicked: id => settings.setLanguage(id)
+            }
+            Divider {}
+            Heading { text: page.t["settings.accent"] }
+            Detail { text: page.t["settings.accentDesc"] }
+            Swatches { accent: true }
+            Divider {}
+            Heading { text: page.t["settings.bg"] }
+            Detail { text: page.t["settings.bgDesc"] }
+            Swatches { accent: false }
+        }
+    }
+    Component {
+        id: captureForm
+        Column {
+            spacing: 10
+            Heading { text: page.t["settings.backend"] }
+            BSegment {
+                width: parent.width
+                options: ["auto", "presentmon", "rtss"].map(key => ({id: key, label: page.t["backend." + key]}))
+                value: settings.captureBackend
+                onPicked: id => settings.setCaptureBackend(id)
+            }
+            Detail { text: page.t["settings.backendDesc"] }
+            Column {
+                width: parent.width
+                visible: settings.captureBackend === "rtss" && !capture.rtssAvailable
+                spacing: 6
+                Detail { text: page.t["rtss.help"] }
+                BButton {
+                    implicitHeight: 34
+                    primary: false
+                    label: capture.rtssInstalled ? page.t["rtss.launch"] : page.t["rtss.download"]
+                    onClicked: capture.rtssInstalled ? capture.launchRtss() : capture.openRtssDownload()
+                }
+            }
+            Divider {}
+            Heading { text: page.t["settings.preset"] }
+            Detail { text: page.t["settings.presetDesc"] }
+            BSegment {
+                width: parent.width
+                height: 46
+                options: [
+                    {id: "standard", label: page.t["preset.standard"]},
+                    {id: "compatibility", label: page.t["preset.compat"]},
+                    {id: "stutter_light", label: page.t["preset.wpr"]}
                 ]
-                delegate: Item {
-                    width: parent.width
-                    height: 34
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: 4
-                        color: page.section === modelData.id ? page.c.hover : "transparent"
-                    }
-                    Rectangle {
-                        visible: page.section === modelData.id
-                        width: 2
-                        height: 16
-                        anchors.left: parent.left
-                        anchors.verticalCenter: parent.verticalCenter
-                        color: page.c.accent
-                    }
-                    Text {
-                        anchors.left: parent.left
-                        anchors.leftMargin: 14
-                        anchors.verticalCenter: parent.verticalCenter
-                        text: modelData.label
-                        color: page.section === modelData.id ? page.c.text : page.c.sub
-                        font.pixelSize: 12
-                        font.weight: page.section === modelData.id ? Font.DemiBold : Font.Normal
-                    }
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: page.section = modelData.id
-                    }
+                value: settings.preset
+                onPicked: id => settings.setPreset(id)
+            }
+            Detail {
+                text: page.t["presetDesc." + settings.preset]
+                color: settings.preset === "stutter_light" ? page.c.warn : page.c.sub
+            }
+            Divider {}
+            Item {
+                width: parent.width
+                height: 48
+                Column {
+                    width: parent.width - 320
+                    Heading { text: page.t["settings.fg"] }
+                    Detail { text: page.t["settings.fgDesc"] }
+                }
+                BSegment {
+                    anchors.right: parent.right
+                    options: [
+                        {id: "unknown", label: page.t["fg.unknown"]},
+                        {id: "on", label: page.t["fg.present"]},
+                        {id: "off", label: page.t["fg.absent"]}
+                    ]
+                    value: settings.frameGeneration
+                    onPicked: id => settings.setFrameGeneration(id)
+                }
+            }
+            Divider {}
+            Item {
+                width: parent.width
+                height: 48
+                Column {
+                    width: parent.width - 64
+                    Heading { text: page.t["settings.trimEdges"] }
+                    Detail { text: page.t["settings.trimEdgesDesc"] }
+                }
+                BSwitch {
+                    objectName: "bTrimEdges"
+                    anchors.right: parent.right
+                    Accessible.name: page.t["settings.trimEdges"]
+                    checked: settings.trimEdges
+                    onToggled: settings.setTrimEdges(checked)
+                }
+            }
+            Divider {}
+            Item {
+                width: parent.width
+                height: 48
+                Column {
+                    width: parent.width - 64
+                    Heading { text: page.t["settings.autoOpen"] }
+                    Detail { text: page.t["settings.autoOpenDesc"] }
+                }
+                BSwitch {
+                    anchors.right: parent.right
+                    Accessible.name: page.t["settings.autoOpen"]
+                    checked: settings.autoOpenResults
+                    onToggled: settings.setAutoOpenResults(checked)
                 }
             }
         }
-
-        Rectangle { width: 1; height: parent.height; color: page.c.border }
-
-        Flickable {
-            id: settingsScroll
-            objectName: "bSettingsScroll"
-            width: parent.width - 160 - 16 - 1 - 16
-            height: parent.height
-            contentHeight: form.height + 16
-            clip: true
-            ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
-
-            Column {
-                id: form
-                width: parent.width
-                spacing: 0
-
-                // ---- Display -------------------------------------------------
-                Item {
-                    width: form.width
-                    height: 44
-                    visible: page.section === "display"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.section.display"]; color: page.c.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                }
-                Item {
-                    width: form.width; height: 58; visible: page.section === "display"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.language"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.languageDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    BSegment {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        options: [{ id: "ja", label: "日本語" }, { id: "en", label: "English" }]
-                        value: settings.language
-                        onPicked: settings.setLanguage(id)
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "display" }
-                Item {
-                    width: form.width; height: 78; visible: page.section === "display"
-                    Column { anchors.top: parent.top; anchors.topMargin: 12; spacing: 2
-                        Text { text: page.t["settings.accent"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.accentDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    Row {
-                        anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 16; spacing: 8
-                        Repeater {
-                            model: settings.accentOptions
-                            delegate: Item {
-                                width: 26; height: 26
-                                Rectangle {
-                                    anchors.fill: parent; radius: 4
-                                    color: modelData.color
-                                    border.width: settings.accent === modelData.id ? 2 : 1
-                                    border.color: settings.accent === modelData.id ? page.c.text : page.c.border
-                                }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: settings.setAccent(modelData.id) }
-                            }
-                        }
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "display" }
-                Item {
-                    width: form.width; height: 78; visible: page.section === "display"
-                    Column { anchors.top: parent.top; anchors.topMargin: 12; spacing: 2
-                        Text { text: page.t["settings.bg"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.bgDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    Row {
-                        anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 16; spacing: 8
-                        Repeater {
-                            model: settings.backgroundOptions
-                            delegate: Item {
-                                width: 72; height: 26
-                                Rectangle {
-                                    anchors.fill: parent; radius: 4
-                                    color: modelData.bg
-                                    border.width: settings.background === modelData.id ? 2 : 1
-                                    border.color: settings.background === modelData.id ? page.c.text : page.c.border
-                                }
-                                Text { x: 4; width: parent.width - 8; anchors.verticalCenter: parent.verticalCenter; text: modelData.label; color: modelData.text; font.pixelSize: 8; horizontalAlignment: Text.AlignHCenter; elide: Text.ElideRight }
-                                MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: settings.setBackground(modelData.id) }
-                            }
-                        }
-                    }
-                }
-
-                // ---- Capture -------------------------------------------------
-                Item {
-                    width: form.width; height: 44; visible: page.section === "capture"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.section.capture"]; color: page.c.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                }
-                Item {
-                    width: form.width; height: 64; visible: page.section === "capture"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.backend"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.backendDesc"]; color: page.c.sub; font.pixelSize: 10; width: form.width - 260; wrapMode: Text.Wrap }
-                    }
-                    BSegment {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        options: [
-                            { id: "auto", label: page.t["backend.auto"] },
-                            { id: "presentmon", label: page.t["backend.presentmon"] },
-                            { id: "rtss", label: page.t["backend.rtss"] }
-                        ]
-                        value: settings.captureBackend
-                        onPicked: settings.setCaptureBackend(id)
-                    }
-                }
-                Column {
-                    width: form.width
-                    visible: page.section === "capture" && settings.captureBackend !== "presentmon" && !capture.rtssAvailable
-                    spacing: 4
-                    Text {
-                        width: parent.width
-                        text: page.t["rtss.help"]
-                        color: page.c.sub
-                        font.pixelSize: 10
-                        wrapMode: Text.Wrap
-                    }
-                    Row {
-                        spacing: 8
-                        BButton {
-                            visible: capture.rtssInstalled
-                            implicitWidth: 130; implicitHeight: 28; primary: false
-                            label: page.t["rtss.launch"]
-                            onClicked: capture.launchRtss()
-                        }
-                        BButton {
-                            visible: !capture.rtssInstalled
-                            implicitWidth: 160; implicitHeight: 28; primary: false
-                            label: page.t["rtss.download"]
-                            onClicked: capture.openRtssDownload()
-                        }
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }
-                Item {
-                    width: form.width; height: 126; visible: page.section === "capture"
-                    Column { anchors.top: parent.top; anchors.topMargin: 10; spacing: 2
-                        Text { text: page.t["settings.preset"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.presetDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    BSegment {
-                        anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 10
-                        options: [
-                            { id: "standard", label: page.t["preset.standard"] },
-                            { id: "compatibility", label: page.t["preset.compat"] },
-                            { id: "stutter_light", label: page.t["preset.wpr"] }
-                        ]
-                        value: settings.preset
-                        onPicked: settings.setPreset(id)
-                    }
-                    Text {
-                        anchors.left: parent.left
-                        anchors.right: parent.right
-                        anchors.top: parent.top
-                        anchors.topMargin: 58
-                        text: page.t["presetDesc." + settings.preset]
-                        color: settings.preset === "stutter_light" ? page.c.warn : page.c.sub
-                        font.family: page.uiFont
-                        font.pixelSize: 10
-                        wrapMode: Text.Wrap
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }
-                Item {
-                    width: form.width; height: 58; visible: page.section === "capture"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.fg"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.fgDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    BSegment {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
-                        options: [
-                            { id: "unknown", label: page.t["fg.unknown"] },
-                            { id: "on", label: page.t["fg.present"] },
-                            { id: "off", label: page.t["fg.absent"] }
-                        ]
-                        value: settings.frameGeneration
-                        onPicked: settings.setFrameGeneration(id)
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }
-                Item {
-                    width: form.width; height: 58; visible: page.section === "capture"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.trimEdges"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.trimEdgesDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    BSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: settings.trimEdges; onToggled: settings.setTrimEdges(checked) }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }
-                Item {
-                    width: form.width; height: 58; visible: page.section === "capture"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.autoOpen"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.autoOpenDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    BSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: settings.autoOpenResults; onToggled: settings.setAutoOpenResults(checked) }
-                }
-
-                // ---- Hotkeys -------------------------------------------------
-                Item {
-                    width: form.width; height: 44; visible: page.section === "hotkey"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.section.hotkey"]; color: page.c.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                }
-                Item {
-                    width: form.width; height: 64; visible: page.section === "hotkey"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.start"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.capturing ? page.t["hotkey.wait"] : (page.captureError || page.t["settings.startDesc"]); color: page.captureError ? page.c.error : page.c.sub; font.pixelSize: 10 }
-                    }
-                    Row {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        BKeys { labels: page.capturing ? [] : settings.startHotkeyLabel.split(" + ") }
-                        BButton {
-                            objectName: "bChangeHotkey"
-                            implicitWidth: 72; implicitHeight: 30; primary: false
-                            label: page.capturing ? page.t["settings.cancel"] : page.t["settings.edit"]
-                            onClicked: page.capturing ? page.cancelHotkey() : page.beginHotkey()
-                        }
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "hotkey" }
-                Item {
-                    width: form.width; height: 54; visible: page.section === "hotkey"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.startHotkeyEnabled"]; color: page.c.text; font.pixelSize: 12 }
-                    BSwitch { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; checked: settings.startHotkeyEnabled; onToggled: settings.setStartHotkeyEnabled(checked) }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "hotkey" }
-                Item {
-                    width: form.width; height: 64; visible: page.section === "hotkey"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.stop"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: page.t["settings.stopDesc"]; color: page.c.sub; font.pixelSize: 10 }
-                    }
-                    Row {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; spacing: 8
-                        BKeys { labels: ["Ctrl", "Shift", "F12"] }
-                        BSwitch { checked: settings.stopHotkeyEnabled; onToggled: settings.setStopHotkeyEnabled(checked) }
-                    }
-                }
-
-                // ---- Data ----------------------------------------------------
-                Item {
-                    width: form.width; height: 44; visible: page.section === "data"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.section.data"]; color: page.c.text; font.pixelSize: 15; font.weight: Font.DemiBold }
-                }
-                Item {
-                    width: form.width; height: 58; visible: page.section === "data"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
-                        Text { text: page.t["settings.storage"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
-                        Text { text: "%LOCALAPPDATA%\\PerfLens"; color: page.c.sub; font.pixelSize: 10; font.family: "Consolas" }
-                    }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "data" }
-                Item {
-                    width: form.width; height: 54; visible: page.section === "data"
-                    Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.version"]; color: page.c.text; font.pixelSize: 12 }
-                    Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: settings.version; color: page.c.sub; font.pixelSize: 10; font.family: "Consolas" }
-                }
-                Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "data" }
-                Item {
-                    width: form.width; height: 52; visible: page.section === "data"
-                    BButton { anchors.left: parent.left; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 160; implicitHeight: 30; primary: false; label: page.t["settings.reset"]; onClicked: settings.resetDefaults() }
-                    BButton { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; implicitWidth: 160; implicitHeight: 30; primary: false; label: page.t["nav.measure"]; onClicked: page.measurementRequested() }
-                }
-                Item { width: 1; height: 16 }
+    }
+    Component {
+        id: hotkeyForm
+        Column {
+            spacing: 12
+            Heading { text: page.t["settings.start"] }
+            Detail {
+                text: page.capturing ? page.t["hotkey.wait"] : (page.captureError || page.t["settings.startDesc"])
+                color: page.captureError ? page.c.error : page.c.sub
             }
+            Row {
+                spacing: 12
+                BKeys { anchors.verticalCenter: parent.verticalCenter; labels: settings.startHotkeyLabel.split(" + ") }
+                BButton {
+                    objectName: "bChangeHotkey"
+                    implicitWidth: 96
+                    implicitHeight: 34
+                    primary: false
+                    label: page.capturing ? page.t["settings.cancel"] : page.t["settings.edit"]
+                    onClicked: page.capturing ? page.cancelHotkey() : page.beginHotkey()
+                }
+            }
+            Item {
+                width: parent.width
+                height: 36
+                Detail { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.startHotkeyEnabled"] }
+                BSwitch {
+                    anchors.right: parent.right
+                    Accessible.name: page.t["settings.startHotkeyEnabled"]
+                    checked: settings.startHotkeyEnabled
+                    onToggled: settings.setStartHotkeyEnabled(checked)
+                }
+            }
+            Divider {}
+            Heading { text: page.t["settings.stop"] }
+            Detail { text: page.t["settings.stopDesc"] }
+            Item {
+                width: parent.width
+                height: 36
+                BKeys { anchors.verticalCenter: parent.verticalCenter; labels: page.controls ? page.controls.stopHotkeyLabel.split(" + ") : ["Ctrl", "Shift", "F12"] }
+                BSwitch {
+                    anchors.right: parent.right
+                    Accessible.name: page.t["settings.stop"]
+                    checked: settings.stopHotkeyEnabled
+                    onToggled: settings.setStopHotkeyEnabled(checked)
+                }
+            }
+        }
+    }
+    Component {
+        id: dataForm
+        Column {
+            spacing: 12
+            Heading { text: page.t["settings.storage"] }
+            Detail { text: page.controls ? page.controls.storagePath : "%LOCALAPPDATA%\\PerfLens" }
+            Divider {}
+            Heading { text: page.t["settings.version"] }
+            Detail { text: settings.version }
+            Divider {}
+            BButton { primary: false; label: page.t["settings.reset"]; onClicked: settings.resetDefaults() }
+        }
+    }
+    Component {
+        id: helpForm
+        Column {
+            spacing: 14
+            Heading { text: page.t["nav.measure"] }
+            Detail { text: page.controls && page.controls.candidateState === "unsupported" ? page.t["select.offline"] : page.t["help.measure"] }
+            Detail { text: page.t["help.import"] }
+            Divider {}
+            Heading { text: page.t["chart.title"] }
+            Detail { text: page.t["help.chart"] }
+            Divider {}
+            Heading { text: page.t["nav.history"] }
+            Detail { text: page.t["help.history"] }
         }
     }
 
     // Key capture target. It is only focused while the user is editing.
     Item {
         id: keyCatcher
+        onActiveFocusChanged: if (!activeFocus && page.capturing) page.cancelHotkey()
         anchors.fill: parent
         focus: page.capturing
         Keys.onPressed: (event) => {

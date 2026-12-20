@@ -37,7 +37,52 @@ ApplicationWindow {
     property real navHintX: 0
     property real navHintY: 0
 
-    onScreenChanged: navHint = ""
+    // The native prototype implements only the shared context properties.
+    // File export, filtering and detached chart data are optional additions.
+    property var pocketControls: null
+    property string settingsSection: "display"
+    readonly property bool offline: pocketControls !== null && pocketControls.candidateState === "unsupported"
+    readonly property string statusText: results.busy ? t["loading"]
+            : capture.state === "error" ? t["admin.error"]
+            : results.ready ? t["status.done"]
+            : results.status ? t["status.failed"] : t["status.ready"]
+
+    function openSettings(section) {
+        settingsSection = section
+        screen = "settings"
+    }
+
+    function applyDefaults() {
+        if (measuring) return
+        const presets = capture.presets
+        if (!presets || !presets.length) return
+        const preset = presets.findIndex(item => item.id === settings.preset)
+        const fg = ["unknown", "on", "off"].indexOf(settings.frameGeneration)
+        if (preset >= 0) capture.setPreset(preset)
+        if (fg >= 0) capture.setFrameGeneration(fg)
+    }
+
+    readonly property string captureDefaults: settings.preset + "/" + settings.frameGeneration
+    onCaptureDefaultsChanged: applyDefaults()
+    onScreenChanged: {
+        navHint = ""
+        if (!measuring) pageLoader.forceActiveFocus()
+    }
+
+    // Tab must also reveal controls below the fold in a short window.
+    onActiveFocusItemChanged: {
+        const item = activeFocusItem
+        if (!item || !item.activeFocusOnTab) return
+        for (let p = item.parent; p; p = p.parent) {
+            const view = p as Flickable
+            if (!view || p instanceof ListView) continue
+            const y = item.mapToItem(view.contentItem, 0, 0).y
+            if (y < view.contentY) view.contentY = Math.max(0, y - 6)
+            else if (y + item.height > view.contentY + view.height)
+                view.contentY = y + item.height - view.height + 6
+            break
+        }
+    }
 
     Shortcut {
         sequence: "F11"
@@ -58,15 +103,10 @@ ApplicationWindow {
         }
     }
 
-    Rectangle {
-        anchors.fill: parent
-        color: root.c.bg
-    }
-
     // ---- Navigation rail --------------------------------------------------
     Rectangle {
         id: rail
-        width: 208
+        width: root.width < 1150 ? 164 : 188
         anchors.top: parent.top
         anchors.bottom: parent.bottom
         anchors.left: parent.left
@@ -117,7 +157,21 @@ ApplicationWindow {
                 delegate: Item {
                     objectName: "bNavItem_" + modelData.id
                     width: rail.width
-                    height: 38
+                    height: 44
+                    id: navItem
+                    activeFocusOnTab: modelData.enabled
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.label
+                    Accessible.description: modelData.enabled ? "" : root.t["nav.resultsDisabled"]
+                    Accessible.onPressAction: activate()
+                    Keys.onReturnPressed: activate()
+                    Keys.onEnterPressed: activate()
+                    Keys.onSpacePressed: activate()
+                    function activate() {
+                        if (!modelData.enabled) return
+                        if (modelData.id === "settings") root.openSettings("display")
+                        else root.screen = modelData.id
+                    }
                     opacity: modelData.enabled ? 1.0 : 0.38
                     readonly property bool active: root.screen === modelData.id && !root.measuring
                     Rectangle {
@@ -125,7 +179,8 @@ ApplicationWindow {
                         anchors.leftMargin: 8
                         anchors.rightMargin: 8
                         radius: 4
-                        color: active ? root.c.hover
+                        border.color: navItem.activeFocus ? root.c.accentText : "transparent"
+                        color: navItem.active ? root.c.accentSoft
                                       : (area.containsMouse && modelData.enabled ? root.c.hover : "transparent")
                     }
                     Rectangle {
@@ -152,10 +207,7 @@ ApplicationWindow {
                         anchors.fill: parent
                         hoverEnabled: true
                         cursorShape: modelData.enabled ? Qt.PointingHandCursor : Qt.ForbiddenCursor
-                        onClicked: {
-                            if (modelData.enabled)
-                                root.screen = modelData.id;
-                        }
+                        onClicked: navItem.activate()
                         onContainsMouseChanged: {
                             if (containsMouse && !modelData.enabled) {
                                 const origin = mapToItem(root.contentItem, 0, 0);
@@ -172,35 +224,16 @@ ApplicationWindow {
                 }
             }
 
-            Item { width: 1; height: Math.max(0, parent.height - 360) }
-
-            Rectangle {
-                width: parent.width - 24
-                x: 12
-                height: 1
-                color: root.c.border
-            }
-            Column {
-                width: parent.width
-                x: 16
-                topPadding: 12
-                spacing: 3
-                Text {
-                    text: root.t["nav.backend"] + ": "
-                          + (settings.captureBackend === "auto"
-                             ? root.t["backend.auto"] + " (" + root.t["backend." + capture.effectiveBackend] + ")"
-                             : root.t["backend." + settings.captureBackend])
-                    color: root.c.sub
-                    font.family: root.uiFont
-                    font.pixelSize: 10
-                }
-                Text {
-                    text: "v" + settings.version + " · " + (capture.state === "capturing" ? root.t["status.capturing"] : root.t["status.ready"])
-                    color: root.c.sub
-                    font.family: root.monoFont
-                    font.pixelSize: 10
-                }
-            }
+        }
+        Text {
+            anchors.left: parent.left
+            anchors.leftMargin: 24
+            anchors.bottom: parent.bottom
+            anchors.bottomMargin: 20
+            text: "PerfLens  " + settings.version
+            color: root.c.sub
+            font.family: root.monoFont
+            font.pixelSize: 11
         }
     }
 
@@ -241,63 +274,47 @@ ApplicationWindow {
                 anchors.left: pageTitle.right
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
+                textFormat: Text.PlainText
                 text: root.screen === "select"
-                      ? (games.selected_label || root.t["topbar.noTarget"])
-                      : root.screen === "results" ? (results.title || root.t["topbar.noTarget"])
-                      : root.screen === "history" ? (history.status || root.t["history.title"])
+                      ? (root.offline ? root.t["select.import"] : root.t["select.title"])
+                      : root.screen === "results" ? results.source
+                      : root.screen === "history" ? root.t["history.guideTitle"]
                       : root.t["settings.sub"]
                 color: root.c.sub
                 font.family: root.uiFont
                 font.pixelSize: 11
                 elide: Text.ElideRight
-                width: Math.min(420, Math.max(0, parent.width - pageTitle.width - 420))
+                anchors.right: topActions.left
+                anchors.rightMargin: 12
             }
             Row {
+                id: topActions
                 anchors.right: parent.right
-                anchors.rightMargin: 24
+                anchors.rightMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 8
-                Text {
+                BButton {
+                    visible: root.screen !== "settings"
+                    implicitWidth: 82
+                    implicitHeight: 32
+                    primary: false
+                    label: root.t["settings.section.help"]
+                    onClicked: root.openSettings("help")
+                }
+                BButton {
                     objectName: "bFullscreenToggle"
-                    text: root.t["topbar.fullscreen"]
-                    color: root.c.sub
-                    font.pixelSize: 10
-                    MouseArea {
-                        anchors.fill: parent
-                        cursorShape: Qt.PointingHandCursor
-                        onClicked: root.visibility = root.visibility === Window.FullScreen
-                                                   ? Window.Windowed : Window.FullScreen
-                    }
-                }
-                Rectangle {
-                    width: backendText.width + 16
-                    height: 22
-                    radius: 4
-                    color: root.c.accentSoft
-                    Text {
-                        id: backendText
-                        anchors.centerIn: parent
-                        text: settings.captureBackend === "auto"
-                              ? root.t["backend.auto"] + " · " + root.t["backend." + capture.effectiveBackend]
-                              : root.t["backend." + settings.captureBackend]
-                        color: root.c.accentText
-                        font.family: root.monoFont
-                        font.pixelSize: 10
-                        font.weight: Font.DemiBold
-                    }
-                }
-                Rectangle {
-                    width: 8
-                    height: 8
-                    radius: 4
-                    color: capture.state === "error" ? root.c.error
-                          : capture.state === "capturing" ? root.c.accent : root.c.sub
+                    implicitWidth: 138
+                    implicitHeight: 32
+                    primary: false
+                    label: root.t["topbar.fullscreen"] + "   F11"
+                    onClicked: root.visibility = root.fullScreen ? Window.Windowed : Window.FullScreen
                 }
             }
         }
 
         Loader {
             id: pageLoader
+            focus: !root.measuring
             anchors.left: parent.left
             anchors.right: parent.right
             anchors.top: topbar.bottom
@@ -320,7 +337,8 @@ ApplicationWindow {
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
-                text: (settings.startHotkeyEnabled ? root.t["hint.start"] + " " + settings.startHotkeyLabel : "")
+                text: root.offline ? (root.screen === "select" ? "Ctrl + O   ·   " + root.t["link.csv"] : "")
+                      : (settings.startHotkeyEnabled ? root.t["hint.start"] + " " + settings.startHotkeyLabel : "")
                       + (settings.stopHotkeyEnabled ? "    " + root.t["hint.stop"] : "")
                 color: root.c.sub
                 font.family: root.uiFont
@@ -330,10 +348,10 @@ ApplicationWindow {
                 anchors.right: parent.right
                 anchors.rightMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
-                text: root.t["status.samples"] + ": " + results.sampleCount
-                color: root.c.sub
+                text: root.statusText + (results.ready ? "   ·   " + root.t["status.samples"] + " " + results.sampleCount : "")
+                color: root.statusText === root.t["status.failed"] || capture.state === "error" ? root.c.error : root.c.sub
                 font.family: root.monoFont
-                font.pixelSize: 10
+                font.pixelSize: 11
             }
         }
     }
@@ -341,33 +359,39 @@ ApplicationWindow {
     // ---- Measure ----------------------------------------------------------
     Loader {
         anchors.fill: parent
-        visible: root.measuring
+        active: root.measuring
+        focus: active
         sourceComponent: measurePage
     }
 
     Component {
         id: selectPage
         BSelect {
+            controls: root.pocketControls
             onResultsRequested: root.screen = "results"
-            onSettingsRequested: root.screen = "settings"
+            onSettingsRequested: root.openSettings("capture")
         }
     }
     Component {
         id: resultsPage
         BResults {
+            controls: root.pocketControls
             onNewMeasurementRequested: root.screen = "select"
-            onSettingsRequested: root.screen = "settings"
+            onSettingsRequested: root.openSettings("capture")
         }
     }
     Component {
         id: historyPage
         BHistory {
+            controls: root.pocketControls
             onResultsRequested: root.screen = "results"
         }
     }
     Component {
         id: settingsPage
         BSettings {
+            controls: root.pocketControls
+            Component.onCompleted: section = root.settingsSection
             onMeasurementRequested: root.screen = "select"
         }
     }

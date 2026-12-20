@@ -317,6 +317,7 @@ class HistoryBridge:
                 super().__init__()
                 self._status = ""
                 self._browser_status = ""
+                self._skipped = 0
                 self._busy = False
                 self._comparison_visible = False
                 self._comparison_compatible = False
@@ -333,6 +334,11 @@ class HistoryBridge:
             @Property(str, notify=stateChanged)
             def status(self) -> str:
                 return self._status
+
+            @Property(str, notify=stateChanged)
+            def statusMessage(self) -> str:
+                # The view already shows the count and localised empty state.
+                return "" if self._status == self._browser_status and not self._skipped else self._status
 
             @Property(bool, notify=stateChanged)
             def busy(self) -> bool:
@@ -424,8 +430,9 @@ class HistoryBridge:
                     for item in (items or ())
                 ]
                 self._rows.set_items(rows)
+                self._skipped = skipped
                 suffix = f"（読めない項目 {skipped}件）" if skipped else ""
-                self._browser_status = f"{len(rows)}件の履歴{suffix}" if rows else "履歴はまだありません"
+                self._browser_status = f"{len(rows)}件の履歴{suffix}" if rows or skipped else "履歴はまだありません"
                 self._set_status(self._browser_status)
                 self.stateChanged.emit()
 
@@ -445,6 +452,7 @@ class HistoryBridge:
                         self._set_status("比較できるのは2件までです。")
                         return
                     self._rows.set_selected(row, True)
+                self._set_status(self._browser_status)
                 self._clear_comparison()
                 self.stateChanged.emit()
 

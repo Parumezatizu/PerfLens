@@ -4,6 +4,14 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Delegated the pocket UI redesign to GPT-6.3 Astra (Codex, high reasoning)
+  and verified its work: lazy-loaded pages/dialogs, simplified selection and
+  results hierarchy, cached chart LOD + binary-search hover, local AI prompt
+  save, keyboard/focus/accessibility and settings/help/contrast improvements.
+  Linux offscreen: root QObject descendants 215 → 97, sample chart 3 hover
+  checks ~7.7 s → ~0.6 ms; full suite 906 passed / 2 skipped; Windows package
+  consistency, compileall, diff-check pass. Windows visual verification of the
+  redesigned UI remains pending (run via packaged preview build).
 - Added branded `assets/perflens.ico` (7 sizes, from the oscilloscope logo),
   set PyInstaller `EXE(icon=...)`, validator check, and updated the Windows
   desktop PerfLens shortcut icon (previous icon was the generic Python/

@@ -304,6 +304,8 @@ def test_b_capture_button_starts_and_stops(qt_app, tmp_path) -> None:
         )
         try:
             root = engine.rootObjects()[0]
+            root.resize(960, 600)
+            assert root.findChild(QObject, "bMeasurePage") is None
             # HomeScreen refreshes on load; refresh again and wait before selecting.
             games.qobject.refresh()
             assert games.wait_for_scan()
@@ -319,12 +321,15 @@ def test_b_capture_button_starts_and_stops(qt_app, tmp_path) -> None:
             QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
             assert _pump(qt_app, lambda: capture.qobject.property("state") == "capturing")
             assert controller.started[0][3] == 5.0
-
-            capture.qobject.stop()
+            stop = root.findChild(QObject, "bStopButton")
+            assert stop is not None and stop.property("visible")
+            stop.forceActiveFocus(Qt.TabFocusReason)
+            QTest.keyClick(root, Qt.Key_Return)
             assert _pump(qt_app, lambda: capture.qobject.property("state") == "done")
             assert _pump(qt_app, lambda: results.qobject.property("busy") is False)
             assert results.qobject.property("ready") is True
             assert _pump(qt_app, lambda: root.property("screen") == "results")
+            assert _pump(qt_app, lambda: root.findChild(QObject, "bMeasurePage") is None)
         finally:
             capture.shutdown()
             capture.wait_for_work()

@@ -100,9 +100,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "group.measure": "計測",
         "settings.preset": "計測プリセット",
         "settings.presetDesc": "計測方法と追加解析の組み合わせ。既定はWPR診断。",
-        "preset.standard": "軽量",
-        "preset.compat": "旧環境",
-        "preset.wpr": "WPR診断",
+        "preset.standard": "軽量（PresentMon）",
+        "preset.compat": "旧環境（簡易メトリクス）",
+        "preset.wpr": "WPR診断（ETW/ETL）",
         "presetDesc.standard": "PresentMonのみ。フレーム時間・FPS・CPU/GPU負荷を記録します。ETW/ETLは保存せず追加負荷は最小。原因分類はできません。",
         "presetDesc.compatibility": "古い環境向け。v2非対応のPresentMonでも動く簡易メトリクスのみ。CPU/GPU負荷や原因分類は取得できません。",
         "presetDesc.stutter_light": "既定。PresentMonに加えてWPRでETW/ETLを保存し、停止後にCPU/ディスク/DPCなどから原因候補を分析します。Windowsのみ・管理者権限が必要。計測中の追加負荷とディスク使用が増え、ETL分類には別途抽出器が必要です。",
@@ -156,7 +156,7 @@ STRINGS: dict[str, dict[str, str]] = {
         "chart.frames": "Frame",
         "chart.stutter": "Stutter candidate",
         "chart.max": "Max 121.7 ms",
-        "chart.aria": "Frame-time trend: wheel zooms, double-click resets.",
+        "chart.aria": "Wheel to zoom, double-click to reset.",
         "axis.0": "0.0 s",
         "axis.30": "30.0 s",
         "axis.60": "60.0 s",
@@ -203,9 +203,9 @@ STRINGS: dict[str, dict[str, str]] = {
         "group.measure": "Measurement",
         "settings.preset": "Capture preset",
         "settings.presetDesc": "Capture method plus extra diagnostics. WPR diagnostics is the default.",
-        "preset.standard": "Light",
-        "preset.compat": "Legacy",
-        "preset.wpr": "WPR diag",
+        "preset.standard": "Light (PresentMon)",
+        "preset.compat": "Legacy (basic metrics)",
+        "preset.wpr": "WPR diagnostics (ETW/ETL)",
         "presetDesc.standard": "PresentMon only: frame times/FPS and CPU/GPU busy. No ETW/ETL; lowest overhead. Cause classification is unavailable.",
         "presetDesc.compatibility": "For old environments: simplified metrics without v2 support. CPU/GPU busy and cause classification are unavailable.",
         "presetDesc.stutter_light": "Default. PresentMon plus WPR ETW/ETL capture, with post-stop cause-candidate analysis for CPU/disk/DPC. Windows only, admin required. Adds capture overhead and disk use; ETL classification needs the separate extractor.",
@@ -235,6 +235,33 @@ STRINGS: dict[str, dict[str, str]] = {
 }
 
 STRINGS["ja"].update({
+    "select.title": "計測するゲームを選択",
+    "select.confirm": "計測する対象",
+    "select.edit": "計測設定を変更",
+    "select.empty": "候補がありません。ゲームを起動して「更新」を押してください。",
+    "select.none": "一致する候補がありません。Esc で検索を解除できます。",
+    "select.error": "候補を取得できませんでした。「更新」で再試行してください。",
+    "select.loading": "候補を検索中…",
+    "select.import": "CSVを解析",
+    "select.local": "CSVを開くか、この画面にドロップしてください。",
+    "select.offline": "ゲームの直接計測はWindowsで利用できます。",
+    "select.count": "件の候補",
+    "status.done": "解析完了",
+    "status.failed": "解析に失敗しました",
+    "status.starting": "計測を準備中…",
+    "status.stopping": "停止・解析中…",
+    "status.saving": "保存中…",
+    "results.empty": "まだ結果がありません",
+    "results.back": "計測画面に戻る",
+    "ai.save": "AI用プロンプトを保存",
+    "ai.saved": "プロンプトを保存しました",
+    "ai.saveError": "プロンプトを保存できませんでした",
+    "chart.empty": "表示範囲にフレームがありません",
+    "settings.section.help": "使い方",
+    "help.measure": "ゲームを起動して候補を更新します。↑ ↓ で対象を選んで Enter で計測を開始し、同じ場面をしばらくプレイしてから停止します。",
+    "help.import": "CSVを計測画面にドロップするか、Ctrl + O で開きます。CSVがない場合は「サンプルで試す」を選べます。",
+    "help.chart": "グラフにポインターを合わせると時間とフレーム時間を確認できます。ホイールまたは ＋ － で拡大・縮小、← → で移動、ダブルクリックまたは Esc で全体表示します。",
+    "help.history": "履歴でスペースキーを押して比較する2件を選びます。Enter で開き、Esc で比較を閉じます。AI用プロンプトはコピーまたはファイル保存のみで、自動送信されません。",
     "confidence.prefix": "確信度 ",
     "saved": "保存済み",
     "newMeasurement": "もう一度計測",
@@ -291,13 +318,14 @@ STRINGS["ja"].update({
     "admin.relaunch": "管理者として再起動",
     "admin.error": "計測を完了できませんでした",
     "results.open": "結果を表示",
-    "admin.anticheat": "管理者として実行しても失敗する場合、anti-cheat（EA Anti-Cheat等）がETWをブロックしています。設定でRTSS（低信頼のフォールバック）に切り替えるとFPS/フレーム時間のみ計測できます。",
+    "admin.anticheat": "管理者として実行しても失敗する場合、アンチチート機能がETWをブロックしている可能性があります。設定でRTSS（低信頼のフォールバック）に切り替えるとFPS/フレーム時間のみ計測できます。",
     "rtss.unavailable": "RTSSが起動していません。RTSSを起動してOSDを有効にするか、設定でPresentMonに切り替えてください。",
     "rtss.help": "RTSSは無料の外部ツールです（MSI Afterburnerに同梱）。FPS/フレーム時間のみを取得する低信頼のフォールバック計測です。起動してゲーム内OSDを有効にしてください。",
     "rtss.launch": "RTSSを起動",
     "rtss.download": "ダウンロードページ",
     "csv.drop": "CSVをここにドロップして解析",
     "history.title": "保存済みの計測",
+    "history.keys": "↑ ↓ で移動  ·  スペースで選択  ·  Enter で開く",
     "history.refresh": "更新",
     "history.compare": "比較",
     "history.open": "開く",
@@ -316,6 +344,33 @@ STRINGS["ja"].update({
     "history.compatible": "同じ条件で比較できます",
 })
 STRINGS["en"].update({
+    "select.title": "Choose a game to measure",
+    "select.confirm": "Selected target",
+    "select.edit": "Change capture settings",
+    "select.empty": "No candidates yet. Start a game and select Refresh.",
+    "select.none": "No matches. Press Esc to clear the search.",
+    "select.error": "Could not list candidates. Select Refresh to try again.",
+    "select.loading": "Looking for games…",
+    "select.import": "Analyse a CSV",
+    "select.local": "Open a CSV file or drop it anywhere on this screen.",
+    "select.offline": "Live game capture is available on Windows.",
+    "select.count": " candidates",
+    "status.done": "Analysis complete",
+    "status.failed": "Analysis failed",
+    "status.starting": "Preparing capture…",
+    "status.stopping": "Stopping and analysing…",
+    "status.saving": "Saving…",
+    "results.empty": "No results yet",
+    "results.back": "Back to Measure",
+    "ai.save": "Save AI prompt",
+    "ai.saved": "Prompt saved",
+    "ai.saveError": "Could not save prompt",
+    "chart.empty": "No frames in this range",
+    "settings.section.help": "Help",
+    "help.measure": "Start a game and refresh the list. Select it with ↑ ↓ and press Enter to start. Play the same scene for a while before stopping.",
+    "help.import": "Drop a CSV on Measure or press Ctrl + O there to open a file. Choose Try a sample to explore without a CSV.",
+    "help.chart": "Hover to inspect a frame. Zoom with the wheel or + / − and pan with ← →. Double-click or press Esc to reset.",
+    "help.history": "In History, select two runs with Space. Enter opens a run and Esc closes a comparison. AI prompts can be copied or saved locally. Nothing is sent automatically.",
     "confidence.prefix": "Confidence: ",
     "saved": "Saved",
     "newMeasurement": "Measure again",
@@ -372,13 +427,14 @@ STRINGS["en"].update({
     "admin.relaunch": "Restart as administrator",
     "admin.error": "The capture could not be completed",
     "results.open": "Show results",
-    "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) is blocking ETW. Switch to RTSS (a lower-reliability fallback) in settings to measure frame times only.",
+    "admin.anticheat": "If it still fails elevated, anti-cheat (e.g. EA Anti-Cheat) may be blocking ETW. Switch to RTSS (a lower-reliability fallback) in settings to measure frame times only.",
     "rtss.unavailable": "RTSS is not running. Start RTSS with OSD enabled, or switch back to PresentMon in settings.",
     "rtss.help": "RTSS is a free external tool (bundled with MSI Afterburner). It is a lower-reliability fallback that reads FPS/frame times only; start it with the in-game OSD.",
     "rtss.launch": "Start RTSS",
     "rtss.download": "Download page",
     "csv.drop": "Drop a CSV here to analyse it",
     "history.title": "Saved runs",
+    "history.keys": "↑ ↓ to move  ·  Space to select  ·  Enter to open",
     "history.refresh": "Refresh",
     "history.compare": "Compare",
     "history.open": "Open",
@@ -461,7 +517,7 @@ def build_palette(preferences: Preferences) -> dict[str, str]:
         "surface": background["surface"],
         "border": background["border"],
         "text": background["text"],
-        "sub": background["sub"],
+        "sub": background["sub"] if dark else "#535D6B",
         "hover": background["hover"],
         "accent": accent,
         "accentHover": accent_hover,
@@ -469,9 +525,9 @@ def build_palette(preferences: Preferences) -> dict[str, str]:
         "accentText": accent_text,
         "accentTextHover": accent_text_hover,
         "accentInk": "#FFFFFF",
-        "ok": "#1B7A3E",
-        "warn": "#B45309",
-        "error": "#C42B1C",
+        "ok": "#74D99B" if dark else "#1B7A3E",
+        "warn": "#F1BD77" if dark else "#92400E",
+        "error": "#FF9187" if dark else "#B42318",
         "measureBg": MEASURE_COLORS["bg"],
         "measureText": MEASURE_COLORS["text"],
         "measureSub": MEASURE_COLORS["sub"],
@@ -511,14 +567,21 @@ class SettingsBridge:
                 return
             previous = self._preferences
             self._preferences = candidate
-            self._colors = build_palette(candidate)
-            self._strings = dict(STRINGS[candidate.language])
+            palette_changed = (candidate.background, candidate.accent) != (
+                previous.background, previous.accent
+            )
+            if palette_changed:
+                self._colors = build_palette(candidate)
+            if candidate.language != previous.language:
+                self._strings = dict(STRINGS[candidate.language])
             self._persist()
             if (candidate.start_hotkey != previous.start_hotkey
                     or candidate.start_hotkey_enabled != previous.start_hotkey_enabled):
                 self.startHotkeyChanged.emit()
-            self.colorsChanged.emit()
-            self.stringsChanged.emit()
+            if palette_changed:
+                self.colorsChanged.emit()
+            if candidate.language != previous.language:
+                self.stringsChanged.emit()
             self.changed.emit()
 
         @Property("QVariantMap", notify=colorsChanged)
@@ -567,6 +630,12 @@ class SettingsBridge:
         @Property(str, constant=True)
         def stopHotkeyLabel(self) -> str:
             return parse_hotkey(STOP_HOTKEY).label
+
+        @Property(str, constant=True)
+        def storagePath(self) -> str:
+            from .session import default_platform_root
+
+            return str(default_platform_root())
 
         @Property(str, constant=True)
         def version(self) -> str:

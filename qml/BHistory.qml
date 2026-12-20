@@ -6,10 +6,12 @@ import QtQuick.Controls
 // re-analyzes its Raw CSV on the worker pool and hands results to BResults.
 Item {
     id: page
+    property var controls: null
 
     objectName: "bHistoryPage"
     anchors.fill: parent
     signal resultsRequested()
+    readonly property string notice: controls ? controls.historyMessage : history.status
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
@@ -25,9 +27,21 @@ Item {
     }
 
     Component.onCompleted: history.refresh()
+    Keys.onEscapePressed: {
+        if (history.comparisonVisible) {
+            history.dismissComparison()
+            historyList.forceActiveFocus(Qt.TabFocusReason)
+        }
+    }
 
     Connections {
         target: history
+        function onStateChanged() {
+            if (historyList.count > 0 && historyList.currentIndex < 0) historyList.currentIndex = 0
+        }
+        function onComparisonChanged() {
+            compareScroll.contentY = 0
+        }
         function onOpened() {
             page.resultsRequested();
         }
@@ -47,7 +61,7 @@ Item {
             Item {
                 id: listHeader
                 width: parent.width
-                height: 58
+                height: 66
 
                 Row {
                     anchors.left: parent.left
@@ -67,7 +81,7 @@ Item {
                         text: history.count + page.t["history.countSuffix"]
                         color: page.c.sub
                         font.family: page.monoFont
-                        font.pixelSize: 10
+                        font.pixelSize: 12
                     }
                 }
 
@@ -80,7 +94,7 @@ Item {
                     BButton {
                         objectName: "bHistoryRefreshButton"
                         implicitWidth: 76
-                        implicitHeight: 30
+                        implicitHeight: 34
                         primary: false
                         label: page.t["history.refresh"]
                         enabled: !history.busy
@@ -88,8 +102,8 @@ Item {
                     }
                     BButton {
                         objectName: "bHistoryCompareButton"
-                        implicitWidth: 104
-                        implicitHeight: 30
+                        implicitWidth: 116
+                        implicitHeight: 34
                         label: page.t["history.compare"]
                                + (history.selectedCount > 0 ? " (" + history.selectedCount + ")" : "")
                         enabled: history.canCompare
@@ -102,10 +116,11 @@ Item {
                     anchors.right: parent.right
                     anchors.bottom: parent.bottom
                     anchors.bottomMargin: 4
-                    text: history.status
+                    textFormat: Text.PlainText
+                    text: history.count ? (page.notice || page.t["history.keys"]) : ""
                     color: page.c.sub
                     font.family: page.uiFont
-                    font.pixelSize: 10
+                    font.pixelSize: 12
                     elide: Text.ElideRight
                 }
             }
@@ -116,7 +131,7 @@ Item {
                 anchors.left: parent.left
                 anchors.right: parent.right
                 anchors.bottom: parent.bottom
-                radius: 4
+                radius: 6
                 color: page.c.surface
                 border.width: 1
                 border.color: page.c.border
@@ -127,16 +142,26 @@ Item {
                     anchors.fill: parent
                     anchors.margins: 1
                     clip: true
+                    focus: true
+                    activeFocusOnTab: true
+                    Accessible.name: page.t["history.title"]
+                    Keys.onSpacePressed: event => { if (!event.isAutoRepeat) history.toggle(currentIndex) }
+                    Keys.onReturnPressed: history.open(currentIndex)
+                    Keys.onEnterPressed: history.open(currentIndex)
                     model: history.model
                     boundsBehavior: Flickable.StopAtBounds
-                    ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                    ScrollBar.vertical: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
                     delegate: Item {
                         width: historyList.width
-                        height: 58
+                        height: 62
+                        Accessible.role: Accessible.ListItem
+                        Accessible.name: model.label + " " + model.detail
+                        Accessible.selected: model.picked
 
                         Rectangle {
                             anchors.fill: parent
+                            border.color: historyList.activeFocus && historyList.currentIndex === index ? page.c.accentText : "transparent"
                             color: model.picked ? page.c.accentSoft
                                    : (rowArea.containsMouse ? page.c.hover : "transparent")
                         }
@@ -175,6 +200,7 @@ Item {
                             spacing: 3
                             Text {
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: model.label
                                 color: page.c.text
                                 font.family: page.uiFont
@@ -184,10 +210,11 @@ Item {
                             }
                             Text {
                                 width: parent.width
+                                textFormat: Text.PlainText
                                 text: model.canOpen ? model.detail : model.detail + " · " + page.t["history.noRaw"]
                                 color: page.c.sub
                                 font.family: page.monoFont
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 elide: Text.ElideMiddle
                             }
                         }
@@ -198,7 +225,7 @@ Item {
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
                             implicitWidth: 66
-                            implicitHeight: 28
+                            implicitHeight: 32
                             primary: false
                             label: page.t["history.open"]
                             enabled: model.canOpen && !history.busy
@@ -219,7 +246,11 @@ Item {
                             anchors.rightMargin: openButton.width + 20
                             hoverEnabled: true
                             cursorShape: Qt.PointingHandCursor
-                            onClicked: history.toggle(index)
+                            onClicked: {
+                                historyList.currentIndex = index
+                                historyList.forceActiveFocus(Qt.MouseFocusReason)
+                                history.toggle(index)
+                            }
                             onDoubleClicked: {
                                 if (model.canOpen && !history.busy)
                                     history.open(index);
@@ -231,8 +262,9 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     width: Math.min(parent.width - 48, 320)
-                    visible: history.count === 0 && !history.busy
-                    text: page.t["history.empty"]
+                    visible: history.count === 0
+                    textFormat: Text.PlainText
+                    text: page.notice || page.t["history.empty"]
                     color: page.c.sub
                     font.family: page.uiFont
                     font.pixelSize: 12
@@ -245,7 +277,7 @@ Item {
         // ---- Comparison inspector ---------------------------------------
         Rectangle {
             id: comparePane
-            width: Math.min(340, Math.max(280, parent.width * 0.34))
+            width: Math.min(430, Math.max(318, parent.width * 0.4))
             height: parent.height
             radius: 4
             color: page.c.surface
@@ -254,11 +286,14 @@ Item {
 
             Flickable {
                 id: compareScroll
+                activeFocusOnTab: contentHeight > height
+                Keys.onDownPressed: contentY = Math.min(contentHeight - height, contentY + 40)
+                Keys.onUpPressed: contentY = Math.max(0, contentY - 40)
                 anchors.fill: parent
                 anchors.margins: 16
                 contentHeight: compareContent.height + 16
                 clip: true
-                ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+                ScrollBar.vertical: ScrollBar { policy: size < 1 ? ScrollBar.AlwaysOn : ScrollBar.AlwaysOff }
 
                 Column {
                     id: compareContent
@@ -285,7 +320,7 @@ Item {
                             text: page.t["history.guide"]
                             color: page.c.sub
                             font.family: page.uiFont
-                            font.pixelSize: 10
+                            font.pixelSize: 12
                             wrapMode: Text.Wrap
                         }
                         Rectangle { width: parent.width; height: 1; color: page.c.border }
@@ -315,6 +350,7 @@ Item {
                                 spacing: 8
                                 Text {
                                     width: parent.width - 124
+                                    textFormat: Text.PlainText
                                     text: history.comparisonTitle
                                     color: page.c.text
                                     font.family: page.uiFont
@@ -325,7 +361,7 @@ Item {
                                 BButton {
                                     objectName: "bHistoryCloseButton"
                                     implicitWidth: 112
-                                    implicitHeight: 28
+                                    implicitHeight: 32
                                     primary: false
                                     label: page.t["history.close"]
                                     onClicked: history.dismissComparison()
@@ -370,7 +406,7 @@ Item {
                                     text: page.t["history.metric"]
                                     color: page.c.sub
                                     font.family: page.uiFont
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -379,7 +415,7 @@ Item {
                                     text: page.t["history.baseline"]
                                     color: page.c.sub
                                     font.family: page.uiFont
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                 }
                                 Text {
@@ -388,7 +424,7 @@ Item {
                                     text: page.t["history.target"]
                                     color: page.c.sub
                                     font.family: page.uiFont
-                                    font.pixelSize: 9
+                                    font.pixelSize: 11
                                     font.weight: Font.DemiBold
                                 }
                             }
@@ -406,7 +442,7 @@ Item {
                                             text: modelData.label
                                             color: page.c.text
                                             font.family: page.uiFont
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
                                         Text {
@@ -415,7 +451,7 @@ Item {
                                             text: modelData.baseline
                                             color: page.c.sub
                                             font.family: page.monoFont
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
                                         Text {
@@ -424,7 +460,7 @@ Item {
                                             text: modelData.target
                                             color: page.c.text
                                             font.family: page.monoFont
-                                            font.pixelSize: 10
+                                            font.pixelSize: 11
                                             elide: Text.ElideRight
                                         }
                                     }
@@ -434,7 +470,7 @@ Item {
                                         text: modelData.delta
                                         color: page.toneColor(modelData.tone)
                                         font.family: page.monoFont
-                                        font.pixelSize: 9
+                                        font.pixelSize: 11
                                     }
                                     Rectangle {
                                         width: parent.width
@@ -451,7 +487,7 @@ Item {
                                 text: page.t["history.warnings"]
                                 color: page.c.warn
                                 font.family: page.uiFont
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 font.weight: Font.DemiBold
                             }
                             Text {
@@ -460,7 +496,7 @@ Item {
                                 text: history.comparisonWarnings
                                 color: page.c.sub
                                 font.family: page.uiFont
-                                font.pixelSize: 10
+                                font.pixelSize: 12
                                 wrapMode: Text.Wrap
                             }
                         }

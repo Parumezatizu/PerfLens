@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- Redesigned the pocket UI for a lighter, easier workflow (implemented by the
+  delegated GPT-6.3 Astra UI task): the selection screen centers target choice
+  and one start action, advanced capture settings move to Settings, results put
+  verdict/KPIs/chart/next-actions first, pages and dialogs are lazy-loaded,
+  the chart reads one detached LOD snapshot and uses binary-search hover, and
+  keyboard/focus/accessibility, help, settings, and color contrast were
+  improved. Added local AI prompt file save from Results. Linux offscreen
+  measurements: root QObject descendants 215 → 97, three hover checks on the
+  sample chart ~7.7 s → ~0.6 ms. Full suite: 906 passed, 2 skipped.
 - Added the PerfLens oscilloscope logo as `assets/perflens.ico` (multi-size
   ICO), wired it into the PyInstaller executable, and pointed the desktop
   shortcut at the branded icon instead of the generic Python/PyInstaller icon.

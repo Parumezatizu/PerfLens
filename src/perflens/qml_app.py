@@ -508,7 +508,8 @@ def _configure_qml_theme(colors: dict[str, str]) -> None:
 
     # Basic consumes the QML palette, including the FileDialog sidebar text
     # that Fusion leaves black in Qt 6.10.
-    QQuickStyle.setStyle("Basic")
+    if QQuickStyle.name() != "Basic":
+        QQuickStyle.setStyle("Basic")
     palette = QPalette()
     role = QPalette.ColorRole
     roles = {
@@ -544,6 +545,47 @@ def _configure_qml_theme(colors: dict[str, str]) -> None:
     QGuiApplication.setFont(font)
 
 
+def _pocket_controls(engine, games, results, settings, history):
+    """Optional pocket-only controls outside the shared shell bridge contract."""
+
+    from PySide6.QtCore import QObject, Property, QUrl, Signal, Slot
+
+    class PocketControls(QObject):
+        candidatesChanged = Signal()
+        saveChanged = Signal()
+        preferencesChanged = Signal()
+        historyChanged = Signal()
+
+        candidateState = Property(str, lambda self: games.state, notify=candidatesChanged)
+        promptState = Property(str, lambda self: results.promptState, notify=saveChanged)
+        savingRun = Property(bool, lambda self: results.savingRun, notify=saveChanged)
+        saveNote = Property(str, lambda self: results.saveNote, notify=saveChanged)
+        settingsError = Property(str, lambda self: settings.saveError, notify=preferencesChanged)
+        historyMessage = Property(str, lambda self: history.statusMessage, notify=historyChanged)
+        storagePath = Property(str, lambda self: settings.storagePath, constant=True)
+        stopHotkeyLabel = Property(str, lambda self: settings.stopHotkeyLabel, constant=True)
+
+        @Slot(str)
+        def filterCandidates(self, query: str) -> None:
+            games.filterCandidates(query)
+
+        @Slot(QUrl)
+        def saveAiPrompt(self, url: QUrl) -> None:
+            results.saveAiPrompt(url)
+
+        @Slot(result="QVariantMap")
+        def chartSnapshot(self):
+            return results.chartSnapshot()
+
+    controls = PocketControls(engine)
+    games.stateChanged.connect(controls.candidatesChanged)
+    results.changed.connect(controls.saveChanged)
+    results.promptStateChanged.connect(controls.saveChanged)
+    settings.changed.connect(controls.preferencesChanged)
+    history.stateChanged.connect(controls.historyChanged)
+    return controls
+
+
 def _create_engine(
     bridge: PerfLensBridge,
     results: ResultsBridge,
@@ -569,26 +611,36 @@ def _create_engine(
         colors = _theme_colors(os.environ.get("PERFLENS_QML_THEME", ""))
     _configure_qml_theme(colors)
 
-    _register_chart()
+    entry = shell or ("PerfLens.qml" if pocket else "main.qml")
+    if entry != "PerfLens.qml":
+        _register_chart()
     engine = QQmlApplicationEngine()
     engine.rootContext().setContextProperty("bridge", bridge.qobject)
     engine.rootContext().setContextProperty("results", results.qobject)
     engine.rootContext().setContextProperty("games", games.qobject)
-    if capture is None:
-        capture = CaptureBridge(lambda: games.selected_identity, results)
-    if history is None:
-        history = HistoryBridge(results)
+    # Context properties do not take ownership. Embedded shells can omit
+    # these bridges, so parent their default QObjects to the engine.
     if settings is None:
         settings = SettingsBridge()
+        settings.qobject.setParent(engine)
+    if capture is None:
+        capture = CaptureBridge(lambda: games.selected_identity, results, settings=settings)
+        capture.qobject.setParent(engine)
+    if history is None:
+        history = HistoryBridge(results)
+        history.qobject.setParent(engine)
     engine.rootContext().setContextProperty("capture", capture.qobject)
     engine.rootContext().setContextProperty("history", history.qobject)
     engine.rootContext().setContextProperty("settings", settings.qobject)
     engine.rootContext().setContextProperty("uiColors", colors)
     # Visual-only opt-out: no change to page switching or chart input timing.
-    engine.setInitialProperties({
-        "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
-    })
-    engine.load(_qml_url(shell or ("PerfLens.qml" if pocket else "main.qml")))
+    initial: dict[str, object] = {"animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1"}
+    if entry == "PerfLens.qml":
+        initial["pocketControls"] = _pocket_controls(
+            engine, games.qobject, results.qobject, settings.qobject, history.qobject
+        )
+    engine.setInitialProperties(initial)
+    engine.load(_qml_url(entry))
     _apply_window_icon(engine)
     _install_windows_title_bar(engine, settings, colors)
     return engine

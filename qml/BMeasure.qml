@@ -5,6 +5,7 @@ import QtQuick
 Item {
     id: page
 
+    objectName: "bMeasurePage"
     anchors.fill: parent
 
     readonly property var c: settings.colors
@@ -24,20 +25,23 @@ Item {
         anchors.topMargin: 32
         spacing: 4
         Text {
-            text: page.t["measure.recording"]
+            text: capture.state === "capturing" ? page.t["measure.recording"]
+                  : page.t["status." + capture.state] || ""
             color: page.c.measureSub
             font.pixelSize: 10
             font.letterSpacing: 1.4
         }
         Text {
+            width: page.width - 80
+            elide: Text.ElideMiddle
+            textFormat: Text.PlainText
             text: capture.target_label || page.t["topbar.noTarget"]
             color: page.c.measureText
             font.pixelSize: 22
             font.weight: Font.DemiBold
         }
         Text {
-            text: page.t["settings.backend"] + ": " + page.t["backend." + settings.captureBackend]
-                  + "   ·   " + page.t["measure.elapsed"]
+            text: page.t["settings.backend"] + "  ·  " + page.t["backend." + capture.effectiveBackend]
             color: page.c.measureSub
             font.pixelSize: 11
         }
@@ -64,6 +68,7 @@ Item {
         }
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
+            visible: capture.state === "capturing"
             text: page.t["measure.note"]
             color: page.c.measureSub
             font.pixelSize: 11
@@ -90,7 +95,9 @@ Item {
         anchors.bottomMargin: 20
         implicitWidth: 240
         implicitHeight: 48
-        visible: capture.state !== "starting" && capture.state !== "stopping"
+        objectName: "bStopButton"
+        visible: capture.state === "capturing"
+        focus: visible
         label: page.t["measure.stop"]
         onClicked: capture.stop()
     }
@@ -112,6 +119,9 @@ Item {
 
         Text {
             anchors.verticalCenter: parent.verticalCenter
+            width: Math.min(implicitWidth, page.width - 100)
+            textFormat: Text.PlainText
+            elide: Text.ElideRight
             text: capture.message !== "" ? capture.message : page.t["loading"]
             color: page.c.measureSub
             font.pixelSize: 11
@@ -123,7 +133,7 @@ Item {
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 32
-        text: settings.stopHotkeyEnabled ? page.t["measure.hint"] : ""
+        text: settings.stopHotkeyEnabled && capture.state === "capturing" ? page.t["measure.hint"] : ""
         color: page.c.measureSub
         font.pixelSize: 11
     }

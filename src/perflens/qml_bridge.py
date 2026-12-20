@@ -276,6 +276,8 @@ class ResultsBridge:
             chartChanged = Signal()
             busyChanged = Signal()
             runSaved = Signal()
+            promptStateChanged = Signal()
+            _promptDone = Signal(object, str)
             _readDone = Signal(object, str)
             _envReadDone = Signal(object, object, str)
             _saveDone = Signal(object, object)
@@ -294,6 +296,10 @@ class ResultsBridge:
                 self._saving = False
                 self._save_error = ""
                 self._ai_prompt = ""
+                self._prompt_state = ""
+                self._prompt_token = None
+                self._session_dir = None
+                self._promptDone.connect(self._finish_prompt, Qt.ConnectionType.QueuedConnection)
                 self._environment = None
                 self._environment_checked = False
                 self._pending_limitation = ""
@@ -327,6 +333,8 @@ class ResultsBridge:
                 and not self._saving and not self._busy,
                 notify=changed,
             )
+            promptState = Property(str, lambda self: self._prompt_state, notify=promptStateChanged)
+            savingRun = Property(bool, lambda self: self._saving, notify=changed)
             savedRun = Property(bool, lambda self: self._saved, notify=changed)
             saveNote = Property(str, lambda self: self._save_error, notify=changed)
             sessionNote = Property(str, lambda self: self._summary.get("session_note", ""), notify=changed)
@@ -372,6 +380,16 @@ class ResultsBridge:
             end_label = Property(str, lambda self: f"{self._window.end:.2f} 秒", notify=chartChanged)
             has_points = Property(bool, lambda self: bool(self._window.xs), notify=chartChanged)
 
+            @Slot(result="QVariantMap")
+            def chartSnapshot(self) -> dict[str, list[float]]:
+                # A method result is detached. Indexing a PySide QVariantList
+                # property from JS can otherwise re-read the entire sequence.
+                window = self._window
+                return {
+                    "times": window.xs, "values": window.ys,
+                    "spikes": window.spikes_x, "spikeValues": window.spikes_y,
+                }
+
             @Slot(QUrl)
             def open_csv(self, url: QUrl) -> None:
                 if self._busy:
@@ -403,6 +421,7 @@ class ResultsBridge:
                     lambda: _read_session(result, note),
                     environment=getattr(result, "environment", None),
                 )
+                self._session_dir = getattr(getattr(result, "paths", None), "directory", None)
 
             @Slot(object)
             def load_run(self, manifest: object) -> None:
@@ -417,6 +436,10 @@ class ResultsBridge:
                 self, target_name: str, *, save_path: Path | None = None,
                 save_label: str = "", environment=None, note: str = "",
             ) -> None:
+                self._prompt_token = None
+                self._prompt_state = ""
+                self._session_dir = None
+                self.promptStateChanged.emit()
                 self._target_name = target_name
                 self._summary = {}
                 self._series = None
@@ -535,6 +558,43 @@ class ResultsBridge:
                     return False
                 clipboard.setText(self._ai_prompt)
                 return True
+
+            @Slot(QUrl)
+            def saveAiPrompt(self, url: QUrl) -> None:
+                if not self._ai_prompt or self._prompt_state == "saving":
+                    return
+                path = url.toLocalFile()
+                if not path or Path(path).suffix.lower() not in {".md", ".txt"}:
+                    self._prompt_state = "error"
+                    self.promptStateChanged.emit()
+                    return
+
+                token = self._prompt_token = object()
+                prompt, session_dir = self._ai_prompt, self._session_dir
+                self._prompt_state = "saving"
+                self.promptStateChanged.emit()
+
+                def export() -> None:
+                    try:
+                        from .automation import write_text_export
+                        from .session import default_platform_root, default_session_root
+
+                        protected = [root_directory or default_platform_root(), default_session_root()]
+                        if session_dir is not None:
+                            protected.append(session_dir)
+                        write_text_export(path, prompt, protected_roots=protected)
+                    except Exception:
+                        self._promptDone.emit(token, "error")
+                    else:
+                        self._promptDone.emit(token, "saved")
+
+                self._pool.start(export)
+
+            @Slot(object, str)
+            def _finish_prompt(self, token, state: str) -> None:
+                if token is self._prompt_token:
+                    self._prompt_state = state
+                    self.promptStateChanged.emit()
 
             @Slot()
             def save_run(self) -> None:

@@ -160,6 +160,8 @@ class GamesBridge:
             def __init__(self) -> None:
                 super().__init__()
                 self._rows: list[tuple[ProcessIdentity, str]] = []
+                self._candidates: list[tuple[ProcessIdentity, str]] = []
+                self._query = ""
                 self._state = "idle" if read is not None else "unsupported"
                 self._selected = -1
                 self._pool = QThreadPool(self)
@@ -190,6 +192,7 @@ class GamesBridge:
                     return identity.executable_path or ""
                 return None
 
+            state = Property(str, lambda self: self._state, notify=stateChanged)
             can_refresh = Property(bool, lambda self: self._state not in ("unsupported", "loading"),
                                    notify=stateChanged)
             selected_row = Property(int, lambda self: self._selected, notify=selectionChanged)
@@ -233,6 +236,7 @@ class GamesBridge:
             def refresh(self) -> None:
                 if not self.can_refresh or read is None:
                     return
+                self._candidates = []
                 self._state = "loading"
                 self._selected = -1
                 self._replace_rows([])
@@ -249,7 +253,29 @@ class GamesBridge:
             @Slot(object)
             def _finish_scan(self, rows) -> None:
                 self._state = "error" if rows is None else "ready" if rows else "empty"
-                self._replace_rows(rows or [])
+                self._candidates = rows or []
+                self._apply_filter()
+
+            @Slot(str)
+            def filterCandidates(self, text: str) -> None:
+                query = text.strip().casefold()
+                if query != self._query:
+                    self._query = query
+                    self._apply_filter()
+
+            def _apply_filter(self) -> None:
+                # Keep the visible model, keyboard selection and OS hotkey target in sync.
+                selected = self._rows[self._selected] if self._selected >= 0 else None
+                rows = self._candidates
+                if self._query:
+                    rows = [
+                        (identity, label) for identity, label in rows
+                        if self._query in label.casefold() or self._query in identity.name.casefold()
+                        or self._query in str(identity.pid)
+                    ]
+                self._selected = rows.index(selected) if selected in rows else -1
+                self._replace_rows(rows)
+                self.selectionChanged.emit()
                 self.stateChanged.emit()
 
         self.qobject = _Games()

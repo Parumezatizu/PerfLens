@@ -1,60 +1,57 @@
 import QtQuick
+import QtQuick.Controls
 
-// Exclusive segmented control for 2-3 short options.
-Item {
+Row {
     id: control
-
-    property var options: []      // [{ id, label }]
+    property var options: []
     property string value: ""
     signal picked(string id)
-
     readonly property var c: settings.colors
 
-    implicitWidth: row.implicitWidth
-    implicitHeight: 40
+    width: 300
+    height: 38
+    spacing: 4
 
-    Rectangle {
-        anchors.fill: parent
-        radius: 8
-        color: control.c.surface
-        border.width: 1
-        border.color: control.c.border
-    }
-
-    Row {
-        id: row
-        anchors.fill: parent
-
-        Repeater {
-            model: control.options
-            delegate: Item {
-                width: labelText.implicitWidth + 32
-                height: parent.height
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: control.value === modelData.id ? control.c.accentSoft : "transparent"
-                    Rectangle {
-                        visible: index > 0
-                        width: 1
-                        height: parent.height
-                        color: control.c.border
-                    }
-                }
-                Text {
-                    id: labelText
-                    anchors.centerIn: parent
-                    text: modelData.label
-                    color: control.value === modelData.id ? control.c.accentText : control.c.sub
-                    font.pixelSize: 14
-                    font.weight: control.value === modelData.id ? Font.DemiBold : Font.Normal
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: control.picked(modelData.id)
-                }
+    Repeater {
+        model: control.options
+        delegate: AbstractButton {
+            id: choice
+            width: (control.width - control.spacing * (control.options.length - 1)) / control.options.length
+            height: control.height
+            text: modelData.label
+            readonly property bool selected: control.value === modelData.id
+            hoverEnabled: true
+            focusPolicy: Qt.StrongFocus
+            Accessible.role: Accessible.RadioButton
+            Accessible.checked: selected
+            Accessible.name: text
+            onClicked: control.picked(modelData.id)
+            Keys.onReturnPressed: click()
+            Keys.onEnterPressed: click()
+            Keys.onLeftPressed: focusPrevious()
+            Keys.onRightPressed: focusNext()
+            function focusPrevious() {
+                if (index > 0) nextItemInFocusChain(false).forceActiveFocus(Qt.BacktabFocusReason)
             }
+            function focusNext() {
+                if (index + 1 < control.options.length) nextItemInFocusChain(true).forceActiveFocus(Qt.TabFocusReason)
+            }
+            background: Rectangle {
+                radius: 5
+                color: choice.selected ? control.c.accentSoft : choice.hovered ? control.c.hover : control.c.surface
+                border.width: choice.visualFocus ? 2 : 1
+                border.color: choice.visualFocus ? control.c.text : choice.selected ? control.c.accent : control.c.border
+            }
+            contentItem: Text {
+                text: choice.text
+                horizontalAlignment: Text.AlignHCenter
+                verticalAlignment: Text.AlignVCenter
+                color: choice.selected ? control.c.accentText : control.c.text
+                font.pixelSize: 12
+                font.weight: choice.selected ? Font.DemiBold : Font.Normal
+                wrapMode: Text.Wrap
+            }
+            HoverHandler { cursorShape: Qt.PointingHandCursor }
         }
     }
 }

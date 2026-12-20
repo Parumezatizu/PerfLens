@@ -457,6 +457,7 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
     )
     try:
         root = engine.rootObjects()[0]
+        root.resize(960, 600)
         root.setProperty("screen", "history")
         QTest.qWait(80)
         for _ in range(150):
@@ -471,8 +472,12 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
         compare = root.findChild(QObject, "bHistoryCompareButton")
         assert compare is not None
         assert compare.property("enabled") is False
-        history.qobject.toggle(0)
-        history.qobject.toggle(1)
+        listing = root.findChild(QObject, "bHistoryList")
+        listing.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(root, Qt.Key_Space)
+        QTest.keyClick(root, Qt.Key_Down)
+        QTest.keyClick(root, Qt.Key_Space)
+        assert history.qobject.selectedCount == 2
         QTest.qWait(30)
         assert compare.property("enabled") is True
 
@@ -495,7 +500,9 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
         QTest.qWait(40)
         assert history.qobject.property("comparisonVisible") is False
 
-        history.qobject.open(0)
+        listing.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(root, Qt.Key_Up)
+        QTest.keyClick(root, Qt.Key_Return)
         for _ in range(150):
             if root.property("screen") == "results" and opened == ["r1"]:
                 break
@@ -562,3 +569,191 @@ def test_results_nav_is_visibly_disabled_until_a_result_exists(qt_app, tmp_path)
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+
+def test_filter_keeps_visible_keyboard_and_hotkey_target_in_sync(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QObject, Qt
+    from PySide6.QtTest import QTest
+
+    from perflens.processes import ProcessIdentity
+    from perflens.qml_app import PerfLensBridge, _create_engine
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_games import GamesBridge
+    from perflens.qml_settings import SettingsBridge
+
+    games = GamesBridge(read=lambda: [
+        (ProcessIdentity(10, "first.exe"), "First"),
+        (ProcessIdentity(20, "second.exe"), "Game A"),
+        (ProcessIdentity(30, "third.exe"), "Game B" * 100),
+    ])
+    settings = SettingsBridge(tmp_path / "settings.json")
+    results = ResultsBridge()
+    engine = _create_engine(PerfLensBridge(), results, games, pocket=True, settings=settings)
+    try:
+        root = engine.rootObjects()[0]
+        root.resize(960, 600)
+        assert games.wait_for_scan()
+        QTest.qWait(40)
+        table = root.findChild(QObject, "bGameTable")
+        search = root.findChild(QObject, "bGameSearch")
+        search.setProperty("text", "GAME")
+        assert table.property("count") == 2
+        assert games.selected_identity.pid == 20
+        table.forceActiveFocus()
+        QTest.keyClick(root, Qt.Key_Down)
+        assert games.selected_identity.pid == 30
+        search.setProperty("text", "absent")
+        assert table.property("count") == 0
+        assert games.selected_identity is None
+        assert not root.findChild(QObject, "bStartButton").property("enabled")
+        search.setProperty("text", "second.exe")
+        assert games.selected_identity.pid == 20
+        search.forceActiveFocus()
+        QTest.keyClick(root, Qt.Key_Escape)
+        assert table.property("count") == 3
+        assert games.selected_identity.pid == 20
+        assert table.property("currentIndex") == 1
+
+        edit = root.findChild(QObject, "bCaptureSettings")
+        edit.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(root, Qt.Key_Return)
+        QTest.qWait(40)
+        page = root.findChild(QObject, "bSettingsPage")
+        assert page.property("section") == "capture"
+        assert root.findChild(QObject, "bChangeHotkey") is None
+        toggle = root.findChild(QObject, "bTrimEdges")
+        toggle.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(root, Qt.Key_Space)
+        assert not settings.qobject.trimEdges
+        assert root.findChild(QObject, "bSettingsScroll").property("contentY") > 0
+        settings.qobject.setTrimEdges(True)
+        assert toggle.property("checked")
+        page.setProperty("section", "help")
+        assert root.findChild(QObject, "bSettingsScroll").property("contentY") == 0
+    finally:
+        games.wait_for_scan()
+        del engine
+
+
+def test_chart_hover_uses_cached_lod_and_keyboard_navigation(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtTest import QSignalSpy, QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.resize(960, 600)
+        results.qobject.open_sample()
+        results.wait_for_load()
+        QTest.qWait(40)
+        root.setProperty("screen", "results")
+        QTest.qWait(60)
+        chart = root.findChild(QObject, "bFrameChart")
+        canvas = root.findChild(QObject, "bChartCanvas")
+        assert chart.mapToScene(QPointF(0, chart.height())).y() <= 572
+        assert results.qobject.ready
+        painted = QSignalSpy(canvas.painted)
+        start, end = results.qobject.window_start, results.qobject.window_end
+        times = results.qobject.xs
+        for fraction in (0.1, 0.45, 0.9):
+            point = chart.mapToScene(QPointF(48 + (chart.width() - 58) * fraction, 50)).toPoint()
+            QTest.mouseMove(root, point)
+            QTest.qWait(15)
+            x = chart.mapFromScene(point).x()
+            time = start + (end - start) * (x - 48) / (chart.width() - 58)
+            index = chart.property("hovered")
+            assert index >= 0
+            assert abs(times[index] - time) == pytest.approx(min(abs(t - time) for t in times))
+        assert painted.count() == 0
+        chart.forceActiveFocus(Qt.TabFocusReason)
+        QTest.keyClick(root, Qt.Key_Plus)
+        assert results.qobject.window_end < end
+        assert chart.property("hovered") == -1
+        QTest.keyClick(root, Qt.Key_Escape)
+        assert results.qobject.window_end == end
+        QTest.keyClick(root, Qt.Key_PageDown)
+        assert root.findChild(QObject, "bReportScroll").property("contentY") > 0
+    finally:
+        games.wait_for_scan()
+        results.wait_for_load()
+        del engine
+
+
+def test_ai_prompt_export_matches_clipboard_and_protects_storage(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QUrl
+    from PySide6.QtTest import QTest
+
+    from perflens.qml_bridge import ResultsBridge
+
+    store = tmp_path / "store"
+    results = ResultsBridge(platform_root=store)
+    obj = results.qobject
+    obj.open_sample()
+    results.wait_for_load()
+    QTest.qWait(20)
+    assert obj.copyAiPrompt()
+    path = tmp_path / "prompt.md"
+    obj.saveAiPrompt(QUrl.fromLocalFile(str(path)))
+    assert obj.promptState == "saving"
+    results.wait_for_load()
+    QTest.qWait(20)
+    assert obj.promptState == "saved"
+    assert path.read_text(encoding="utf-8") == qt_app.clipboard().text()
+    for rejected in (store / "protected.txt", tmp_path / "source.csv"):
+        obj.saveAiPrompt(QUrl.fromLocalFile(str(rejected)))
+        results.wait_for_load()
+        QTest.qWait(20)
+        assert obj.promptState == "error"
+        assert not rejected.exists()
+
+
+def test_invalid_csv_has_error_state_instead_of_demo_verdict(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QObject, QUrl
+    from PySide6.QtTest import QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.setProperty("screen", "results")
+        results.qobject.open_csv(QUrl.fromLocalFile(str(tmp_path / "missing.csv")))
+        results.wait_for_load()
+        QTest.qWait(40)
+        assert root.findChild(QObject, "bResultEmpty").property("visible")
+        assert not root.findChild(QObject, "bFrameChart").property("visible")
+        assert not root.findChild(QObject, "resultsLoadingOverlay").property("visible")
+        assert root.property("statusText") == "解析に失敗しました"
+    finally:
+        games.wait_for_scan()
+        del engine
+
+
+def test_csv_drop_accepts_copy_and_opens_the_file(qt_app, tmp_path) -> None:
+    from PySide6.QtCore import QMimeData, QPoint, Qt, QUrl
+    from PySide6.QtGui import QDragEnterEvent, QDragMoveEvent, QDropEvent
+    from PySide6.QtTest import QTest
+
+    engine, results, games, settings = _engine(tmp_path)
+    try:
+        root = engine.rootObjects()[0]
+        root.resize(960, 600)
+        QTest.qWait(30)
+        path = tmp_path / "ゲーム.CSV"
+        path.write_text("FrameTime,ProcessID\n" + "16.6,1\n" * 100, encoding="utf-8")
+        mime = QMimeData()
+        mime.setUrls([QUrl.fromLocalFile(str(path))])
+        for event_type in (QDragEnterEvent, QDragMoveEvent, QDropEvent):
+            event = event_type(
+                QPoint(400, 300), Qt.CopyAction, mime, Qt.LeftButton, Qt.NoModifier
+            )
+            qt_app.sendEvent(root, event)
+            assert event.isAccepted()
+        results.wait_for_load()
+        QTest.qWait(40)
+        assert root.property("screen") == "results"
+        assert results.qobject.ready
+        assert results.qobject.target_name == path.name
+        assert results.qobject.canSaveRun
+    finally:
+        games.wait_for_scan()
+        results.wait_for_load()
+        del engine
