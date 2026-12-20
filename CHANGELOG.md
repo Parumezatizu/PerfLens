@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Added the saved-Run History screen to the pocket shell: navigation entry,
+  selectable Run list, open-on-worker handoff to Results, and a side comparison
+  panel with baseline/target values, per-metric deltas, compatibility verdict,
+  and warnings. Same-game Runs include their capture date/time in the
+  comparison title, and dismissing the panel clears retained comparison state.
 - CI now installs the pinned PySide6-Essentials (`.[dev,qt]`) so the QML/pocket
   tests run on Linux and Windows instead of being skipped. Added read-only
   workflow permissions and duplicate-run cancellation.

@@ -4,6 +4,13 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Added the pocket History screen (`qml/BHistory.qml`) and wired it into the
+  navigation rail and top bar: manifest-backed Run list, selection of up to
+  two Runs, worker-backed open into Results, and an inline comparison panel
+  with verdict, metric rows/deltas, warnings, and a close action. Comparison
+  titles now include capture dates so two same-game Runs are distinguishable;
+  closing the panel clears comparison state, and the browser status returns
+  after a successful comparison.
 - CI installs `.[dev,qt]` (pinned PySide6-Essentials 6.10.3) on Linux and
   Windows so the QML/pocket tests execute; added read-only permissions and
   duplicate-run cancellation.
@@ -14,7 +21,7 @@ Updated: 2026-12-20
 - User-facing docs and SPECIFICATION now describe the actual shipped GUI
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
-- Linux gates with PySide6: 895 passed, 2 skipped; package consistency,
+- Linux gates with PySide6: 896 passed, 2 skipped; package consistency,
   compileall, and diff check passed. Remaining product gaps: pocket lacks
   Markdown/JSON/prompt export, history filters, and stop-episode questions;
   Windows live/installer verification remains outstanding.

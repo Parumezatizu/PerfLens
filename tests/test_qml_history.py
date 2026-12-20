@@ -127,8 +127,19 @@ def test_history_bridge_lists_selects_opens_and_compares(qt_app) -> None:
     assert _pump(qt_app, lambda: obj.property("comparisonVisible") is True)
     assert compared == [("r1", "r2")]
     assert obj.property("comparisonCompatible") is True
+    from perflens.dpg_history import format_history_date
+
+    date = format_history_date(datetime(2026, 11, 24, 10, 0, tzinfo=timezone.utc))
+    title = obj.property("comparisonTitle")
+    assert f"Game A ({date})" in title
+    assert f"Game B ({date})" in title
+    assert "3件の履歴" in obj.property("status")
     rows = obj.property("comparisonRows")
     assert rows[0]["label"] == "平均FPS"
+
+    obj.dismissComparison()
+    assert obj.property("comparisonVisible") is False
+    assert obj.property("comparisonRows") == []
 
     obj.open(0)
     assert _pump(qt_app, lambda: opened == ["r1"])

@@ -391,3 +391,119 @@ def test_b_results_labels_a_capture_by_game_and_time(qt_app, tmp_path) -> None:
         del engine
     results.wait_for_load()
     games.wait_for_scan()
+
+def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
+    from datetime import datetime, timezone
+
+    from PySide6.QtCore import QObject, QPointF, Qt
+    from PySide6.QtTest import QTest
+
+    from perflens.comparison import MetricComparison
+    from perflens.qml_app import PerfLensBridge, _create_engine
+    from perflens.qml_bridge import ResultsBridge
+    from perflens.qml_games import GamesBridge
+    from perflens.qml_history import HistoryBridge
+    from perflens.qml_settings import SettingsBridge
+    from perflens.visualization import ComparisonView, SessionBrowserItem
+
+    def item(run_id: str, name: str) -> SessionBrowserItem:
+        return SessionBrowserItem(
+            run_id=run_id,
+            state="complete",
+            application_name=name,
+            application_version=None,
+            started_at=datetime(2026, 11, 24, 10, 0, tzinfo=timezone.utc),
+            ended_at=None,
+            machine_id=None,
+            environment_id=None,
+            artifact_count=2,
+            has_raw_capture=True,
+            has_analysis=True,
+        )
+
+    def comparison_view() -> ComparisonView:
+        metric = MetricComparison(
+            key="average_fps",
+            unit="FPS",
+            scope="run",
+            definition_version="1",
+            baseline_value=80.0,
+            target_value=90.0,
+            delta=10.0,
+            relative_delta=0.125,
+            baseline_evidence_artifact_ids=("a1",),
+            target_evidence_artifact_ids=("a2",),
+        )
+        return ComparisonView("r1", "r2", True, (metric,), ())
+
+    opened: list[str] = []
+    bridge, results = PerfLensBridge(), ResultsBridge()
+    games = GamesBridge(read=lambda: [])
+    settings = SettingsBridge(tmp_path / "settings.json")
+    history = HistoryBridge(
+        results=results,
+        browser_loader=lambda: ((item("r1", "Game A"), item("r2", "Game B")), 0),
+        opener=lambda run_id: opened.append(run_id),
+        comparator=lambda ids: comparison_view(),
+    )
+    engine = _create_engine(
+        bridge,
+        results,
+        games,
+        pocket=True,
+        shell="PerfLens.qml",
+        settings=settings,
+        history=history,
+    )
+    try:
+        root = engine.rootObjects()[0]
+        root.setProperty("screen", "history")
+        QTest.qWait(80)
+        for _ in range(50):
+            if history.qobject.property("count") == 2:
+                break
+            QTest.qWait(20)
+        assert root.findChild(QObject, "bHistoryPage") is not None
+        assert root.findChild(QObject, "bHistoryList") is not None
+        assert history.qobject.property("count") == 2
+        assert "Game A" in _text_rects(root, ("Game A",))
+
+        compare = root.findChild(QObject, "bHistoryCompareButton")
+        assert compare is not None
+        assert compare.property("enabled") is False
+        history.qobject.toggle(0)
+        history.qobject.toggle(1)
+        QTest.qWait(30)
+        assert compare.property("enabled") is True
+
+        point = compare.mapToScene(QPointF(compare.width() / 2, compare.height() / 2)).toPoint()
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
+        for _ in range(50):
+            if history.qobject.property("comparisonVisible"):
+                break
+            QTest.qWait(20)
+        assert history.qobject.property("comparisonVisible") is True
+        panel = root.findChild(QObject, "bHistoryComparePanel")
+        assert panel is not None
+        assert panel.property("visible") is True
+        assert "平均FPS" in _text_rects(root, ("平均FPS",))
+
+        close = root.findChild(QObject, "bHistoryCloseButton")
+        assert close is not None
+        close_point = close.mapToScene(QPointF(close.width() / 2, close.height() / 2)).toPoint()
+        QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=close_point)
+        QTest.qWait(40)
+        assert history.qobject.property("comparisonVisible") is False
+
+        history.qobject.open(0)
+        for _ in range(50):
+            if root.property("screen") == "results" and opened == ["r1"]:
+                break
+            QTest.qWait(20)
+        assert opened == ["r1"]
+        assert root.property("screen") == "results"
+    finally:
+        del engine
+    history.wait_for_work()
+    results.wait_for_load()
+    games.wait_for_scan()

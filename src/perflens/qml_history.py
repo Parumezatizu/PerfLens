@@ -316,6 +316,7 @@ class HistoryBridge:
             def __init__(self) -> None:
                 super().__init__()
                 self._status = ""
+                self._browser_status = ""
                 self._busy = False
                 self._comparison_visible = False
                 self._comparison_compatible = False
@@ -424,7 +425,8 @@ class HistoryBridge:
                 ]
                 self._rows.set_items(rows)
                 suffix = f"（読めない項目 {skipped}件）" if skipped else ""
-                self._set_status(f"{len(rows)}件の履歴{suffix}" if rows else "履歴はまだありません")
+                self._browser_status = f"{len(rows)}件の履歴{suffix}" if rows else "履歴はまだありません"
+                self._set_status(self._browser_status)
                 self.stateChanged.emit()
 
             @Slot(int)
@@ -482,6 +484,11 @@ class HistoryBridge:
                 self.stateChanged.emit()
                 self._pool.start(_CompareJob(compare_runs, (ids[0], ids[1]), self._compareDone))
 
+            @Slot()
+            def dismissComparison(self) -> None:
+                self._clear_comparison()
+                self.stateChanged.emit()
+
             @Slot(object, object)
             def _finish_compare(self, view: object, error: object) -> None:
                 self._busy = False
@@ -491,10 +498,18 @@ class HistoryBridge:
                     return
                 from .dpg_history import comparison_verdict_text, comparison_warning_text
 
-                labels = {item["run_id"]: item["label"] for item in self._rows.items()}
+                rows_by_id = {item["run_id"]: item for item in self._rows.items()}
+
+                def display(run_id: str) -> str:
+                    row = rows_by_id.get(run_id)
+                    if row is None:
+                        return run_id
+                    # Same-game Runs need the date to tell them apart.
+                    date = str(row.get("detail", "")).split(" · ", 1)[0]
+                    return f"{row['label']} ({date})" if date else row["label"]
+
                 self._comparison_title = (
-                    f"{labels.get(view.baseline_run_id, view.baseline_run_id)} と "
-                    f"{labels.get(view.target_run_id, view.target_run_id)}"
+                    f"{display(view.baseline_run_id)} と {display(view.target_run_id)}"
                 )
                 self._comparison_compatible = bool(view.compatible)
                 self._comparison_verdict = comparison_verdict_text(view.compatible)
@@ -503,7 +518,7 @@ class HistoryBridge:
                 )
                 self._comparison_rows = comparison_rows(view)
                 self._comparison_visible = True
-                self._set_status("")
+                self._set_status(self._browser_status)
                 self.stateChanged.emit()
                 self.comparisonChanged.emit()
 

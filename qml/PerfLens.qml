@@ -106,6 +106,7 @@ ApplicationWindow {
                 model: [
                     { id: "select", label: root.t["nav.measure"], enabled: true },
                     { id: "results", label: root.t["nav.results"], enabled: results.ready },
+                    { id: "history", label: root.t["nav.history"], enabled: true },
                     { id: "settings", label: root.t["nav.settings"], enabled: true }
                 ]
                 delegate: Item {
@@ -205,29 +206,33 @@ ApplicationWindow {
             border.color: root.c.border
 
             Text {
+                id: pageTitle
                 anchors.left: parent.left
                 anchors.leftMargin: 24
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.screen === "select" ? root.t["nav.measure"]
-                      : root.screen === "results" ? root.t["nav.results"] : root.t["nav.settings"]
+                      : root.screen === "results" ? root.t["nav.results"]
+                      : root.screen === "history" ? root.t["nav.history"]
+                      : root.t["nav.settings"]
                 color: root.c.text
                 font.family: root.uiFont
                 font.pixelSize: 15
                 font.weight: Font.DemiBold
             }
             Text {
-                anchors.left: parent.left
-                anchors.leftMargin: 24 + 120
+                anchors.left: pageTitle.right
+                anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 text: root.screen === "select"
                       ? (games.selected_label || root.t["topbar.noTarget"])
-                      : (root.screen === "results" ? (results.title || root.t["topbar.noTarget"])
-                         : root.t["settings.sub"])
+                      : root.screen === "results" ? (results.title || root.t["topbar.noTarget"])
+                      : root.screen === "history" ? (history.status || root.t["history.title"])
+                      : root.t["settings.sub"]
                 color: root.c.sub
                 font.family: root.uiFont
                 font.pixelSize: 11
                 elide: Text.ElideRight
-                width: Math.min(420, parent.width - 420)
+                width: Math.min(420, Math.max(0, parent.width - pageTitle.width - 420))
             }
             Row {
                 anchors.right: parent.right
@@ -280,7 +285,8 @@ ApplicationWindow {
             anchors.top: topbar.bottom
             anchors.bottom: statusbar.top
             sourceComponent: root.screen === "select" ? selectPage
-                             : root.screen === "results" ? resultsPage : settingsPage
+                             : root.screen === "results" ? resultsPage
+                             : root.screen === "history" ? historyPage : settingsPage
         }
 
         Rectangle {
@@ -333,6 +339,12 @@ ApplicationWindow {
         BResults {
             onNewMeasurementRequested: root.screen = "select"
             onSettingsRequested: root.screen = "settings"
+        }
+    }
+    Component {
+        id: historyPage
+        BHistory {
+            onResultsRequested: root.screen = "results"
         }
     }
     Component {
