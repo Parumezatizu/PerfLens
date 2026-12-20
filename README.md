@@ -204,8 +204,8 @@ PIDを省略した `capture` は候補から選択します。`--pid` を明示�
 
 ### UI実装（開発者向け）
 
-既定はQt Quick版（pocket）です。PySide6が無い環境ではTk画面へ自動で切り替わります。
-Windows配布版は、PySide6の同梱・ライセンス確認が済むまでTk画面を起動します。
+既定はQt Quick版（pocket）です。PySide6が無いソース実行環境ではTk画面へ自動で切り替わります。
+Windows配布版もQt Quick版（pocket）で起動し、PySide6 6.10.3を同梱します。
 
 ```bash
 python3 -m pip install PySide6
@@ -217,6 +217,9 @@ perflens gui --toolkit qml    # 既存のQMLプレビュー
 `pocket` はライブ計測（Windows）、CSV解析、サンプル、履歴、2件比較に対応します。
 計測設定は標準／互換／WPR診断から選べ、CSV結果は「計測として保存」で履歴へ
 追加できます。計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
+
+> 現在、Markdownレポート保存、Raw-free JSON書き出し、AIプロンプトのファイル保存、
+> 履歴フィルタ、停止区間の質問（通常プレイ性能）はTk版のみで、pocketでは未提供です。
 
 ![pocket画面](docs/images/pocket-home.png)
 
@@ -286,7 +289,7 @@ ETL分類用のTraceProcessing抽出器は配布物に含めません（開発�
 Windows x64上で、Python 3.12の仮想環境とInno Setup 6を用意した後:
 
 ```powershell
-Set-Location C:\Work\PerfLens
+Set-Location C:\Work\PerfLens  # 例: clone先に読み替えてください
 .\.venv\Scripts\python.exe -m pip install -r .\packaging\requirements-build.txt
 PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
   -PythonCommand ".\.venv\Scripts\python.exe" -RunTests -BuildInstaller

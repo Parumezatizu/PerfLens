@@ -76,7 +76,9 @@ def _manifest_label(manifest: Any) -> str:
     return run_id if isinstance(run_id, str) and run_id else "保存済みRun"
 
 
-def _read_manifest_run(manifest: Any) -> _LoadedResults:
+def _read_manifest_run(
+    manifest: Any, platform_root: Path | str | None = None,
+) -> _LoadedResults:
     """Read the same analysis window used by comparison and initial capture."""
 
     from .artifact_store import FilesystemArtifactStore
@@ -89,7 +91,7 @@ def _read_manifest_run(manifest: Any) -> _LoadedResults:
         raise ValueError("PresentMonのRawデータが一意に特定できません")
     if raw[0].size_bytes is None or raw[0].size_bytes > MAX_CSV_BYTES:
         raise ValueError("CSVのサイズが不明または上限を超えています")
-    store = FilesystemArtifactStore(default_platform_root())
+    store = FilesystemArtifactStore(platform_root or default_platform_root())
     capture = PresentMonNormalizer().read_capture(raw[0], store, manifest.artifacts)
     analysis = AnalysisPipeline().run(capture)
     diagnostic = BottleneckAnalyzer().analyze(capture, analysis)
@@ -406,7 +408,10 @@ class ResultsBridge:
             def load_run(self, manifest: object) -> None:
                 if self._busy or manifest is None:
                     return
-                self._start_load(_manifest_label(manifest), lambda: _read_manifest_run(manifest))
+                self._start_load(
+                    _manifest_label(manifest),
+                    lambda: _read_manifest_run(manifest, root_directory),
+                )
 
             def _prepare_load(
                 self, target_name: str, *, save_path: Path | None = None,

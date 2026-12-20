@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- CI now installs the pinned PySide6-Essentials (`.[dev,qt]`) so the QML/pocket
+  tests run on Linux and Windows instead of being skipped. Added read-only
+  workflow permissions and duplicate-run cancellation.
+- Pocket history uses the same 10,000-Run scan limit as the Tk history and
+  accepts an injected platform root; opening a saved Run also reads its Raw
+  artifact from the configured root. The QML settings bridge exposes the
+  package version instead of hardcoding `0.2.0` in QML.
+- Corrected the user/specification documents to match the shipped Windows
+  launcher (pocket with bundled PySide6/Qt 6.10.3 and its SBOM/NOTICE/license
+  entries), documented the remaining pocket feature gaps, removed duplicated
+  checklist entries, and replaced machine-specific paths in the specification.
 - New Runs retain edge trimming and QPC timing when reopened or compared.
   Saving a standard capture now reuses the first analysis.
 - Frame-time charts prioritize stutter markers during downsampling. QPC crops

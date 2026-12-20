@@ -297,3 +297,10 @@ def test_sbom_reports_expected_bundled_versions() -> None:
         "Microsoft.Windows.EventTracing.Processing.All",
         "Microsoft.NETCore.App.Runtime.win-x64",
     }
+
+def test_qml_does_not_hardcode_the_project_version() -> None:
+    version = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    for path in sorted((REPO_ROOT / "qml").rglob("*.qml")):
+        text = path.read_text(encoding="utf-8")
+        assert f'"{version}"' not in text, f"{path.relative_to(REPO_ROOT)} hardcodes {version}"
+        assert f"'{version}'" not in text, f"{path.relative_to(REPO_ROOT)} hardcodes {version}"

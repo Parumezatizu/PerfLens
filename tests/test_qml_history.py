@@ -156,3 +156,58 @@ def test_history_bridge_reports_comparison_errors(qt_app) -> None:
     assert _pump(qt_app, lambda: "比較できません" in obj.property("status"))
     assert obj.property("comparisonVisible") is False
     bridge.wait_for_work()
+
+def test_default_browser_uses_injected_root_and_full_limit(tmp_path, monkeypatch) -> None:
+    from perflens import qml_history
+    from perflens.artifact_store import FilesystemArtifactStore
+    from perflens.domain import Environment, Run
+
+    root = tmp_path / "platform"
+    store = FilesystemArtifactStore(root)
+    store.register_run(
+        Run("run:rooted", environment_id="env:rooted"),
+        environment=Environment("env:rooted", "Rooted Game"),
+    )
+    monkeypatch.setattr(
+        "perflens.session.default_platform_root",
+        lambda: (_ for _ in ()).throw(AssertionError("default platform root was used")),
+    )
+
+    items, skipped = qml_history._default_browser(root)
+
+    assert [item.run_id for item in items] == ["run:rooted"]
+    assert skipped == 0
+
+    seen: list[int] = []
+    original = FilesystemArtifactStore.list_manifests_lenient
+
+    def spy(self, limit: int = 1000):
+        seen.append(limit)
+        return original(self, limit=limit)
+
+    monkeypatch.setattr(FilesystemArtifactStore, "list_manifests_lenient", spy)
+    qml_history._default_browser(root)
+    assert seen == [10_000]
+
+
+def test_history_bridge_uses_injected_platform_root(qt_app, tmp_path, monkeypatch) -> None:
+    from perflens.artifact_store import FilesystemArtifactStore
+    from perflens.domain import Environment, Run
+    from perflens.qml_history import HistoryBridge
+
+    root = tmp_path / "platform"
+    store = FilesystemArtifactStore(root)
+    store.register_run(
+        Run("run:rooted", environment_id="env:rooted"),
+        environment=Environment("env:rooted", "Rooted Game"),
+    )
+    monkeypatch.setattr(
+        "perflens.session.default_platform_root",
+        lambda: (_ for _ in ()).throw(AssertionError("default platform root was used")),
+    )
+    bridge = HistoryBridge(results=object(), platform_root=root)
+    obj = bridge.qobject
+    obj.refresh()
+    assert _pump(qt_app, lambda: obj.property("count") == 1)
+    assert "1件" in obj.property("status")
+    bridge.wait_for_work()

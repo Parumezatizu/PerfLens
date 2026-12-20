@@ -13,6 +13,7 @@ from typing import Any
 
 from PySide6.QtCore import Property, QObject, Signal, Slot
 
+from . import __version__
 from .hotkeys import HotkeyError, parse_hotkey
 from .settings import (
     ACCENTS,
@@ -517,6 +518,10 @@ class SettingsBridge:
         @Property(str, constant=True)
         def stopHotkeyLabel(self) -> str:
             return parse_hotkey(STOP_HOTKEY).label
+
+        @Property(str, constant=True)
+        def version(self) -> str:
+            return __version__
 
         @Property(bool, notify=changed)
         def startHotkeyEnabled(self) -> bool:

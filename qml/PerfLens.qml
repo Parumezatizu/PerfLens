@@ -176,7 +176,7 @@ ApplicationWindow {
                     font.pixelSize: 10
                 }
                 Text {
-                    text: "v0.2.0 · " + (capture.state === "capturing" ? root.t["status.capturing"] : root.t["status.ready"])
+                    text: "v" + settings.version + " · " + (capture.state === "capturing" ? root.t["status.capturing"] : root.t["status.ready"])
                     color: root.c.sub
                     font.family: root.monoFont
                     font.pixelSize: 10

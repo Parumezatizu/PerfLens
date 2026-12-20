@@ -1,6 +1,23 @@
 # PerfLens State
 
-Updated: 2026-12-12
+Updated: 2026-12-20
+
+## 2026-12-20 QML/CI/docs fixes
+
+- CI installs `.[dev,qt]` (pinned PySide6-Essentials 6.10.3) on Linux and
+  Windows so the QML/pocket tests execute; added read-only permissions and
+  duplicate-run cancellation.
+- Pocket history now uses the Tk-equivalent 10,000-Run limit, accepts an
+  injected platform root for its list/open/compare paths, and saved-Run
+  opening reads Raw artifacts from the configured root. QML shows the package
+  version through SettingsBridge rather than literals.
+- User-facing docs and SPECIFICATION now describe the actual shipped GUI
+  (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
+  and drop duplicated/obsolete license checklist entries.
+- Linux gates with PySide6: 895 passed, 2 skipped; package consistency,
+  compileall, and diff check passed. Remaining product gaps: pocket lacks
+  Markdown/JSON/prompt export, history filters, and stop-episode questions;
+  Windows live/installer verification remains outstanding.
 
 ## Current objective
 

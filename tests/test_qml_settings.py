@@ -112,6 +112,13 @@ def test_trim_edges_property_and_setter(tmp_path) -> None:
     assert load_preferences(tmp_path / "settings.json").trim_edges is False
 
 
+def test_version_is_exposed_from_the_package(tmp_path) -> None:
+    from perflens import __version__
+
+    settings = bridge(tmp_path)
+    assert settings.qobject.property("version") == __version__
+
+
 def test_capture_backend_property_and_setter(tmp_path) -> None:
     settings = bridge(tmp_path)
     obj = settings.qobject

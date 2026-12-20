@@ -325,7 +325,7 @@ Item {
                 Item {
                     width: form.width; height: 54; visible: page.section === "data"
                     Text { anchors.verticalCenter: parent.verticalCenter; text: page.t["settings.version"]; color: page.c.text; font.pixelSize: 12 }
-                    Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: "0.2.0"; color: page.c.sub; font.pixelSize: 10; font.family: "Consolas" }
+                    Text { anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter; text: settings.version; color: page.c.sub; font.pixelSize: 10; font.family: "Consolas" }
                 }
                 Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "data" }
                 Item {

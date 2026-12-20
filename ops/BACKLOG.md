@@ -28,18 +28,18 @@ starting point when no human decision is required.
   screen-bound fullscreen. 2026-12-03 (user decision): auto resolves to
   PresentMon in every case and never silently switches to RTSS; RTSS is
   manual-only, and capture failures point at the manual switch.
-- `RUNTIME-001` **READY (human decision 2026-12-03, P0 not started)** —
+- `RUNTIME-001` **IN PROGRESS (P0 spike completed, P1 next)** —
   remove the Python runtime from the shipped product: native rewrite decided
   as C++20/Qt 6 with the QML shell reused unchanged (ADR-047 in
   `docs/DECISIONS.md`, module audit behind it: core 22,350 lines is
   PySide6-free, GUI adapters 3,701 lines, QML 3,258 lines reused 1:1).
-  Phases P0 spike (windeployqt size/startup/RSS measurements next to the
-  162.5 MB PyInstaller build) → P1 read-only pipeline → P2 collection +
-  storage → P3 periphery (PowerShell probe → PDH) → P4 ETW/WPR → P5 legacy
-  deletion + packaging. ≈240 person-days; parity gates per phase; Rust
-  re-evaluated only if the P0 spike fails. **P0 needs a toolchain decision
-  (Qt6+CMake+MSVC on Windows or Qt6 dev packages on Linux) before code
-  starts.**
+  Phases P0 spike (Linux/Windows host measured: engine.load 101–121 ms vs
+  149 ms, idle RSS ≈62 MiB vs 126 MiB, deployed subset 50.6 MB vs 162.5 MB
+  PyInstaller; standalone deployed Windows bundle still hits the QML-plugin
+  trust error) → P1 read-only pipeline → P2 collection + storage → P3
+  periphery (PowerShell probe → PDH) → P4 ETW/WPR → P5 legacy deletion +
+  packaging. ≈240 person-days; parity gates per phase; Rust re-evaluated only
+  if the P0 spike fails.
 - `ENV-001` **COMPLETE** (2026-12-03) — the Linux environment probe aborted
   with a `NameError` (undefined `temperature_source`/`performance`/
   `load_percent`/`thermal_events`) and the fallback silently returned an

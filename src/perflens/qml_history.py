@@ -10,11 +10,16 @@ from __future__ import annotations
 import logging
 import math
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Callable, Iterable
 
 from .visualization import ComparisonView, SessionBrowserItem
 
 LOGGER = logging.getLogger(__name__)
+
+# Match the Tk history browser so the pocket UI does not silently drop older
+# Runs after 500 entries.
+_HISTORY_LIMIT = 10_000
 
 _METRIC_LABELS: dict[str, tuple[str, str]] = {
     "average_fps": ("平均FPS", "FPS"),
@@ -113,13 +118,15 @@ def _history_subtitle(item: SessionBrowserItem) -> str:
     return f"{date} · {label}" if label else date
 
 
-def _default_browser() -> tuple[tuple[SessionBrowserItem, ...], int]:
+def _default_browser(
+    platform_root: str | Path | None = None,
+) -> tuple[tuple[SessionBrowserItem, ...], int]:
     from .artifact_store import FilesystemArtifactStore
     from .session import default_platform_root
     from .visualization import build_session_browser
 
-    store = FilesystemArtifactStore(default_platform_root())
-    manifests, skipped = store.list_manifests_lenient(limit=500)
+    store = FilesystemArtifactStore(platform_root or default_platform_root())
+    manifests, skipped = store.list_manifests_lenient(limit=_HISTORY_LIMIT)
     items = build_session_browser(manifests)
     ordered = tuple(sorted(
         items,
@@ -132,22 +139,24 @@ def _default_browser() -> tuple[tuple[SessionBrowserItem, ...], int]:
     return ordered, skipped
 
 
-def _default_open(results: Any, run_id: str) -> None:
+def _default_open(results: Any, run_id: str, platform_root: str | Path | None = None) -> None:
     from .artifact_store import FilesystemArtifactStore
     from .session import default_platform_root
 
-    manifest = FilesystemArtifactStore(default_platform_root()).read_manifest(run_id)
+    manifest = FilesystemArtifactStore(platform_root or default_platform_root()).read_manifest(run_id)
     results.load_run(manifest)
 
 
-def _default_compare(run_ids: tuple[str, str]) -> ComparisonView:
+def _default_compare(
+    run_ids: tuple[str, str], platform_root: str | Path | None = None,
+) -> ComparisonView:
     from .artifact_store import FilesystemArtifactStore
     from .comparison import ComparisonInput, DeterministicComparisonEngine
     from .reanalysis import ReanalysisService
     from .session import default_platform_root
     from .visualization import build_comparison_view
 
-    store = FilesystemArtifactStore(default_platform_root())
+    store = FilesystemArtifactStore(platform_root or default_platform_root())
     service = ReanalysisService(store)
     inputs: list[ComparisonInput] = []
     for run_id in run_ids:
@@ -172,6 +181,7 @@ class HistoryBridge:
         browser_loader: Callable[[], tuple[tuple[SessionBrowserItem, ...], int]] | None = None,
         opener: Callable[[str], None] | None = None,
         comparator: Callable[[tuple[str, str]], ComparisonView] | None = None,
+        platform_root: str | Path | None = None,
     ) -> None:
         from PySide6.QtCore import (
             QAbstractListModel,
@@ -187,9 +197,13 @@ class HistoryBridge:
         )
 
         results_sink = results
-        load_browser = browser_loader or _default_browser
-        open_run = opener or (lambda run_id: _default_open(results_sink, run_id))
-        compare_runs = comparator or _default_compare
+        load_browser = browser_loader or (lambda: _default_browser(platform_root))
+        open_run = opener or (
+            lambda run_id: _default_open(results_sink, run_id, platform_root)
+        )
+        compare_runs = comparator or (
+            lambda run_ids: _default_compare(run_ids, platform_root)
+        )
 
         class _BrowserJob(QRunnable):
             def __init__(self, loader, done) -> None:

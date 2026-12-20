@@ -21,9 +21,12 @@ CPU/GPUの偏りを、計測後のデータから整理するデスクトップ�
 - ライブ計測には、PerfLensに同梱されたPresentMonを使用します。利用者が別途
   PresentMonをインストールする必要はありません。
 - Linuxでは、Windows側で保存したPresentMon形式のCSVを読み込んで解析できます。
-- GUIは、ソースから実行した場合はQt Quick版（pocket）が既定です。PySide6が無い
-  環境と配布版ではTkinter版で起動します。pocketでもライブ計測（Windows）・
-  履歴・比較を利用できます。
+- GUIはQt Quick版（pocket）が既定で、Windows配布版もpocketで起動します。
+  PySide6が無いソース実行環境ではTkinter版へ自動で切り替わります。pocketでも
+  ライブ計測（Windows）・履歴・比較を利用できます。
+- 現在、Markdownレポート保存、Raw-free JSON書き出し、AIプロンプトのファイル保存、
+  履歴フィルタ、停止区間の質問（通常プレイ性能）はTkinter版のみで、pocketでは
+  未提供です。
 
 ## 2. インストール
 

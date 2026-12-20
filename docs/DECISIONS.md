@@ -697,7 +697,7 @@ new Run IDs rather than mutating an existing Run.
 **Status: accepted (human decisions of 2026-11-17).**
 
 PerfLens's own code is licensed under the MIT License
-(`C:\Work\PerfLens\LICENSE`, copyright holder: parumezatizu). The installer
+(`LICENSE`, copyright holder: parumezatizu). The installer
 license page shows this license (`AppPublisher`/`AppCopyright` are set), the
 GUI help and `perflens --version` display version/copyright/license, and a
 deterministic CycloneDX SBOM (`packaging/generate_sbom.py` →

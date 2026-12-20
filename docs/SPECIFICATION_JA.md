@@ -1,7 +1,7 @@
 # PerfLens 仕様書
 
 対象読者：PerfLensを使う人、配布や公開を考える人。専門用語はその場で説明します。
-最終更新：2026-11-17 / 対象バージョン：0.2.0（開発版）
+最終更新：2026-12-20 / 対象バージョン：0.2.0（開発版）
 
 この文書は「PerfLensが何をして、何を使っているか」「権利的に何がOKで何が未解決か」を
 一か所にまとめたものです。詳しい操作手順は [ユーザーマニュアル](MANUAL_JA.md)、
@@ -74,26 +74,27 @@ PerfLensは複数の外部コンポーネントを含みます。権利関係の
 
 | # | 内容 | 版・出所 | ライセンス | 同梱・配布の条件 |
 |---|---|---|---|---|
-| 1 | PerfLens本体（このアプリのコード） | 0.2.0 | **MIT**（`C:\Work\PerfLens\LICENSE`、著作権者 parumezatizu） | 著作権表示とライセンス文を残せば同梱・配布可 |
+| 1 | PerfLens本体（このアプリのコード） | 0.2.0 | **MIT**（`LICENSE`、著作権者 parumezatizu） | 著作権表示とライセンス文を残せば同梱・配布可 |
 | 2 | PresentMon CLI（計測エンジン） | v2.5.1、Intel、GitHub公開 | MIT（`LICENSE.txt`同梱） | 著作権表示とライセンス文を残せば同梱・配布可。現在も配布物に同梱済み |
-| 3 | Python（PyInstallerが同梱する実行基盤） | 3.12.10 | PSF-2.0（`C:\Work\PerfLens\licenses\python\` に原文保存） | 著作権表示とライセンス文を配布物に残す（済・自動検査あり） |
-| 4 | Tcl/Tk（GUIの実行基盤） | 8.6.15 | Tcl/Tk License（`C:\Work\PerfLens\licenses\tcltk\` に原文保存） | 著作権表示を原文のまま残す（済・自動検査あり） |
-| 5 | PyInstaller（梱包ツール。ブートローダーとランタイムフックを同梱） | 6.22.2 | GPL-2.0-or-later＋ブートローダー例外（`C:\Work\PerfLens\licenses\pyinstaller\` に原文保存） | 例外条項により、出来上がる実行ファイルをGPLにしなくてよい（原文を残す・済） |
-| 6 | TraceProcessing（ETL抽出器の土台） | 1.12.10、Microsoft、NuGet | 独自EULA（プロプライエタリ、MITではない） | **配布しない決定（2026-11-17）**。抽出器は開発用ビルドのみ。配布物には未同梱 |
-| 7 | .NETランタイム（抽出器が自己完結ビルド時に埋め込む） | 8.0.34 | MIT＋第三者通知（`C:\Work\PerfLens\licenses\dotnet\` に原文保存） | 抽出器を配布しないため通常は不要。配布する時はnotice一式を添付 |
-| 8 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | 解釈が割れる（TraceProcessing EULAとWindows SDK EULA） | 抽出器を配布しないため直接の影響なし。**配布が必要になった時点で書面確認** |
+| 3 | Python（PyInstallerが同梱する実行基盤） | 3.12.10 | PSF-2.0（`licenses/python/` に原文保存） | 著作権表示とライセンス文を配布物に残す（済・自動検査あり） |
+| 4 | Tcl/Tk（Tkフォールバック用） | 8.6.15 | Tcl/Tk License（`licenses/tcltk/` に原文保存） | 著作権表示を原文のまま残す（済・自動検査あり） |
+| 5 | PySide6 / Qt（QML GUIの実行基盤） | 6.10.3 | LGPL-3.0-only（`licenses/pyside6/` に原文・通知を保存） | 動的リンク相当で同梱し、条文・通知・再リンク手順を配布物に含める（済・SBOM/NOTICE/validator検査あり） |
+| 6 | PyInstaller（梱包ツール。ブートローダーとランタイムフックを同梱） | 6.22.2 | GPL-2.0-or-later＋ブートローダー例外（`licenses/pyinstaller/` に原文保存） | 例外条項により、出来上がる実行ファイルをGPLにしなくてよい（原文を残す・済） |
+| 7 | TraceProcessing（ETL抽出器の土台） | 1.12.10、Microsoft、NuGet | 独自EULA（プロプライエタリ、MITではない） | **配布しない決定（2026-11-17）**。抽出器は開発用ビルドのみ。配布物には未同梱 |
+| 8 | .NETランタイム（抽出器が自己完結ビルド時に埋め込む） | 8.0.34 | MIT＋第三者通知（`licenses/dotnet/` に原文保存） | 抽出器を配布しないため通常は不要。配布する時はnotice一式を添付 |
+| 9 | WPTネイティブDLL群（`perf*.dll`等、Toolkit経由） | Toolkit 1.11.0に付属 | 解釈が割れる（TraceProcessing EULAとWindows SDK EULA） | 抽出器を配布しないため直接の影響なし。**配布が必要になった時点で書面確認** |
 
-配布版のGUIはTk（Tcl/Tk）です。Qt Quick版（pocket）は開発環境のPySide6を使う暫定の既定UIで、`perflens gui` はPySide6が無い場合にTkへフォールバックします。PySide6（LGPL）はまだ配布物へ同梱しておらず、SBOM・NOTICE・インストーラー・validatorの対象外です。同梱する場合は配布条件の確認と記載の更新が必要です。
+配布版のGUIはQt Quick版（pocket）で、PySide6 6.10.3を同梱して起動します（`packaging/windows_launcher.py`）。`perflens gui` はソース実行でPySide6が無い場合にTkへフォールバックします。PySide6/QtはSBOM・NOTICE・インストーラー・validatorの対象です。pocketでは未提供のTk版機能（Markdownレポート保存、JSON書き出し、AIプロンプト保存、履歴フィルタ、停止区間の質問）があります。
 
 ### 3.1 PerfLens本体のライセンス（2026-11-17決定）
 
-- **MIT License**、著作権者は **parumezatizu**。`C:\Work\PerfLens\LICENSE` 参照。
+- **MIT License**、著作権者は **parumezatizu**。`LICENSE` 参照。
 - できること：利用・改変・再配布・商用利用が自由。ただし著作権表示とライセンス文を残すこと。無保証です。
 - アプリ内の「このヘルプ」画面・`perflens --version`・インストーラーのライセンスページに表示されます。
 
 ### 3.2 TraceProcessingの判断（2026-11-17決定）
 
-EULA原文のスナップショットは `C:\Work\PerfLens\licenses\TraceProcessing\` に保存しています（URL・取得日・SHA-256付き）。**配布しない**と決めたため、下記は開発者がソースから使う場合の参考情報です：
+EULA原文のスナップショットは `licenses/TraceProcessing/` に保存しています（URL・取得日・SHA-256付き）。**配布しない**と決めたため、下記は開発者がソースから使う場合の参考情報です：
 
 - アプリに組み込んで配布すること自体は認められている（「実質的な主要機能」を付けること）。
 - 配布する場合は次の4点が必要：①実質的な主要機能、②配布先へ「Microsoftを守る条項」への同意、③自社（PerfLens側）の有効な著作権表示、④Microsoftを補償・防御する条項。②〜④は未充足のため、**配布物への同梱を見送り**（開発用ビルドのみ）。
@@ -102,24 +103,22 @@ EULA原文のスナップショットは `C:\Work\PerfLens\licenses\TraceProcess
 
 ### 3.3 同梱ランタイムのライセンス（PyInstaller分）
 
-Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15が実行ファイル群に含まれます。各ライセンス原文は `C:\Work\PerfLens\licenses\` に保存し、配布物の `licenses\` フォルダにも同梱します（validatorが同梱とハッシュを自動検査します）。PyInstaller自身はGPLですが、ブートローダー例外条項によりPerfLens本体をGPLにする必要はありません。
+Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15・PySide6/Qt 6.10.3が実行ファイル群に含まれます。各ライセンス原文は `licenses/` に保存し、配布物の `licenses\` フォルダにも同梱します（validatorが同梱とハッシュを自動検査します）。PyInstaller自身はGPLですが、ブートローダー例外条項によりPerfLens本体をGPLにする必要はありません。
 
 ## 4. 配布する場合に必要なこと（チェックリスト）
 
-- [x] プロジェクトのLICENSEを追加する（MIT・`C:\Work\PerfLens\LICENSE`）
+- [x] プロジェクトのLICENSEを追加する（MIT・`LICENSE`）
 - [x] インストーラーのLicenseページをPerfLens本体のMITに切り替える（済）
 - [x] 著作権者名を明示する（アプリ内ヘルプ・`--version`・インストーラー・LICENSE）
-- [x] 同梱ランタイム（Python/Tcl-Tk/PyInstaller）のライセンス原文を保存し配布物に含める
-- [x] SBOM（部品表）を生成する（`C:\Work\PerfLens\packaging\generate_sbom.py` → `packaging\sbom.cdx.json`、一貫性はvalidatorが検査）
+- [x] 同梱ランタイム（Python/Tcl-Tk/PySide6-Qt/PyInstaller）のライセンス原文・通知を保存し配布物に含める
+- [x] SBOM（部品表）を生成する（`packaging/generate_sbom.py` → `packaging/sbom.cdx.json`、一貫性はvalidatorが検査）
 - [ ] リリースごとに `licenses/*` のスナップショットを上流と再照合する（TraceProcessing EULAのaka.msを含む。可変リンクのためハッシュ変化はライセンス再確認の合図）
-- [x] バージョン更新後にSBOMを再生成してコミットする（`C:\Work\PerfLens\packaging\generate_sbom.py`。ビルド時に配布物へ自動同梱され、validatorが検査）
+- [x] バージョン更新後にSBOMを再生成してコミットする（`packaging/generate_sbom.py`。ビルド時に配布物へ自動同梱され、validatorが検査）
 - [x] PyInstallerビルド＋`--dist`検証（2026-11-17、Windows実機で成功。`dist\windows\PerfLens\PerfLens.exe`、licenses/sbom同梱、DLL構成を確認）
 - [ ] 署名（Authenticode）—— 現状は**無署名**（2026-11-17実機確認）。証明書の取得は人間判断が必要
 - [ ] クリーン環境での導入/更新/削除の検証（インストーラー作成後に実施。Inno Setup 6の導入も人間判断待ち）
 - [ ] WPTネイティブDLLの扱いを書面で確認する（抽出器を配布する場合のみ）
-- [ ] WPTネイティブDLLの扱いを書面で確認する（抽出器を配布する場合のみ）
-- [ ] クリーン環境での導入/更新/削除の検証（インストーラー作成後に実施。Inno Setup 6の導入も人間判断待ち）
-- [ ] バージョン表記（`C:\Work\PerfLens\pyproject.toml`・`src\perflens\__init__.py`・Inno Setup・ビルドスクリプト）の一致を確認する（自動検査あり）
+- [ ] バージョン表記（`pyproject.toml`・`src/perflens/__init__.py`・Inno Setup・ビルドスクリプト・QML）の一致を確認する（自動検査あり）
 
 ## 5. データとプライバシー
 
@@ -134,7 +133,7 @@ Windows版はPyInstaller 6.22.2で梱包され、Python 3.12.10・Tcl/Tk 8.6.15�
 - 原因の断定はしません。結果は傾向と確認の手がかりです。
 - FGのper-frame分離はできません（2.3参照）。申告＋自動検出＋比較警告で対応します。
 - 停止区間の原因は自動で断定しません。ユーザー確認がない区間は「不明」のままです。履歴画面では質問を出さず、保存済みの回答だけを表示します。
-- 製品GUIのETL再解析は資源上限（約25,000行など）を超えると見送ります。全量解析は `C:\Work\PerfLens\tools\wpr_etl\analyze.py` で行えます（将来のストリーミング化までの暫定）。
+- 製品GUIのETL再解析は資源上限（約25,000行など）を超えると見送ります。全量解析は `tools/wpr_etl/analyze.py` で行えます（将来のストリーミング化までの暫定）。
 - 計測開始前のI/Oは開始時刻不明として扱い、期間の根拠に使いません（偽の長時間候補を作らないため）。
 - ゲームの自動検出はWindowsのみ。プロセス名だけでゲームと断定しません。
 - Windows 10は未検証。クリーン環境検証・アンチチート環境の網羅は未完了です。署名なし（2026-11-17実機確認）。
