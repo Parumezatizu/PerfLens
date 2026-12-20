@@ -21,11 +21,11 @@ $ErrorActionPreference = "Stop"
 Set-StrictMode -Version Latest
 
 $IncludeTraceProcessing = $env:PERFLENS_INCLUDE_TRACEPROCESSING -eq "1"
-if ($IncludeTraceProcessing -and $Edition -ne "developer") {
-    throw "PERFLENS_INCLUDE_TRACEPROCESSING=1 is only allowed with -Edition developer."
-}
 if ($IncludeTraceProcessing -and $BuildInstaller) {
     throw "-BuildInstaller is not allowed with PERFLENS_INCLUDE_TRACEPROCESSING=1. TraceProcessing developer bundles are not redistributable."
+}
+if ($IncludeTraceProcessing -and $Edition -ne "developer") {
+    throw "PERFLENS_INCLUDE_TRACEPROCESSING=1 is only allowed with -Edition developer."
 }
 $env:PERFLENS_EDITION = $Edition
 

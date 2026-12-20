@@ -170,8 +170,11 @@ def test_windows_title_bar_color_helpers() -> None:
     assert _apply_windows_title_bar(object(), {"bg": "#0E1626"}) is False
 
 def test_elevation_helpers_are_safe_off_windows(monkeypatch) -> None:
+    import sys
+
     from perflens.qml_app import _is_windows_elevated, _relaunch_elevated
 
+    monkeypatch.setattr(sys, "platform", "linux")
     assert _is_windows_elevated() is False
     assert _relaunch_elevated() is False
     monkeypatch.setenv("PERFLENS_NO_ELEVATE", "1")
