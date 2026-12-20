@@ -363,6 +363,13 @@ Item {
                             value: settings.preset
                             onPicked: settings.setPreset(id)
                         }
+                        Text {
+                            width: parent.width
+                            text: page.t["presetDesc." + settings.preset]
+                            color: settings.preset === "stutter_light" ? page.c.warn : page.c.sub
+                            font.pixelSize: 10
+                            wrapMode: Text.Wrap
+                        }
                         Text { text: page.t["settings.fg"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                         BSegment {
                             width: parent.width

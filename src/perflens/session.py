@@ -317,7 +317,7 @@ class SessionOrchestrator:
         self.platform_store = platform_store
         if capture_preset is not None and not isinstance(capture_preset, CapturePreset):
             raise TypeError("capture_presetはCapturePresetまたはNoneである必要があります")
-        self.capture_preset = capture_preset or CapturePreset("standard", "標準（v2メトリクス）")
+        self.capture_preset = capture_preset or CapturePreset("standard", "軽量（PresentMon）")
         self.wpr_collector = wpr_collector or WprMemoryCollector(recovery_root=self.store.root_directory)
         self.etw_adapter = etw_adapter or TraceProcessingAdapter()
         self.etw_normalizer = etw_normalizer or EtwNormalizer()

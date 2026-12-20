@@ -88,8 +88,8 @@ def build_parser() -> argparse.ArgumentParser:
     )
     capture.add_argument(
         "--preset",
-        default="standard",
-        help="組み込みCapturePreset（standard / compatibility / stutter_light）",
+        default="stutter_light",
+        help="組み込みCapturePreset（standard=軽量 / compatibility=旧環境 / stutter_light=WPR診断・既定）",
     )
     capture.add_argument(
         "--preset-file",
@@ -414,7 +414,7 @@ def _capture(
     presentmon_path: Path | None,
     session_root: Path | None,
     platform_root: Path | None = None,
-    preset_name: str = "standard",
+    preset_name: str = "stutter_light",
     preset_file: Path | None = None,
     frame_generation: str | None = None,
 ) -> int:
@@ -439,7 +439,7 @@ def _capture(
     else:
         collector = PresentMonCliCollector(presentmon_path)
     if preset_file is not None:
-        if preset_name != "standard":
+        if preset_name != "stutter_light":
             raise AutomationError("--preset-fileと--presetは併用できません")
         preset = load_capture_preset(preset_file)
     else:

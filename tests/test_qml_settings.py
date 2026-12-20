@@ -23,6 +23,9 @@ def test_defaults_expose_the_adopted_theme(tmp_path) -> None:
     assert obj.property("language") == "ja"
     assert obj.property("accent") == "red"
     assert obj.property("background") == "black"
+    assert obj.property("preset") == "stutter_light"
+    assert "WPR" in strings["presetDesc.stutter_light"]
+    assert "管理者" in strings["presetDesc.stutter_light"]
     assert colors["accent"] == "#DC2626"
     assert colors["bg"] == "#0B0C0E"
     assert colors["dark"] == "1"
@@ -96,6 +99,7 @@ def test_toggles_and_reset_persist(tmp_path) -> None:
     assert restored == Preferences()
     assert obj.property("accent") == "red"
     assert obj.property("background") == "black"
+    assert obj.property("preset") == "stutter_light"
 
 
 def test_palette_is_deterministic() -> None:

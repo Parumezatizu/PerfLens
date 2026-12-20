@@ -48,7 +48,7 @@ class CaptureRequest:
     terminate_on_process_exit: bool = True
     session_name: str | None = None
     preset_id: str = "standard"
-    preset_label: str = "標準（v2メトリクス）"
+    preset_label: str = "軽量（PresentMon）"
     diagnostics_mode: str = "off"
     live_stutter_detection: bool = False
     frame_generation: str = "unknown"

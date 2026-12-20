@@ -98,7 +98,7 @@ perflens analyze capture.csv --json result.json --markdown report.md
 | 履歴 | 保存済みRunの再解析、2件比較、JSON書き出し |
 | レポート | 判定・指標・根拠・次に試すことをMarkdownで保存 |
 | AI分析文 | 詳細分析の依頼文をコピー・保存（自動送信なし） |
-| 高詳細計測 | WindowsでWPR/ETLを保存（ETL分類は追加コンポーネント） |
+| WPR診断（既定） | WindowsでWPR/ETLを保存（ETL分類は追加コンポーネント） |
 
 ![使い方](docs/images/help.png)
 
@@ -141,13 +141,14 @@ AI分析文は、利用者が任意のAIへ手動で貼り付けるための文�
 
 ## 計測設定
 
-| 設定 | 用途 |
+| 設定 | 用途と影響 |
 | --- | --- |
-| 標準（推奨） | 通常の計測。CPU/GPUの内訳も記録 |
-| 互換（古い環境向け） | v2メトリクスに対応しない環境向け |
-| 高詳細（WPR・Windows） | WPR/ETLを保存。ETLの原因分類は追加コンポーネントが必要 |
+| 軽量（PresentMon） | PresentMonのみ。フレーム時間/FPS/CPU/GPU負荷を記録。ETW/ETLは保存せず追加負荷は最小。原因分類はできません |
+| 旧環境（簡易メトリクス） | v2メトリクス非対応の古い環境向け。簡易フレーム時間のみ。CPU/GPU負荷や原因分類は取得できません |
+| WPR診断（既定・Windows） | PresentMonに加えてWPR/ETLを保存。停止後にCPU/ディスク/DPC等から原因候補を分析。Windowsのみ・管理者権限が必要。計測中の追加負荷とディスク使用が増えます |
 
-配布版のWindowsビルドにはTraceProcessing抽出器を同梱していません。高詳細計測で
+既定は **WPR診断** です。軽量化したいときだけ「軽量」、古い環境で動かない場合だけ「旧環境」を選んでください。
+配布版のWindowsビルドにはTraceProcessing抽出器を同梱していません。WPR診断で
 ETLは保存されますが、ETL分類は「抽出器を利用できません」と表示されます。
 抽出器の再配布条件と同梱手順は [ADR-040](docs/DECISIONS.md) と
 [ETL統合文書](docs/ETL_ANALYSIS_INTEGRATION.md) を参照してください。
@@ -216,7 +217,7 @@ perflens gui --toolkit qml    # 既存のQMLプレビュー
 ```
 
 `pocket` はライブ計測（Windows）、CSV解析、サンプル、履歴、2件比較に対応します。
-計測設定は標準／互換／WPR診断から選べ、CSV結果は「計測として保存」で履歴へ
+計測設定は軽量／旧環境／WPR診断（既定）から選べ、CSV結果は「計測として保存」で履歴へ
 追加できます。計測中は自動で最小化し、停止はボタンか `Ctrl+Shift+F12` です。
 
 > 現在、Markdownレポート保存、Raw-free JSON書き出し、AIプロンプトのファイル保存、

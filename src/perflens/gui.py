@@ -165,9 +165,9 @@ _COLORS = {
 _FONT = "Yu Gothic UI"
 
 _PRESET_LABELS = {
-    "standard": "標準（推奨）",
-    "compatibility": "互換（古い環境向け）",
-    "stutter_light": "高詳細（WPR・Windows）",
+    "standard": "軽量（PresentMon）",
+    "compatibility": "旧環境（簡易メトリクス）",
+    "stutter_light": "WPR診断（ETW/ETL）",
 }
 _CANDIDATE_REASON_LABELS = {
     "foreground window": "最前面のウィンドウ",

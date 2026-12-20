@@ -24,7 +24,7 @@ Preset ID、表示名、PresentMonフラグはlegacy sessionの`manifest.json`�
 されます。CLIでは組み込みPresetまたは、同じ項目を持つローカルJSONを指定できます。
 
 ```powershell
-perflens capture --pid 1234 --preset standard
+perflens capture --pid 1234 --preset stutter_light  # 既定
 perflens capture --pid 1234 --preset-file .\preset.json
 ```
 

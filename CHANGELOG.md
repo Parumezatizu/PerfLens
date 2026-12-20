@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- Default capture preset is now WPR diagnostics (`stutter_light`) for GUI,
+  settings defaults, and CLI capture. Renamed preset labels to
+  `軽量（PresentMon）` / `旧環境（簡易メトリクス）` / `WPR診断（ETW/ETL）`
+  and show the selected preset's impact (measured data, Windows/admin
+  requirements, extra load/disk use, extractor need) in Settings and the
+  selection inspector. Added `docs/WPR_LIGHTENING.md` with a measured A/B
+  plan for lowering WPR overhead without breaking CSwitch/ReadyThread
+  classification.
 - Completed P0 Windows native spike standalone launch: added
   `native/build_windows.ps1` (stub regeneration, CMake/Ninja build,
   `windeployqt --qmldir qml`, application QML copy, clean-PATH smoke) and

@@ -124,9 +124,9 @@ def builtin_capture_presets() -> tuple[CapturePreset, ...]:
     """Return immutable presets shipped with PerfLens."""
 
     return (
-        CapturePreset("standard", "標準（v2メトリクス）"),
-        CapturePreset("compatibility", "互換（v2メトリクスなし）", v2_metrics=False),
-        CapturePreset("stutter_light", "スタッター軽量診断（WPR/ETW）", diagnostics_mode="stutter_light"),
+        CapturePreset("standard", "軽量（PresentMon）"),
+        CapturePreset("compatibility", "旧環境（簡易メトリクス）", v2_metrics=False),
+        CapturePreset("stutter_light", "WPR診断（ETW/ETL）", diagnostics_mode="stutter_light"),
     )
 
 

@@ -70,7 +70,10 @@ download-page action or a "start RTSS" action when installed.
 - CSV: a visible button in the inspector plus drag-and-drop on the page.
 - Inspector (right):
   - selected name, executable and PID;
-  - capture method (PresentMon / RTSS), preset, frame generation, edge trim;
+  - capture method (PresentMon / RTSS), preset (default WPR diagnostics),
+    frame generation, edge trim; the selected preset's impact (measured
+    data, Windows/admin requirements, extra load/disk use) is shown below
+    the selector;
   - primary **計測を開始** pinned at the bottom, hotkey hint, CSV, sample,
     settings.
 - Capture failures, missing administrator rights and missing RTSS are shown

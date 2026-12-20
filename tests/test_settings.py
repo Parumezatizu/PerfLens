@@ -27,7 +27,7 @@ def test_defaults_match_the_adopted_ui() -> None:
     assert preferences.language == DEFAULT_LANGUAGE == "ja"
     assert preferences.accent == DEFAULT_ACCENT == "red"
     assert preferences.background == DEFAULT_BACKGROUND == "black"
-    assert preferences.preset == DEFAULT_PRESET == "standard"
+    assert preferences.preset == DEFAULT_PRESET == "stutter_light"
     assert preferences.frame_generation == DEFAULT_FRAME_GENERATION == "unknown"
     assert preferences.start_hotkey == DEFAULT_START_HOTKEY == "ctrl+shift+f11"
     assert preferences.start_hotkey_enabled is True
@@ -51,7 +51,7 @@ def test_validation_falls_back_for_invalid_values() -> None:
     assert preferences.language == "ja"
     assert preferences.accent == "red"
     assert preferences.background == "black"
-    assert preferences.preset == "standard"
+    assert preferences.preset == "stutter_light"
     assert preferences.frame_generation == "unknown"
     assert preferences.start_hotkey == "ctrl+shift+f11"
     assert preferences.start_hotkey_enabled is True

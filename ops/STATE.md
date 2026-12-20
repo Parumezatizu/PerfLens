@@ -4,6 +4,14 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Default preset switched to WPR diagnostics (`stutter_light`) in settings,
+  QML capture defaults, and CLI capture. Preset labels/descriptions now spell
+  out measured data and impact (lightweight PresentMon / legacy simplified /
+  WPR diagnostics with Windows-admin, extra load/disk, extractor caveat) in
+  Settings, the selection inspector, README, MANUAL, SPECIFICATION,
+  WINDOWS_REAL_TEST, and AUTOMATION; added `docs/WPR_LIGHTENING.md`
+  (SampledProfile interval/DiskIOInit A/B first; buffer shrink deferred;
+  no unverified profile change).
 - P0 native spike Windows standalone completed: `native/build_windows.ps1`
   reproduces CMake/Ninja build + `windeployqt --qmldir qml` + app QML copy +
   clean-PATH smoke (`loaded=1`). Full deploy is 101.6 MiB vs 162.5 MiB

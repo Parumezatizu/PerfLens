@@ -159,7 +159,7 @@ Set-Location C:\Work\PerfLens
 
 1. ゲームを起動する。
 2. PerfLensの一覧からゲームを選ぶ。必要なら「低信頼候補も表示」と検索を使う。
-3. 計測設定は「標準（推奨）」を選ぶ。
+3. 計測設定は既定の「WPR診断」のまま（軽量化したい場合のみ「軽量」を選ぶ）。
 4. 「計測を開始」を押す。PerfLensが最小化され、ゲームへフォーカスが戻る。
 5. ゲームを30〜120秒操作する。
 6. ゲームにフォーカスしたまま`Ctrl+Shift+F12`を押す。
@@ -275,9 +275,9 @@ PowerShell -ExecutionPolicy Bypass -File .\packaging\build_windows.ps1 `
 6. アンインストールし、`%LOCALAPPDATA%\PerfLens\sessions`と`platform`の
    ユーザーデータが残ることを確認する（仕様として消さない）。
 
-## 8. 高詳細（WPR/ETL）テスト（任意）
+## 8. WPR診断（既定）/ETLテスト
 
-「高詳細（WPR・Windows）」を選ぶとWPR/ETLを保存できます。管理者権限や
+既定の「WPR診断」ではPresentMonに加えてWPR/ETLを保存できます。軽量化したい場合は計測設定を「軽量」に切り替えてください。管理者権限や
 Performance Log Users権限が必要な場合があります。
 
 注意:

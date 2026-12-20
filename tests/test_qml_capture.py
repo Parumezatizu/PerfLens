@@ -107,7 +107,7 @@ def test_capture_bridge_transitions(qt_app) -> None:
     obj.start()
     assert _pump(qt_app, lambda: obj.property("state") == "capturing")
     assert controller.started[0][0].pid == 4242
-    assert controller.started[0][2] == "standard"
+    assert controller.started[0][2] == "stutter_light"
     assert obj.property("target_label") == "demo.exe"
     assert obj.property("can_stop") is True
     assert obj.property("elapsed_text") == "00:00"
@@ -204,7 +204,9 @@ def test_capture_bridge_exposes_and_applies_presets(qt_app) -> None:
     controller = _FakeController()
     bridge = CaptureBridge(_identity, _FakeResults(), controller_factory=lambda: controller)
     obj = bridge.qobject
-    assert [item["label"] for item in obj.property("presets")] == ["標準", "互換", "WPR診断"]
+    assert [item["label"] for item in obj.property("presets")] == ["軽量", "旧環境", "WPR診断"]
+    assert obj.property("presetIndex") == 2  # WPR diagnostics is the default
+    obj.setPreset(0)
     assert obj.property("presetIndex") == 0
     obj.setPreset(2)
     obj.setFrameGeneration(1)

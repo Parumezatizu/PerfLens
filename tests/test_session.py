@@ -210,7 +210,7 @@ def test_session_runs_capture_then_post_capture_analysis(tmp_path: Path) -> None
     manifest = json.loads(handle.paths.manifest_path.read_text(encoding="utf-8"))
     assert manifest["capture"]["session_name"] == handle.paths.session_id
     assert manifest["capture"]["preset_id"] == "standard"
-    assert manifest["capture"]["preset_label"] == "標準（v2メトリクス）"
+    assert manifest["capture"]["preset_label"] == "軽量（PresentMon）"
     assert manifest["analysis"]["ai_prompt_path"] == "ai_analysis_prompt.md"
 
     result = orchestrator.stop(handle)

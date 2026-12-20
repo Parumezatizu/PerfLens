@@ -11,6 +11,7 @@ Item {
 
     readonly property var c: settings.colors
     readonly property var t: settings.strings
+    readonly property string uiFont: Qt.platform.os === "windows" ? "Yu Gothic UI" : "Noto Sans CJK JP"
     property string section: "display"
     property bool capturing: false
     property string captureError: ""
@@ -214,13 +215,13 @@ Item {
                 }
                 Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }
                 Item {
-                    width: form.width; height: 58; visible: page.section === "capture"
-                    Column { anchors.verticalCenter: parent.verticalCenter; spacing: 2
+                    width: form.width; height: 126; visible: page.section === "capture"
+                    Column { anchors.top: parent.top; anchors.topMargin: 10; spacing: 2
                         Text { text: page.t["settings.preset"]; color: page.c.text; font.pixelSize: 12; font.weight: Font.DemiBold }
                         Text { text: page.t["settings.presetDesc"]; color: page.c.sub; font.pixelSize: 10 }
                     }
                     BSegment {
-                        anchors.right: parent.right; anchors.verticalCenter: parent.verticalCenter
+                        anchors.right: parent.right; anchors.top: parent.top; anchors.topMargin: 10
                         options: [
                             { id: "standard", label: page.t["preset.standard"] },
                             { id: "compatibility", label: page.t["preset.compat"] },
@@ -228,6 +229,17 @@ Item {
                         ]
                         value: settings.preset
                         onPicked: settings.setPreset(id)
+                    }
+                    Text {
+                        anchors.left: parent.left
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.topMargin: 58
+                        text: page.t["presetDesc." + settings.preset]
+                        color: settings.preset === "stutter_light" ? page.c.warn : page.c.sub
+                        font.family: page.uiFont
+                        font.pixelSize: 10
+                        wrapMode: Text.Wrap
                     }
                 }
                 Rectangle { width: form.width; height: 1; color: page.c.border; visible: page.section === "capture" }

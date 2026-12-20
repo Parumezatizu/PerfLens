@@ -27,8 +27,8 @@ class CaptureBridgeError(RuntimeError):
 
 # Mirrors the Tk presets; labels stay short for the capsule row.
 CAPTURE_PRESETS: tuple[tuple[str, str], ...] = (
-    ("standard", "標準"),
-    ("compatibility", "互換"),
+    ("standard", "軽量"),
+    ("compatibility", "旧環境"),
     ("stutter_light", "WPR診断"),
 )
 
@@ -54,7 +54,7 @@ class CaptureController(Protocol):
         identity: ProcessIdentity,
         *,
         frame_generation: str = "unknown",
-        preset_id: str = "standard",
+        preset_id: str = "stutter_light",
         edge_trim_seconds: float = 0.0,
     ) -> Any: ...
 
@@ -73,7 +73,7 @@ class WindowsCaptureController:
         identity: ProcessIdentity,
         *,
         frame_generation: str = "unknown",
-        preset_id: str = "standard",
+        preset_id: str = "stutter_light",
         edge_trim_seconds: float = 0.0,
     ) -> Any:
         from .artifact_store import FilesystemArtifactStore
@@ -98,7 +98,7 @@ class WindowsCaptureController:
         try:
             preset = get_capture_preset(preset_id)
         except Exception:
-            preset = get_capture_preset("standard")
+            preset = get_capture_preset("stutter_light")
         self._orchestrator = SessionOrchestrator(
             default_session_root(),
             WindowsProcessProvider(),
@@ -288,7 +288,14 @@ class CaptureBridge:
                 self._message = ""
                 self._elapsed = 0
                 self._target = ""
-                self._preset_id = "standard"
+                self._preset_id = "stutter_light"
+                if settings_sink is not None:
+                    try:
+                        configured = str(settings_sink.qobject.property("preset") or "")
+                        if configured in {"standard", "compatibility", "stutter_light"}:
+                            self._preset_id = configured
+                    except (AttributeError, TypeError, ValueError):
+                        pass
                 self._frame_generation = "unknown"
                 self._pending_identity: ProcessIdentity | None = None
                 self._focus_warning = ""
