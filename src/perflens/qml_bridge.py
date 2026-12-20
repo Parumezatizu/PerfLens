@@ -51,6 +51,8 @@ def _read_results(path: str) -> _LoadedResults:
         presentation, capture, analysis, _ai_prompt(capture, analysis, diagnostic)
     )
     loaded[0]["session_file"] = Path(path).name
+    if presentation.warnings:
+        loaded[0]["session_note"] = "注意: " + " / ".join(presentation.warnings[:3])
     return loaded
 
 

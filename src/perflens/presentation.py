@@ -20,6 +20,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Iterable, Sequence
 
+from .activity import filter_capture_activity
 from .analysis import AnalysisPipeline, AnalysisResult
 from .csv_reader import CsvReader
 from .diagnostics import BottleneckAnalyzer, BottleneckDiagnostic
@@ -492,6 +493,8 @@ def analyze_capture_file_with_data(
         )
     try:
         capture = (reader or CsvReader(allow_truncated_final_row=True)).read(selected)
+        activity = filter_capture_activity(capture)
+        capture = activity.capture
         analysis = (pipeline or AnalysisPipeline()).run(capture)
         diagnostic = (analyzer or BottleneckAnalyzer()).analyze(capture, analysis)
     except PresentationError:
@@ -501,12 +504,14 @@ def analyze_capture_file_with_data(
     notes = (
         "読み込んだCSVを解析しました。計測条件（ゲーム設定・解像度・時間帯）は、このCSVを作成したときと同じ条件です。",
     )
+    warnings = (activity.report.note,) if activity.report.note else ()
     return (
         build_presentation(
             capture,
             analysis,
             diagnostic,
             source_label=source_label or selected.name,
+            warnings=warnings,
             notes=notes,
             path=selected.resolve(),
             kind="csv",

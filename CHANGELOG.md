@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- Added automatic non-gameplay frame exclusion with an auditable record.
+  Live Windows captures record a best-effort foreground-window timeline
+  (`foreground_timeline.json`, 200 ms polling) and exclude intervals where the
+  game was not foreground. Telemetry-only detection also excludes intervals of
+  at least 2 seconds where GPU Busy is clearly low (<=50% of frame time, or
+  <=50% utilization fallback) and frame pacing is stable (p95/p50<=1.12,
+  p99/p50<=1.25, mean within 8% of p50), catching waiting/loading/background
+  screens without removing 144 Hz capped gameplay at ~60-70% GPU load. Stall
+  episodes adjacent to such low-power intervals or with both CPU/GPU clearly
+  idle are marked loading-like and excluded. Raw CSV is never modified; every
+  excluded interval records its time range, basis, detail, and frame count in
+  `analysis.json`/`manifest.json`, and history reanalysis reapplies the same
+  stored intervals. If an interval would cover every frame, PerfLens keeps the
+  original statistics and shows an explicit note instead of emptying the
+  result. Isolated stalls without low-power context remain candidates rather
+  than being unconditionally discarded.
+
 - Added an `FPS_LIMIT` bottleneck classification ("FPS上限が定められている
   可能性") when both CPU and GPU busy-time ratios (or utilization percentages
   when busy time is unavailable) have headroom below their thresholds, or when

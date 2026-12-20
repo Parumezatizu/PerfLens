@@ -133,6 +133,29 @@ def _foreground_process_id() -> int | None:
         return None
 
 
+def foreground_process_id() -> int | None:
+    """Return the current foreground PID when Win32 makes it available."""
+
+    return _foreground_process_id()
+
+
+def query_qpc_ticks() -> int | None:
+    """Read the Windows QueryPerformanceCounter value as raw ticks."""
+
+    if os.name != "nt":
+        return None
+    try:
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.QueryPerformanceCounter.argtypes = [ctypes.POINTER(ctypes.c_longlong)]
+        kernel32.QueryPerformanceCounter.restype = wintypes.BOOL
+        value = ctypes.c_longlong()
+        if not kernel32.QueryPerformanceCounter(ctypes.byref(value)):
+            return None
+        return int(value.value)
+    except (AttributeError, OSError, ctypes.ArgumentError):
+        return None
+
+
 def is_process_foreground(pid: int) -> bool:
     """Return whether ``pid`` owns the current foreground window."""
 
@@ -141,11 +164,11 @@ def is_process_foreground(pid: int) -> bool:
     return _foreground_process_id() == pid
 
 
-
-
 __all__ = [
     "CAPTURE_FOCUS_SETTLE_MS",
     "WindowsStopHotkey",
     "activate_process_window",
+    "foreground_process_id",
     "is_process_foreground",
+    "query_qpc_ticks",
 ]

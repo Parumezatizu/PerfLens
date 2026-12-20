@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import json
 
+from .activity import activity_intervals_from_json, filter_capture_activity
 from .analysis import trim_capture_edges
 from .csv_reader import CsvReadError, CsvReader
 from .domain import Artifact, Event, NormalizedDataset, Run, Sample
@@ -63,6 +64,7 @@ class PresentMonNormalizer:
         # settings. Older imports already retain them in the original manifest.
         trim_seconds = 0.0
         frequency = pid = None
+        activity_payload = None
         for item in artifacts:
             if (item.role, item.source, item.schema_version) == ("manifest", "legacy-session", "legacy-session-v1"):
                 if item.run_id != artifact.run_id:
@@ -74,6 +76,7 @@ class PresentMonNormalizer:
                     frequency = recorded.get("qpc_frequency")
                 pid = metadata["process"]["pid"]
                 trim_seconds = metadata["capture"].get("edge_trim_seconds", 0.0)
+                activity_payload = metadata.get("activity_filter")
                 break
         try:
             stream = store.open(artifact)
@@ -91,7 +94,11 @@ class PresentMonNormalizer:
         except Exception as exc:
             raise NormalizationError("PresentMon CSVのストリーム処理に失敗しました") from exc
 
-        return trim_capture_edges(capture, trim_seconds)
+        capture = trim_capture_edges(capture, trim_seconds)
+        stored = activity_intervals_from_json(activity_payload)
+        if stored is not None:
+            return filter_capture_activity(capture, stored_intervals=stored).capture
+        return filter_capture_activity(capture).capture
 
     def from_capture(self, run: Run, artifact: Artifact, capture: CaptureData) -> NormalizedDataset:
         samples = tuple(self._sample(run, artifact, capture, index) for index in range(len(capture.samples)))

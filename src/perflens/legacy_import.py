@@ -29,6 +29,7 @@ class LegacySessionImporter:
         ("etw_normalized.jsonl", "normalized", "etw", "application/x-ndjson"),
         ("stutter_candidates.json", "other", "presentmon", "application/json"),
         ("clock_sync.json", "other", "perflens", "application/json"),
+        ("foreground_timeline.json", "other", "perflens", "application/json"),
         ("wpr_quality.json", "status", "wpr", "application/json"),
         ("status.json", "status", "legacy-session", "application/json"),
         ("manifest.json", "manifest", "legacy-session", "application/json"),

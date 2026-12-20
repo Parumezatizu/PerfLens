@@ -137,12 +137,13 @@ class DerivedArtifactService:
         if len(raw) != 1 or not digest or raw[0].sha256 != digest:
             raise DerivedArtifactError("計測後にCSVが変更されたため解析結果を保存できません")
         dataset = PresentMonNormalizer().from_capture(manifest.run, raw[0], capture)
-        # Raw frame IDs survive edge trimming. Report events address dataset positions.
-        if analysis.stutter_candidates and manifest.environment and manifest.environment.attributes.get("edge_trim_seconds"):
-            wanted = {item.frame_index for item in analysis.stutter_candidates}
-            positions = {s.frame_index: i for i, s in enumerate(capture.samples) if s.frame_index in wanted}
+        # Raw frame IDs survive edge trimming and activity filtering. Report
+        # events address dataset positions, so map every candidate explicitly.
+        if analysis.stutter_candidates:
+            positions = {s.frame_index: i for i, s in enumerate(capture.samples)}
             analysis = replace(analysis, stutter_candidates=tuple(
-                replace(item, frame_index=positions[item.frame_index]) for item in analysis.stutter_candidates
+                replace(item, frame_index=positions.get(item.frame_index, item.frame_index))
+                for item in analysis.stutter_candidates
             ))
         report = DeterministicAnalysisEngine().build_report(manifest.run, dataset, analysis)
         return self._persist(manifest.run.run_id, None, ReanalysisResult(manifest, dataset, report))

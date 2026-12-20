@@ -11,8 +11,9 @@ import uuid
 from dataclasses import asdict, dataclass, replace
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
-from typing import Any, Literal
+from typing import Any, Callable, Literal
 
+from .activity import ActivityFilterReport, filter_capture_activity
 from .ai_export import AiAnalysisPromptBuilder
 from .analysis import AnalysisPipeline, AnalysisResult, trim_capture_edges as _trim_capture_edges
 from .automation import CapturePreset
@@ -30,6 +31,7 @@ from .diagnostics import BottleneckDiagnostic, BottleneckAnalyzer
 from .derived_artifacts import DerivedArtifactService
 from .environment import EnvironmentReport, collect_environment
 from .etl_analysis import EtlAnalysisOutcome, EtlAnalysisService, skipped_outcome
+from .foreground import ForegroundMonitor, ForegroundTimeline
 from .etl_analysis_history import trace_processing_version
 from .legacy_import import LegacySessionImporter
 from .models import CaptureData
@@ -130,6 +132,7 @@ class SessionPaths:
     clock_sync_path: Path
     wpr_quality_path: Path
     wpr_recovery_path: Path
+    foreground_timeline_path: Path
 
 
 @dataclass(slots=True)
@@ -152,6 +155,8 @@ class SessionHandle:
     etw_correlation: CorrelationReport | None = None
     etw_extraction_result: EtwExtractionResult | None = None
     window_title: str | None = None
+    foreground_monitor: ForegroundMonitor | None = None
+    foreground_timeline: ForegroundTimeline | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -173,6 +178,7 @@ class SessionResult:
     etw_extraction_result: EtwExtractionResult | None = None
     etl_analysis: EtlAnalysisOutcome | None = None
     environment: EnvironmentReport | None = None
+    activity_filter: ActivityFilterReport | None = None
 
 
 class SessionStore:
@@ -216,6 +222,7 @@ class SessionStore:
                 clock_sync_path=directory / "clock_sync.json",
                 wpr_quality_path=directory / "wpr_quality.json",
                 wpr_recovery_path=directory / "wpr_recovery.json",
+                foreground_timeline_path=directory / "foreground_timeline.json",
             )
         raise SessionError("一意なセッションIDを作成できません")
 
@@ -304,6 +311,7 @@ class SessionOrchestrator:
         etw_adapter: TraceProcessingAdapter | None = None,
         etw_normalizer: EtwNormalizer | None = None,
         etl_analysis_service: EtlAnalysisService | None = None,
+        foreground_monitor_factory: Callable[[int], ForegroundMonitor] | None = None,
     ) -> None:
         self.store = SessionStore(session_root)
         self.process_provider = process_provider
@@ -322,6 +330,7 @@ class SessionOrchestrator:
         self.etw_adapter = etw_adapter or TraceProcessingAdapter()
         self.etw_normalizer = etw_normalizer or EtwNormalizer()
         self.etl_analysis_service = etl_analysis_service
+        self.foreground_monitor_factory = foreground_monitor_factory or (lambda pid: ForegroundMonitor(pid))
         self._active: SessionHandle | None = None
 
     @property
@@ -478,11 +487,21 @@ class SessionOrchestrator:
             raise SessionError(f"PresentMonを起動できません: {exc}") from exc
 
         started_at = getattr(collector_handle, "started_at", datetime.now(timezone.utc))
+        foreground_monitor: ForegroundMonitor | None = None
+        try:
+            monitor = self.foreground_monitor_factory(identity.pid)
+            if monitor is not None:
+                monitor.start()
+                foreground_monitor = monitor
+        except Exception:
+            # Foreground monitoring is optional evidence; never fail a capture.
+            foreground_monitor = None
         handle = SessionHandle(
             paths, request, collector_handle, started_at,
             wpr_handle=wpr_handle, wpr_start_error=wpr_start_error,
             wpr_recovery_outcomes=recovery_outcomes,
             window_title=window_title,
+            foreground_monitor=foreground_monitor,
         )
         self._active = handle
         try:
@@ -504,6 +523,7 @@ class SessionOrchestrator:
                 self.collector.stop(collector_handle, timeout_seconds=1.0)
             except Exception:
                 pass
+            self._stop_foreground_monitor(handle)
             failed_wpr_quality, failed_wpr_error = self._stop_wpr(paths, wpr_handle, recovery_outcomes)
             failed_at = datetime.now(timezone.utc)
             try:
@@ -561,6 +581,17 @@ class SessionOrchestrator:
             except Exception as exc:
                 collector_stop_error = exc
             finally:
+                self._stop_foreground_monitor(handle)
+                if handle.foreground_timeline is not None:
+                    try:
+                        self.store.write_json(
+                            handle.paths.foreground_timeline_path,
+                            handle.foreground_timeline.to_json(),
+                        )
+                    except Exception:
+                        # The timeline is optional evidence; analysis can still
+                        # proceed with telemetry-only detection.
+                        pass
                 handle.wpr_quality, handle.wpr_stop_error = self._stop_wpr(
                     handle.paths, handle.wpr_handle, handle.wpr_recovery_outcomes,
                 )
@@ -622,6 +653,35 @@ class SessionOrchestrator:
             if trim_seconds > 0:
                 capture = trim_capture_edges(capture, trim_seconds)
                 trim_note = f"前後{trim_seconds:g}秒を計測対象から除外しました。"
+            activity_report: ActivityFilterReport | None = None
+            activity_error: Exception | None = None
+            first_sample_qpc = (
+                artifact.live_quality.first_sample_qpc
+                if artifact.live_quality is not None
+                else None
+            )
+            foreground_mapping_missing = (
+                handle.foreground_timeline is not None
+                and handle.foreground_timeline.supported
+                and any(item.state == "background" for item in handle.foreground_timeline.intervals)
+                and (
+                    first_sample_qpc is None
+                    or artifact.qpc_frequency is None
+                    or artifact.qpc_frequency <= 0
+                )
+            )
+            try:
+                activity = filter_capture_activity(
+                    capture,
+                    foreground_timeline=handle.foreground_timeline,
+                    first_frame_qpc=first_sample_qpc,
+                    qpc_frequency=artifact.qpc_frequency,
+                )
+            except Exception as exc:
+                activity_error = exc
+            else:
+                capture = activity.capture
+                activity_report = activity.report
             analysis = self.analysis_pipeline.run(capture)
             diagnostic = self.bottleneck_analyzer.analyze(capture, analysis)
             warnings = _artifact_warnings(artifact) + _diagnostic_warnings(
@@ -630,6 +690,17 @@ class SessionOrchestrator:
             )
             if trim_note:
                 warnings = warnings + (trim_note,)
+            if activity_report is not None and activity_report.note:
+                warnings = warnings + (activity_report.note,)
+            if activity_error is not None:
+                warnings = warnings + (
+                    f"待機・背景フレームの自動除外を適用できませんでした（{type(activity_error).__name__}）。",
+                )
+            if foreground_mapping_missing:
+                warnings = warnings + (
+                    "前面状態の記録をフレーム時刻に対応付けできなかったため、"
+                    "前面状態による除外は行っていません。",
+                )
             environment: EnvironmentReport | None = None
             try:
                 environment = collect_environment(
@@ -707,6 +778,11 @@ class SessionOrchestrator:
                     "live_capture_quality": asdict(artifact.live_quality) if artifact.live_quality else None,
                     "clock_sync_path": handle.paths.clock_sync_path.name,
                     "stutter_candidates_path": handle.paths.stutter_candidates_path.name,
+                    "foreground_timeline_path": (
+                        handle.paths.foreground_timeline_path.name
+                        if handle.paths.foreground_timeline_path.is_file() else None
+                    ),
+                    "activity_filter": activity_report.to_json() if activity_report is not None else None,
                     "wpr_quality": _wpr_quality_json(
                         handle.wpr_quality, handle.wpr_handle, handle.wpr_start_error,
                         handle.wpr_stop_error, handle.wpr_recovery_outcomes,
@@ -735,6 +811,7 @@ class SessionOrchestrator:
                 wpr_start_error=handle.wpr_start_error,
                 wpr_stop_error=handle.wpr_stop_error,
                 wpr_recovery_outcomes=handle.wpr_recovery_outcomes,
+                activity_filter=activity_report,
             )
             self._write_status(
                 handle.paths,
@@ -857,6 +934,7 @@ class SessionOrchestrator:
                 handle.etw_extraction_result,
                 etl_analysis,
                 environment=environment,
+                activity_filter=activity_report,
             )
         except Exception as exc:
             handle.state = "failed"
@@ -914,6 +992,24 @@ class SessionOrchestrator:
             raise SessionError(f"計測結果を解析できません: {exc}") from exc
         finally:
             self._active = None
+
+    def _stop_foreground_monitor(self, handle: SessionHandle) -> ForegroundTimeline | None:
+        monitor = handle.foreground_monitor
+        if monitor is None:
+            return handle.foreground_timeline
+        handle.foreground_monitor = None
+        try:
+            timeline = monitor.stop()
+        except Exception as exc:
+            timeline = ForegroundTimeline(
+                target_pid=handle.request.process_identity.pid,
+                supported=False,
+                reason="monitor_stop_failed",
+                error=f"{type(exc).__name__}: {exc}"[:512],
+            )
+        if isinstance(timeline, ForegroundTimeline):
+            handle.foreground_timeline = timeline
+        return handle.foreground_timeline
 
     def _stop_wpr(
         self,
@@ -1199,6 +1295,7 @@ class SessionOrchestrator:
         wpr_start_error: str | None = None,
         wpr_stop_error: str | None = None,
         wpr_recovery_outcomes: tuple[WprRecoveryOutcome, ...] = (),
+        activity_filter: ActivityFilterReport | None = None,
     ) -> None:
         self.store.write_json(
             paths.manifest_path,
@@ -1235,7 +1332,12 @@ class SessionOrchestrator:
                 "analysis": {
                     "output_path": paths.analysis_path.name,
                     "ai_prompt_path": paths.ai_prompt_path.name,
+                    "foreground_timeline_path": (
+                        paths.foreground_timeline_path.name
+                        if paths.foreground_timeline_path.is_file() else None
+                    ),
                 },
+                "activity_filter": activity_filter.to_json() if activity_filter is not None else None,
                 "artifact": _artifact_json(artifact) if artifact else None,
             },
         )
