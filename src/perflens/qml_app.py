@@ -504,7 +504,117 @@ def _create_engine(
         "animationsEnabled": os.environ.get("PERFLENS_REDUCED_MOTION") != "1",
     })
     engine.load(_qml_url(shell or ("PerfLens.qml" if pocket else "main.qml")))
+    _install_windows_title_bar(engine, settings, colors)
     return engine
+
+
+def _hex_colorref(value: object) -> int | None:
+    """Convert ``#RRGGBB`` to a Windows COLORREF (0x00BBGGRR)."""
+
+    if not isinstance(value, str):
+        return None
+    text = value.strip().lstrip("#")
+    if len(text) != 6:
+        return None
+    try:
+        red = int(text[0:2], 16)
+        green = int(text[2:4], 16)
+        blue = int(text[4:6], 16)
+    except ValueError:
+        return None
+    return red | (green << 8) | (blue << 16)
+
+
+def _is_dark_color(value: object) -> bool:
+    if not isinstance(value, str):
+        return True
+    text = value.strip().lstrip("#")
+    if len(text) != 6:
+        return True
+    try:
+        red = int(text[0:2], 16)
+        green = int(text[2:4], 16)
+        blue = int(text[4:6], 16)
+    except ValueError:
+        return True
+    return 0.2126 * red + 0.7152 * green + 0.0722 * blue < 128
+
+
+def _apply_windows_title_bar(window: object, colors: dict[str, str]) -> bool:
+    """Match the Windows native title bar to the QML theme.
+
+    The QML shell already draws its own top bar; on Windows the native caption
+    above it stays white unless DWM dark mode and caption colours are applied.
+    Failures are ignored on older Windows builds or unusual window handles.
+    """
+
+    if sys.platform != "win32":
+        return False
+    try:
+        from PySide6.QtGui import QGuiApplication
+
+        if QGuiApplication.platformName() in {"offscreen", "minimal"}:
+            return False
+        hwnd = int(window.winId())
+        if not hwnd:
+            return False
+        import ctypes
+        from ctypes import wintypes
+
+        dwmapi = ctypes.WinDLL("dwmapi", use_last_error=True)
+        dwmapi.DwmSetWindowAttribute.argtypes = [
+            wintypes.HWND,
+            wintypes.DWORD,
+            ctypes.c_void_p,
+            wintypes.DWORD,
+        ]
+        dwmapi.DwmSetWindowAttribute.restype = ctypes.c_long
+
+        def set_attribute(attribute: int, value: object) -> None:
+            dwmapi.DwmSetWindowAttribute(
+                hwnd, attribute, ctypes.byref(value), ctypes.sizeof(value)
+            )
+
+        # DWMWA_USE_IMMERSIVE_DARK_MODE = 20 (Windows 10 2004+ / 11).
+        dark = wintypes.BOOL(1 if _is_dark_color(colors.get("bg")) else 0)
+        set_attribute(20, dark)
+        # DWMWA_BORDER_COLOR = 34, CAPTION_COLOR = 35, TEXT_COLOR = 36.
+        for attribute, key in ((34, "border"), (35, "bg"), (36, "text")):
+            colorref = _hex_colorref(colors.get(key))
+            if colorref is not None:
+                set_attribute(attribute, wintypes.DWORD(colorref))
+        return True
+    except (AttributeError, OSError, TypeError, ValueError, RuntimeError):
+        return False
+
+
+def _install_windows_title_bar(engine: object, settings: object, fallback: dict[str, str]) -> None:
+    if sys.platform != "win32":
+        return
+    try:
+        from PySide6.QtCore import QTimer
+    except ImportError:
+        return
+
+    def sync() -> None:
+        roots = engine.rootObjects()
+        if not roots:
+            return
+        colors = fallback
+        try:
+            live = settings.qobject.property("colors")
+            if isinstance(live, dict):
+                colors = live
+        except (AttributeError, TypeError):
+            pass
+        _apply_windows_title_bar(roots[0], colors)
+
+    sync()
+    QTimer.singleShot(0, sync)
+    try:
+        settings.qobject.colorsChanged.connect(sync)
+    except (AttributeError, TypeError):
+        pass
 
 
 def _set_windows_app_id(pocket: bool = False) -> None:

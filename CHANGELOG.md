@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Matched the Windows native title bar to the Qt Quick theme using DWM dark
+  mode and caption/text/border colours. The white caption strip above the
+  pocket shell is gone and follows accent/background theme changes.
 - Added the saved-Run History screen to the pocket shell: navigation entry,
   selectable Run list, open-on-worker handoff to Results, and a side comparison
   panel with baseline/target values, per-metric deltas, compatibility verdict,

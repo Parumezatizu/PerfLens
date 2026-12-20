@@ -156,3 +156,15 @@ def test_results_bridge_surfaces_session_notes(qt_app) -> None:
     assert "ETL詳細解析" in note
     assert "抽出器" in note
     assert "注意" in note
+
+def test_windows_title_bar_color_helpers() -> None:
+    from perflens.qml_app import _apply_windows_title_bar, _hex_colorref, _is_dark_color
+
+    assert _hex_colorref("#0E1626") == 0x26160E
+    assert _hex_colorref("f6f7f9") == 0xF9F7F6
+    assert _hex_colorref("not-a-color") is None
+    assert _hex_colorref(None) is None
+    assert _is_dark_color("#0E1626") is True
+    assert _is_dark_color("#F6F7F9") is False
+    assert _is_dark_color(None) is True
+    assert _apply_windows_title_bar(object(), {"bg": "#0E1626"}) is False

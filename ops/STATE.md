@@ -4,6 +4,10 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Matched the Windows native title bar to the QML palette with DWM dark mode
+  and caption/text/border attributes, and re-applied it on theme changes;
+  interactive Windows desktop capture confirmed the white caption strip is
+  gone.
 - Added the pocket History screen (`qml/BHistory.qml`) and wired it into the
   navigation rail and top bar: manifest-backed Run list, selection of up to
   two Runs, worker-backed open into Results, and an inline comparison panel
@@ -21,7 +25,7 @@ Updated: 2026-12-20
 - User-facing docs and SPECIFICATION now describe the actual shipped GUI
   (pocket with bundled PySide6/Qt 6.10.3), note remaining pocket feature gaps,
   and drop duplicated/obsolete license checklist entries.
-- Linux gates with PySide6: 896 passed, 2 skipped; package consistency,
+- Linux gates with PySide6: 897 passed, 2 skipped; package consistency,
   compileall, and diff check passed. Windows verification on the real host
   (`100.90.196.126`, commit `81ba371` archive): interactive-session render of
   the History/comparison screen passed (2100x1290 at DPI scaling), full suite

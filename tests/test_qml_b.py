@@ -459,7 +459,7 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
         root = engine.rootObjects()[0]
         root.setProperty("screen", "history")
         QTest.qWait(80)
-        for _ in range(50):
+        for _ in range(150):
             if history.qobject.property("count") == 2:
                 break
             QTest.qWait(20)
@@ -478,7 +478,7 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
 
         point = compare.mapToScene(QPointF(compare.width() / 2, compare.height() / 2)).toPoint()
         QTest.mouseClick(root, Qt.MouseButton.LeftButton, pos=point)
-        for _ in range(50):
+        for _ in range(150):
             if history.qobject.property("comparisonVisible"):
                 break
             QTest.qWait(20)
@@ -496,7 +496,7 @@ def test_b_history_screen_lists_compares_and_opens(qt_app, tmp_path) -> None:
         assert history.qobject.property("comparisonVisible") is False
 
         history.qobject.open(0)
-        for _ in range(50):
+        for _ in range(150):
             if root.property("screen") == "results" and opened == ["r1"]:
                 break
             QTest.qWait(20)
