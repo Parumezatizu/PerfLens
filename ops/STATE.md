@@ -4,6 +4,10 @@ Updated: 2026-12-20
 
 ## 2026-12-20 QML/CI/docs fixes
 
+- Added branded `assets/perflens.ico` (7 sizes, from the oscilloscope logo),
+  set PyInstaller `EXE(icon=...)`, validator check, and updated the Windows
+  desktop PerfLens shortcut icon (previous icon was the generic Python/
+  PyInstaller icon from the old installed executable).
 - Default preset switched to WPR diagnostics (`stutter_light`) in settings,
   QML capture defaults, and CLI capture. Preset labels/descriptions now spell
   out measured data and impact (lightweight PresentMon / legacy simplified /

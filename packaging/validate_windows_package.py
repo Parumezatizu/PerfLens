@@ -484,6 +484,8 @@ def validate_pyinstaller_spec(repo_root: Path) -> None:
         "Analysis(",
         "COLLECT(",
         'console=False',
+        'icon=str(ICON_FILE)',
+        'assets/perflens.ico',
         'uac_admin=True',
         'contents_directory="."',
     )

@@ -214,7 +214,7 @@ def test_developer_dist_requires_explicit_validator_option(tmp_path: Path, monke
     assert validate_windows_package.main(["--dist", str(dist)]) == 0
     repo = tmp_path / "repo"
     repo.mkdir()
-    for name in ("packaging", "src", "licenses", "qml"):
+    for name in ("packaging", "src", "licenses", "qml", "assets"):
         shutil.copytree(REPO_ROOT / name, repo / name)
     for name in ("LICENSE", "NOTICE.md", "pyproject.toml"):
         shutil.copyfile(REPO_ROOT / name, repo / name)

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- Added the PerfLens oscilloscope logo as `assets/perflens.ico` (multi-size
+  ICO), wired it into the PyInstaller executable, and pointed the desktop
+  shortcut at the branded icon instead of the generic Python/PyInstaller icon.
 - Default capture preset is now WPR diagnostics (`stutter_light`) for GUI,
   settings defaults, and CLI capture. Renamed preset labels to
   `軽量（PresentMon）` / `旧環境（簡易メトリクス）` / `WPR診断（ETW/ETL）`

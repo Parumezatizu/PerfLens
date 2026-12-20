@@ -146,6 +146,10 @@ datas.extend(
     for relative in DISTRIBUTED_LICENSE_FILES
 )
 
+ICON_FILE = REPOSITORY_ROOT / "assets/perflens.ico"
+if not ICON_FILE.is_file():
+    raise FileNotFoundError(f"Required application icon is missing: {ICON_FILE}")
+
 QML_ROOT = REPOSITORY_ROOT / "qml"
 if not (QML_ROOT / "PerfLens.qml").is_file():
     raise FileNotFoundError(f"Required B shell QML is missing: {QML_ROOT / 'PerfLens.qml'}")
@@ -187,6 +191,7 @@ exe = EXE(
     strip=False,
     upx=False,
     console=False,
+    icon=str(ICON_FILE),
     uac_admin=True,
     disable_windowed_traceback=False,
     argv_emulation=False,
