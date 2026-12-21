@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from threading import Event, Lock
 from typing import Any, Callable, Protocol
+from uuid import uuid4
 
 from .processes import ProcessIdentity
 from .settings import available_presets, default_preset
@@ -628,10 +629,12 @@ class CaptureBridge:
                     self._set_state("error")
                     self._set_message(f"RTSSの停止に失敗しました: {exc}")
                     return
+                recorder_error = getattr(recorder, "error", None)
                 if len(frames) < 2:
                     self._set_state("error")
                     self._set_message(
-                        "RTSSからフレーム時間を取得できませんでした。"
+                        recorder_error
+                        or "RTSSからフレーム時間を取得できませんでした。"
                         "RTSSのOSDがゲーム内に表示されているか確認してください。"
                     )
                     return
@@ -645,7 +648,7 @@ class CaptureBridge:
                     directory = default_platform_root() / "rtss"
                     directory.mkdir(parents=True, exist_ok=True)
                     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
-                    path = directory / f"rtss-{identity.pid}-{stamp}.csv"
+                    path = directory / f"rtss-{identity.pid}-{stamp}-{uuid4().hex[:8]}.csv"
                     write_csv(path, identity.name, identity.pid, frames)
                 except Exception as exc:
                     self._set_state("error")
@@ -656,6 +659,8 @@ class CaptureBridge:
                     "RTSS計測（低信頼のフォールバック）: CPU/GPUのBusy時間は取得できません。"
                     "FPS・フレーム時間のみを解析しています。"
                 )
+                if recorder_error:
+                    note = f"{note} 警告: 計測中に問題が発生しました ({recorder_error})"
 
                 def _collect_environment():
                     try:

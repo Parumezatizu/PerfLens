@@ -271,6 +271,18 @@ def test_dist_validation_rejects_missing_or_corrupted_shipped_files(tmp_path: Pa
     with pytest.raises(validate_windows_package.ValidationError):
         validate_windows_package.validate_distribution(REPO_ROOT, dist)
 
+    dist = _make_minimal_dist(tmp_path / "pyside6-license-missing")
+    (dist / "licenses" / "pyside6" / "LICENSE.LGPLv3").unlink()
+    with pytest.raises(validate_windows_package.ValidationError, match="pyside6"):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
+    dist = _make_minimal_dist(tmp_path / "gpl-qml-present")
+    vkb = dist / "PySide6" / "qml" / "QtQuick" / "VirtualKeyboard"
+    vkb.mkdir(parents=True)
+    (vkb / "qmldir").write_text("module QtQuick.VirtualKeyboard\n", encoding="utf-8")
+    with pytest.raises(validate_windows_package.ValidationError, match="GPL-only"):
+        validate_windows_package.validate_distribution(REPO_ROOT, dist)
+
 
 def test_dist_validation_rejects_toolchain_version_drift(tmp_path: Path) -> None:
     dist = _make_minimal_dist(tmp_path)

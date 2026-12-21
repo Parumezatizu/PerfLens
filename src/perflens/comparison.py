@@ -29,7 +29,7 @@ class ComparisonWarning:
 # Environment keys that describe display or capture metadata rather than the
 # measured conditions.  They are excluded from the strict equality check and
 # reported through dedicated non-blocking warnings instead.
-_VOLATILE_ENVIRONMENT_KEYS = frozenset({"display_name", "frame_generation"})
+_VOLATILE_ENVIRONMENT_KEYS = frozenset({"display_name", "frame_generation", "original_filename"})
 
 
 def _comparable_settings(environment: Environment) -> dict[str, str]:
@@ -154,7 +154,13 @@ class DeterministicComparisonEngine:
                 continue
             delta = relative = None
             if left.value is None or right.value is None:
-                warnings.append(ComparisonWarning("METRIC_VALUE_MISSING", f"metric '{key}' has a missing value"))
+                warnings.append(
+                    ComparisonWarning(
+                        "METRIC_VALUE_MISSING",
+                        f"metric '{key}' has a missing value",
+                        blocking=False,
+                    )
+                )
             else:
                 delta = float(right.value) - float(left.value)
                 relative = None if left.value == 0 else delta / float(left.value)
