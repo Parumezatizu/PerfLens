@@ -227,6 +227,18 @@ def _validate_qml_modules(distribution_root: Path) -> None:
     if not module_root.is_dir():
         raise ValidationError(f"Generated bundle is missing PySide6 QML modules: {module_root}")
 
+    excluded_gpl_qml_dirs = (
+        Path("QtQuick/VirtualKeyboard"),
+        Path("QtCharts"),
+        Path("QtGraphs"),
+        Path("QtDataVisualization"),
+    )
+    for rel in excluded_gpl_qml_dirs:
+        if (module_root / rel).exists():
+            raise ValidationError(
+                f"Generated bundle includes GPL-only Qt QML module excluded by LGPLv3 policy: {rel.as_posix()}"
+            )
+
     for module, candidates in REQUIRED_QT_QML_MODULES.items():
         found = next(
             ((module_root / relative, declared_module)
@@ -321,6 +333,15 @@ LICENSE_SNAPSHOT_HASHES = {
     ),
     "licenses/libffi/LICENSE.txt": (
         "d5699fa516968e3a1550e6c902b7441c78856f2603d61bedd0b0662a26655366"
+    ),
+    "licenses/pyside6/LICENSE.LGPLv3": (
+        "e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118"
+    ),
+    "licenses/pyside6/GPL-3.0.txt": (
+        "3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986"
+    ),
+    "licenses/pyside6/QT-NOTICE.txt": (
+        "1b590fb9e321d43f53c03d08b8d598c7a35e6ce42bdab0cef185246c2828f87f"
     ),
 }
 
@@ -580,6 +601,10 @@ def validate_installer_script(repo_root: Path) -> None:
         "licenses\\python\\SOURCE.txt",
         "licenses\\pyinstaller\\SOURCE.txt",
         "licenses\\tcltk\\SOURCE.txt",
+        "licenses\\pyside6\\LICENSE.LGPLv3",
+        "licenses\\pyside6\\GPL-3.0.txt",
+        "licenses\\pyside6\\QT-NOTICE.txt",
+        "licenses\\pyside6\\SOURCE.txt",
         "licenses\\openssl\\LICENSE.txt",
         "licenses\\zlib\\LICENSE.txt",
         "licenses\\sqlite\\PUBLIC-DOMAIN.txt",
@@ -647,6 +672,10 @@ DISTRIBUTED_LICENSE_FILES = (
     "licenses/python/SOURCE.txt",
     "licenses/pyinstaller/SOURCE.txt",
     "licenses/tcltk/SOURCE.txt",
+    "licenses/pyside6/LICENSE.LGPLv3",
+    "licenses/pyside6/GPL-3.0.txt",
+    "licenses/pyside6/QT-NOTICE.txt",
+    "licenses/pyside6/SOURCE.txt",
     "licenses/openssl/LICENSE.txt",
     "licenses/openssl/SOURCE.txt",
     "licenses/zlib/LICENSE.txt",

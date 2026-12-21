@@ -177,8 +177,21 @@ import PySide6  # noqa: E402  (resolved from the build environment)
 PYSIDE_QML_ROOT = Path(PySide6.__file__).resolve().parent / "qml"
 if not PYSIDE_QML_ROOT.is_dir():
     raise FileNotFoundError(f"PySide6 QML modules are missing: {PYSIDE_QML_ROOT}")
+EXCLUDED_GPL_QML_PREFIXES = (
+    ("QtQuick", "VirtualKeyboard"),
+    ("QtCharts",),
+    ("QtGraphs",),
+    ("QtDataVisualization",),
+)
 datas.append((str(QML_ROOT), "qml"))
-datas.append((str(PYSIDE_QML_ROOT), "PySide6/qml"))
+for qml_file in PYSIDE_QML_ROOT.rglob("*"):
+    if not qml_file.is_file():
+        continue
+    rel = qml_file.relative_to(PYSIDE_QML_ROOT)
+    if any(rel.parts[: len(prefix)] == prefix for prefix in EXCLUDED_GPL_QML_PREFIXES):
+        continue
+    dest_dir = ("PySide6/qml/" + rel.parent.as_posix()) if rel.parent != Path(".") else "PySide6/qml"
+    datas.append((str(qml_file), dest_dir))
 
 a = Analysis(
     [str(SPEC_DIRECTORY / "windows_launcher.py")],

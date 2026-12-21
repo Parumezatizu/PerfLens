@@ -110,7 +110,7 @@ class RtssMemory:
         self.version = version
         self._entry_size = entry_size
         self._app_offset = app_offset
-        self._app_count = min(app_count, _MAX_APPS)
+        self._app_count = min(app_count, _MAX_APPS, (self._size - app_offset) // entry_size)
 
     @property
     def version_text(self) -> str:
@@ -187,6 +187,7 @@ class RtssRecorder:
         self._app: RtssApp | None = None
         self._thread: threading.Thread | None = None
         self._stop = threading.Event()
+        self._lock = threading.Lock()
         self._frames: list[float] = []
         self._position = 0
         self.error: str | None = None
@@ -226,28 +227,33 @@ class RtssRecorder:
             except Exception as exc:
                 self.error = f"RTSSの読み取りに失敗しました: {exc}"
                 break
-            delta = (position - self._position) % _FRAME_TIME_SLOTS
-            if delta == 0:
-                continue
-            if delta > _FRAME_TIME_SLOTS // 2:
-                self._position = position - (_FRAME_TIME_SLOTS // 2)
-                delta = _FRAME_TIME_SLOTS // 2
-            for offset in range(delta):
-                frame_us = struct.unpack_from(
-                    "<I", raw,
-                    _APP_FRAME_TIME_BUF + ((self._position + offset) % _FRAME_TIME_SLOTS) * 4,
-                )[0]
-                if 100 <= frame_us <= 1_000_000:
-                    self._frames.append(frame_us / 1000.0)
-            self._position = position
-            if len(self._frames) > _MAX_FRAMES:
-                del self._frames[: len(self._frames) - _MAX_FRAMES]
+            with self._lock:
+                delta = (position - self._position) % _FRAME_TIME_SLOTS
+                if delta == 0:
+                    continue
+                if delta > _FRAME_TIME_SLOTS // 2:
+                    self._position = position - (_FRAME_TIME_SLOTS // 2)
+                    delta = _FRAME_TIME_SLOTS // 2
+                for offset in range(delta):
+                    frame_us = struct.unpack_from(
+                        "<I", raw,
+                        _APP_FRAME_TIME_BUF + ((self._position + offset) % _FRAME_TIME_SLOTS) * 4,
+                    )[0]
+                    if 100 <= frame_us <= 1_000_000:
+                        self._frames.append(frame_us / 1000.0)
+                self._position = position
+                if len(self._frames) > _MAX_FRAMES:
+                    del self._frames[: len(self._frames) - _MAX_FRAMES]
 
     def stop(self) -> list[float]:
         self._stop.set()
         thread = self._thread
         if thread is not None:
             thread.join(timeout=max(2.0, self._poll_seconds * 4))
+            if thread.is_alive():
+                # Keep memory mapped rather than risking UnmapViewOfFile while _run is still executing.
+                self.error = "RTSS計測スレッドの停止がタイムアウトしました"
+                raise RtssError(self.error)
         self._thread = None
         memory = self._memory
         self._memory = None
@@ -259,7 +265,8 @@ class RtssRecorder:
                     self._drain(memory, app)
             finally:
                 memory.close()
-        return list(self._frames)
+        with self._lock:
+            return list(self._frames)
 
     def _drain(self, memory: RtssMemory, app: RtssApp) -> None:
         try:
@@ -267,17 +274,18 @@ class RtssRecorder:
             position = struct.unpack_from("<I", raw, _APP_FRAME_TIME_BUF_POS)[0]
         except Exception:
             return
-        delta = (position - self._position) % _FRAME_TIME_SLOTS
-        if delta == 0 or delta > _FRAME_TIME_SLOTS // 2:
-            return
-        for offset in range(delta):
-            frame_us = struct.unpack_from(
-                "<I", raw,
-                _APP_FRAME_TIME_BUF + ((self._position + offset) % _FRAME_TIME_SLOTS) * 4,
-            )[0]
-            if 100 <= frame_us <= 1_000_000:
-                self._frames.append(frame_us / 1000.0)
-        self._position = position
+        with self._lock:
+            delta = (position - self._position) % _FRAME_TIME_SLOTS
+            if delta == 0 or delta > _FRAME_TIME_SLOTS // 2:
+                return
+            for offset in range(delta):
+                frame_us = struct.unpack_from(
+                    "<I", raw,
+                    _APP_FRAME_TIME_BUF + ((self._position + offset) % _FRAME_TIME_SLOTS) * 4,
+                )[0]
+                if 100 <= frame_us <= 1_000_000:
+                    self._frames.append(frame_us / 1000.0)
+            self._position = position
 
 
 def trim_frame_edges(frames: list[float], seconds: float) -> list[float]:
