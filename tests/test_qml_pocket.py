@@ -179,3 +179,12 @@ def test_elevation_helpers_are_safe_off_windows(monkeypatch) -> None:
     assert _relaunch_elevated() is False
     monkeypatch.setenv("PERFLENS_NO_ELEVATE", "1")
     assert _relaunch_elevated() is False
+
+
+def test_explicit_qt_shells_require_qt(monkeypatch, capsys) -> None:
+    from perflens import cli
+
+    monkeypatch.setattr(cli, "_qt_available", lambda: False)
+    for toolkit in ("qml", "b"):
+        assert cli.main(["gui", "--toolkit", toolkit]) == 1
+        assert ".[qt]" in capsys.readouterr().err

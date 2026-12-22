@@ -214,9 +214,10 @@ PIDを省略した `capture` は候補から選択します。`--pid` を明示�
 
 既定はQt Quick版（pocket）です。PySide6が無いソース実行環境ではTk画面へ自動で切り替わります。
 Windows配布版もQt Quick版（pocket）で起動し、PySide6 6.10.3を同梱します。
+ソース版ではリポジトリ直下で以下を実行します。旧指定の `b` は pocket と同じ `PerfLens.qml` を開き、Qt 必須です。互換用の `--toolkit dpg` は `python3 -m pip install -e '.[dpg]'` で追加できます。
 
 ```bash
-python3 -m pip install PySide6
+python3 -m pip install -e '.[qt]'
 perflens gui                  # 既定: pocket（PySide6必須、無ければtk）
 perflens gui --toolkit tk     # ライブ計測・履歴・比較
 perflens gui --toolkit qml    # 既存のQMLプレビュー
@@ -337,3 +338,19 @@ Inno Setupのコンパイル、Windows実機での起動、PresentMonの実計�
 
 現在の計測コアは、Linux上ではFakeプロセス・Fake collectorでテストできます。
 実際のPresentMon収集はWindows実機またはWindows CIで検証します。
+
+### 同梱 PresentMon の検証
+
+Windows 計測用に [PresentMon 2.5.1 x64](https://github.com/GameTechDev/PresentMon/releases/download/v2.5.1/PresentMon-2.5.1-x64.exe) を
+`PresentMon.exe` として保持します。SHA-256 は
+`9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191` です。
+リポジトリ直下で次を実行し、不一致の場合は使用・配布を止めてください。
+
+```bash
+cd src/perflens/components/presentmon
+echo '9bec3083069f58f911e6a512f4806db51a27bd096103087bc1d05ef54c80a191  PresentMon.exe' | sha256sum -c -
+```
+
+更新時は上流リリースの x64 版とライセンスを確認し、取得した原本と同梱版の
+ハッシュを照合してから、同じディレクトリの `manifest.json` の取得元・版・
+コミット・各ハッシュと本節を一緒に更新します。
