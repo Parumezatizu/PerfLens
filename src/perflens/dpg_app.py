@@ -53,7 +53,7 @@ def _dpg() -> Any:
         import dearpygui.dearpygui as dpg
     except ImportError as exc:
         raise RuntimeError(
-            "Dear PyGuiがインストールされていません: pip install dearpygui"
+            "Dear PyGuiがインストールされていません: python -m pip install -e '.[dpg]'"
         ) from exc
     return dpg
 
