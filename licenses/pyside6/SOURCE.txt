@@ -19,6 +19,9 @@ Upstream license texts:
   GPL-3.0 (incorporated by LGPLv3): https://www.gnu.org/licenses/gpl-3.0.txt
 Fetched: 2026-11-18 (LGPL), 2026-11-26 (GPL/notice)
 Local copies: LICENSE.LGPLv3, GPL-3.0.txt, QT-NOTICE.txt
+SHA-256 (LICENSE.LGPLv3): e3a994d82e644b03a792a930f574002658412f62407f5fee083f2555c5f23118
+SHA-256 (GPL-3.0.txt): 3972dc9744f6499f0f9b2dbf76696f2ae7ad8af9b23dde66d6af86c9dfb36986
+SHA-256 (QT-NOTICE.txt): 1b590fb9e321d43f53c03d08b8d598c7a35e6ce42bdab0cef185246c2828f87f
 
 Qt project licensing overview:
   https://www.qt.io/licensing/

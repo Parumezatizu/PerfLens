@@ -39,3 +39,31 @@ def test_rtss_is_unavailable_off_windows() -> None:
     if sys.platform == "win32":
         pytest.skip("Windows has real RTSS; checked by live probes instead")
     assert rtss_available() is False
+
+
+def test_rtss_stop_timeout_does_not_close_memory_while_thread_alive() -> None:
+    import threading
+    from perflens.rtss import RtssError, RtssRecorder
+
+    class _FakeMemory:
+        def __init__(self) -> None:
+            self.closed = False
+
+        def close(self) -> None:
+            self.closed = True
+
+    blocker = threading.Event()
+    recorder = RtssRecorder(1234, poll_seconds=0.05)
+    mem = _FakeMemory()
+    recorder._memory = mem  # type: ignore[assignment]
+    recorder._thread = threading.Thread(target=blocker.wait, args=(5.0,), daemon=True)
+    recorder._thread.start()
+    recorder._poll_seconds = 0.01  # shorten join wait to ~2.0s
+
+    try:
+        with pytest.raises(RtssError, match="タイムアウト"):
+            recorder.stop()
+        assert mem.closed is False
+    finally:
+        blocker.set()
+        recorder._thread.join(timeout=1.0)

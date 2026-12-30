@@ -1,3 +1,5 @@
+from pathlib import Path
+
 import pytest
 
 from perflens.comparison import ComparisonError, ComparisonInput, DeterministicComparisonEngine
@@ -218,3 +220,41 @@ def test_frame_generation_recorded_one_side_warns() -> None:
     )
     assert result.compatible is True
     assert "FRAME_GENERATION_UNKNOWN" in {item.code for item in result.warnings}
+
+
+def test_deterministic_engine_and_csv_import_runs_are_compatible(tmp_path: Path) -> None:
+    from perflens.analysis_engine import DeterministicAnalysisEngine
+    from perflens.csv_import import import_csv_run
+    from perflens.normalizer import PresentMonNormalizer
+
+    csv_a = tmp_path / "before.csv"
+    csv_b = tmp_path / "after.csv"
+    header = "Application,ProcessID,TimeInSeconds,MsBetweenPresents\n"
+    rows_a = "\n".join(f"game.exe,100,{i * 0.016:.5f},16.0" for i in range(10))
+    rows_b = "\n".join(f"game.exe,101,{i * 0.012:.5f},12.0" for i in range(10))
+    csv_a.write_text(header + rows_a + "\n", encoding="utf-8")
+    csv_b.write_text(header + rows_b + "\n", encoding="utf-8")
+
+    store_dir = tmp_path / "store"
+    from perflens.artifact_store import FilesystemArtifactStore
+
+    store = FilesystemArtifactStore(store_dir)
+    res_a = import_csv_run(store, csv_a, application_name="game.exe")
+    res_b = import_csv_run(store, csv_b, application_name="game.exe")
+
+    man_a = store.read_manifest(res_a.run.run_id)
+    man_b = store.read_manifest(res_b.run.run_id)
+    ds_a = PresentMonNormalizer().normalize(man_a.run, man_a.artifacts, store)
+    ds_b = PresentMonNormalizer().normalize(man_b.run, man_b.artifacts, store)
+    assert man_a.environment is not None and man_b.environment is not None
+    rep_a = DeterministicAnalysisEngine().analyze(man_a.run, ds_a, man_a.environment)
+    rep_b = DeterministicAnalysisEngine().analyze(man_b.run, ds_b, man_b.environment)
+
+    result = DeterministicComparisonEngine().compare(
+        ComparisonInput(man_a.run, man_a.environment, man_a.machine, rep_a),
+        ComparisonInput(man_b.run, man_b.environment, man_b.machine, rep_b),
+    )
+
+    assert result.compatible is True
+    assert all(w.code != "ENVIRONMENT_MISMATCH" for w in result.warnings)
+    assert all(not w.blocking for w in result.warnings if w.code == "METRIC_VALUE_MISSING")
