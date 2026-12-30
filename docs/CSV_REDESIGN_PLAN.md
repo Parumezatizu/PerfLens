@@ -1,7 +1,7 @@
 # PresentMon CSV解析基盤の再設計（2026-09-05）
 
 > **Status: historical plan (superseded).** 現在のCSV仕様は
-> [`docs/CSV_ANALYSIS.md`](docs/CSV_ANALYSIS.md) を参照してください。本書は
+> [`CSV_ANALYSIS.md`](CSV_ANALYSIS.md) を参照してください。本書は
 > 当時の設計判断の記録として残しています。
 
 ## 現状と問題
