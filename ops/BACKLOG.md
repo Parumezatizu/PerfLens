@@ -870,3 +870,7 @@ hash and add the next task to `READY`.
 - `PERF-002` — Profiled the CSV path with traced and untraced measurements and
   documented a contract-preserving row-processing optimization boundary,
   commit `b3f12ee`.
+
+## Completed (2026-12-22)
+
+- GUI cleanup: retain pocket and Tk fallback, document optional DPG and archive redundant assets in v0.3.0.

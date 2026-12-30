@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Removed unused background and duplicate UI snapshots. Documented GUI extras and PresentMon verification.
 - Split Windows releases into **Product** (`PerfLens`, installer
   `PerfLens-Setup-0.3.0.exe`) and **Developer** (`PerfLens Developer`,
   installer `PerfLens-Developer-Setup-0.3.0.exe`). Product edition shelves

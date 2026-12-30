@@ -154,7 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--toolkit",
         choices=("tk", "dpg", "qml", "pocket", "b"),
         default="pocket",
-        help="UI実装の選択（既定: pocket。PySide6未導入時はtkへフォールバック）",
+        help="UI実装の選択（既定: pocket → Qtなしでtk。qml・bは[qt]必須、dpgは[dpg]必須）",
     )
     return parser
 
@@ -198,12 +198,12 @@ def main(argv: list[str] | None = None) -> int:
             if toolkit != args.toolkit:
                 print(
                     "PySide6が見つからないためTk画面で起動します"
-                    "（python -m pip install PySide6 で既定のpocket画面が使えます）。",
+                    "（python -m pip install -e '.[qt]' で既定のpocket画面が使えます）。",
                     file=sys.stderr,
                 )
             if args.toolkit in ("qml", "b") and not _qt_available():
                 print(
-                    "QML画面にはPySide6が必要です: python -m pip install PySide6",
+                    "QML画面にはPySide6が必要です: python -m pip install -e '.[qt]'",
                     file=sys.stderr,
                 )
                 return 1
@@ -211,18 +211,13 @@ def main(argv: list[str] | None = None) -> int:
                 from .dpg_app import run_dpg_gui
 
                 return run_dpg_gui()
-            if toolkit == "qml":
+            if toolkit in ("qml", "b", "pocket"):
                 from .qml_app import run_qml_gui
 
-                return run_qml_gui()
-            if toolkit == "b":
-                from .qml_app import run_qml_gui
-
-                return run_qml_gui(shell="PerfLens.qml")
-            if toolkit == "pocket":
-                from .qml_app import run_qml_gui
-
-                return run_qml_gui(pocket=True)
+                return run_qml_gui(
+                    pocket=toolkit == "pocket",
+                    shell="PerfLens.qml" if toolkit == "b" else None,
+                )
             from .gui import run_gui
 
             return run_gui()

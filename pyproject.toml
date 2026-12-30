@@ -23,6 +23,7 @@ perflens = "perflens.cli:main"
 [project.optional-dependencies]
 dev = ["pytest>=8,<9"]
 qt = ["PySide6-Essentials==6.10.3"]
+dpg = ["dearpygui"]
 
 [tool.pytest.ini_options]
 addopts = "--strict-markers"
